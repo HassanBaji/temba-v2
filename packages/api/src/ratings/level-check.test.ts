@@ -302,7 +302,7 @@ describe("while the Level check is off", () => {
         gameId: match.gameId,
         userId: match.c.id,
       });
-      expect(result.reliability).not.toBeNull();
+      expect(result).not.toHaveProperty("reliability");
       expect(result.levelCheck).toBeNull();
     });
   });

@@ -442,7 +442,7 @@ describe("Game details on a counting football Match", () => {
       expect(ovr?.resultPart).toBeGreaterThan(0);
       expect(ovr?.parts.result).toBe(ovr?.resultPart);
       expect(ovr?.goals).toEqual({ scored: 0, conceded: 1 });
-      expect(ovr?.rating).toBeNull();
+      expect(ovr?.rated).toBe(false);
       expect(ovr?.mvp).toBe("none");
       const parts = ovr!.parts;
       expect((ovr?.after ?? 0) - (ovr?.before ?? 0)).toBeCloseTo(
@@ -643,7 +643,8 @@ describe("A counting football Match's Rating window (ADR-0069)", () => {
         userId: black[0]!,
       });
       const ovr = detail.ratingImpact!.ovr!;
-      expect(ovr.rating).toEqual({ hundredths: 900, ballots: 5 });
+      expect(ovr.rated).toBe(true);
+      expect(ovr).not.toHaveProperty("rating");
       expect(ovr.goals).toEqual({ scored: 2, conceded: 1 });
       expect(ovr.mvp).toBe("you");
       expect(ovr.after - ovr.before).toBeCloseTo(
@@ -660,7 +661,7 @@ describe("A counting football Match's Rating window (ADR-0069)", () => {
     });
   });
 
-  it("tells each seated account holder their rating and OVR move once, when the window settles", async () => {
+  it("tells each seated account holder their OVR move once, when the window settles, never their rating", async () => {
     await withDb(async (db) => {
       const f = await clubFootballGame(db);
       const everyone = [
@@ -711,21 +712,18 @@ describe("A counting football Match's Rating window (ADR-0069)", () => {
         (row) => row.type === "performance_ratings_closed",
       )!;
       expect(item.tier).toBeNull();
-      expect(item.ovrMove?.ratingHundredths).toBe(900);
+      expect(item.ovrMove).not.toHaveProperty("ratingHundredths");
       expect(item.ovrMove?.before).toBeCloseTo(ovrFromMu(event.muBefore));
       expect(item.ovrMove?.after).toBeCloseTo(ovrFromMu(event.muAfter));
       expect(notificationCopy(item, "en")?.subline).toBe(
-        `You were rated 9.0. OVR ${formatOvrDelta(
+        `OVR ${formatOvrDelta(
           ovrFromMu(event.muAfter) - ovrFromMu(event.muBefore),
         )}, now ${formatOvr(ovrFromMu(event.muAfter))}.`,
       );
       const unrated = (await listNotifications(db, { userId: c })).items.find(
         (row) => row.type === "performance_ratings_closed",
       )!;
-      expect(unrated.ovrMove?.ratingHundredths).toBeNull();
-      expect(notificationCopy(unrated, "en")?.subline).toMatch(
-        /^No rating for you this time\. OVR /,
-      );
+      expect(notificationCopy(unrated, "en")?.subline).toMatch(/^OVR /);
 
       await reportWrongScore(db, {
         gameId: f.gameId,
