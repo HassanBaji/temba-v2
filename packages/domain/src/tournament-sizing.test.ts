@@ -1,8 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "vitest";
 
-import { messagesFor } from "@repo/i18n/messages";
-
 import {
   balancedPoolSizes,
   courtCountValue,
@@ -11,7 +9,6 @@ import {
   formatPoolSizeLine,
   lastMatchFinishCopy,
   maxPoolCount,
-  oneDayFit,
   playersInPairsLine,
   poolCountForDrawnField,
   poolPassLength,
@@ -28,7 +25,6 @@ import {
   validateRoundCount,
   TOURNAMENT_DEFAULT_POOL_COUNT,
   TOURNAMENT_DEFAULT_TEAM_COUNT,
-  tournamentMatchMinutes,
   TOURNAMENT_TEAM_MAX,
   TOURNAMENT_TEAM_MIN,
   defaultRoundsShapeRoundCount,
@@ -169,67 +165,6 @@ describe("sizeFriendlyTournament", () => {
     }
     assert.equal(result.issue.path, "poolCount");
     assert.match(result.issue.message, /4/u);
-  });
-});
-
-describe("oneDayFit", () => {
-  it("places each Round's 45-minute slots back to back from the start time", () => {
-    const start = new Date("2026-09-20T10:00:00");
-    const finish = new Date("2026-09-20T14:30:00");
-    const fit = oneDayFit({
-      start,
-      finish,
-      roundMatches: [6, 6, 6],
-      courtCount: 4,
-      matchMinutes: null,
-    });
-    assert.equal(fit.slotCount, 6);
-    assert.equal(
-      fit.lastFinish?.getTime(),
-      start.getTime() + 6 * tournamentMatchMinutes(null) * 60 * 1000,
-    );
-    assert.equal(fit.overruns, false);
-    assert.equal(tournamentMatchMinutes(null), 45);
-    assert.equal(tournamentMatchMinutes(20), 20);
-  });
-
-  it("uses 20, 30, and 45 minute Game lengths", () => {
-    const start = new Date("2026-09-20T10:00:00");
-    const finish = new Date("2026-09-20T18:00:00");
-    for (const minutes of [20, 30, 45] as const) {
-      const fit = oneDayFit({
-        start,
-        finish,
-        roundMatches: [6, 6, 6],
-        courtCount: 4,
-        matchMinutes: minutes,
-      });
-      assert.equal(
-        fit.lastFinish?.getTime(),
-        start.getTime() + 6 * minutes * 60 * 1000,
-      );
-    }
-  });
-
-  it("warns when the last Match would finish past the stated finish time", () => {
-    const start = new Date("2026-09-20T10:00:00");
-    const finish = new Date("2026-09-20T13:00:00");
-    const fit = oneDayFit({
-      start,
-      finish,
-      roundMatches: [6, 6, 6],
-      courtCount: 4,
-      matchMinutes: null,
-    });
-    assert.equal(fit.overruns, true);
-    assert.equal(
-      fit.lastFinish?.getTime(),
-      start.getTime() + 6 * 45 * 60 * 1000,
-    );
-    assert.equal(
-      messagesFor("en").tournament.sizing.oneDayOverrun,
-      "This runs past your finish time. Add a Court, cut Rounds, or take fewer Game teams.",
-    );
   });
 });
 

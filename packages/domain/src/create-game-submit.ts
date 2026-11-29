@@ -4,7 +4,6 @@ import { messagesFor } from "@repo/i18n/messages";
 import {
   CREATE_FLOW_FIELD_IDS,
   createShapeChoosesPools,
-  createShapeHasPools,
   createSizeBounds,
   createSizeValue,
   isPublicGameDraft,

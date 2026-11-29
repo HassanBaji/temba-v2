@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  americanoFinishSlot,
   americanoFixedPairNumber,
   americanoFixedPairsFit,
   americanoFixedPairsLeft,
@@ -319,29 +318,5 @@ describe("americanoTable", () => {
   it("lists players with no result at the bottom with zeros", () => {
     const table = americanoTable(["a", "b"], []);
     expect(table.map((row) => row.played)).toEqual([0, 0]);
-  });
-});
-
-describe("americanoFinishSlot", () => {
-  it("runs the Rounds back to back from the start", () => {
-    expect(
-      americanoFinishSlot("09:00", {
-        players: 16,
-        rounds: 7,
-        matchMinutes: 30,
-        recordedCourts: 4,
-      }),
-    ).toBe("12:30");
-  });
-
-  it("waits for Courts when fewer are recorded, and rounds up to the half hour", () => {
-    expect(
-      americanoFinishSlot("09:00", {
-        players: 16,
-        rounds: 3,
-        matchMinutes: 20,
-        recordedCourts: 2,
-      }),
-    ).toBe("11:00");
   });
 });

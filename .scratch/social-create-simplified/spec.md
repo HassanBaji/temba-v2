@@ -58,8 +58,9 @@ clock time.
   Times stored on older Socials stay in the database and are not read.
 - The Round on court is the first posted Round with a Match that is not
   settled. Matches of later Rounds read as scheduled.
-- A score may be entered on any posted Match that is not cancelled, scheduled
-  included: a score someone forgot in Round 1 must not block Round 2.
+- Once the Social's window has started, a score may be entered on any posted
+  Match that is not cancelled, scheduled included: a score someone forgot in
+  Round 1 must not block Round 2.
 - Order inside a Round is Court number, then the Matches waiting for a Court.
 
 ### Game length

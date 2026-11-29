@@ -2,16 +2,18 @@ import assert from "node:assert/strict";
 import { describe, it } from "vitest";
 
 import { bahrainDate } from "./bahrain-date.test-support";
+import type { CreateTournamentShape } from "./create-game-flow";
 import {
+  americanoCreateSize,
   applyTeamCountChange,
+  createRoundCount,
   friendlyTournamentPlan,
-  friendlyTournamentScheduleFor,
   reclampQualifiersPerPool,
   validateFootballGameSubmit,
   validateFriendlyGameSubmit,
   validateFriendlyTournamentSubmit,
   validateTournamentStepThree,
-  resolveCreateRoundCount,
+  validateTournamentStepTwo,
 } from "./create-game-submit";
 import { levelRangeInvertedMessage } from "./level-range";
 
@@ -42,13 +44,24 @@ const tournament = {
   teamCount: 12,
   tournamentShape: "groups_only",
   poolCount: 3,
-  roundCount: null,
   qualifiersPerPool: 2,
   matchMinutes: "45",
   name: " Friday cup ",
   isPublic: false,
   allowSoloRegister: true,
 } as const;
+
+const SOCIAL_SHAPES = [
+  { tournamentShape: "groups_only", teamCount: 12 },
+  { tournamentShape: "rounds", teamCount: 12 },
+  { tournamentShape: "knockout_only", teamCount: 12 },
+  { tournamentShape: "groups_then_knockout", teamCount: 12 },
+  { tournamentShape: "king_of_the_court", teamCount: 8 },
+  { tournamentShape: "americano", teamCount: 8 },
+] as const satisfies readonly {
+  tournamentShape: CreateTournamentShape;
+  teamCount: number;
+}[];
 
 describe("validateFriendlyGameSubmit", () => {
   it("builds the create input from a complete draft", () => {
@@ -411,7 +424,7 @@ describe("validateFriendlyTournamentSubmit", () => {
       assert.equal("courtIds" in knockout.input, false);
     }
     const then = validateFriendlyTournamentSubmit(
-      { ...tournament, tournamentShape: "groups_then_knockout", roundCount: 2 },
+      { ...tournament, tournamentShape: "groups_then_knockout" },
       NOW,
       true,
       "en",
@@ -419,7 +432,168 @@ describe("validateFriendlyTournamentSubmit", () => {
     assert.ok(then.ok);
     if (then.ok) {
       assert.equal(then.input.qualifiersPerPool, 2);
-      assert.equal(then.input.roundCount, 2);
+      assert.equal(then.input.poolCount, 3);
+    }
+  });
+
+  it("never sends a Round count, whatever the shape", () => {
+    for (const shape of SOCIAL_SHAPES) {
+      const result = validateFriendlyTournamentSubmit(
+        { ...tournament, ...shape },
+        NOW,
+        true,
+        "en",
+      );
+      assert.ok(result.ok, shape.tournamentShape);
+      if (result.ok) {
+        assert.equal(
+          "roundCount" in result.input,
+          false,
+          shape.tournamentShape,
+        );
+      }
+    }
+  });
+
+  it("drops a Round count it is handed", () => {
+    const result = validateFriendlyTournamentSubmit(
+      { ...tournament, tournamentShape: "rounds", roundCount: 11 },
+      NOW,
+      true,
+      "en",
+    );
+    assert.ok(result.ok);
+    if (result.ok) {
+      assert.equal("roundCount" in result.input, false);
+    }
+  });
+
+  it("sends the Game length only when one is set", () => {
+    for (const shape of SOCIAL_SHAPES) {
+      if (shape.tournamentShape === "king_of_the_court") {
+        continue;
+      }
+      const set = validateFriendlyTournamentSubmit(
+        { ...tournament, ...shape, matchMinutes: "30" },
+        NOW,
+        true,
+        "en",
+      );
+      const notSet = validateFriendlyTournamentSubmit(
+        { ...tournament, ...shape, matchMinutes: "" },
+        NOW,
+        true,
+        "en",
+      );
+      assert.ok(set.ok && notSet.ok, shape.tournamentShape);
+      if (set.ok && notSet.ok) {
+        assert.equal(set.input.matchMinutes, 30, shape.tournamentShape);
+        assert.equal(
+          "matchMinutes" in notSet.input,
+          false,
+          shape.tournamentShape,
+        );
+      }
+    }
+  });
+
+  it("never sends a Game length for King of the court", () => {
+    for (const matchMinutes of ["30", ""]) {
+      const result = validateFriendlyTournamentSubmit(
+        {
+          ...tournament,
+          tournamentShape: "king_of_the_court",
+          teamCount: 8,
+          matchMinutes,
+        },
+        NOW,
+        true,
+        "en",
+      );
+      assert.ok(result.ok);
+      if (result.ok) {
+        assert.equal("matchMinutes" in result.input, false);
+      }
+    }
+  });
+
+  it("sends the Social's window from the day, start and finish of step 2", () => {
+    const result = validateFriendlyTournamentSubmit(
+      tournament,
+      NOW,
+      true,
+      "en",
+    );
+    assert.ok(result.ok);
+    if (result.ok) {
+      assert.deepEqual(
+        result.input.windowStart,
+        bahrainDate(2026, 8, 23, 9, 0, 0),
+      );
+      assert.deepEqual(
+        result.input.windowEnd,
+        bahrainDate(2026, 8, 23, 18, 0, 0),
+      );
+    }
+  });
+
+  it("goes back to step 2 for a missing Group, Venue, day, start or finish", () => {
+    for (const missing of [
+      { groupId: "" },
+      { venueId: "" },
+      { day: "" },
+      { startTime: "" },
+      { finishTime: "" },
+    ]) {
+      const result = validateFriendlyTournamentSubmit(
+        { ...tournament, ...missing },
+        NOW,
+        true,
+        "en",
+      );
+      assert.ok(!result.ok, JSON.stringify(missing));
+      if (!result.ok) {
+        assert.equal(result.step, 2, JSON.stringify(missing));
+      }
+    }
+  });
+
+  it("goes back to step 3 for a size the shape does not allow", () => {
+    const result = validateFriendlyTournamentSubmit(
+      { ...tournament, tournamentShape: "king_of_the_court", teamCount: 14 },
+      NOW,
+      true,
+      "en",
+    );
+    assert.ok(!result.ok);
+    if (!result.ok) {
+      assert.equal(result.step, 3);
+      assert.equal(result.field, "teamCount");
+    }
+  });
+
+  it("names up to the Courts picked, and sends none when no Court is named", () => {
+    const named = validateFriendlyTournamentSubmit(
+      { ...tournament, courtIds: ["court-2", "court-1"] },
+      NOW,
+      true,
+      "en",
+    );
+    const unnamed = validateFriendlyTournamentSubmit(
+      {
+        ...tournament,
+        tournamentShape: "americano",
+        teamCount: 8,
+        courtIds: [],
+      },
+      NOW,
+      true,
+      "en",
+    );
+    assert.ok(named.ok && unnamed.ok);
+    if (named.ok && unnamed.ok) {
+      assert.deepEqual(named.input.courtIds, ["court-2", "court-1"]);
+      assert.equal("courtIds" in unnamed.input, false);
     }
   });
 
@@ -479,9 +653,9 @@ describe("validateFriendlyTournamentSubmit, Americano", () => {
     teamCount: 8,
   } as const;
 
-  it("sends the Rounds clamped to the players, no Pools and no Rating choice", () => {
+  it("sends the size as pairs, with no Rounds, no Pools and no Rating choice", () => {
     const result = validateFriendlyTournamentSubmit(
-      { ...americano, roundCount: 40, rated: false, poolCount: 2 },
+      { ...americano, rated: false, poolCount: 2 },
       NOW,
       true,
       "en",
@@ -490,42 +664,64 @@ describe("validateFriendlyTournamentSubmit, Americano", () => {
     if (result.ok) {
       assert.equal(result.input.tournamentShape, "americano");
       assert.equal(result.input.teamCount, 8);
-      assert.equal(result.input.roundCount, 15);
+      assert.equal("roundCount" in result.input, false);
       assert.equal("poolCount" in result.input, false);
       assert.equal("rated" in result.input, false);
     }
   });
 
-  it("starts on seven Rounds when none is picked", () => {
+  it("needs no Court named", () => {
     const result = validateFriendlyTournamentSubmit(
-      { ...americano, roundCount: null },
+      { ...americano, courtIds: [] },
+      NOW,
+      true,
+      "en",
+    );
+    assert.ok(result.ok);
+  });
+
+  it("never lets the Organizer make the pairs", () => {
+    const result = validateFriendlyTournamentSubmit(
+      { ...americano, organizerMakesTeams: true },
       NOW,
       true,
       "en",
     );
     assert.ok(result.ok);
     if (result.ok) {
-      assert.equal(result.input.roundCount, 7);
+      assert.equal(result.input.organizerMakesTeams, false);
     }
   });
 });
 
 describe("friendlyTournamentPlan, Americano", () => {
-  it("has no Pool sizing, so no Groups or Round count control shows", () => {
+  it("has no Pool sizing, so no Groups control shows", () => {
     const plan = friendlyTournamentPlan({
       teamCount: 8,
       poolCount: 1,
-      roundCount: 7,
       qualifiersPerPool: 1,
       tournamentShape: "americano",
     });
     assert.deepEqual(plan.americano, {
       players: 16,
-      rounds: 7,
-      matchCount: 28,
+      matchesPerRound: 4,
+      roundMax: 15,
     });
     assert.equal(plan.sizing, null);
     assert.equal(plan.rounds, null);
+  });
+
+  it("plays one Match for every four players and at most players minus one Rounds", () => {
+    assert.deepEqual(americanoCreateSize({ teamCount: 12 }), {
+      players: 24,
+      matchesPerRound: 6,
+      roundMax: 23,
+    });
+    assert.deepEqual(americanoCreateSize({ teamCount: 4 }), {
+      players: 8,
+      matchesPerRound: 2,
+      roundMax: 7,
+    });
   });
 });
 
@@ -574,15 +770,198 @@ describe("validateFriendlyTournamentSubmit public Games", () => {
   });
 });
 
+describe("validateTournamentStepTwo", () => {
+  it("passes with a Group, a Venue, a day, a start and a finish", () => {
+    assert.equal(validateTournamentStepTwo(tournament, NOW, "en"), null);
+  });
+
+  it("asks for the Group, then the Venue", () => {
+    const group = validateTournamentStepTwo(
+      { ...tournament, groupId: "", venueId: "" },
+      NOW,
+      "en",
+    );
+    assert.equal(group?.step, 2);
+    assert.equal(group?.field, "groupId");
+    assert.equal(group?.message, "Pick a Group");
+    const venue = validateTournamentStepTwo(
+      { ...tournament, venueId: "" },
+      NOW,
+      "en",
+    );
+    assert.equal(venue?.step, 2);
+    assert.equal(venue?.field, "venueId");
+    assert.equal(venue?.message, "Pick a Venue");
+  });
+
+  it("asks for the day, the start and the finish on the same step", () => {
+    for (const missing of [
+      { day: "" },
+      { startTime: "" },
+      { finishTime: "" },
+    ]) {
+      const issue = validateTournamentStepTwo(
+        { ...tournament, ...missing },
+        NOW,
+        "en",
+      );
+      assert.equal(issue?.ok, false, JSON.stringify(missing));
+      assert.equal(issue?.step, 2, JSON.stringify(missing));
+    }
+  });
+
+  it("refuses a finish before the start, and a start in the past", () => {
+    const finish = validateTournamentStepTwo(
+      { ...tournament, startTime: "18:00", finishTime: "17:00" },
+      NOW,
+      "en",
+    );
+    assert.equal(finish?.step, 2);
+    assert.equal(finish?.field, "windowEnd");
+    const past = validateTournamentStepTwo(
+      { ...tournament, day: "2026-09-22", startTime: "09:00" },
+      NOW,
+      "en",
+    );
+    assert.equal(past?.step, 2);
+    assert.equal(past?.field, "windowStart");
+  });
+
+  it("asks nothing about the size, the Courts or the Game length", () => {
+    assert.equal(
+      validateTournamentStepTwo(
+        {
+          groupId: "group-1",
+          venueId: "venue-1",
+          day: "2026-09-23",
+          startTime: "09:00",
+          finishTime: "18:00",
+        },
+        NOW,
+        "en",
+      ),
+      null,
+    );
+  });
+});
+
 describe("validateTournamentStepThree", () => {
   it("passes a complete step", () => {
-    assert.equal(validateTournamentStepThree(tournament, NOW, "en"), null);
+    assert.equal(validateTournamentStepThree(tournament, "en"), null);
+  });
+
+  it("passes with the Game length not set", () => {
+    for (const shape of SOCIAL_SHAPES) {
+      assert.equal(
+        validateTournamentStepThree(
+          { ...tournament, ...shape, matchMinutes: "" },
+          "en",
+        ),
+        null,
+        shape.tournamentShape,
+      );
+    }
+  });
+
+  it("flags a Game length that is out of range or off the steps of 5", () => {
+    for (const matchMinutes of ["5", "125", "47", "soon"]) {
+      const issue = validateTournamentStepThree(
+        { ...tournament, matchMinutes },
+        "en",
+      );
+      assert.equal(issue?.field, "matchMinutes", matchMinutes);
+      assert.equal(issue?.step, 3, matchMinutes);
+      assert.equal(issue?.elementId, "tournament-match-minutes");
+      assert.equal(
+        issue?.message,
+        "Game length must be from 10 to 120 minutes, in steps of 5",
+      );
+    }
+  });
+
+  it("flags Game teams outside 4 to 32 or not in twos", () => {
+    for (const tournamentShape of [
+      "groups_only",
+      "rounds",
+      "knockout_only",
+      "groups_then_knockout",
+    ] as const) {
+      for (const teamCount of [2, 34, 13]) {
+        const issue = validateTournamentStepThree(
+          { ...tournament, tournamentShape, teamCount, poolCount: 1 },
+          "en",
+        );
+        assert.equal(issue?.field, "teamCount", tournamentShape);
+        assert.equal(issue?.step, 3);
+        assert.equal(issue?.elementId, "tournament-team-count");
+        assert.equal(issue?.message, "Pick from 4 to 32 teams, in twos");
+      }
+      for (const teamCount of [4, 32]) {
+        assert.equal(
+          validateTournamentStepThree(
+            { ...tournament, tournamentShape, teamCount, poolCount: 1 },
+            "en",
+          ),
+          null,
+          `${tournamentShape} ${teamCount}`,
+        );
+      }
+    }
+  });
+
+  it("flags King of the court outside 4 to 12 Game teams", () => {
+    const king = {
+      ...tournament,
+      tournamentShape: "king_of_the_court",
+    } as const;
+    for (const teamCount of [2, 14, 7]) {
+      const issue = validateTournamentStepThree({ ...king, teamCount }, "en");
+      assert.equal(issue?.field, "teamCount");
+      assert.equal(issue?.message, "Pick from 4 to 12 teams, in twos");
+    }
+    for (const teamCount of [4, 8, 12]) {
+      assert.equal(
+        validateTournamentStepThree({ ...king, teamCount }, "en"),
+        null,
+      );
+    }
+  });
+
+  it("flags an Americano outside 8 to 24 players or not in fours", () => {
+    const americano = { ...tournament, tournamentShape: "americano" } as const;
+    for (const teamCount of [2, 14, 5]) {
+      const issue = validateTournamentStepThree(
+        { ...americano, teamCount },
+        "en",
+      );
+      assert.equal(issue?.field, "teamCount", String(teamCount));
+      assert.equal(issue?.message, "Pick from 8 to 24 players, in fours");
+    }
+    for (const teamCount of [4, 6, 12]) {
+      assert.equal(
+        validateTournamentStepThree({ ...americano, teamCount }, "en"),
+        null,
+        String(teamCount),
+      );
+    }
+  });
+
+  it("reports the size before the groups and the Game length", () => {
+    const issue = validateTournamentStepThree(
+      { ...tournament, teamCount: 2, poolCount: 9, matchMinutes: "7" },
+      "en",
+    );
+    assert.equal(issue?.field, "teamCount");
+    const groups = validateTournamentStepThree(
+      { ...tournament, teamCount: 4, poolCount: 3, matchMinutes: "7" },
+      "en",
+    );
+    assert.equal(groups?.field, "poolCount");
   });
 
   it("flags a groups count that does not fit the Game team count", () => {
     const issue = validateTournamentStepThree(
       { ...tournament, teamCount: 4, poolCount: 3 },
-      NOW,
       "en",
     );
     assert.equal(issue?.field, "poolCount");
@@ -598,7 +977,21 @@ describe("validateTournamentStepThree", () => {
           teamCount: 4,
           poolCount: 3,
         },
-        NOW,
+        "en",
+      ),
+      null,
+    );
+  });
+
+  it("asks nothing about the day or the Courts", () => {
+    assert.equal(
+      validateTournamentStepThree(
+        {
+          tournamentShape: "groups_only",
+          teamCount: 12,
+          poolCount: 2,
+          matchMinutes: "",
+        },
         "en",
       ),
       null,
@@ -616,7 +1009,6 @@ describe("tournament sizing helpers", () => {
       teamCount: 12,
       poolCount: 3,
       qualifiersPerPool: 2,
-      roundCount: null,
     });
   });
 
@@ -636,7 +1028,6 @@ describe("tournament sizing helpers", () => {
     const base = {
       teamCount: 12,
       poolCount: 3,
-      roundCount: null,
       qualifiersPerPool: 2,
     };
     const groups = friendlyTournamentPlan({
@@ -658,34 +1049,30 @@ describe("tournament sizing helpers", () => {
     assert.ok(both.poolKnockoutTree && both.qualifiersRange);
   });
 
-  it("schedules only once the window and match length are valid", () => {
-    const plan = friendlyTournamentPlan({
+  it("plans a Groups shape on one Pass", () => {
+    const groups = friendlyTournamentPlan({
       teamCount: 12,
-      poolCount: 3,
-      roundCount: null,
+      poolCount: 2,
       qualifiersPerPool: 2,
       tournamentShape: "groups_only",
     });
-    const input = {
-      plan,
-      day: "2026-09-23",
-      startTime: "09:00",
-      finishTime: "18:00",
-      matchMinutes: "45",
-      courtCount: 2,
-      now: NOW,
-      clock: (date: Date) => date.toISOString(),
-      locale: "en" as const,
-    };
-    assert.ok(friendlyTournamentScheduleFor(input)?.line);
-    assert.equal(
-      friendlyTournamentScheduleFor({ ...input, matchMinutes: "x" }),
-      null,
-    );
-    assert.equal(
-      friendlyTournamentScheduleFor({ ...input, startTime: "" }),
-      null,
-    );
+    assert.equal(groups.rounds?.roundCount, 5);
+    assert.equal(groups.rounds?.poolMatches, 30);
+    assert.deepEqual(groups.rounds?.roundMatches, [6, 6, 6, 6, 6]);
+  });
+
+  it("plans King of the court with no Pools, no tree and no Rounds", () => {
+    const king = friendlyTournamentPlan({
+      teamCount: 8,
+      poolCount: 2,
+      qualifiersPerPool: 2,
+      tournamentShape: "king_of_the_court",
+    });
+    assert.equal(king.kingOfTheCourt, true);
+    assert.equal(king.sizing, null);
+    assert.equal(king.rounds, null);
+    assert.equal(king.knockoutTree, null);
+    assert.equal(king.americano, null);
   });
 });
 
@@ -712,6 +1099,31 @@ describe("Arabic validation", () => {
         "يجب أن يكون عدد اللاعبين المسموح به بين 10 و40",
       );
     }
+  });
+
+  it("reports a Social's size and Game length in Arabic", () => {
+    assert.equal(
+      validateTournamentStepThree({ ...tournament, teamCount: 2 }, "ar")
+        ?.message,
+      "اختر من 4 إلى 32 فريقًا، بزيادة فريقين",
+    );
+    assert.equal(
+      validateTournamentStepThree(
+        { ...tournament, tournamentShape: "americano", teamCount: 14 },
+        "ar",
+      )?.message,
+      "اختر من 8 إلى 24 لاعبًا، بزيادة أربعة",
+    );
+    assert.equal(
+      validateTournamentStepThree({ ...tournament, matchMinutes: "7" }, "ar")
+        ?.message,
+      "يجب أن تكون مدة المباراة من 10 إلى 120 دقيقة، بخطوات من 5",
+    );
+    assert.equal(
+      validateTournamentStepTwo({ ...tournament, venueId: "" }, NOW, "ar")
+        ?.message,
+      "اختر ناديًا",
+    );
   });
 });
 
@@ -818,29 +1230,19 @@ describe("track payments on a tournament", () => {
 });
 
 describe("the Rounds shape at create", () => {
-  it("submits one group and the picked Round count as a number", () => {
-    const untouched = validateFriendlyTournamentSubmit(
+  it("submits one group and leaves the Round count to the server", () => {
+    const result = validateFriendlyTournamentSubmit(
       { ...tournament, tournamentShape: "rounds", poolCount: 3 },
       NOW,
       true,
       "en",
     );
-    assert.ok(untouched.ok);
-    if (untouched.ok) {
-      assert.equal(untouched.input.tournamentShape, "rounds");
-      assert.equal(untouched.input.poolCount, 1);
-      assert.equal(untouched.input.roundCount, 4);
-      assert.equal("qualifiersPerPool" in untouched.input, false);
-    }
-    const picked = validateFriendlyTournamentSubmit(
-      { ...tournament, tournamentShape: "rounds", roundCount: 11 },
-      NOW,
-      true,
-      "en",
-    );
-    assert.ok(picked.ok);
-    if (picked.ok) {
-      assert.equal(picked.input.roundCount, 11);
+    assert.ok(result.ok);
+    if (result.ok) {
+      assert.equal(result.input.tournamentShape, "rounds");
+      assert.equal(result.input.poolCount, 1);
+      assert.equal("roundCount" in result.input, false);
+      assert.equal("qualifiersPerPool" in result.input, false);
     }
   });
 
@@ -848,18 +1250,16 @@ describe("the Rounds shape at create", () => {
     assert.equal(
       validateTournamentStepThree(
         { ...tournament, tournamentShape: "rounds", poolCount: 99 },
-        NOW,
         "en",
       ),
       null,
     );
   });
 
-  it("plans one Pool and the default or picked Rounds", () => {
+  it("plans one Pool on the default Rounds", () => {
     const plan = friendlyTournamentPlan({
       teamCount: 12,
       poolCount: 3,
-      roundCount: null,
       qualifiersPerPool: 2,
       tournamentShape: "rounds",
     });
@@ -870,11 +1270,11 @@ describe("the Rounds shape at create", () => {
     assert.equal(plan.qualifiersRange, null);
   });
 
-  it("resolves a Groups draft on the suggestion and a Rounds draft on its own default", () => {
-    assert.equal(resolveCreateRoundCount("groups_only", [4, 4, 4], null), 3);
-    assert.equal(resolveCreateRoundCount("rounds", [12], null), 4);
-    assert.equal(resolveCreateRoundCount("rounds", [12], 9), 9);
-    assert.equal(resolveCreateRoundCount("rounds", [4], 9), 6);
-    assert.equal(resolveCreateRoundCount("rounds", [], 3), null);
+  it("starts a Groups shape on one Pass and the Rounds shape on its own default", () => {
+    assert.equal(createRoundCount("groups_only", [4, 4, 4]), 3);
+    assert.equal(createRoundCount("groups_then_knockout", [6, 6]), 5);
+    assert.equal(createRoundCount("rounds", [12]), 4);
+    assert.equal(createRoundCount("rounds", []), null);
+    assert.equal(createRoundCount("groups_only", []), null);
   });
 });
