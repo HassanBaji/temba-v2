@@ -472,28 +472,14 @@ export const notification = {
     levelRecalculated: "افتح التصنيفات لترى موقعك.",
     kingPlaceAwarded: (from: string, to: string) =>
       `المستوى من ${isolate(from)} إلى ${isolate(to)}.`,
-    ratingsClosed: (rating: string, delta: string, points: string) =>
-      `تقييمك ${isolate(rating)}. نقاط الفئة ${isolate(delta)}، والآن ${isolate(points)}.`,
-    ratingsClosedResultOnly: (delta: string, points: string) =>
-      `لا تقييم لك هذه المرة. نقاط الفئة ${isolate(delta)} على النتيجة، والآن ${isolate(points)}.`,
-    ratingsClosedOvr: (rating: string, delta: string, ovr: string) =>
-      `تقييمك ${isolate(rating)}. OVR ${isolate(delta)}، والآن ${isolate(ovr)}.`,
-    ratingsClosedOvrNoRating: (delta: string, ovr: string) =>
-      `لا تقييم لك هذه المرة. OVR ${isolate(delta)}، والآن ${isolate(ovr)}.`,
-    ratingsClosedReliability: (
-      rating: string,
-      delta: string,
-      reliability: string,
-    ) =>
-      `تقييمك ${isolate(rating)}. الموثوقية ${isolate(delta)}، والآن ${isolate(reliability)}.`,
-    ratingsClosedReliabilitySame: (rating: string, reliability: string) =>
-      `تقييمك ${isolate(rating)}. تبقى الموثوقية عند ${isolate(reliability)}.`,
+    ratingsClosed: (delta: string, points: string) =>
+      `نقاط الفئة ${isolate(delta)}، والآن ${isolate(points)}.`,
+    ratingsClosedOvr: (delta: string, ovr: string) =>
+      `OVR ${isolate(delta)}، والآن ${isolate(ovr)}.`,
     ratingsClosedLevelCheck: (band: string, from: string, to: string) =>
       `وضعك اللاعبون في ${isolate(band)}: المستوى من ${isolate(from)} إلى ${isolate(to)}.`,
     ratingsClosedLevelCheckAgreed: (level: string) =>
       `وافق اللاعبون على مستواك، ${isolate(level)}.`,
-    ratingsClosedBoth: (rating: string, levelCheck: string) =>
-      `${rating} ${levelCheck}`,
     levelAdjusted: "تراه خاطئًا؟ يمكنك الاعتراض عليه.",
     levelDisputeUpheld: "أُلغي التعديل.",
     disputeUpheld: "النتيجة مفتوحة من جديد. أدخل النتيجة الصحيحة.",

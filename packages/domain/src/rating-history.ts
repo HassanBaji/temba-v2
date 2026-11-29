@@ -37,8 +37,8 @@ export type RatingHistoryEntryData =
       delta: number;
       resultDelta: number;
       performanceDelta: number;
-      /** The settled Performance rating, in hundredths; null without one. */
-      ratingHundredths: number | null;
+      /** Whether the member's ratings counted; the rating itself stays internal. */
+      rated: boolean;
       pointsBefore: number;
       pointsAfter: number;
       /** Goals from the member's own side first; null when unreadable. */
@@ -95,26 +95,19 @@ export type RatingHistoryRow = {
   spoken: string;
 };
 
-function formatRating(hundredths: number) {
-  return (hundredths / 100).toFixed(1);
-}
-
 function gameTitle(
   entry: Extract<RatingHistoryEntryData, { kind: "tier_game" }>,
   locale: Locale,
 ) {
   const copy = messagesFor(locale).rating.history.game;
   const score = entry.score;
-  const result = score
+  return score
     ? (score.own > score.opponent
         ? copy.won
         : score.own < score.opponent
           ? copy.lost
           : copy.drew)(`${score.own}–${score.opponent}`)
     : copy.played;
-  return entry.ratingHundredths == null
-    ? result
-    : copy.rated(result, formatRating(entry.ratingHundredths));
 }
 
 function gameDetail(
@@ -126,7 +119,7 @@ function gameDetail(
     weekday: "short",
   });
   const result = formatTierDelta(entry.resultDelta);
-  return entry.ratingHundredths == null && entry.performanceDelta === 0
+  return !entry.rated && entry.performanceDelta === 0
     ? copy.resultOnly(date, result)
     : copy.parts(date, result, formatTierDelta(entry.performanceDelta));
 }
@@ -311,7 +304,8 @@ export type RatingHistoryItemData =
       sets: { own: number; opponent: number }[] | null;
       /** What fed a football move beyond the result; null on padel. */
       football: {
-        ratingHundredths: number | null;
+        /** Whether the player ratings counted; the rating itself stays internal. */
+        rated: boolean;
         goals: number;
         mvp: boolean;
       } | null;
@@ -500,8 +494,8 @@ function levelMatchLine(
       : (result ?? item.venueName ?? sportLabel(item.sport, locale) ?? "");
   if (item.football) {
     const parts = [m.level.result];
-    if (item.football.ratingHundredths != null) {
-      parts.push(m.level.ratings(formatRating(item.football.ratingHundredths)));
+    if (item.football.rated) {
+      parts.push(m.level.ratings);
     }
     if (item.football.goals > 0) {
       parts.push(m.level.goals(item.football.goals));

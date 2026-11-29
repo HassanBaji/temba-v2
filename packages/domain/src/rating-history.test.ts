@@ -31,7 +31,7 @@ function game(
     delta: 19,
     resultDelta: 10,
     performanceDelta: 9,
-    ratingHundredths: 810,
+    rated: true,
     pointsBefore: 1229,
     pointsAfter: 1248,
     score: { own: 5, opponent: 3 },
@@ -52,9 +52,9 @@ const ADJUSTMENT: RatingHistoryEntryData = {
 };
 
 describe("ratingHistoryRow", () => {
-  it("reads a won Game with its rating and both parts", () => {
+  it("reads a won Game with both parts, never the rating", () => {
     expect(ratingHistoryRow(game({}), "viewer", "en")).toMatchObject({
-      title: "Won 5–3, rated 8.1",
+      title: "Won 5–3",
       detail: "Thu 12 Nov. Result +10, performance +9",
       byline: null,
       delta: "+19",
@@ -69,13 +69,13 @@ describe("ratingHistoryRow", () => {
         delta: -11,
         resultDelta: -11,
         performanceDelta: 0,
-        ratingHundredths: 600,
+        rated: true,
         score: { own: 2, opponent: 4 },
       }),
       "viewer",
       "en",
     );
-    expect(row.title).toBe("Lost 2–4, rated 6.0");
+    expect(row.title).toBe("Lost 2–4");
     expect(row.detail).toBe("Thu 5 Nov. Result −11, performance 0");
     expect(row.delta).toBe("−11");
   });
@@ -86,7 +86,7 @@ describe("ratingHistoryRow", () => {
         delta: 0,
         resultDelta: 0,
         performanceDelta: 0,
-        ratingHundredths: null,
+        rated: false,
         score: { own: 3, opponent: 3 },
       }),
       "viewer",
@@ -99,8 +99,7 @@ describe("ratingHistoryRow", () => {
 
   it("falls back to a plain Group game without a score", () => {
     expect(
-      ratingHistoryRow(game({ score: null, ratingHundredths: null }), "v", "en")
-        .title,
+      ratingHistoryRow(game({ score: null, rated: false }), "v", "en").title,
     ).toBe("Group game");
   });
 
@@ -126,7 +125,7 @@ describe("ratingHistoryRow", () => {
 
   it("speaks the whole line", () => {
     expect(ratingHistoryRow(game({}), "viewer", "en").spoken).toBe(
-      "Won 5–3, rated 8.1. Thu 12 Nov. Result +10, performance +9. +19 points",
+      "Won 5–3. Thu 12 Nov. Result +10, performance +9. +19 points",
     );
   });
 
@@ -285,7 +284,7 @@ const LEVEL_MATCH = item({
   muAfter: MU_OVR_71,
   venueName: "Galali",
   sets: [{ own: 5, opponent: 3 }],
-  football: { ratingHundredths: 780, goals: 1, mvp: false },
+  football: { rated: true, goals: 1, mvp: false },
 });
 
 const CALIBRATION = item({
@@ -318,7 +317,7 @@ describe("ratingHistoryLine", () => {
     expect(ratingHistoryLine(LEVEL_MATCH, VIEWER, "en")).toMatchObject({
       icon: { kind: "level" },
       title: "Level, verified match",
-      detail: "Won 5–3, Galali. Result, ratings 7.8, 1 goal",
+      detail: "Won 5–3, Galali. Result, ratings, 1 goal",
       byline: null,
       delta: "+3",
       after: "71",
@@ -405,14 +404,14 @@ describe("ratingHistoryLine", () => {
       ...(game({
         delta: 18,
         pointsAfter: 1219,
-        ratingHundredths: 740,
+        rated: true,
       }) as Extract<RatingHistoryEntryData, { kind: "tier_game" }>),
       group: GROUP,
       band: "kanaad",
     });
     expect(ratingHistoryLine(tierGame, VIEWER, "en")).toMatchObject({
       title: "Tier points, Thursday Football",
-      detail: "Won 5–3, rated 7.4",
+      detail: "Won 5–3",
       delta: "+18",
       after: "1,219",
     });

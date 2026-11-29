@@ -193,7 +193,7 @@ export async function tierHistoryEntries(
       delta: event.delta,
       resultDelta: event.resultDelta,
       performanceDelta: event.performanceDelta,
-      ratingHundredths: event.ratingHundredths,
+      rated: event.ratingHundredths != null,
       pointsBefore: event.pointsBefore,
       pointsAfter: event.pointsAfter,
       score: set ?? null,

@@ -10,8 +10,6 @@ import { type LevelOverrideReason } from "./level-slider";
 import { formatMarksClose, isMarkKind, markName } from "./marks";
 import { formatTierPoints } from "./group-members-table";
 import { productDaysBetween, zonedParts } from "./product-timezone";
-import { formatReliability, formatReliabilityDelta } from "./level-reliability";
-import { formatPerformanceRating } from "./performance-rating";
 import { isTierBand, tierBandLabel } from "./tier-bands";
 import { formatTierDelta } from "./tier-adjust";
 import { isSport, sportLabel } from "./sport";
@@ -36,7 +34,6 @@ export type NotificationCopyInput = {
   levelSet?: NotificationLevelSet | null;
   tier?: NotificationTier | null;
   ovrMove?: NotificationOvrMove | null;
-  reliabilityMove?: NotificationReliabilityMove | null;
   levelCheckMove?: NotificationLevelCheckMove | null;
   placeAward?: NotificationPlaceAward | null;
   dispute?: NotificationDispute | null;
@@ -63,8 +60,6 @@ type NotificationTier = {
   pointsBefore: number;
   pointsAfter: number;
   delta?: number;
-  /** The settled Performance rating, in hundredths; null without one. */
-  ratingHundredths?: number | null;
   reason: LevelOverrideReason | null;
   note: string | null;
 };
@@ -84,18 +79,6 @@ type NotificationPlaceAward = {
 type NotificationOvrMove = {
   before: number;
   after: number;
-  /** The settled Performance rating, in hundredths; null without one. */
-  ratingHundredths: number | null;
-};
-
-/**
- * What a `performance_ratings_closed` row is about on a padel Match: the
- * settled rating and the player's Reliability either side of it (ADR-0095).
- */
-type NotificationReliabilityMove = {
-  before: number;
-  after: number;
-  ratingHundredths: number;
 };
 
 /**
@@ -200,19 +183,6 @@ function gameFinishedSubline(
       : m.seeYourResults;
   }
   return null;
-}
-
-function reliabilitySubline(move: NotificationReliabilityMove, locale: Locale) {
-  const sub = messagesFor(locale).notification.subline;
-  const rating = formatPerformanceRating(move.ratingHundredths);
-  const moved = Math.round(move.after) - Math.round(move.before);
-  return moved === 0
-    ? sub.ratingsClosedReliabilitySame(rating, formatReliability(move.after))
-    : sub.ratingsClosedReliability(
-        rating,
-        formatReliabilityDelta(moved),
-        formatReliability(move.after),
-      );
 }
 
 function levelCheckSubline(move: NotificationLevelCheckMove, locale: Locale) {
@@ -651,7 +621,7 @@ export function notificationCopy(
     item.game &&
     item.tier
   ) {
-    const { ratingHundredths, pointsBefore, pointsAfter } = item.tier;
+    const { pointsBefore, pointsAfter } = item.tier;
     const delta = formatTierDelta(
       item.tier.delta ?? pointsAfter - pointsBefore,
     );
@@ -660,14 +630,7 @@ export function notificationCopy(
       title: m.performanceRatingsClosed(
         notificationGameName(item.game, locale),
       ),
-      subline:
-        ratingHundredths == null
-          ? sub.ratingsClosedResultOnly(delta, points)
-          : sub.ratingsClosed(
-              formatPerformanceRating(ratingHundredths),
-              delta,
-              points,
-            ),
+      subline: sub.ratingsClosed(delta, points),
     };
   }
   if (
@@ -676,43 +639,27 @@ export function notificationCopy(
     item.game &&
     item.ovrMove
   ) {
-    const { ratingHundredths, before, after } = item.ovrMove;
+    const { before, after } = item.ovrMove;
     const delta = formatOvrDelta(after - before);
     const ovr = formatOvr(after);
     return {
       title: m.performanceRatingsClosed(
         notificationGameName(item.game, locale),
       ),
-      subline:
-        ratingHundredths == null
-          ? sub.ratingsClosedOvrNoRating(delta, ovr)
-          : sub.ratingsClosedOvr(
-              formatPerformanceRating(ratingHundredths),
-              delta,
-              ovr,
-            ),
+      subline: sub.ratingsClosedOvr(delta, ovr),
     };
   }
   if (
     item.type === "performance_ratings_closed" &&
     item.audience === "player" &&
     item.game &&
-    (item.reliabilityMove || item.levelCheckMove)
+    item.levelCheckMove
   ) {
-    const reliability = item.reliabilityMove
-      ? reliabilitySubline(item.reliabilityMove, locale)
-      : null;
-    const levelCheck = item.levelCheckMove
-      ? levelCheckSubline(item.levelCheckMove, locale)
-      : null;
     return {
       title: m.performanceRatingsClosed(
         notificationGameName(item.game, locale),
       ),
-      subline:
-        reliability && levelCheck
-          ? sub.ratingsClosedBoth(reliability, levelCheck)
-          : (reliability ?? levelCheck),
+      subline: levelCheckSubline(item.levelCheckMove, locale),
     };
   }
   if (

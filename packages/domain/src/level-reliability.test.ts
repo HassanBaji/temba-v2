@@ -2,9 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import {
   clampReliability,
-  formatReliability,
-  formatReliabilityDelta,
-  reliabilityLossExtraPercent,
   reliabilityLossFactor,
   reliabilityStep,
 } from "./level-reliability";
@@ -43,23 +40,11 @@ describe("reliabilityLossFactor", () => {
     expect(reliabilityLossFactor(0)).toBe(1.5);
     expect(reliabilityLossFactor(-20)).toBe(1.5);
   });
-
-  it("reads as a whole percent", () => {
-    expect(reliabilityLossExtraPercent(70)).toBe(15);
-    expect(reliabilityLossExtraPercent(100)).toBe(0);
-  });
 });
 
-describe("Reliability on the face", () => {
+describe("clampReliability", () => {
   it("stays within 0 and 100", () => {
     expect(clampReliability(130)).toBe(100);
     expect(clampReliability(-4)).toBe(0);
-  });
-
-  it("formats a percent and a signed change", () => {
-    expect(formatReliability(84.6)).toBe("85%");
-    expect(formatReliabilityDelta(5)).toBe("+5");
-    expect(formatReliabilityDelta(-10)).toBe("−10");
-    expect(formatReliabilityDelta(0.2)).toBe("0");
   });
 });

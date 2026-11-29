@@ -429,27 +429,14 @@ export const notification = {
       "The track is no longer hatched. It keeps moving on verified matches.",
     levelRecalculated: "Open Ratings to see where you stand.",
     kingPlaceAwarded: (from: string, to: string) => `Level ${from} to ${to}.`,
-    ratingsClosed: (rating: string, delta: string, points: string) =>
-      `You were rated ${rating}. Tier points ${delta}, now ${points}.`,
-    ratingsClosedResultOnly: (delta: string, points: string) =>
-      `No rating for you this time. Tier points ${delta} on the result, now ${points}.`,
-    ratingsClosedOvr: (rating: string, delta: string, ovr: string) =>
-      `You were rated ${rating}. OVR ${delta}, now ${ovr}.`,
-    ratingsClosedOvrNoRating: (delta: string, ovr: string) =>
-      `No rating for you this time. OVR ${delta}, now ${ovr}.`,
-    ratingsClosedReliability: (
-      rating: string,
-      delta: string,
-      reliability: string,
-    ) => `You were rated ${rating}. Reliability ${delta}, now ${reliability}.`,
-    ratingsClosedReliabilitySame: (rating: string, reliability: string) =>
-      `You were rated ${rating}. Reliability stays at ${reliability}.`,
+    ratingsClosed: (delta: string, points: string) =>
+      `Tier points ${delta}, now ${points}.`,
+    ratingsClosedOvr: (delta: string, ovr: string) =>
+      `OVR ${delta}, now ${ovr}.`,
     ratingsClosedLevelCheck: (band: string, from: string, to: string) =>
       `Players placed you at ${band}: level ${from} to ${to}.`,
     ratingsClosedLevelCheckAgreed: (level: string) =>
       `Players agreed with your level, ${level}.`,
-    ratingsClosedBoth: (rating: string, levelCheck: string) =>
-      `${rating} ${levelCheck}`,
     levelAdjusted: "Think it’s wrong? You can dispute it.",
     levelDisputeUpheld: "The adjustment is taken back.",
     disputeUpheld: "The score is open again. Enter the right one.",
