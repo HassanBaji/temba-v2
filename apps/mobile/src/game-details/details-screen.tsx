@@ -34,10 +34,7 @@ import {
 import { scoreIncompleteMessage } from "@repo/domain/friendly-game-score";
 import type { ScoreChangeReason } from "@repo/domain/score-review";
 import { isNotFoundError } from "@repo/domain/is-not-found-error";
-import {
-  isDrawnTournamentDetails,
-  type TournamentDetails,
-} from "@repo/domain/tournament-details";
+import { isDrawnTournamentDetails } from "@repo/domain/tournament-details";
 import {
   tournamentLeaveOrKickConfirmCopy,
   tournamentPartnerVacantSideRaceMessage,
@@ -88,6 +85,7 @@ import { TournamentAlbum } from "../tournament/tournament-album";
 import { TournamentContent } from "../tournament/tournament-content";
 import {
   tournamentPlayer,
+  type SocialDetails,
   type TournamentPlayer,
 } from "../tournament/tournament-model";
 import { TournamentPlayerSheet } from "../tournament/tournament-player-sheet";
@@ -691,7 +689,7 @@ export function GameDetailsScreen({
   }
 
   if (tournament) {
-    const details: TournamentDetails & WithGameSeries = data;
+    const details: SocialDetails & WithGameSeries = data;
     const addPlayerToSide = (sideIndex: number) => {
       setAddSide(sideIndex);
       tournamentOrganizer.addPlayer.onOpen();

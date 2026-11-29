@@ -198,16 +198,13 @@ describe("createTournamentInputSchema", () => {
     expect(parsed.data.allowSoloRegister).toBe(true);
   });
 
-  it("requires matchMinutes from 10 to 120 in steps of 5", () => {
-    const missing = createTournamentInputSchema.safeParse({
-      ...tournamentFields(),
-      matchMinutes: undefined,
-    });
-    expect(missing.success).toBe(false);
-    if (!missing.success) {
-      expect(
-        missing.error.issues.some((issue) => issue.path[0] === "matchMinutes"),
-      ).toBe(true);
+  it("takes a Game length from 10 to 120 in steps of 5, or none", () => {
+    for (const matchMinutes of [undefined, null]) {
+      const notSet = createTournamentInputSchema.safeParse({
+        ...tournamentFields(),
+        matchMinutes,
+      });
+      expect(notSet.success).toBe(true);
     }
 
     for (const matchMinutes of [9, 121, 12, 10.5]) {
@@ -229,6 +226,25 @@ describe("createTournamentInputSchema", () => {
         matchMinutes,
       });
       expect(parsed.success).toBe(true);
+    }
+  });
+
+  it("takes no Courts and no Round count for every shape", () => {
+    const { poolCount: _poolCount, ...fields } = tournamentFields();
+    for (const shape of [
+      { tournamentShape: "groups_only", poolCount: 3 },
+      { tournamentShape: "groups_then_knockout", poolCount: 3 },
+      { tournamentShape: "rounds" },
+      { tournamentShape: "knockout_only" },
+      { tournamentShape: "king_of_the_court" },
+      { tournamentShape: "americano" },
+    ]) {
+      const parsed = createTournamentInputSchema.safeParse({
+        ...fields,
+        ...shape,
+        matchMinutes: undefined,
+      });
+      expect(parsed.success, shape.tournamentShape).toBe(true);
     }
   });
 
@@ -648,16 +664,64 @@ describe("createTournament", () => {
     }
   });
 
+  it("stores no Game length when it is left out, and never one for King of the court", async () => {
+    const { db, close } = await createPgliteDb();
+    try {
+      const owner = await insertUser(db, "tournament-no-length@example.com");
+      const venue = await insertVenue(db);
+      const group = await insertGroup(db, { createdBy: owner.id });
+      const { matchMinutes: _matchMinutes, ...window } = windowTimes();
+      const base = {
+        createdBy: owner.id,
+        name: "No clock",
+        groupId: group.id,
+        isPublic: false,
+        teamCount: 8,
+        venueId: venue.id,
+        ...window,
+      };
+      const stored = async (
+        input: Parameters<typeof createTournament>[1],
+      ): Promise<number | null | undefined> => {
+        const created = await createTournament(db, input);
+        const row = await db.query.games.findFirst({
+          where: eq(games.id, created.id),
+          columns: { matchMinutes: true },
+        });
+        return row?.matchMinutes;
+      };
+
+      expect(await stored({ ...base, poolCount: 2 })).toBeNull();
+      expect(
+        await stored({ ...base, poolCount: 2, matchMinutes: null }),
+      ).toBeNull();
+      expect(
+        await stored({
+          ...base,
+          tournamentShape: "king_of_the_court",
+          matchMinutes: 30,
+        }),
+      ).toBeNull();
+    } finally {
+      await close();
+    }
+  });
+
   it("refuses a Game length outside 10 to 120 or not a multiple of 5", async () => {
     const { db, close } = await createPgliteDb();
     try {
-      await expect(
-        createTournament(db, {
-          createdBy: crypto.randomUUID(),
-          ...tournamentFields(),
-          matchMinutes: 12,
-        }),
-      ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+      for (const matchMinutes of [5, 12, 125]) {
+        await expect(
+          createTournament(db, {
+            createdBy: crypto.randomUUID(),
+            ...tournamentFields(),
+            matchMinutes,
+          }),
+        ).rejects.toMatchObject({
+          code: "BAD_REQUEST",
+          message: "Game length must be from 10 to 120 minutes, in steps of 5",
+        });
+      }
     } finally {
       await close();
     }
@@ -729,6 +793,160 @@ describe("createTournament", () => {
           message: "Rounds must be between 1 and 6",
         });
       }
+    } finally {
+      await close();
+    }
+  });
+
+  it("works the Court count out from the size, capped by the Courts the Venue has on record", async () => {
+    const { db, close } = await createPgliteDb();
+    try {
+      const owner = await insertUser(db, "tournament-court-count@example.com");
+      const group = await insertGroup(db, { createdBy: owner.id });
+      const bare = await insertVenue(db);
+      const four = await insertVenue(db);
+      for (const name of ["Court 1", "Court 2", "Court 3", "Court 4"]) {
+        await insertCourt(db, four.id, name);
+      }
+      await db
+        .insert(courts)
+        .values({ venueId: four.id, name: "Pitch 1", sport: "football" });
+      const { poolCount: _poolCount, ...fields } = tournamentFields();
+      const courtCountOf = async (
+        input: Partial<Parameters<typeof createTournament>[1]> & {
+          venueId: string;
+        },
+      ) => {
+        const created = await createTournament(db, {
+          ...fields,
+          createdBy: owner.id,
+          groupId: group.id,
+          ...input,
+        });
+        const row = await db.query.games.findFirst({
+          where: eq(games.id, created.id),
+          columns: { courtCount: true },
+        });
+        return row?.courtCount;
+      };
+
+      expect(await courtCountOf({ venueId: bare.id, poolCount: 3 })).toBe(6);
+      expect(await courtCountOf({ venueId: four.id, poolCount: 3 })).toBe(4);
+      expect(
+        await courtCountOf({
+          venueId: four.id,
+          poolCount: 2,
+          teamCount: 6,
+        }),
+      ).toBe(3);
+      expect(
+        await courtCountOf({
+          venueId: four.id,
+          tournamentShape: "king_of_the_court",
+        }),
+      ).toBe(6);
+      expect(
+        await courtCountOf({
+          venueId: bare.id,
+          tournamentShape: "americano",
+          teamCount: 8,
+        }),
+      ).toBe(4);
+      expect(
+        await courtCountOf({
+          venueId: four.id,
+          tournamentShape: "americano",
+          teamCount: 12,
+        }),
+      ).toBe(4);
+    } finally {
+      await close();
+    }
+  });
+
+  it("names no Court for every shape, and stores an Americano without a Round count", async () => {
+    const { db, close } = await createPgliteDb();
+    try {
+      const owner = await insertUser(db, "tournament-no-courts@example.com");
+      const group = await insertGroup(db, { createdBy: owner.id });
+      const venue = await insertVenue(db);
+      await insertCourt(db, venue.id, "Court 1");
+      const { matchMinutes: _matchMinutes, ...window } = windowTimes();
+      const stored = new Map<string, number | null>();
+      for (const shape of [
+        { tournamentShape: "groups_only", poolCount: 2 },
+        { tournamentShape: "groups_then_knockout", poolCount: 2 },
+        { tournamentShape: "rounds" },
+        { tournamentShape: "knockout_only" },
+        { tournamentShape: "king_of_the_court" },
+        { tournamentShape: "americano" },
+      ] as const) {
+        const created = await createTournament(db, {
+          createdBy: owner.id,
+          name: "Nothing named",
+          groupId: group.id,
+          isPublic: false,
+          teamCount: 8,
+          venueId: venue.id,
+          ...window,
+          ...shape,
+        });
+        const row = await db.query.games.findFirst({
+          where: eq(games.id, created.id),
+          columns: { roundCount: true },
+          with: { gameCourts: true },
+        });
+        expect(row?.gameCourts, shape.tournamentShape).toEqual([]);
+        stored.set(shape.tournamentShape, row?.roundCount ?? null);
+      }
+      expect(stored.get("americano")).toBeNull();
+    } finally {
+      await close();
+    }
+  });
+
+  it("refuses more named Courts than the Court count, and keeps the count when fewer are named", async () => {
+    const { db, close } = await createPgliteDb();
+    try {
+      const owner = await insertUser(db, "tournament-too-many@example.com");
+      const group = await insertGroup(db, { createdBy: owner.id });
+      const venue = await insertVenue(db);
+      const courtA = await insertCourt(db, venue.id, "Court A");
+      const courtB = await insertCourt(db, venue.id, "Court B");
+      const courtC = await insertCourt(db, venue.id, "Court C");
+      const input = {
+        createdBy: owner.id,
+        name: "Two courts",
+        groupId: group.id,
+        isPublic: false,
+        teamCount: 4,
+        poolCount: 1,
+        venueId: venue.id,
+        ...windowTimes(),
+      };
+      await expect(
+        createTournament(db, {
+          ...input,
+          courtIds: [courtA.id, courtB.id, courtC.id],
+        }),
+      ).rejects.toMatchObject({
+        code: "BAD_REQUEST",
+        message: "Name 2 Courts at most",
+      });
+
+      const created = await createTournament(db, {
+        ...input,
+        courtIds: [courtB.id],
+      });
+      const row = await db.query.games.findFirst({
+        where: eq(games.id, created.id),
+        columns: { courtCount: true },
+      });
+      expect(row?.courtCount).toBe(2);
+      const named = await db.query.gameCourts.findMany({
+        where: eq(gameCourts.gameId, created.id),
+      });
+      expect(named.map((court) => court.courtId)).toEqual([courtB.id]);
     } finally {
       await close();
     }

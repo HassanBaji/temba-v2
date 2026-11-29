@@ -151,7 +151,6 @@ async function seedPostedTournament(database: TestDatabase, prefix: string) {
     userId: owner.id,
   });
   const windowStart = new Date("2026-09-20T18:00:00.000Z");
-  const windowEnd = new Date("2026-10-04T18:45:00.000Z");
   const created = await createTournament(database, {
     createdBy: owner.id,
     name: "Autumn Friendly",
@@ -164,13 +163,8 @@ async function seedPostedTournament(database: TestDatabase, prefix: string) {
     courtIds: [courtA.id, courtB.id],
     matchMinutes: 45,
     windowStart,
-    windowEnd: new Date(windowStart.getTime() + 24 * 60 * 60 * 1000),
+    windowEnd: new Date(windowStart.getTime() + 4 * 60 * 60 * 1000),
   });
-  // Legacy multi-week rows still schedule. Create refuses this window.
-  await database
-    .update(games)
-    .set({ windowEnd })
-    .where(eq(games.id, created.id));
   const players = await insertNamedUsers(database, prefix, 8);
   for (const player of players) {
     await database.insert(groupMembers).values({
@@ -413,26 +407,26 @@ describe("Pool Match play", () => {
     }
   });
 
-  it("lets an Organizer change one Pool Match time or Court without redrawing", async () => {
+  it("lets an Organizer move one Pool Match to another Court without redrawing, and gives it no clock time", async () => {
     const { db, close } = await createPgliteDb();
     try {
       const seeded = await seedPostedTournament(db, "reschedule");
       const before = await db.query.matches.findMany({
         where: eq(matches.gameId, seeded.gameId),
       });
-      const target = before.find((row) => row.roundNumber === 2);
+      const target = before.find(
+        (row) => row.roundNumber === 2 && row.courtId === seeded.courtA.id,
+      );
       if (!target) {
-        throw new Error("Expected a Round 2 Match");
+        throw new Error("Expected a Round 2 Match on Court 1");
       }
-      const newStart = new Date("2026-09-28T19:30:00.000Z");
-      const newEnd = new Date("2026-09-28T20:15:00.000Z");
 
       await updateMatch(db, {
         gameId: seeded.gameId,
         userId: seeded.owner.id,
         matchId: target.id,
-        startTime: newStart,
-        endTime: newEnd,
+        startTime: new Date("2026-09-20T19:30:00.000Z"),
+        endTime: new Date("2026-09-20T20:15:00.000Z"),
         durationInMinutes: 45,
         courtId: seeded.courtB.id,
         slot1GameTeamId: target.slot1GameTeamId,
@@ -445,8 +439,9 @@ describe("Pool Match play", () => {
       expect(after).toHaveLength(before.length);
       const updated = after.find((row) => row.id === target.id);
       expect(updated).toMatchObject({
-        startTime: newStart,
-        endTime: newEnd,
+        startTime: null,
+        endTime: null,
+        durationInMinutes: null,
         courtId: seeded.courtB.id,
         slot1GameTeamId: target.slot1GameTeamId,
         slot2GameTeamId: target.slot2GameTeamId,
@@ -455,7 +450,7 @@ describe("Pool Match play", () => {
       const untouched = after.filter((row) => row.id !== target.id);
       for (const row of untouched) {
         const original = before.find((item) => item.id === row.id);
-        expect(row.startTime).toEqual(original?.startTime);
+        expect(row.courtNumber).toEqual(original?.courtNumber);
         expect(row.courtId).toEqual(original?.courtId);
         expect(row.roundNumber).toEqual(original?.roundNumber);
       }

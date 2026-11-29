@@ -153,6 +153,8 @@ export const socialCreate = {
     free: "Free",
     notTracked: "Not tracked",
     tracked: "Tracked",
+    paymentsNeedPrice:
+      "Set a price per player first. Then you can track who has paid.",
     anyoneWithLink: "Anyone with the link",
     noSeries: "None",
     levelRange: (min: string, max: string) => `${min} to ${max}`,

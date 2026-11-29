@@ -222,4 +222,52 @@ describe("updateGameCaps on an americano Social", () => {
       await close();
     }
   });
+
+  it("works the Court count out again for the new players and drops the Courts named past it", async () => {
+    const { db: database, close } = await createPgliteDb();
+    try {
+      const organizer = await insertAmericanoUser(database, "Hassan Haji");
+      const gameId = await insertAmericano(database, {
+        createdBy: organizer.id,
+        players: 16,
+        windowStart: new Date("2027-03-01T09:00:00"),
+        windowEnd: new Date("2027-03-01T12:00:00"),
+      });
+      const courtsOf = async () => {
+        const game = await database.query.games.findFirst({
+          where: eq(games.id, gameId),
+          columns: { courtCount: true },
+          with: { gameCourts: { with: { court: { columns: { name: true } } } } },
+        });
+        return {
+          courtCount: game?.courtCount,
+          named: game?.gameCourts.map((row) => row.court?.name).sort(),
+        };
+      };
+      const resize = (playersAllowed: number) =>
+        updateGameCaps(asDb(database), {
+          gameId,
+          userId: organizer.id,
+          playersAllowed,
+        });
+      expect(await courtsOf()).toEqual({
+        courtCount: 4,
+        named: ["Court 1", "Court 2", "Court 3", "Court 4"],
+      });
+
+      await resize(8);
+      expect(await courtsOf()).toEqual({
+        courtCount: 2,
+        named: ["Court 1", "Court 2"],
+      });
+
+      await resize(24);
+      expect(await courtsOf()).toEqual({
+        courtCount: 4,
+        named: ["Court 1", "Court 2"],
+      });
+    } finally {
+      await close();
+    }
+  });
 });

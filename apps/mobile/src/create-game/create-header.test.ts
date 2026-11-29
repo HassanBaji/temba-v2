@@ -1,12 +1,12 @@
+import { messagesFor } from "@repo/i18n/messages";
 import { describe, expect, it } from "vitest";
 
 import {
   friendlyGameTimeHeader,
   kickoffHero,
   nextStepTitle,
+  socialSizeHeader,
   stepHeader,
-  tournamentEntryHeader,
-  tournamentFormatHeader,
 } from "./create-header";
 
 const NO_GROUP = { groupName: null, venues: null };
@@ -25,7 +25,7 @@ describe("stepHeader", () => {
       expect(stepHeader({ type, step: 1 }, NO_GROUP, "en")).toEqual({
         title: ["What are you", "setting up?"],
         subtitle:
-          "Both start with a Venue and a time. The rest of the form follows your pick.",
+          "Tap one and you are on step 2. Both count toward your Level.",
         context: null,
       });
     }
@@ -91,14 +91,11 @@ describe("stepHeader", () => {
     ).toEqual(["Tuesday Crew"]);
   });
 
-  it("states the rating and Game team range for a Friendly tournament", () => {
+  it("says a Social's step 2 is where and when, with or without a Group", () => {
     const expected = {
       title: ["Social"],
-      subtitle: null,
-      context: {
-        icon: "trophy",
-        parts: ["Counts for your rating", "4 to 32 Game teams"],
-      },
+      subtitle: "Where and when. Format and players come next.",
+      context: null,
     };
     expect(
       stepHeader({ type: "friendly_tournament", step: 2 }, NO_GROUP, "en"),
@@ -135,10 +132,10 @@ describe("nextStepTitle", () => {
 
   it("follows the Friendly tournament steps", () => {
     expect(nextStepTitle("friendly_tournament", 1, "en")).toBe(
-      "Where and size",
+      "Where and when",
     );
     expect(nextStepTitle("friendly_tournament", 2, "en")).toBe(
-      "Format and day",
+      "Format and players",
     );
     expect(nextStepTitle("friendly_tournament", 3, "en")).toBe(
       "Entry and review",
@@ -160,7 +157,7 @@ describe("nextStepTitle", () => {
     ).toEqual(["مباراة"]);
     expect(stepHeader({ type: null, step: 1 }, NO_GROUP, "ar")).toEqual({
       title: ["ماذا", "تنظّم؟"],
-      subtitle: "نبدأ بالملعب والوقت، ثم نكمل حسب اختيارك.",
+      subtitle: messagesFor("ar").socialCreate.type.hint,
       context: null,
     });
   });
@@ -254,63 +251,52 @@ describe("friendlyGameTimeHeader", () => {
   });
 });
 
-describe("tournamentFormatHeader", () => {
+describe("socialSizeHeader", () => {
   const base = {
+    tournamentShape: "groups_only" as const,
     teamCount: 12,
-    matchTotal: 23,
+    venueCourtCount: 8,
     day: "2026-10-06",
+    startTime: "15:30",
+    finishTime: "19:00",
     venueName: "Seef Padel Club",
-    courtCount: 3,
     locale: "en" as const,
   };
 
-  it("shows Game teams and Matches with day, Venue and Courts", () => {
-    expect(tournamentFormatHeader(base)).toEqual({
+  it("leads with the size and its Court count, then the day with start to finish, then the Venue", () => {
+    expect(socialSizeHeader(base)).toEqual({
       title: [],
-      hero: { value: "12", unit: "Game teams", trailing: "23 Matches" },
+      hero: { value: "12", unit: "", trailing: "teams, 6 courts" },
       subtitle: null,
-      context: { parts: ["Tue 6 Oct 2026", "Seef Padel Club", "3 Courts"] },
+      context: {
+        parts: ["Tue 6 Oct, 3:30 PM to 7:00 PM", "Seef Padel Club"],
+        stacked: true,
+      },
     });
   });
 
-  it("drops the Match total when nothing can be counted", () => {
+  it("caps the Court count at the Courts the Venue has on record", () => {
     expect(
-      tournamentFormatHeader({ ...base, matchTotal: 0 }).hero?.trailing,
+      socialSizeHeader({ ...base, teamCount: 18, venueCourtCount: 4 }).hero
+        ?.trailing,
+    ).toBe("teams, 4 courts");
+  });
+
+  it("does not cap a Venue with no Court on record", () => {
+    expect(
+      socialSizeHeader({ ...base, venueCourtCount: 0 }).hero?.trailing,
+    ).toBe("teams, 6 courts");
+  });
+
+  it("counts players for an Americano", () => {
+    expect(
+      socialSizeHeader({ ...base, tournamentShape: "americano" }).hero,
+    ).toEqual({ value: "24", unit: "", trailing: "players, 6 courts" });
+  });
+
+  it("skips the day line until both times are picked and the Venue when it is missing", () => {
+    expect(
+      socialSizeHeader({ ...base, finishTime: "", venueName: null }).context,
     ).toBeNull();
-  });
-
-  it("skips the Courts count and the Venue when they are missing", () => {
-    expect(
-      tournamentFormatHeader({ ...base, venueName: null, courtCount: 0 })
-        .context?.parts,
-    ).toEqual(["Tue 6 Oct 2026"]);
-  });
-});
-
-describe("tournamentEntryHeader", () => {
-  const base = {
-    teamCount: 12,
-    matchTotal: 23,
-    day: "2026-10-06",
-    startTime: "09:00",
-    finishTime: "15:00",
-    courtCount: 3,
-    locale: "en" as const,
-  };
-
-  it("shows Game teams and Matches with day, window and Courts", () => {
-    expect(tournamentEntryHeader(base)).toEqual({
-      title: [],
-      hero: { value: "12", unit: "Game teams", trailing: "23 Matches" },
-      subtitle: null,
-      context: { parts: ["Tue 6 Oct 2026", "9:00 AM to 3:00 PM", "3 Courts"] },
-    });
-  });
-
-  it("skips the window without a finish and the Courts count without Courts", () => {
-    expect(
-      tournamentEntryHeader({ ...base, finishTime: "", courtCount: 0 }).context
-        ?.parts,
-    ).toEqual(["Tue 6 Oct 2026"]);
   });
 });

@@ -1,6 +1,12 @@
 import { createCreateGameFixtures } from "@repo/domain/create-game-fixtures";
 import { bahrainDate } from "@repo/domain/bahrain-date.test-support";
+import {
+  createSizeBounds,
+  createSizeValue,
+} from "@repo/domain/create-game-flow";
+import { validateTournamentStepThree } from "@repo/domain/create-game-submit";
 import { levelRangeInvertedMessage } from "@repo/domain/level-range";
+import { messagesFor } from "@repo/i18n/messages";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -42,23 +48,53 @@ describe("createReducer", () => {
     expect(state.draft.groupId).toBe("group-friends");
   });
 
-  it("resets the other branch when the type changes", () => {
-    const game = createReducer(initialCreateState(NOW, "en"), {
-      kind: "selectType",
-      type: "friendly_game",
-    });
-    const picked = createReducer(game, { kind: "toggleCourt", courtId: "c1" });
-    const tournament = createReducer(picked, {
+  it("goes straight to step 2 when a type card is tapped", () => {
+    for (const type of ["friendly_game", "friendly_tournament"] as const) {
+      const picked = createReducer(initialCreateState(NOW, "en"), {
+        kind: "selectType",
+        type,
+      });
+      expect(picked.type).toBe(type);
+      expect(picked.step).toBe(2);
+    }
+  });
+
+  it("keeps the draft when the same type is tapped again from step 1", () => {
+    const state = stateAt(
+      1,
+      "friendly_tournament",
+      fixtures.drafts.tournamentGroupsOnly,
+    );
+    const again = createReducer(state, {
       kind: "selectType",
       type: "friendly_tournament",
     });
-    expect(tournament.draft.courtId).toBe("none");
-    expect(tournament.draft.courtIds).toEqual(["c1"]);
-    const back = createReducer(tournament, {
+    expect(again.step).toBe(2);
+    expect(again.draft).toEqual(state.draft);
+  });
+
+  it("resets the other branch when the type changes", () => {
+    const social = createReducer(initialCreateState(NOW, "en"), {
+      kind: "selectType",
+      type: "friendly_tournament",
+    });
+    const named = createReducer(social, {
+      kind: "toggleNamedCourt",
+      courtId: "c1",
+      venueCourtCount: 4,
+    });
+    expect(named.draft.courtIds).toEqual(["c1"]);
+    const game = createReducer(named, {
       kind: "selectType",
       type: "friendly_game",
     });
-    expect(back.draft.courtIds).toEqual([]);
+    expect(game.draft.courtIds).toEqual([]);
+    const picked = createReducer(game, { kind: "setCourt", courtId: "c2" });
+    const back = createReducer(picked, {
+      kind: "selectType",
+      type: "friendly_tournament",
+    });
+    expect(back.draft.courtId).toBe("none");
   });
 
   it("clears the Venue and Courts when the Group changes", () => {
@@ -81,10 +117,15 @@ describe("createReducer", () => {
       "friendly_tournament",
       fixtures.drafts.tournamentGroupsThenKnockout,
     );
-    const next = createReducer(state, { kind: "setTeamCount", teamCount: 4 });
+    const next = createReducer(state, {
+      kind: "setSize",
+      size: 4,
+      venueCourtCount: 4,
+    });
     expect(next.draft.teamCount).toBe(4);
     expect(next.draft.poolCount).toBeLessThanOrEqual(2);
-    expect(next.draft.roundCount).toBeNull();
+    expect(next.draft.qualifiersPerPool).toBeLessThanOrEqual(2);
+    expect(validateTournamentStepThree(next.draft, "en")).toBeNull();
   });
 
   it("keeps the Level range ordered and marks it preferred", () => {
@@ -161,26 +202,224 @@ describe("createReducer", () => {
     const americano = createReducer(alone, {
       kind: "setShape",
       shape: "americano",
+      venueCourtCount: 4,
     });
     expect(americano.draft.organizerMakesTeams).toBe(false);
-    const rounds = createReducer(alone, { kind: "setShape", shape: "rounds" });
+    const rounds = createReducer(alone, {
+      kind: "setShape",
+      shape: "rounds",
+      venueCourtCount: 4,
+    });
     expect(rounds.draft.organizerMakesTeams).toBe(true);
   });
 });
 
+describe("a Social's size", () => {
+  const social = (draft = fixtures.drafts.tournamentGroupsOnly) =>
+    stateAt(3, "friendly_tournament", { ...draft, courtIds: [] });
+  const sizeOf = (state: CreateState) =>
+    createSizeValue(state.draft.tournamentShape, state.draft.teamCount);
+
+  it.each([
+    ["groups_only", "teams", 4, 32],
+    ["rounds", "teams", 4, 32],
+    ["knockout_only", "teams", 4, 32],
+    ["groups_then_knockout", "teams", 4, 32],
+    ["king_of_the_court", "teams", 4, 12],
+    ["americano", "players", 8, 24],
+  ] as const)("keeps %s between its bounds, in %s", (shape, unit, min, max) => {
+    const shaped = createReducer(social(), {
+      kind: "setShape",
+      shape,
+      venueCourtCount: 0,
+    });
+    expect(createSizeBounds(shape)).toMatchObject({ unit, min, max });
+    const low = createReducer(shaped, {
+      kind: "setSize",
+      size: 1,
+      venueCourtCount: 0,
+    });
+    expect(sizeOf(low)).toBe(min);
+    const high = createReducer(shaped, {
+      kind: "setSize",
+      size: 99,
+      venueCourtCount: 0,
+    });
+    expect(sizeOf(high)).toBe(max);
+    expect(validateTournamentStepThree(low.draft, "en")).toBeNull();
+    expect(validateTournamentStepThree(high.draft, "en")).toBeNull();
+  });
+
+  it("counts an Americano in players, four at a time", () => {
+    const americano = createReducer(social(), {
+      kind: "setShape",
+      shape: "americano",
+      venueCourtCount: 0,
+    });
+    const sized = createReducer(americano, {
+      kind: "setSize",
+      size: 16,
+      venueCourtCount: 0,
+    });
+    expect(sized.draft.teamCount).toBe(8);
+    expect(sizeOf(sized)).toBe(16);
+  });
+
+  it("re-clamps the size to the new format's bounds when the format changes", () => {
+    const big = createReducer(social(), {
+      kind: "setSize",
+      size: 32,
+      venueCourtCount: 0,
+    });
+    const king = createReducer(big, {
+      kind: "setShape",
+      shape: "king_of_the_court",
+      venueCourtCount: 0,
+    });
+    expect(king.draft.teamCount).toBe(12);
+    const americano = createReducer(big, {
+      kind: "setShape",
+      shape: "americano",
+      venueCourtCount: 0,
+    });
+    expect(sizeOf(americano)).toBe(24);
+  });
+
+  it("keeps the Groups and qualifiers valid when the format changes the size", () => {
+    const groups = createReducer(
+      createReducer(social(fixtures.drafts.tournamentGroupsThenKnockout), {
+        kind: "setSize",
+        size: 32,
+        venueCourtCount: 0,
+      }),
+      { kind: "setPoolCount", poolCount: 8 },
+    );
+    const king = createReducer(groups, {
+      kind: "setShape",
+      shape: "king_of_the_court",
+      venueCourtCount: 0,
+    });
+    const back = createReducer(king, {
+      kind: "setShape",
+      shape: "groups_then_knockout",
+      venueCourtCount: 0,
+    });
+    expect(back.draft.teamCount).toBe(12);
+    expect(validateTournamentStepThree(back.draft, "en")).toBeNull();
+  });
+});
+
+describe("naming a Social's Courts", () => {
+  const VENUE_COURTS = 8;
+  const twelveTeams = createReducer(
+    stateAt(3, "friendly_tournament", {
+      ...fixtures.drafts.tournamentGroupsOnly,
+      courtIds: [],
+    }),
+    { kind: "setSize", size: 12, venueCourtCount: VENUE_COURTS },
+  );
+  const name = (state: CreateState, courtId: string, venueCourtCount: number) =>
+    createReducer(state, {
+      kind: "toggleNamedCourt",
+      courtId,
+      venueCourtCount,
+    });
+  const nameAll = (state: CreateState, venueCourtCount = VENUE_COURTS) =>
+    Array.from({ length: 8 }, (_, index) => `c${index + 1}`).reduce(
+      (current, courtId) => name(current, courtId, venueCourtCount),
+      state,
+    );
+
+  it("names and un-names a Court", () => {
+    const named = name(twelveTeams, "c1", VENUE_COURTS);
+    expect(named.draft.courtIds).toEqual(["c1"]);
+    expect(name(named, "c1", VENUE_COURTS).draft.courtIds).toEqual([]);
+  });
+
+  it("never names more Courts than the Court count", () => {
+    expect(nameAll(twelveTeams).draft.courtIds).toEqual([
+      "c1",
+      "c2",
+      "c3",
+      "c4",
+      "c5",
+      "c6",
+    ]);
+  });
+
+  it("caps the naming at the Courts a small Venue has", () => {
+    expect(nameAll(twelveTeams, 3).draft.courtIds).toEqual(["c1", "c2", "c3"]);
+  });
+
+  it("drops the Courts named past the count when the size drops", () => {
+    const smaller = createReducer(nameAll(twelveTeams), {
+      kind: "setSize",
+      size: 8,
+      venueCourtCount: VENUE_COURTS,
+    });
+    expect(smaller.draft.courtIds).toEqual(["c1", "c2", "c3", "c4"]);
+  });
+
+  it("drops them when a new format needs fewer Courts", () => {
+    const big = createReducer(twelveTeams, {
+      kind: "setSize",
+      size: 16,
+      venueCourtCount: VENUE_COURTS,
+    });
+    const king = createReducer(nameAll(big), {
+      kind: "setShape",
+      shape: "king_of_the_court",
+      venueCourtCount: VENUE_COURTS,
+    });
+    expect(king.draft.teamCount).toBe(12);
+    expect(king.draft.courtIds).toHaveLength(6);
+  });
+
+  it("keeps every named Court when the size grows", () => {
+    const named = name(
+      name(twelveTeams, "c1", VENUE_COURTS),
+      "c2",
+      VENUE_COURTS,
+    );
+    const bigger = createReducer(named, {
+      kind: "setSize",
+      size: 16,
+      venueCourtCount: VENUE_COURTS,
+    });
+    expect(bigger.draft.courtIds).toEqual(["c1", "c2"]);
+  });
+
+  it("forgets the named Courts when the Venue changes", () => {
+    const named = name(twelveTeams, "c1", VENUE_COURTS);
+    expect(
+      createReducer(named, { kind: "setVenue", venueId: "venue-riffa" }).draft
+        .courtIds,
+    ).toEqual([]);
+  });
+
+  it("sends the named Courts, and none when none is named", () => {
+    const named = submitRequest(
+      { ...name(twelveTeams, "c1", VENUE_COURTS), step: 4 },
+      NOW,
+      true,
+    );
+    expect(
+      named.ok &&
+        named.request.kind === "friendly_tournament" &&
+        named.request.input.courtIds,
+    ).toEqual(["c1"]);
+    const unnamed = submitRequest({ ...twelveTeams, step: 4 }, NOW, true);
+    expect(unnamed.ok).toBe(true);
+    expect(unnamed.ok && "courtIds" in unnamed.request.input).toBe(false);
+  });
+});
+
 describe("advance", () => {
-  it("asks for a type, then moves to Where", () => {
-    const empty = initialCreateState(NOW, "en");
-    expect(advance(empty, context)).toEqual({
+  it("stays on step 1 until a type card is tapped", () => {
+    expect(advance(initialCreateState(NOW, "en"), context)).toEqual({
       moved: false,
-      errors: { type: "Pick a Game type" },
+      errors: {},
     });
-    const picked = createReducer(empty, {
-      kind: "selectType",
-      type: "friendly_game",
-    });
-    const moved = advance(picked, context);
-    expect(moved.moved && moved.state.step).toBe(2);
   });
 
   it("asks for a Group, then a Venue", () => {
@@ -221,6 +460,92 @@ describe("advance", () => {
     });
   });
 
+  it("asks a Social for its Group, its Venue, then its day, start and finish on step 2", () => {
+    const filled = stateAt(
+      2,
+      "friendly_tournament",
+      fixtures.drafts.tournamentGroupsOnly,
+    );
+    const moved = advance(filled, context);
+    expect(moved.moved && moved.state.step).toBe(3);
+
+    const blocked = (draft: Partial<CreateState["draft"]>) =>
+      advance({ ...filled, draft: { ...filled.draft, ...draft } }, context);
+    expect(blocked({ groupId: "" })).toEqual({
+      moved: false,
+      errors: { groupId: "Pick a Group" },
+    });
+    expect(blocked({ venueId: "" })).toEqual({
+      moved: false,
+      errors: { venueId: "Pick a Venue" },
+    });
+    expect(blocked({ startTime: "" })).toEqual({
+      moved: false,
+      errors: { windowStart: "Pick a start time" },
+    });
+  });
+
+  it("refuses a Social's step 2 without a finish", () => {
+    const state = stateAt(2, "friendly_tournament", {
+      ...fixtures.drafts.tournamentGroupsOnly,
+      finishTime: "",
+    });
+    expect(advance(state, context)).toEqual({
+      moved: false,
+      errors: { windowEnd: "Pick a finish time" },
+    });
+  });
+
+  it("does not ask a Friendly game for its times on step 2", () => {
+    const state = stateAt(2, "friendly_game", fixtures.drafts.gameWhereFilled);
+    const moved = advance(state, context);
+    expect(moved.moved && moved.state.step).toBe(3);
+  });
+
+  it("names no Court and still moves on from a Social's step 3", () => {
+    const state = stateAt(3, "friendly_tournament", {
+      ...fixtures.drafts.tournamentGroupsOnly,
+      courtIds: [],
+    });
+    const moved = advance(state, context);
+    expect(moved.moved && moved.state.step).toBe(4);
+  });
+
+  it("passes a Social's step 3 with the Game length not set, and does not send it", () => {
+    const state = stateAt(3, "friendly_tournament", {
+      ...fixtures.drafts.tournamentGroupsOnly,
+      matchMinutes: "",
+    });
+    const moved = advance(state, context);
+    expect(moved.moved && moved.state.step).toBe(4);
+    const result = submitRequest({ ...state, step: 4 }, NOW, true);
+    expect(result.ok).toBe(true);
+    expect(result.ok && "matchMinutes" in result.request.input).toBe(false);
+    expect(result.ok && "roundCount" in result.request.input).toBe(false);
+  });
+
+  it("sends a Game length that is set and refuses one that is not a length", () => {
+    const state = stateAt(3, "friendly_tournament", {
+      ...fixtures.drafts.tournamentGroupsOnly,
+      matchMinutes: "45",
+    });
+    const result = submitRequest({ ...state, step: 4 }, NOW, true);
+    expect(
+      result.ok &&
+        result.request.kind === "friendly_tournament" &&
+        result.request.input.matchMinutes,
+    ).toBe(45);
+    const typed = createReducer(state, {
+      kind: "setMatchMinutes",
+      minutes: "7",
+    });
+    const refused = advance(typed, context);
+    expect(refused.moved).toBe(false);
+    expect(!refused.moved && Object.keys(refused.errors)).toEqual([
+      "matchMinutes",
+    ]);
+  });
+
   it("validates the tournament groups count on the format step", () => {
     const state = stateAt(
       3,
@@ -240,25 +565,18 @@ describe("advance", () => {
   });
 
   it("reads Arabic", () => {
-    expect(advance(initialCreateState(NOW, "ar"), context)).toEqual({
+    const state = {
+      ...stateAt(2, "friendly_game", fixtures.drafts.emptyGame),
+      locale: "ar" as const,
+    };
+    expect(advance(state, context)).toEqual({
       moved: false,
-      errors: { type: "اختر نوع المباراة" },
+      errors: { groupId: messagesFor("ar").createGame.validation.pickGroup },
     });
   });
 });
 
 describe("continueBlocked", () => {
-  it("blocks step 1 until a type is picked", () => {
-    expect(continueBlocked(stateAt(1, null, fixtures.drafts.emptyGame))).toBe(
-      true,
-    );
-    for (const type of ["friendly_game", "friendly_tournament"] as const) {
-      expect(continueBlocked(stateAt(1, type, fixtures.drafts.emptyGame))).toBe(
-        false,
-      );
-    }
-  });
-
   it("blocks step 2 until a Group is picked, in both branches", () => {
     for (const type of ["friendly_game", "friendly_tournament"] as const) {
       expect(continueBlocked(stateAt(2, type, fixtures.drafts.emptyGame))).toBe(
@@ -544,23 +862,35 @@ describe("Series pick", () => {
 
 describe("serverFailure", () => {
   it("returns the server's message when there are no field errors", () => {
-    expect(serverFailure({ message: "Venue is archived" }, 4)).toEqual({
+    expect(
+      serverFailure({ message: "Venue is archived" }, 4, "friendly_game"),
+    ).toEqual({
       fieldErrors: {},
       globalMessage: "Venue is archived",
       step: 4,
     });
   });
 
+  const refusal = (field: string) => ({
+    message: "Invalid",
+    data: { zodError: { fieldErrors: { [field]: ["Refused"] } } },
+  });
+
   it("jumps to the step of the first field the server refused", () => {
-    const failure = serverFailure(
-      {
-        message: "Invalid",
-        data: { zodError: { fieldErrors: { windowStart: ["Too early"] } } },
-      },
-      4,
-    );
+    const failure = serverFailure(refusal("windowStart"), 4, "friendly_game");
     expect(failure.step).toBe(3);
-    expect(failure.fieldErrors).toEqual({ windowStart: "Too early" });
+    expect(failure.fieldErrors).toEqual({ windowStart: "Refused" });
+  });
+
+  it("sends a Social's refused times to step 2 and its size and Courts to step 3", () => {
+    const stepFor = (field: string) =>
+      serverFailure(refusal(field), 4, "friendly_tournament").step;
+    expect(stepFor("windowStart")).toBe(2);
+    expect(stepFor("windowEnd")).toBe(2);
+    expect(stepFor("teamCount")).toBe(3);
+    expect(stepFor("courtIds")).toBe(3);
+    expect(stepFor("matchMinutes")).toBe(3);
+    expect(stepFor("name")).toBe(4);
   });
 });
 

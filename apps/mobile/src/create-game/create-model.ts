@@ -1,6 +1,8 @@
 import {
   createFlowFirstStep,
   createFlowStepForField,
+  createSizeValue,
+  createTeamCountOfSize,
   applyLevelBoundChange,
   changeCreateDay,
   changeFootballPlayersAllowed,
@@ -11,12 +13,12 @@ import {
   choosePublicGameSport,
   createLevelRangeShown,
   isPublicGameDraft,
+  keepNamedCourts,
   openLevelRange,
   resetCreateBranch,
   selectDurationFinish,
   selectStartSlot,
   reconcileWindowForDay,
-  toggleCreateCourt,
   validateFriendlyGameWhen,
   validateFriendlyGameWhere,
   type CreateFlowStep,
@@ -34,14 +36,15 @@ import {
   validateFriendlyGameSubmit,
   validateFriendlyTournamentSubmit,
   validateTournamentStepThree,
+  validateTournamentStepTwo,
   type CreateSubmitIssue,
 } from "@repo/domain/create-game-submit";
 import type { GameGenderTag } from "@repo/domain/game-gender-tag";
 import type { LevelBandSelectValue } from "@repo/domain/level-range";
 import type { MvpMode } from "@repo/domain/marks";
+import { socialCourtCount, toggleNamedCourt } from "@repo/domain/social-courts";
 import { DEFAULT_SPORT, sportOrDefault, type Sport } from "@repo/domain/sport";
 import type { Locale } from "@repo/i18n/locale";
-import { messagesFor } from "@repo/i18n/messages";
 
 import { splitTrpcFormError } from "../lib/form-error";
 
@@ -67,7 +70,7 @@ export type CreateAction =
   | { kind: "setPlayersAllowed"; playersAllowed: number }
   | { kind: "setVenue"; venueId: string }
   | { kind: "setCourt"; courtId: string }
-  | { kind: "toggleCourt"; courtId: string }
+  | { kind: "toggleNamedCourt"; courtId: string; venueCourtCount: number }
   | { kind: "setDay"; day: string; now: Date }
   | { kind: "setStart"; slot: string }
   | { kind: "setFinish"; slot: string }
@@ -82,10 +85,13 @@ export type CreateAction =
   | { kind: "setTrackPayments"; trackPayments: boolean }
   | { kind: "setKeepersPlayFree"; keepersPlayFree: boolean }
   | { kind: "setGenderTag"; genderTag: GameGenderTag | null }
-  | { kind: "setTeamCount"; teamCount: number }
-  | { kind: "setShape"; shape: CreateTournamentShape }
+  | { kind: "setSize"; size: number; venueCourtCount: number }
+  | {
+      kind: "setShape";
+      shape: CreateTournamentShape;
+      venueCourtCount: number;
+    }
   | { kind: "setPoolCount"; poolCount: number }
-  | { kind: "setRoundCount"; roundCount: number | null }
   | { kind: "setQualifiers"; qualifiersPerPool: number }
   | { kind: "setMatchMinutes"; minutes: string }
   | { kind: "setName"; name: string }
@@ -130,6 +136,35 @@ function patch(state: CreateState, next: Partial<CreateGameDraft>) {
   return { ...state, draft: { ...state.draft, ...next } };
 }
 
+/**
+ * A size on the stepper, in the shape's own unit. The Groups follow the new
+ * Game team count, and Courts named past the new Court count are dropped.
+ */
+function resized(
+  draft: CreateGameDraft,
+  tournamentShape: CreateTournamentShape,
+  size: number,
+  venueCourtCount: number,
+): Partial<CreateGameDraft> {
+  const teamCount = createTeamCountOfSize(tournamentShape, size);
+  const courtCount = socialCourtCount({
+    tournamentShape,
+    teamCount,
+    venueCourtCount,
+  });
+  return {
+    tournamentShape,
+    ...applyTeamCountChange(
+      {
+        poolCount: draft.poolCount,
+        qualifiersPerPool: draft.qualifiersPerPool,
+      },
+      teamCount,
+    ),
+    courtIds: keepNamedCourts(draft, courtCount).courtIds,
+  };
+}
+
 export function createReducer(
   state: CreateState,
   action: CreateAction,
@@ -138,12 +173,12 @@ export function createReducer(
   switch (action.kind) {
     case "selectType": {
       if (action.type === state.type) {
-        return { ...state, step: 1 };
+        return { ...state, step: 2 };
       }
       return {
         ...state,
         type: action.type,
-        step: 1,
+        step: 2,
         draft: resetCreateBranch(draft, action.type, locale),
       };
     }
@@ -199,9 +234,17 @@ export function createReducer(
       return { ...state, draft: changeCreateVenue(draft, action.venueId) };
     case "setCourt":
       return patch(state, { courtId: action.courtId });
-    case "toggleCourt":
+    case "toggleNamedCourt":
       return patch(state, {
-        courtIds: toggleCreateCourt(draft.courtIds, action.courtId),
+        courtIds: toggleNamedCourt(
+          draft.courtIds,
+          action.courtId,
+          socialCourtCount({
+            tournamentShape: draft.tournamentShape,
+            teamCount: draft.teamCount,
+            venueCourtCount: action.venueCourtCount,
+          }),
+        ),
       });
     case "setDay": {
       const named = changeCreateDay(draft, action.day, locale);
@@ -256,21 +299,24 @@ export function createReducer(
       return patch(state, { keepersPlayFree: action.keepersPlayFree });
     case "setGenderTag":
       return patch(state, { genderTag: action.genderTag });
-    case "setTeamCount":
+    case "setSize":
       return patch(
         state,
-        applyTeamCountChange(
-          {
-            poolCount: draft.poolCount,
-            qualifiersPerPool: draft.qualifiersPerPool,
-          },
-          action.teamCount,
+        resized(
+          draft,
+          draft.tournamentShape,
+          action.size,
+          action.venueCourtCount,
         ),
       );
     case "setShape":
       return patch(state, {
-        tournamentShape: action.shape,
-        roundCount: null,
+        ...resized(
+          draft,
+          action.shape,
+          createSizeValue(action.shape, draft.teamCount),
+          action.venueCourtCount,
+        ),
         ...(action.shape === "americano" ? { organizerMakesTeams: false } : {}),
       });
     case "setPoolCount":
@@ -281,10 +327,7 @@ export function createReducer(
           action.poolCount,
           draft.qualifiersPerPool,
         ),
-        roundCount: null,
       });
-    case "setRoundCount":
-      return patch(state, { roundCount: action.roundCount });
     case "setQualifiers":
       return patch(state, { qualifiersPerPool: action.qualifiersPerPool });
     case "setMatchMinutes":
@@ -330,23 +373,37 @@ function blockedBy(issue: { field: string; message: string }): AdvanceResult {
   return { moved: false, errors: { [issue.field]: issue.message } };
 }
 
+function blockedOnPlace(
+  issue: { field: string; message: string },
+  context: AdvanceContext,
+): AdvanceResult {
+  return blockedBy({
+    field: issue.field,
+    message:
+      issue.field === "groupId" && context.groupFieldError
+        ? context.groupFieldError
+        : issue.message,
+  });
+}
+
 export function advance(
   state: CreateState,
   context: AdvanceContext,
 ): AdvanceResult {
   const { draft, locale } = state;
+  const social = state.type === "friendly_tournament";
   if (state.step === 1) {
-    if (!state.type) {
-      return blockedBy({
-        field: "type",
-        message: messagesFor(locale).mobileCreateGame.validation.pickGameType,
-      });
-    }
-    return { moved: true, state: { ...state, step: 2 } };
+    return state.type ? { moved: true, state: { ...state, step: 2 } } : STAY;
   }
   if (state.step === 2) {
     if (context.venuesPending || context.emptyCatalog) {
       return STAY;
+    }
+    if (social) {
+      const issue = validateTournamentStepTwo(draft, context.now, locale);
+      return issue
+        ? blockedOnPlace(issue, context)
+        : { moved: true, state: { ...state, step: 3 } };
     }
     const where = validateFriendlyGameWhere(
       draft.groupId,
@@ -355,30 +412,23 @@ export function advance(
       isPublicGameDraft(draft),
     );
     if (!where.ok) {
-      return blockedBy({
-        field: where.field,
-        message:
-          where.field === "groupId" && context.groupFieldError
-            ? context.groupFieldError
-            : where.message,
-      });
+      return blockedOnPlace(where, context);
     }
     return { moved: true, state: { ...state, step: 3 } };
   }
   if (state.step === 3) {
-    const issue =
-      state.type === "friendly_tournament"
-        ? validateTournamentStepThree(draft, context.now, locale)
-        : (() => {
-            const when = validateFriendlyGameWhen(
-              draft.day,
-              draft.startTime,
-              draft.finishTime,
-              locale,
-              context.now,
-            );
-            return when.ok ? null : when;
-          })();
+    const issue = social
+      ? validateTournamentStepThree(draft, locale)
+      : (() => {
+          const when = validateFriendlyGameWhen(
+            draft.day,
+            draft.startTime,
+            draft.finishTime,
+            locale,
+            context.now,
+          );
+          return when.ok ? null : when;
+        })();
     if (issue) {
       return blockedBy(issue);
     }
@@ -387,10 +437,8 @@ export function advance(
   return STAY;
 }
 
+/** Step 1 has no Continue: a tap on a type card moves on. */
 export function continueBlocked(state: CreateState): boolean {
-  if (state.step === 1) {
-    return state.type === null;
-  }
   if (state.step === 2) {
     return state.draft.groupId === "" && !isPublicGameDraft(state.draft);
   }
@@ -509,12 +557,13 @@ export function submitRequest(
 export function serverFailure(
   error: { message: string; data?: { zodError?: unknown } | null },
   currentStep: CreateFlowStep,
+  type: CreateGameTypeId | null,
 ) {
   const { fieldErrors, globalMessage } = splitTrpcFormError(error);
   const first = Object.keys(fieldErrors)[0];
   return {
     fieldErrors: fieldErrors as FieldErrors,
     globalMessage,
-    step: first ? createFlowStepForField(first) : currentStep,
+    step: first ? createFlowStepForField(first, type) : currentStep,
   };
 }

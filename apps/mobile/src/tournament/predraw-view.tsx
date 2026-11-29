@@ -1,5 +1,4 @@
 import { sizes } from "@repo/design-tokens";
-import { formatGameStart } from "@repo/domain/format-game-start";
 import { registerTeamAction } from "@repo/domain/game-copy";
 import { formatGameSideLabel } from "@repo/domain/game-side-label";
 import { displayLabelFromStoredBand } from "@repo/domain/level-bands";
@@ -20,6 +19,7 @@ import {
   tournamentTeamsCountLine,
   type TournamentTeamRow,
 } from "@repo/domain/tournament-home";
+import { roundCountLabel } from "@repo/domain/tournament-sizing";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 
@@ -53,6 +53,7 @@ import {
   type AloneSocialHandlers,
 } from "./alone-social";
 import { OpenSlot } from "./open-slot";
+import { socialPlayLine, type SocialDetails } from "./tournament-model";
 
 type Position = "left" | "right";
 type Occupant = NonNullable<TournamentDetailsSide["left"]>;
@@ -568,56 +569,52 @@ function SeatsCard({
   );
 }
 
-function ScheduleCard({
+/**
+ * A Social's Rounds before the draw: how many there are and, with a Game
+ * length, the one estimate. No Round has a clock time (ADR-0116).
+ */
+function RoundsCard({
+  game,
   view,
-  venueName,
   caption,
 }: {
+  game: SocialDetails;
   view: TournamentHomeView;
-  venueName: string | null;
   caption?: string;
 }) {
   const locale = useLocale();
   const messages = useMessages();
-  if (view.schedule.length === 0) {
+  if (view.roundCount == null) {
     return null;
   }
+  const playLine = socialPlayLine(game, locale);
   return (
     <Card
       title={messages.tournament.poolTable.yourRounds}
       meta={caption ?? messages.tournament.home.yourRoundsPredrawCaption}
       flush
     >
-      {view.schedule.map((round) => (
-        <View key={round.roundNumber}>
-          <Hairline />
-          <View
-            style={{
-              minHeight: sizes.touchTarget,
-              flexDirection: "row",
-              alignItems: "center",
-              gap: 12,
-              paddingHorizontal: 16,
-              paddingVertical: 8,
-            }}
-          >
-            <Text size="eyebrow" tone="muted" style={{ width: 28 }}>
-              {messages.tournament.card.roundShort(round.roundNumber)}
-            </Text>
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <Text size="body" numberOfLines={1}>
-                {formatGameStart(round.start, locale)}
-              </Text>
-              {venueName ? (
-                <Text size="meta" tone="muted" numberOfLines={1}>
-                  {venueName}
-                </Text>
-              ) : null}
-            </View>
-            <OpenSlot label={messages.tournament.home.notDrawn} />
-          </View>
+      <Hairline />
+      <View style={{ paddingHorizontal: 16, paddingVertical: 12, gap: 8 }}>
+        <View
+          style={{
+            minHeight: sizes.touchTarget,
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 12,
+          }}
+        >
+          <Text size="body" style={{ flex: 1, minWidth: 0 }}>
+            {roundCountLabel(view.roundCount, locale)}
+          </Text>
+          <OpenSlot label={messages.tournament.home.notDrawn} />
         </View>
-      ))}
+        {playLine ? (
+          <Text size="meta" tone="muted">
+            {playLine}
+          </Text>
+        ) : null}
+      </View>
     </Card>
   );
 }
@@ -710,7 +707,7 @@ export function PreDrawView({
   handlers,
   alone,
 }: {
-  game: TournamentDetails & WithGameSeries;
+  game: SocialDetails & WithGameSeries;
   view: TournamentHomeView;
   handlers: PreDrawHandlers;
   alone?: AloneSocialHandlers;
@@ -725,12 +722,8 @@ export function PreDrawView({
       onRequest={handlers.onRequestLevel}
     />
   ) : null;
-  const schedule = (caption?: string) => (
-    <ScheduleCard
-      view={view}
-      venueName={game.venue?.name ?? null}
-      caption={caption}
-    />
+  const rounds = (caption?: string) => (
+    <RoundsCard game={game} view={view} caption={caption} />
   );
   const organizes = game.isOrganizer && game.cancelledAt == null;
   const seriesCard = game.series ? (
@@ -763,7 +756,7 @@ export function PreDrawView({
         )}
         <AlonePlayersCard game={game} handlers={alone} />
         <SeatsCard seatsTaken={count} seatTotal={cap ?? 0} />
-        {schedule(messages.aloneTeams.waiting.scheduleAfter)}
+        {rounds(messages.aloneTeams.waiting.scheduleAfter)}
       </View>
     );
   }
@@ -819,7 +812,7 @@ export function PreDrawView({
         seatsTaken={view.field.seatsTaken}
         seatTotal={view.field.seatTotal}
       />
-      {schedule()}
+      {rounds()}
     </View>
   );
 }

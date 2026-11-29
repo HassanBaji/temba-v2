@@ -244,6 +244,7 @@ export const socialCreate = {
     free: "مجاني",
     notTracked: "غير متابَعة",
     tracked: "متابَعة",
+    paymentsNeedPrice: "حدّد السعر للاعب أولًا، ثم يمكنك متابعة من دفع.",
     anyoneWithLink: "أي شخص لديه الرابط",
     noSeries: "لا شيء",
     levelRange: (min: string, max: string) =>

@@ -19,6 +19,7 @@ import { updateGamePlace } from "#src/routers/games/updatePlace";
 import { updateGameWindow } from "#src/routers/games/updateWindow";
 
 const errors = messagesFor("en").game.errors;
+const social = messagesFor("en").socialCreate;
 
 async function insertVenue(database: TestDatabase) {
   const [venue] = await database
@@ -93,10 +94,23 @@ async function setUp(
   };
 }
 
+async function namedCourtIds(database: TestDatabase, gameId: string) {
+  const rows = await database.query.gameCourts.findMany({
+    where: eq(gameCourts.gameId, gameId),
+    columns: { courtId: true },
+  });
+  return rows.map((row) => row.courtId).sort();
+}
+
 async function gameRow(database: TestDatabase, gameId: string) {
   const row = await database.query.games.findFirst({
     where: eq(games.id, gameId),
-    columns: { name: true, venueId: true, matchMinutes: true },
+    columns: {
+      name: true,
+      venueId: true,
+      matchMinutes: true,
+      courtCount: true,
+    },
   });
   if (!row) {
     throw new Error("Game not found");
@@ -162,11 +176,7 @@ describe("Social Venue", () => {
         courtIds: [first, second],
       });
       expect((await gameRow(db, seeded.gameId)).venueId).toBe(nextVenue);
-      const recorded = await db.query.gameCourts.findMany({
-        where: eq(gameCourts.gameId, seeded.gameId),
-        columns: { courtId: true },
-      });
-      expect(recorded.map((row) => row.courtId).sort()).toEqual(
+      expect(await namedCourtIds(db, seeded.gameId)).toEqual(
         [first, second].sort(),
       );
     } finally {
@@ -174,20 +184,12 @@ describe("Social Venue", () => {
     }
   });
 
-  it("refuses a new Venue without Courts there, or with Courts elsewhere", async () => {
+  it("moves to a new Venue naming no Court there, and refuses Courts elsewhere", async () => {
     const { db, close } = await createPgliteDb();
     try {
       const seeded = await setUp(db);
       const nextVenue = await insertVenue(db);
-      await expect(
-        updateGamePlace(db, {
-          gameId: seeded.gameId,
-          userId: seeded.ownerId,
-          venueId: nextVenue,
-          courtId: null,
-          courtIds: [],
-        }),
-      ).rejects.toThrow(errors.courtsAtLeastOne);
+      await insertCourt(db, nextVenue);
       await expect(
         updateGamePlace(db, {
           gameId: seeded.gameId,
@@ -198,6 +200,83 @@ describe("Social Venue", () => {
         }),
       ).rejects.toThrow();
       expect((await gameRow(db, seeded.gameId)).venueId).toBe(seeded.venueId);
+      expect(await namedCourtIds(db, seeded.gameId)).toEqual([seeded.courtId]);
+
+      await updateGamePlace(db, {
+        gameId: seeded.gameId,
+        userId: seeded.ownerId,
+        venueId: nextVenue,
+        courtId: null,
+        courtIds: [],
+      });
+      expect((await gameRow(db, seeded.gameId)).venueId).toBe(nextVenue);
+      expect(await namedCourtIds(db, seeded.gameId)).toEqual([]);
+    } finally {
+      await close();
+    }
+  });
+
+  it("works the Court count out again for the new Venue", async () => {
+    const { db, close } = await createPgliteDb();
+    try {
+      const seeded = await setUp(db);
+      expect((await gameRow(db, seeded.gameId)).courtCount).toBe(1);
+
+      const three = await insertVenue(db);
+      const threeCourts = [
+        await insertCourt(db, three),
+        await insertCourt(db, three),
+        await insertCourt(db, three),
+      ];
+      await updateGamePlace(db, {
+        gameId: seeded.gameId,
+        userId: seeded.ownerId,
+        venueId: three,
+        courtId: null,
+        courtIds: threeCourts,
+      });
+      expect((await gameRow(db, seeded.gameId)).courtCount).toBe(3);
+
+      const bare = await insertVenue(db);
+      await updateGamePlace(db, {
+        gameId: seeded.gameId,
+        userId: seeded.ownerId,
+        venueId: bare,
+        courtId: null,
+      });
+      expect(await gameRow(db, seeded.gameId)).toMatchObject({
+        venueId: bare,
+        courtCount: 4,
+      });
+      expect(await namedCourtIds(db, seeded.gameId)).toEqual([]);
+    } finally {
+      await close();
+    }
+  });
+
+  it("refuses more named Courts than the new Venue's Court count, and moves nothing", async () => {
+    const { db, close } = await createPgliteDb();
+    try {
+      const seeded = await setUp(db);
+      const five = await insertVenue(db);
+      const fiveCourts = [];
+      for (let index = 0; index < 5; index += 1) {
+        fiveCourts.push(await insertCourt(db, five));
+      }
+      await expect(
+        updateGamePlace(db, {
+          gameId: seeded.gameId,
+          userId: seeded.ownerId,
+          venueId: five,
+          courtId: null,
+          courtIds: fiveCourts,
+        }),
+      ).rejects.toThrow(social.courts.tooMany(4));
+      expect(await gameRow(db, seeded.gameId)).toMatchObject({
+        venueId: seeded.venueId,
+        courtCount: 1,
+      });
+      expect(await namedCourtIds(db, seeded.gameId)).toEqual([seeded.courtId]);
     } finally {
       await close();
     }
@@ -228,8 +307,8 @@ describe("Social Venue", () => {
   });
 });
 
-describe("Social match length", () => {
-  it("changes the match length until the draw is posted", async () => {
+describe("Social Game length", () => {
+  it("changes the Game length, clears it, and refuses one out of step", async () => {
     const { db, close } = await createPgliteDb();
     try {
       const seeded = await setUp(db);
@@ -239,30 +318,72 @@ describe("Social match length", () => {
         matchMinutes: 30,
       });
       expect((await gameRow(db, seeded.gameId)).matchMinutes).toBe(30);
-      await expect(
-        updateGameMatchMinutes(db, {
-          gameId: seeded.gameId,
-          userId: seeded.ownerId,
-          matchMinutes: 33,
-        }),
-      ).rejects.toThrow(messagesFor("en").createGame.matchMinutes);
-      await db
-        .update(games)
-        .set({ drawPostedAt: new Date() })
-        .where(eq(games.id, seeded.gameId));
-      await expect(
-        updateGameMatchMinutes(db, {
-          gameId: seeded.gameId,
-          userId: seeded.ownerId,
-          matchMinutes: 40,
-        }),
-      ).rejects.toThrow(errors.matchMinutesAfterDraw);
+      for (const matchMinutes of [33, 5, 125]) {
+        await expect(
+          updateGameMatchMinutes(db, {
+            gameId: seeded.gameId,
+            userId: seeded.ownerId,
+            matchMinutes,
+          }),
+        ).rejects.toThrow(messagesFor("en").createGame.matchMinutes);
+      }
+      expect((await gameRow(db, seeded.gameId)).matchMinutes).toBe(30);
+
+      await updateGameMatchMinutes(db, {
+        gameId: seeded.gameId,
+        userId: seeded.ownerId,
+        matchMinutes: null,
+      });
+      expect((await gameRow(db, seeded.gameId)).matchMinutes).toBeNull();
     } finally {
       await close();
     }
   });
 
-  it("refuses a match length on King of the court", async () => {
+  it("still changes and clears the Game length after the draw is posted", async () => {
+    const { db, close } = await createPgliteDb();
+    try {
+      const seeded = await setUp(db);
+      await db
+        .update(games)
+        .set({ drawPostedAt: new Date() })
+        .where(eq(games.id, seeded.gameId));
+      await updateGameMatchMinutes(db, {
+        gameId: seeded.gameId,
+        userId: seeded.ownerId,
+        matchMinutes: 40,
+      });
+      expect((await gameRow(db, seeded.gameId)).matchMinutes).toBe(40);
+      await updateGameMatchMinutes(db, {
+        gameId: seeded.gameId,
+        userId: seeded.ownerId,
+        matchMinutes: null,
+      });
+      expect((await gameRow(db, seeded.gameId)).matchMinutes).toBeNull();
+    } finally {
+      await close();
+    }
+  });
+
+  it("locks the Game length once the Social's window has ended", async () => {
+    const { db, close } = await createPgliteDb();
+    try {
+      const seeded = await setUp(db);
+      await expect(
+        updateGameMatchMinutes(db, {
+          gameId: seeded.gameId,
+          userId: seeded.ownerId,
+          matchMinutes: 30,
+          now: new Date(seeded.windowEnd.getTime() + 1),
+        }),
+      ).rejects.toThrow(errors.played);
+      expect((await gameRow(db, seeded.gameId)).matchMinutes).toBe(45);
+    } finally {
+      await close();
+    }
+  });
+
+  it("refuses a Game length on King of the court", async () => {
     const { db, close } = await createPgliteDb();
     try {
       const seeded = await setUp(db, "king_of_the_court");

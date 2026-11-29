@@ -15,7 +15,9 @@ import {
   type SeriesAttachOption,
 } from "~/components/series/series-field";
 import { useSeriesAttachOptions } from "~/components/series/use-series-attach-options";
+import { ChoiceChip } from "~/components/temba/choice-chip";
 import { Hatch } from "~/components/ui/hatch";
+import { RovingRadioGroup } from "~/components/ui/roving-radio-group";
 import type { GameEditController } from "~/components/games/use-game-edit";
 import { useLocale, useMessages } from "~/components/locale-provider";
 import {
@@ -82,6 +84,19 @@ import {
   AMERICANO_PLAYER_MIN,
 } from "@repo/domain/tournament-americano";
 import { matchMinutesStep } from "@repo/domain/match-minutes";
+import {
+  CREATE_FLOW_MATCH_MINUTE_CHIPS,
+  CREATE_FLOW_MATCH_MINUTES_START,
+} from "@repo/domain/create-game-flow";
+import {
+  namedCourtsNote,
+  namedCourtsValue,
+  SOCIAL_TEAMS_PER_COURT,
+  socialCourtCount,
+  toggleNamedCourt,
+  trimNamedCourts,
+} from "@repo/domain/social-courts";
+import { gameLengthLabel } from "@repo/domain/social-estimate";
 import { mvpModeCopy } from "@repo/domain/marks";
 import {
   formatSeasonRange,
@@ -106,9 +121,12 @@ export type GameEditContext = {
   series?: GameEditSeriesContext;
   rounds: {
     poolSizes: readonly number[];
-    overruns: boolean;
+    /** What the Game length says of the finish when the Rounds run past it. */
+    overrunLine: string | null;
     chosen: boolean;
   } | null;
+  /** A Social's shape and its Court count as stored (ADR-0116). */
+  social?: { tournamentShape: string | null; courtCount: number } | null;
 };
 
 export type GameEditSeriesContext = {
@@ -691,6 +709,7 @@ function AmericanoPlayersSection({
   );
 }
 
+/** A Social's optional Game length: it may be cleared to "Not set" (ADR-0116). */
 function MatchLengthSection({
   edit,
   error,
@@ -698,22 +717,53 @@ function MatchLengthSection({
   edit: GameEditController;
   error: string | undefined;
 }) {
-  const m = useMessages();
-  const copy = m.createGame.edit.matchLength;
+  const locale = useLocale();
+  const copy = useMessages().socialCreate.gameLength;
   const { draft, update } = edit;
-  if (draft.matchMinutes == null) {
-    return null;
-  }
   const minutes = draft.matchMinutes;
-  const shorter = matchMinutesStep(minutes, -1);
-  const longer = matchMinutesStep(minutes, 1);
+  const shorter =
+    minutes == null
+      ? CREATE_FLOW_MATCH_MINUTES_START
+      : matchMinutesStep(minutes, -1);
+  const longer =
+    minutes == null
+      ? CREATE_FLOW_MATCH_MINUTES_START
+      : matchMinutesStep(minutes, 1);
   return (
     <section className="space-y-3">
-      <SectionHead title={copy.title} />
+      <SectionHead
+        title={copy.title}
+        titleId="edit-match-minutes-title"
+        meta={copy.optional}
+      />
+      <RovingRadioGroup
+        aria-labelledby="edit-match-minutes-title"
+        className="grid grid-cols-4 gap-1.5"
+      >
+        <ChoiceChip
+          role="radio"
+          selected={minutes == null}
+          className="px-1"
+          onClick={() => update({ matchMinutes: null })}
+        >
+          {copy.notSet}
+        </ChoiceChip>
+        {CREATE_FLOW_MATCH_MINUTE_CHIPS.map((chip) => (
+          <ChoiceChip
+            key={chip}
+            role="radio"
+            selected={minutes === chip}
+            className="px-1"
+            onClick={() => update({ matchMinutes: chip })}
+          >
+            {copy.minutes(chip)}
+          </ChoiceChip>
+        ))}
+      </RovingRadioGroup>
       <CompactStepper
         id="edit-match-minutes"
-        label={copy.label}
-        display={m.dates.minutes(minutes)}
+        label={copy.unit}
+        display={gameLengthLabel(minutes, locale)}
         canDecrease={shorter != null}
         canIncrease={longer != null}
         onDecrease={() => shorter != null && update({ matchMinutes: shorter })}
@@ -722,7 +772,7 @@ function MatchLengthSection({
         increaseLabel={copy.longer}
       />
       <FieldError id="edit-match-minutes-error">{error}</FieldError>
-      <Hint>{copy.hint}</Hint>
+      <Hint>{copy.boardHint}</Hint>
     </section>
   );
 }
@@ -773,31 +823,69 @@ function TeamsSection({
   );
 }
 
+/**
+ * The Court count a Social will have once the draft is saved: the stored one,
+ * or the one a new size or Venue works out to.
+ */
+function draftCourtCount(
+  edit: GameEditController,
+  social: NonNullable<GameEditContext["social"]>,
+) {
+  const { saved, draft, courts } = edit;
+  if (
+    draft.teamCount === saved.teamCount &&
+    draft.playersAllowed === saved.playersAllowed &&
+    draft.venueId === saved.venueId
+  ) {
+    return social.courtCount;
+  }
+  return socialCourtCount({
+    tournamentShape: social.tournamentShape,
+    teamCount:
+      draft.teamCount ??
+      Math.ceil((draft.playersAllowed ?? 0) / SOCIAL_TEAMS_PER_COURT),
+    venueCourtCount: courts.choices.length,
+  });
+}
+
+/** Naming a Social's Courts: optional, up to its Court count (ADR-0116). */
 function CourtsSection({
   edit,
+  social,
   error,
 }: {
   edit: GameEditController;
+  social: NonNullable<GameEditContext["social"]>;
   error: string | undefined;
 }) {
-  const copy = useMessages().createGame.edit.courts;
+  const locale = useLocale();
+  const m = useMessages();
+  const copy = m.createGame.edit.courts;
   const { draft, update, courts } = edit;
+  const courtCount = draftCourtCount(edit, social);
   const picked = new Set(draft.courtIds);
-  function toggle(courtId: string) {
-    const next = new Set(picked);
-    if (next.has(courtId)) {
-      next.delete(courtId);
-    } else {
-      next.add(courtId);
+  const full = picked.size >= courtCount;
+  const overCount = !courts.loading && draft.courtIds.length > courtCount;
+  React.useEffect(() => {
+    if (overCount) {
+      update({ courtIds: trimNamedCourts(draft.courtIds, courtCount) });
     }
-    update({ courtIds: [...next] });
+  }, [overCount, draft.courtIds, courtCount, update]);
+  function toggle(courtId: string) {
+    update({
+      courtIds: toggleNamedCourt(draft.courtIds, courtId, courtCount),
+    });
   }
   return (
     <section className="space-y-3">
       <SectionHead
-        title={copy.title}
+        title={m.socialCreate.courts.name}
         titleId="edit-courts-label"
-        meta={courts.loading ? copy.loading : null}
+        meta={
+          courts.loading
+            ? copy.loading
+            : namedCourtsValue(picked.size, courtCount, locale)
+        }
       />
       {!courts.loading && courts.choices.length === 0 ? (
         <Hint>{copy.none}</Hint>
@@ -816,9 +904,10 @@ function CourtsSection({
                 type="button"
                 role="checkbox"
                 aria-checked={selected}
+                disabled={!selected && full}
                 onClick={() => toggle(court.id)}
                 className={cn(
-                  "focus-visible:ring-ring/50 text-body flex h-11 items-center gap-1.5 rounded-lg border px-3.5 outline-none focus-visible:ring-[3px]",
+                  "focus-visible:ring-ring/50 text-body flex h-11 items-center gap-1.5 rounded-lg border px-3.5 outline-none focus-visible:ring-[3px] disabled:opacity-40",
                   selected
                     ? "border-ink bg-control text-on-control"
                     : "border-rule hover:bg-wash",
@@ -835,7 +924,7 @@ function CourtsSection({
       )}
       <FieldError id="edit-courts-error">{error ?? courts.error}</FieldError>
       <div id="edit-courts-copy">
-        <Hint>{copy.hint}</Hint>
+        <Hint>{namedCourtsNote(picked.size, courtCount, locale)}</Hint>
       </div>
     </section>
   );
@@ -1224,8 +1313,12 @@ export function GameEditDialog({
                   error={errorFor("players")}
                 />
               ) : null}
-              {sections.courts ? (
-                <CourtsSection edit={edit} error={errorFor("courts")} />
+              {sections.courts && context.social ? (
+                <CourtsSection
+                  edit={edit}
+                  social={context.social}
+                  error={errorFor("courts")}
+                />
               ) : null}
               {sections.matchLength ? (
                 <MatchLengthSection
@@ -1415,8 +1508,8 @@ export function GameEditDialog({
                     error={errorFor("rounds")}
                     chosen={context.rounds.chosen}
                   />
-                  {context.rounds.overruns ? (
-                    <Hint>{m.tournament.sizing.oneDayOverrun}</Hint>
+                  {context.rounds.overrunLine ? (
+                    <Hint>{context.rounds.overrunLine}</Hint>
                   ) : null}
                 </section>
               ) : null}

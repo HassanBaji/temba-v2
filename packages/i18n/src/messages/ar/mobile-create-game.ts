@@ -11,21 +11,9 @@ export const mobileCreateGame = {
     gameCreated: "أُنشئت المباراة",
     tournamentCreated: "أُنشئ السوشيال",
   },
-  validation: {
-    pickGameType: "اختر نوع المباراة",
-  },
   header: {
     whatTitle: "ماذا\nتنظّم؟",
-    whatSubtitle: "نبدأ بالملعب والوقت، ثم نكمل حسب اختيارك.",
     tournamentTitle: "سوشيال",
-    teamRange: (min: number, max: number) =>
-      plural("ar", max, {
-        one: `من ${min} إلى فريق واحد`,
-        two: `من ${min} إلى فريقين`,
-        few: `من ${min} إلى {n} فرق`,
-        many: `من ${min} إلى {n} فريقًا`,
-        other: `من ${min} إلى {n} فريق`,
-      }),
     gameTitle: "مباراة",
     startWithGroup: "ابدأ بالمجموعة. قواعد النادي تعتمد عليها.",
     linkedVenue: "النادي المرتبط",
@@ -39,15 +27,6 @@ export const mobileCreateGame = {
       }),
     pickTime: "اختر وقتًا",
     toTime: (clock: string) => `إلى ${clock}`,
-    gameTeamsUnit: "فريق",
-    matchCount: (n: number) =>
-      plural("ar", n, {
-        one: "مباراة واحدة",
-        two: "مباراتان",
-        few: "{n} مباريات",
-        many: "{n} مباراة",
-        other: "{n} مباراة",
-      }),
   },
   footer: {
     stepOf: (step: number, total: number) => `الخطوة ${step} من ${total}`,
@@ -101,21 +80,12 @@ export const mobileCreateGame = {
   court: {
     courtTitle: "الملعب",
     pitchTitle: "الملعب",
-    inUse: "الملاعب المستخدمة",
-    setsSchedule: "يحدد الجدول",
     venueHasNoCourts: "لا توجد ملاعب في هذا النادي.",
     venueHasNoPitches: "لا توجد ملاعب في هذا النادي.",
     noCourt: "بلا ملعب",
     noPitch: "بلا ملعب",
     settleCourtAtVenue: "اتركه على «لا شيء» لتحديد الملعب في النادي.",
     settlePitchAtVenue: "اتركه على «لا شيء» لتحديد الملعب في النادي.",
-  },
-  teams: {
-    title: "الفرق",
-    note: "أزواج، مكانان لكل فريق",
-    unit: "فريق",
-    fewer: "فرق أقل",
-    more: "فرق أكثر",
   },
   day: {
     sheetTitle: "اختر يومًا",
@@ -139,8 +109,8 @@ export const mobileCreateGame = {
   when: {
     startTime: "وقت البداية",
     moreStartTimes: "مزيد من أوقات البداية",
+    moreFinishTimes: "مزيد من أوقات النهاية",
     duration: "المدة",
-    set: "تحديد",
     otherDuration: "مدة أخرى",
     endsAt: (clock: string) => `ينتهي ${clock}`,
     setFinishTime: "حدّد وقت النهاية",
@@ -151,37 +121,18 @@ export const mobileCreateGame = {
     groups: "المجموعات",
     fewerGroups: "مجموعات أقل",
     moreGroups: "مجموعات أكثر",
+    groupUnit: (n: number) =>
+      plural("ar", n, {
+        one: "مجموعة",
+        two: "مجموعتان",
+        few: "مجموعات",
+        many: "مجموعة",
+        other: "مجموعة",
+      }),
+    perGroupUnit: "من كل مجموعة",
     intoKnockout: "إلى خروج المغلوب",
     fewerIntoKnockout: "فرق أقل إلى خروج المغلوب",
     moreIntoKnockout: "فرق أكثر إلى خروج المغلوب",
-    roundUnit: (n: number) =>
-      plural("ar", n, {
-        one: "جولة",
-        two: "جولتان",
-        few: "جولات",
-        many: "جولة",
-        other: "جولة",
-      }),
-    fewerRounds: "جولات أقل",
-    moreRounds: "جولات أكثر",
-    roundsHelper: (perTeam: string, meets: string) => `${perTeam}. ${meets}.`,
-    gameLength: "مدة المباراة",
-    setCustomLength: "حدّد مدة مخصصة",
-    customMinutes: "دقائق مخصصة",
-    customMinutesHint: "من 10 إلى 120 دقيقة، بخطوات من 5.",
-  },
-  schedule: {
-    pickCourts: "اختر الملاعب المستخدمة لرؤية الجدول.",
-    title: (matches: string, start: string, finish: string) =>
-      `${matches}، من ${start} إلى ${finish}`,
-    detail: (matches: string, courts: string, minutes: number, slots: number) =>
-      plural("ar", slots, {
-        one: `${matches}. ${courts}، ${minutes} دقيقة للمباراة، فترة واحدة متتالية.`,
-        two: `${matches}. ${courts}، ${minutes} دقيقة للمباراة، فترتان متتاليتان.`,
-        few: `${matches}. ${courts}، ${minutes} دقيقة للمباراة، {n} فترات متتالية.`,
-        many: `${matches}. ${courts}، ${minutes} دقيقة للمباراة، {n} فترة متتالية.`,
-        other: `${matches}. ${courts}، ${minutes} دقيقة للمباراة، {n} فترة متتالية.`,
-      }),
   },
   levelRange: {
     title: "نطاق المستوى",
@@ -212,6 +163,9 @@ export const mobileCreateGame = {
     teamFreeNote: (teamPrice: string) =>
       `${teamPrice}. الدفع بينكم مباشرة، وTemba لا يحصّل أي مبالغ.`,
   },
+  entry: {
+    paymentsNeedPrice: "حدّد سعرًا للاعب لتتابع من دفع.",
+  },
   name: {
     title: "الاسم",
     gameLabel: "اسم المباراة",
@@ -239,8 +193,6 @@ export const mobileCreateGame = {
     size: "الحجم",
     seats: "الأماكن",
     rating: "التصنيف",
-    courts: "الملاعب",
-    gameLength: "مدة المباراة",
     whoCanJoin: "من يمكنه الانضمام",
     groupMembersAndInvited: "أعضاء المجموعة ومن تدعوهم",
     invitedOnly: "من تدعوهم",

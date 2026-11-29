@@ -3,7 +3,6 @@
 import { XIcon } from "lucide-react";
 import * as React from "react";
 
-import { formatGameClock } from "@repo/domain/format-game-start";
 import {
   pairKey,
   poolPlaysRound,
@@ -19,7 +18,7 @@ import {
 } from "~/components/ui/drawer";
 import { Hatch } from "~/components/ui/hatch";
 import { CloseButton } from "~/components/ui/nav-icon-button";
-import { useLocale, useMessages } from "~/components/locale-provider";
+import { useMessages } from "~/components/locale-provider";
 import { cn } from "~/lib/utils";
 
 import {
@@ -59,7 +58,6 @@ export function TournamentPairDrawer({
   onClose: () => void;
 }) {
   const m = useMessages().tournamentRounds;
-  const locale = useLocale();
   const round = data.rounds.find((item) => item.roundNumber === roundNumber);
   const [pairings, setPairings] = React.useState<RoundPairing[]>([]);
   const [picked, setPicked] = React.useState<string | null>(null);
@@ -115,7 +113,7 @@ export function TournamentPairDrawer({
     (team) => !taken.has(team.gameTeamId) && playingPools.has(team.poolIndex),
   );
   const pickedTeam = picked ? teams.get(picked) : undefined;
-  const nextSlot = round.slots[pairings.length];
+  const nextCourt = round.courts[pairings.length];
   const left = Math.max(round.expectedMatchCount - pairings.length, 0);
 
   async function store(next: RoundPairing[], fill: boolean) {
@@ -229,7 +227,7 @@ export function TournamentPairDrawer({
                   { length: round.expectedMatchCount },
                   (_, index) => {
                     const pairing = pairings[index];
-                    const slot = round.slots[index];
+                    const court = round.courts[index];
                     const isNext = index === pairings.length;
                     return (
                       <li
@@ -239,20 +237,13 @@ export function TournamentPairDrawer({
                           isNext && pickedTeam && "bg-wash",
                         )}
                       >
-                        <span className="w-14 shrink-0">
-                          <span
-                            className={cn(
-                              "text-meta block font-semibold",
-                              !pairing && !isNext && "text-muted-foreground",
-                            )}
-                          >
-                            {slot?.courtName}
-                          </span>
-                          <span className="text-muted-foreground text-[11px]">
-                            {slot
-                              ? formatGameClock(slot.startTime, locale)
-                              : ""}
-                          </span>
+                        <span
+                          className={cn(
+                            "text-meta w-14 shrink-0 break-words font-semibold leading-tight",
+                            !pairing && !isNext && "text-muted-foreground",
+                          )}
+                        >
+                          {court?.courtName}
                         </span>
                         {pairing ? (
                           <>
@@ -329,7 +320,7 @@ export function TournamentPairDrawer({
                   <p className="text-muted-foreground text-meta">
                     {m.pair.left(
                       free.length,
-                      pickedTeam ? (nextSlot?.courtName ?? null) : null,
+                      pickedTeam ? (nextCourt?.courtName ?? null) : null,
                     )}
                   </p>
                 </div>

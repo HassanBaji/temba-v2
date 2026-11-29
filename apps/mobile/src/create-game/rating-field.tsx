@@ -33,6 +33,32 @@ export function RatingField({
   const choice = createRatingChoice({ groupVerified, rated, locale, sport });
   return (
     <StepSection title={choice.title}>
+      <RatingChoices
+        groupVerified={groupVerified}
+        sport={sport}
+        rated={rated}
+        onRated={onRated}
+      />
+    </StepSection>
+  );
+}
+
+/** Rated or Unrated and what the pick means, without a section around them. */
+export function RatingChoices({
+  groupVerified,
+  sport,
+  rated,
+  onRated,
+}: {
+  groupVerified: boolean;
+  sport?: Sport;
+  rated: boolean;
+  onRated: (rated: boolean) => void;
+}) {
+  const locale = useLocale();
+  const choice = createRatingChoice({ groupVerified, rated, locale, sport });
+  return (
+    <>
       <View accessibilityRole="radiogroup" style={{ gap: 8 }}>
         {choice.options.map((option) => (
           <ChoiceCard
@@ -47,6 +73,6 @@ export function RatingField({
         ))}
       </View>
       <HelperNote>{choice.note}</HelperNote>
-    </StepSection>
+    </>
   );
 }

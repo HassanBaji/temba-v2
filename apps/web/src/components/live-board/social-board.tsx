@@ -1,9 +1,6 @@
 "use client";
 
-import {
-  formatGameClock,
-  formatGameClockWithoutMeridiem,
-} from "@repo/domain/format-game-start";
+import { formatGameClock } from "@repo/domain/format-game-start";
 import {
   boardPage,
   boardScoreLead,
@@ -142,12 +139,6 @@ function useRanking(ranks: Social["ranks"]) {
   };
 }
 
-function useCourtLabel() {
-  const m = useMessages().liveBoard.board;
-  return (match: LiveBoardMatch, index: number) =>
-    match.courtName ?? m.court(index + 1);
-}
-
 type SideRowSize = {
   name: number;
   pairName: number;
@@ -206,24 +197,13 @@ function SideScoreRows({
 
 function CourtCard({
   match,
-  index,
   dense,
 }: {
   match: LiveBoardMatch;
-  index: number;
   dense: boolean;
 }) {
   const m = useMessages().liveBoard.board;
-  const locale = useLocale();
-  const courtLabel = useCourtLabel();
-  const state =
-    match.state === "scheduled"
-      ? match.startTime
-        ? m.state.scheduled(
-            formatGameClockWithoutMeridiem(match.startTime, locale),
-          )
-        : m.state.scheduledNoTime
-      : m.state[match.state];
+  const state = m.state[match.state];
   return (
     <div
       className="bg-focus flex min-h-0 flex-col justify-center"
@@ -236,7 +216,7 @@ function CourtCard({
         className="text-dim flex items-center justify-between"
         style={boardType(dense ? 14 : 16)}
       >
-        <span className="truncate">{courtLabel(match, index)}</span>
+        <span className="truncate">{match.courtName}</span>
         <span className="whitespace-nowrap">{state}</span>
       </div>
       <SideScoreRows
@@ -278,20 +258,14 @@ function CourtGrid({ round, turn }: { round: LiveBoardRound; turn: number }) {
         borderRadius: 16,
       }}
     >
-      {page.items.map((match, index) => (
-        <CourtCard
-          key={match.id}
-          dense={grid.dense}
-          index={page.page * grid.pageSize + index}
-          match={match}
-        />
+      {page.items.map((match) => (
+        <CourtCard key={match.id} dense={grid.dense} match={match} />
       ))}
     </div>
   );
 }
 
 function CourtList({ round, turn }: { round: LiveBoardRound; turn: number }) {
-  const courtLabel = useCourtLabel();
   const page = boardPage(round.matches, 4, turn);
   return (
     <div
@@ -301,14 +275,14 @@ function CourtList({ round, turn }: { round: LiveBoardRound; turn: number }) {
       )}
       style={{ borderRadius: 16 }}
     >
-      {page.items.map((match, index) => (
+      {page.items.map((match) => (
         <div
           key={match.id}
           className="flex min-h-0 flex-1 flex-col justify-center"
           style={{ padding: "0 18px", gap: 5 }}
         >
           <span className="text-muted-foreground" style={boardType(14)}>
-            {courtLabel(match, page.page * 4 + index)}
+            {match.courtName}
           </span>
           <SideScoreRows
             lifted={false}
@@ -534,27 +508,18 @@ function NextStrip({
   turn,
 }: {
   round: LiveBoardRound | null;
-  label: (time: string | null) => string;
+  label: string;
   followUrl: string | null;
   turn: number;
 }) {
   const m = useMessages().liveBoard.board;
-  const locale = useLocale();
   const sideLabel = useSideLabel();
-  const courtLabel = useCourtLabel();
   const follow = useFollowLines();
   const page = boardPage(round?.matches ?? [], STRIP_CELLS, turn);
   return (
     <BoardStrip>
       {round ? (
-        <StripLead
-          label={label(
-            round.startTime
-              ? formatGameClockWithoutMeridiem(round.startTime, locale)
-              : null,
-          )}
-          value={m.round(round.roundNumber)}
-        />
+        <StripLead label={label} value={m.round(round.roundNumber)} />
       ) : (
         <StripLead label={m.lastRound} value={m.lastRoundLine} />
       )}
@@ -567,7 +532,7 @@ function NextStrip({
           {m.notPosted}
         </div>
       ) : null}
-      {page.items.map((match, index) => (
+      {page.items.map((match) => (
         <div
           key={match.id}
           className="flex min-w-0 flex-1 flex-col justify-center"
@@ -577,7 +542,7 @@ function NextStrip({
             className="text-muted-foreground truncate"
             style={boardType(13)}
           >
-            {courtLabel(match, page.page * STRIP_CELLS + index)}
+            {match.courtName}
           </span>
           <span className="truncate font-semibold" style={boardType(17)}>
             {sideLabel(match.side1.players)}
@@ -603,8 +568,6 @@ function NextUpGrid({
   turn: number;
 }) {
   const m = useMessages().liveBoard.board;
-  const locale = useLocale();
-  const courtLabel = useCourtLabel();
   const grid = courtGrid(round.matches.length);
   const page = boardPage(round.matches, grid.pageSize, turn);
   const rowOf = new Map(
@@ -626,7 +589,7 @@ function NextUpGrid({
         borderRadius: 16,
       }}
     >
-      {page.items.map((match, index) => (
+      {page.items.map((match) => (
         <div
           key={match.id}
           className="bg-focus flex min-h-0 flex-col justify-center"
@@ -635,22 +598,12 @@ function NextUpGrid({
             gap: grid.dense ? 6 : 9,
           }}
         >
-          <div
-            className="flex items-center justify-between"
-            style={{ gap: 12 }}
+          <span
+            className="font-expanded truncate"
+            style={boardType(grid.dense ? 18 : 22)}
           >
-            <span
-              className="font-expanded truncate"
-              style={boardType(grid.dense ? 18 : 22)}
-            >
-              {courtLabel(match, page.page * grid.pageSize + index)}
-            </span>
-            {match.startTime ? (
-              <span className="text-dim" style={boardType(16)}>
-                {formatGameClockWithoutMeridiem(match.startTime, locale)}
-              </span>
-            ) : null}
-          </div>
+            {match.courtName}
+          </span>
           {[match.side1, match.side2].map((side, sideIndex) => (
             <div key={side.id} className="contents">
               {sideIndex === 1 ? (
@@ -698,7 +651,6 @@ function LiveScreens({
   now: Date;
 }) {
   const m = useMessages().liveBoard.board;
-  const locale = useLocale();
   const tableTitle = useTableTitle();
   const ranking = useRanking(content.ranks);
   const onShow = boardScreenOnShow(snapshot.settings, now, view.screens);
@@ -715,12 +667,6 @@ function LiveScreens({
     short
       ? m.afterRoundShort(view.tableAfterRound)
       : m.afterRound(view.tableAfterRound, content.roundCount);
-  const roundMeta = current.startTime
-    ? (current.state === "scheduled" ? m.roundStarts : m.roundStarted)(
-        current.roundNumber,
-        formatGameClockWithoutMeridiem(current.startTime, locale),
-      )
-    : m.round(current.roundNumber);
 
   return (
     <>
@@ -728,7 +674,10 @@ function LiveScreens({
         <div className="flex min-h-0 flex-1 flex-col" style={{ gap: 20 }}>
           <div className="flex min-h-0 flex-1" style={{ gap: 24 }}>
             <div className="flex min-w-0 flex-1 flex-col">
-              <SectionHead meta={roundMeta} title={m.onCourtNow} />
+              <SectionHead
+                meta={m.round(current.roundNumber)}
+                title={m.onCourtNow}
+              />
               <CourtGrid round={current} turn={onShow.turn} />
             </div>
             {table ? (
@@ -788,15 +737,11 @@ function LiveScreens({
           <div className="flex min-h-0 flex-1" style={{ gap: 24 }}>
             <div className="flex min-w-0 flex-1 flex-col">
               <SectionHead
-                meta={m.nextUpMeta(
-                  view.next.startTime
-                    ? formatGameClockWithoutMeridiem(
-                        view.next.startTime,
-                        locale,
-                      )
-                    : null,
-                  content.matchMinutes,
-                )}
+                meta={
+                  content.matchMinutes == null
+                    ? undefined
+                    : m.nextUpMeta(content.matchMinutes)
+                }
                 title={m.nextUp(view.next.roundNumber)}
               />
               <NextUpGrid
@@ -1023,7 +968,11 @@ export function SocialBoard({
         aside={
           view.clock ? (
             <BoardClock
-              label={clockLabel(view.clock, current.roundNumber)}
+              label={clockLabel(
+                view.clock,
+                current.roundNumber,
+                content.matchMinutes == null,
+              )}
               value={formatBoardClock(view.clock.seconds)}
             />
           ) : undefined

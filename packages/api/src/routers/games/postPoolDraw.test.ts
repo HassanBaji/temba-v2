@@ -114,15 +114,13 @@ async function insertTournament(
     venueId: string;
     teamCount: number;
     poolCount: number;
-    courtIds: string[];
+    courtIds?: string[];
     windowStart: Date;
     windowEnd: Date;
     roundCount?: number | null;
   },
 ) {
   const group = await insertGroup(database, args.createdBy);
-  const oneDayMs = 24 * 60 * 60 * 1000;
-  const span = args.windowEnd.getTime() - args.windowStart.getTime();
   const created = await createTournament(database, {
     createdBy: args.createdBy,
     name: "Autumn Friendly",
@@ -136,18 +134,8 @@ async function insertTournament(
     courtIds: args.courtIds,
     matchMinutes: 45,
     windowStart: args.windowStart,
-    windowEnd:
-      span > oneDayMs
-        ? new Date(args.windowStart.getTime() + oneDayMs)
-        : args.windowEnd,
+    windowEnd: args.windowEnd,
   });
-  if (span > oneDayMs) {
-    // Legacy multi-week rows still schedule. Create refuses this window.
-    await database
-      .update(games)
-      .set({ windowEnd: args.windowEnd })
-      .where(eq(games.id, created.id));
-  }
   return created.id;
 }
 
@@ -228,7 +216,7 @@ async function postedSchedule(database: TestDatabase, gameId: string) {
   return rows
     .map((row) => ({
       roundNumber: row.roundNumber,
-      startTime: row.startTime,
+      courtNumber: row.courtNumber,
       courtId: row.courtId,
       slot1: sideOf(bySide, row.slot1GameTeamId),
       slot2: sideOf(bySide, row.slot2GameTeamId),
@@ -244,6 +232,47 @@ async function postedSchedule(database: TestDatabase, gameId: string) {
       }
       return (left.slot2 ?? 0) - (right.slot2 ?? 0);
     });
+}
+
+async function expectNoClockTimes(database: TestDatabase, gameId: string) {
+  const rows = await database.query.matches.findMany({
+    where: eq(matches.gameId, gameId),
+    columns: { startTime: true, endTime: true, durationInMinutes: true },
+  });
+  expect(rows.length).toBeGreaterThan(0);
+  for (const row of rows) {
+    expect(row).toEqual({
+      startTime: null,
+      endTime: null,
+      durationInMinutes: null,
+    });
+  }
+}
+
+/** Each Round's Court numbers in Court order, the Matches waiting for a Court last. */
+async function courtNumbersByRound(database: TestDatabase, gameId: string) {
+  const rows = await database.query.matches.findMany({
+    where: eq(matches.gameId, gameId),
+    columns: { roundNumber: true, courtNumber: true, courtId: true },
+  });
+  const byRound = new Map<
+    number,
+    { courtNumber: number | null; courtId: string | null }[]
+  >();
+  for (const row of rows) {
+    const list = byRound.get(row.roundNumber ?? 0) ?? [];
+    list.push({ courtNumber: row.courtNumber, courtId: row.courtId });
+    byRound.set(row.roundNumber ?? 0, list);
+  }
+  return [...byRound.entries()]
+    .sort(([left], [right]) => left - right)
+    .map(([, list]) =>
+      list.sort(
+        (left, right) =>
+          (left.courtNumber ?? Number.MAX_SAFE_INTEGER) -
+          (right.courtNumber ?? Number.MAX_SAFE_INTEGER),
+      ),
+    );
 }
 
 async function expectRefused(
@@ -309,7 +338,7 @@ async function seedPostedEvenOneDay(database: TestDatabase, prefix: string) {
 }
 
 describe("postPoolDraw", () => {
-  it("posts an even Pool one-day schedule with exact Round, Court, time and Game teams", async () => {
+  it("posts each Match of an even Pool with its exact Round, Court and Game teams, and no clock time", async () => {
     const { db, close } = await createPgliteDb();
     try {
       const owner = await insertUser(db, "owner-even-day@example.com");
@@ -348,47 +377,48 @@ describe("postPoolDraw", () => {
       expect(await postedSchedule(db, gameId)).toEqual([
         {
           roundNumber: 1,
-          startTime: new Date("2026-09-20T10:00:00"),
+          courtNumber: 1,
           courtId: courtA.id,
           slot1: 1,
           slot2: 4,
         },
         {
           roundNumber: 1,
-          startTime: new Date("2026-09-20T10:00:00"),
+          courtNumber: 2,
           courtId: courtB.id,
           slot1: 2,
           slot2: 3,
         },
         {
           roundNumber: 2,
-          startTime: new Date("2026-09-20T10:45:00"),
+          courtNumber: 1,
           courtId: courtA.id,
           slot1: 1,
           slot2: 3,
         },
         {
           roundNumber: 2,
-          startTime: new Date("2026-09-20T10:45:00"),
+          courtNumber: 2,
           courtId: courtB.id,
           slot1: 4,
           slot2: 2,
         },
         {
           roundNumber: 3,
-          startTime: new Date("2026-09-20T11:30:00"),
+          courtNumber: 1,
           courtId: courtA.id,
           slot1: 1,
           slot2: 2,
         },
         {
           roundNumber: 3,
-          startTime: new Date("2026-09-20T11:30:00"),
+          courtNumber: 2,
           courtId: courtB.id,
           slot1: 3,
           slot2: 4,
         },
       ]);
+      await expectNoClockTimes(db, gameId);
 
       const detail = await gameById(db, { gameId, userId: owner.id });
       expect(detail.drawPostedAt).toBeInstanceOf(Date);
@@ -401,24 +431,70 @@ describe("postPoolDraw", () => {
     }
   });
 
-  it("posts a few-weeks even Pool with each Round on its own date", async () => {
+  it("posts the draw with no named Court, numbering the Courts from 1", async () => {
     const { db, close } = await createPgliteDb();
     try {
-      const owner = await insertUser(db, "owner-weeks@example.com");
+      const owner = await insertUser(db, "owner-unnamed@example.com");
       const venue = await insertVenue(db);
-      const courtA = await insertCourt(db, venue.id, "Court 1");
-      const courtB = await insertCourt(db, venue.id, "Court 2");
       const gameId = await insertTournament(db, {
         createdBy: owner.id,
         venueId: venue.id,
-        teamCount: 4,
-        poolCount: 1,
-        courtIds: [courtA.id, courtB.id],
-        windowStart: new Date("2026-09-20T18:00:00"),
-        windowEnd: new Date("2026-10-04T18:45:00"),
+        teamCount: 8,
+        poolCount: 2,
+        windowStart: new Date("2026-09-20T10:00:00"),
+        windowEnd: new Date("2026-09-20T16:00:00"),
       });
-      const players = await insertNamedUsers(db, "weeks", 8);
-      await fillCompleteTeams(db, gameId, players, 4);
+      const players = await insertNamedUsers(db, "unnamed", 16);
+      await fillCompleteTeams(db, gameId, players, 8);
+      await drawPools(db, {
+        gameId,
+        organizerUserId: owner.id,
+        shuffle: identityShuffle,
+      });
+
+      const posted = await postPoolDraw(db, {
+        gameId,
+        organizerUserId: owner.id,
+      });
+      expect(posted.matchCount).toBe(12);
+
+      const everyCourt = [1, 2, 3, 4].map((courtNumber) => ({
+        courtNumber,
+        courtId: null,
+      }));
+      expect(await courtNumbersByRound(db, gameId)).toEqual([
+        everyCourt,
+        everyCourt,
+        everyCourt,
+      ]);
+      await expectNoClockTimes(db, gameId);
+    } finally {
+      await close();
+    }
+  });
+
+  it("gives the first Court numbers to the named Courts, in name order", async () => {
+    const { db, close } = await createPgliteDb();
+    try {
+      const owner = await insertUser(db, "owner-two-named@example.com");
+      const venue = await insertVenue(db);
+      const venueCourts = [];
+      for (let index = 1; index <= 6; index += 1) {
+        venueCourts.push(await insertCourt(db, venue.id, `Court ${index}`));
+      }
+      const court2 = venueCourts[1]!;
+      const court5 = venueCourts[4]!;
+      const gameId = await insertTournament(db, {
+        createdBy: owner.id,
+        venueId: venue.id,
+        teamCount: 12,
+        poolCount: 3,
+        courtIds: [court5.id, court2.id],
+        windowStart: new Date("2026-09-20T10:00:00"),
+        windowEnd: new Date("2026-09-20T16:00:00"),
+      });
+      const players = await insertNamedUsers(db, "two-named", 24);
+      await fillCompleteTeams(db, gameId, players, 12);
       await drawPools(db, {
         gameId,
         organizerUserId: owner.id,
@@ -426,50 +502,61 @@ describe("postPoolDraw", () => {
       });
       await postPoolDraw(db, { gameId, organizerUserId: owner.id });
 
-      expect(await postedSchedule(db, gameId)).toEqual([
-        {
-          roundNumber: 1,
-          startTime: new Date("2026-09-20T18:00:00"),
-          courtId: courtA.id,
-          slot1: 1,
-          slot2: 4,
-        },
-        {
-          roundNumber: 1,
-          startTime: new Date("2026-09-20T18:00:00"),
-          courtId: courtB.id,
-          slot1: 2,
-          slot2: 3,
-        },
-        {
-          roundNumber: 2,
-          startTime: new Date("2026-09-27T18:00:00"),
-          courtId: courtA.id,
-          slot1: 1,
-          slot2: 3,
-        },
-        {
-          roundNumber: 2,
-          startTime: new Date("2026-09-27T18:00:00"),
-          courtId: courtB.id,
-          slot1: 4,
-          slot2: 2,
-        },
-        {
-          roundNumber: 3,
-          startTime: new Date("2026-10-04T18:00:00"),
-          courtId: courtA.id,
-          slot1: 1,
-          slot2: 2,
-        },
-        {
-          roundNumber: 3,
-          startTime: new Date("2026-10-04T18:00:00"),
-          courtId: courtB.id,
-          slot1: 3,
-          slot2: 4,
-        },
+      const round = [
+        { courtNumber: 1, courtId: court2.id },
+        { courtNumber: 2, courtId: court5.id },
+        { courtNumber: 3, courtId: null },
+        { courtNumber: 4, courtId: null },
+        { courtNumber: 5, courtId: null },
+        { courtNumber: 6, courtId: null },
+      ];
+      expect(await courtNumbersByRound(db, gameId)).toEqual([
+        round,
+        round,
+        round,
       ]);
+    } finally {
+      await close();
+    }
+  });
+
+  it("leaves the Matches past the Court count waiting for a Court", async () => {
+    const { db, close } = await createPgliteDb();
+    try {
+      const owner = await insertUser(db, "owner-waiting@example.com");
+      const venue = await insertVenue(db);
+      const courtA = await insertCourt(db, venue.id, "Court 1");
+      await insertCourt(db, venue.id, "Court 2");
+      const gameId = await insertTournament(db, {
+        createdBy: owner.id,
+        venueId: venue.id,
+        teamCount: 8,
+        poolCount: 2,
+        courtIds: [courtA.id],
+        windowStart: new Date("2026-09-20T10:00:00"),
+        windowEnd: new Date("2026-09-20T16:00:00"),
+      });
+      const players = await insertNamedUsers(db, "waiting", 16);
+      await fillCompleteTeams(db, gameId, players, 8);
+      await drawPools(db, {
+        gameId,
+        organizerUserId: owner.id,
+        shuffle: identityShuffle,
+      });
+      await postPoolDraw(db, { gameId, organizerUserId: owner.id });
+
+      const round = [
+        { courtNumber: 1, courtId: courtA.id },
+        { courtNumber: 2, courtId: null },
+        { courtNumber: null, courtId: null },
+        { courtNumber: null, courtId: null },
+      ];
+      expect(await courtNumbersByRound(db, gameId)).toEqual([
+        round,
+        round,
+        round,
+      ]);
+      await expectNoClockTimes(db, gameId);
     } finally {
       await close();
     }
@@ -503,42 +590,42 @@ describe("postPoolDraw", () => {
       expect(await postedSchedule(db, gameId)).toEqual([
         {
           roundNumber: 1,
-          startTime: new Date("2026-09-20T10:00:00"),
+          courtNumber: 1,
           courtId: courtA.id,
           slot1: 2,
           slot2: 3,
         },
         {
           roundNumber: 1,
-          startTime: new Date("2026-09-20T10:00:00"),
+          courtNumber: 2,
           courtId: courtB.id,
           slot1: 5,
           slot2: 6,
         },
         {
           roundNumber: 2,
-          startTime: new Date("2026-09-20T10:45:00"),
+          courtNumber: 1,
           courtId: courtA.id,
           slot1: 1,
           slot2: 3,
         },
         {
           roundNumber: 2,
-          startTime: new Date("2026-09-20T10:45:00"),
+          courtNumber: 2,
           courtId: courtB.id,
           slot1: 4,
           slot2: 6,
         },
         {
           roundNumber: 3,
-          startTime: new Date("2026-09-20T11:30:00"),
+          courtNumber: 1,
           courtId: courtA.id,
           slot1: 1,
           slot2: 2,
         },
         {
           roundNumber: 3,
-          startTime: new Date("2026-09-20T11:30:00"),
+          courtNumber: 2,
           courtId: courtB.id,
           slot1: 4,
           slot2: 5,

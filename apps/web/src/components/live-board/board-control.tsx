@@ -169,8 +169,8 @@ export type BoardControlDoors = {
 };
 
 /**
- * The Round clock as the Organizer runs it: start the Round on court, pause
- * and resume it, or leave it to the posted schedule.
+ * The Round clock as the Organizer runs it: every Round waits for Start
+ * (ADR-0116), then it may be paused and resumed.
  */
 function RoundClockSection({
   board,
@@ -189,18 +189,12 @@ function RoundClockSection({
   if (!round) {
     return null;
   }
-  const { byHand } = board.roundClock;
   const reading = boardRoundClock(board.roundClock, round, now);
-  const state =
-    !byHand || !reading || reading.kind === "starts"
-      ? "schedule"
-      : reading.kind;
-  const running = reading?.kind === "left";
-  const underWay = byHand && (running || reading?.kind === "paused");
-  const start = c.startRound(round.roundNumber);
+  const running = reading.kind === "left" || reading.kind === "elapsed";
+  const underWay = running || reading.kind === "paused";
 
   return (
-    <Section meta={c.clockState[state]} title={c.clockTitle}>
+    <Section meta={c.clockState[reading.kind]} title={c.clockTitle}>
       <SettingsBlock>
         <div className="flex min-h-[58px] items-center gap-3.5 px-[18px] py-3">
           <div className="min-w-0 flex-1">
@@ -208,18 +202,20 @@ function RoundClockSection({
               {m.board.round(round.roundNumber)}
             </p>
             <p className="text-muted-foreground text-eyebrow mt-0.5">
-              {reading ? clockLabel(reading, round.roundNumber) : c.clockNone}
+              {clockLabel(
+                reading,
+                round.roundNumber,
+                round.lengthSeconds == null,
+              )}
             </p>
           </div>
-          {reading ? (
-            <span
-              aria-live="off"
-              className="font-expanded flex-none text-[28px] leading-none"
-              dir="ltr"
-            >
-              {formatBoardClock(reading.seconds)}
-            </span>
-          ) : null}
+          <span
+            aria-live="off"
+            className="font-expanded flex-none text-[28px] leading-none"
+            dir="ltr"
+          >
+            {formatBoardClock(reading.seconds)}
+          </span>
         </div>
         <div className="flex gap-2 p-3">
           {running ? (
@@ -241,7 +237,7 @@ function RoundClockSection({
               className="flex-1"
               onClick={() => live.setRoundClock("start")}
             >
-              {start}
+              {c.startRound(round.roundNumber)}
             </Button>
           )}
           {underWay ? (
@@ -252,24 +248,8 @@ function RoundClockSection({
             >
               {c.restartClock}
             </Button>
-          ) : running ? (
-            <Button
-              className="flex-1"
-              onClick={() => live.setRoundClock("start")}
-              variant="outline"
-            >
-              {start}
-            </Button>
           ) : null}
         </div>
-        <SwitchRow
-          checked={!byHand}
-          hint={c.followScheduleHint}
-          onChange={(follow) =>
-            live.setRoundClock(follow ? "schedule" : "by_hand")
-          }
-          title={c.followSchedule}
-        />
       </SettingsBlock>
       <p className="text-muted-foreground text-eyebrow mt-2.5">{c.clockNote}</p>
       <ConfirmDialog

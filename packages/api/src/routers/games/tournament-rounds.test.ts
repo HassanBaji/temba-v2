@@ -65,7 +65,23 @@ async function insertUser(database: TestDatabase, name: string) {
   return row;
 }
 
-async function seedPostedDraw(database: TestDatabase) {
+type SeedOptions = {
+  teamCount?: number;
+  /** The Courts the Venue has on record, by name. */
+  venueCourts?: readonly string[];
+  /** The Courts of the Venue the Social names; all of them by default. */
+  namedCourts?: readonly string[];
+  matchMinutes?: number | null;
+};
+
+/** A Groups only Social of one group, its draw posted and no Round made. */
+async function seedPostedDraw(
+  database: TestDatabase,
+  options: SeedOptions = {},
+) {
+  const teamCount = options.teamCount ?? 4;
+  const venueCourts = options.venueCourts ?? ["Court 1", "Court 2"];
+  const namedCourts = options.namedCourts ?? venueCourts;
   const owner = await insertUser(database, "Owner");
   const [venue] = await database
     .insert(venues)
@@ -78,13 +94,13 @@ async function seedPostedDraw(database: TestDatabase) {
   if (!venue) {
     throw new Error("Failed to insert venue");
   }
-  const courtRows = await database
-    .insert(courts)
-    .values([
-      { venueId: venue.id, name: "Court 1" },
-      { venueId: venue.id, name: "Court 2" },
-    ])
-    .returning({ id: courts.id });
+  const courtRows =
+    venueCourts.length === 0
+      ? []
+      : await database
+          .insert(courts)
+          .values(venueCourts.map((name) => ({ venueId: venue.id, name })))
+          .returning({ id: courts.id, name: courts.name });
   const [group] = await database
     .insert(groups)
     .values({
@@ -105,23 +121,26 @@ async function seedPostedDraw(database: TestDatabase) {
     groupId: group.id,
     isPublic: false,
     registrationMode: "individual",
-    teamCount: 4,
+    teamCount,
     poolCount: 1,
     venueId: venue.id,
-    courtIds: courtRows.map((court) => court.id),
-    matchMinutes: 30,
+    courtIds: courtRows
+      .filter((court) => namedCourts.includes(court.name))
+      .map((court) => court.id),
+    matchMinutes:
+      options.matchMinutes === undefined ? 30 : options.matchMinutes,
     windowStart: WINDOW_START,
     windowEnd: WINDOW_END,
   });
   const players = [];
-  for (let index = 0; index < 8; index += 1) {
+  for (let index = 0; index < teamCount * 2; index += 1) {
     const player = await insertUser(database, `Player ${index + 1}`);
     await database
       .insert(groupMembers)
       .values({ groupId: group.id, userId: player.id });
     players.push(player);
   }
-  for (let team = 0; team < 4; team += 1) {
+  for (let team = 0; team < teamCount; team += 1) {
     for (const [offset, position] of [
       [0, "left"],
       [1, "right"],
@@ -148,7 +167,7 @@ async function seedPostedDraw(database: TestDatabase) {
     organizerUserId: owner.id,
     rounds: "later",
   });
-  return { owner, players, gameId: created.id };
+  return { owner, players, gameId: created.id, venueId: venue.id };
 }
 
 async function withDb(run: (database: TestDatabase) => Promise<void>) {
@@ -230,7 +249,16 @@ describe("making Rounds", () => {
       expect(posted.matchCount).toBe(2);
       const rows = await poolMatches(database, seeded.gameId);
       expect(rows.map((row) => row.roundNumber)).toEqual([1, 1]);
+      expect(rows.map((row) => row.courtNumber).sort()).toEqual([1, 2]);
       expect(new Set(rows.map((row) => row.courtId)).size).toBe(2);
+      expect(
+        rows.every(
+          (row) =>
+            row.startTime == null &&
+            row.endTime == null &&
+            row.durationInMinutes == null,
+        ),
+      ).toBe(true);
       const drafts = await database.query.tournamentDraftMatches.findMany({
         where: eq(tournamentDraftMatches.gameId, seeded.gameId),
       });
@@ -321,6 +349,269 @@ describe("making Rounds", () => {
       expect(
         jobs.added.filter((job) => job.name === "match.score-stands"),
       ).toEqual([]);
+    });
+  });
+});
+
+async function postEveryRound(
+  database: TestDatabase,
+  seeded: { gameId: string; owner: { id: string } },
+) {
+  const generated = await generateRounds(database, {
+    gameId: seeded.gameId,
+    organizerUserId: seeded.owner.id,
+    scope: "all",
+  });
+  await postRounds(database, {
+    gameId: seeded.gameId,
+    organizerUserId: seeded.owner.id,
+    roundNumbers: generated.roundNumbers,
+  });
+}
+
+describe("the Court of a Round's Matches", () => {
+  recordJobs();
+
+  const courtsOf = (
+    round:
+      | Awaited<ReturnType<typeof tournamentRounds>>["rounds"][number]
+      | undefined,
+  ) =>
+    round?.matches.map((match) => ({
+      courtNumber: match.courtNumber,
+      courtName: match.courtName,
+    }));
+
+  it("reads Court 1, Court 2 when the Social names no Court", async () => {
+    await withDb(async (database) => {
+      const seeded = await seedPostedDraw(database, {
+        venueCourts: [],
+        matchMinutes: null,
+      });
+      await generateRounds(database, {
+        gameId: seeded.gameId,
+        organizerUserId: seeded.owner.id,
+        scope: "all",
+      });
+      const numbered = [
+        { courtNumber: 1, courtName: "Court 1" },
+        { courtNumber: 2, courtName: "Court 2" },
+      ];
+      const drafted = await tournamentRounds(database, {
+        gameId: seeded.gameId,
+        userId: seeded.owner.id,
+      });
+      expect(drafted).toMatchObject({ courtCount: 2, matchMinutes: null });
+      expect(drafted.rounds[0]?.state).toBe("draft");
+      expect(drafted.rounds[0]?.courts).toEqual(numbered);
+      expect(courtsOf(drafted.rounds[0])).toEqual(numbered);
+
+      await postRounds(database, {
+        gameId: seeded.gameId,
+        organizerUserId: seeded.owner.id,
+        roundNumbers: [1],
+      });
+      const rows = await poolMatches(database, seeded.gameId);
+      expect(
+        rows
+          .map((row) => ({
+            courtNumber: row.courtNumber,
+            courtId: row.courtId,
+            startTime: row.startTime,
+          }))
+          .sort((left, right) => left.courtNumber! - right.courtNumber!),
+      ).toEqual([
+        { courtNumber: 1, courtId: null, startTime: null },
+        { courtNumber: 2, courtId: null, startTime: null },
+      ]);
+      const posted = await tournamentRounds(database, {
+        gameId: seeded.gameId,
+        userId: seeded.players[0]!.id,
+      });
+      expect(courtsOf(posted.rounds[0])).toEqual(numbered);
+    });
+  });
+
+  it("reads a named Court by its name, a numbered one as set on the day, and the rest as next free", async () => {
+    await withDb(async (database) => {
+      const seeded = await seedPostedDraw(database, {
+        teamCount: 8,
+        venueCourts: ["Centre", "East", "West"],
+        namedCourts: ["Centre"],
+      });
+      await postEveryRound(database, seeded);
+      const view = await tournamentRounds(database, {
+        gameId: seeded.gameId,
+        userId: seeded.owner.id,
+      });
+      expect(view.courtCount).toBe(3);
+      expect(view.matchMinutes).toBe(30);
+      for (const round of view.rounds) {
+        expect(courtsOf(round)).toEqual([
+          { courtNumber: 1, courtName: "Centre" },
+          { courtNumber: 2, courtName: "Court set on the day" },
+          { courtNumber: 3, courtName: "Court set on the day" },
+          { courtNumber: null, courtName: "Next free court" },
+        ]);
+        expect(round.matches.map((match) => match.position)).toEqual([
+          0, 1, 2, 3,
+        ]);
+      }
+    });
+  });
+
+  it("reads every Court by its name when every Court is named", async () => {
+    await withDb(async (database) => {
+      const seeded = await seedPostedDraw(database);
+      await postEveryRound(database, seeded);
+      const view = await tournamentRounds(database, {
+        gameId: seeded.gameId,
+        userId: seeded.owner.id,
+      });
+      expect(courtsOf(view.rounds[0])).toEqual([
+        { courtNumber: 1, courtName: "Court 1" },
+        { courtNumber: 2, courtName: "Court 2" },
+      ]);
+    });
+  });
+});
+
+describe("the Round on court", () => {
+  recordJobs();
+
+  const statesOf = (view: Awaited<ReturnType<typeof tournamentRounds>>) =>
+    view.rounds.map((round) => round.matches.map((match) => match.state));
+
+  it("keeps the next Round scheduled until every Match of the Round before it is settled", async () => {
+    await withDb(async (database) => {
+      const seeded = await seedPostedDraw(database);
+      await postEveryRound(database, seeded);
+      const read = () =>
+        tournamentRounds(database, {
+          gameId: seeded.gameId,
+          userId: seeded.owner.id,
+        });
+      const start = await read();
+      expect(statesOf(start)).toEqual([
+        ["on_court", "on_court"],
+        ["scheduled", "scheduled"],
+        ["scheduled", "scheduled"],
+      ]);
+      expect(start.rounds.map((round) => round.state)).toEqual([
+        "on_court",
+        "scheduled",
+        "scheduled",
+      ]);
+      expect(start.currentRoundNumber).toBe(1);
+
+      const [first, second] = start.rounds[0]!.matches;
+      await enterTournamentScore(database, {
+        gameId: seeded.gameId,
+        matchId: first!.matchId!,
+        userId: seeded.owner.id,
+        slot1GamesWon: 6,
+        slot2GamesWon: 3,
+      });
+      expect(statesOf(await read())).toEqual([
+        ["confirmed", "on_court"],
+        ["scheduled", "scheduled"],
+        ["scheduled", "scheduled"],
+      ]);
+
+      await markMatchNotFinished(database, {
+        gameId: seeded.gameId,
+        matchId: second!.matchId!,
+        userId: seeded.owner.id,
+      });
+      const next = await read();
+      expect(statesOf(next)).toEqual([
+        ["confirmed", "not_finished"],
+        ["on_court", "on_court"],
+        ["scheduled", "scheduled"],
+      ]);
+      expect(next.currentRoundNumber).toBe(2);
+    });
+  });
+
+  it("shows every Match as scheduled, with no score to enter, before the Social's window starts", async () => {
+    await withDb(async (database) => {
+      const seeded = await seedPostedDraw(database);
+      await postEveryRound(database, seeded);
+      const before = new Date(WINDOW_START.getTime() - 60 * 60 * 1000);
+      for (const userId of [seeded.owner.id, seeded.players[0]!.id]) {
+        const view = await tournamentRounds(database, {
+          gameId: seeded.gameId,
+          userId,
+          now: before,
+        });
+        const all = view.rounds.flatMap((round) => round.matches);
+        expect(all).toHaveLength(6);
+        expect(all.every((match) => match.state === "scheduled")).toBe(true);
+        expect(all.every((match) => !match.canEnterScore)).toBe(true);
+        expect(all.every((match) => !match.canMarkNotFinished)).toBe(true);
+      }
+    });
+  });
+
+  it("lets a seated player enter the score of a scheduled Match of a later Round once the Social has started", async () => {
+    await withDb(async (database) => {
+      const seeded = await seedPostedDraw(database);
+      await postEveryRound(database, seeded);
+      const player = seeded.players[0]!;
+      const view = await tournamentRounds(database, {
+        gameId: seeded.gameId,
+        userId: player.id,
+      });
+      const later = view.rounds[1]!.matches;
+      const mine = later.find((match) => match.viewerSlot != null)!;
+      const theirs = later.find((match) => match.viewerSlot == null)!;
+      expect(mine).toMatchObject({ state: "scheduled", canEnterScore: true });
+      expect(theirs).toMatchObject({
+        state: "scheduled",
+        canEnterScore: false,
+      });
+
+      await enterTournamentScore(database, {
+        gameId: seeded.gameId,
+        matchId: mine.matchId!,
+        userId: player.id,
+        slot1GamesWon: 6,
+        slot2GamesWon: 4,
+      });
+      const after = await tournamentRounds(database, {
+        gameId: seeded.gameId,
+        userId: player.id,
+      });
+      expect(
+        after.rounds[1]!.matches.find(
+          (match) => match.matchId === mine.matchId,
+        ),
+      ).toMatchObject({
+        state: "awaiting_confirmation",
+        slot1GamesWon: 6,
+        slot2GamesWon: 4,
+      });
+      expect(after.rounds[0]!.matches.map((match) => match.state)).toEqual([
+        "on_court",
+        "on_court",
+      ]);
+      expect(after.currentRoundNumber).toBe(1);
+    });
+  });
+
+  it("lets the Organizer enter the score of any scheduled Match once the Social has started", async () => {
+    await withDb(async (database) => {
+      const seeded = await seedPostedDraw(database);
+      await postEveryRound(database, seeded);
+      const view = await tournamentRounds(database, {
+        gameId: seeded.gameId,
+        userId: seeded.owner.id,
+      });
+      expect(
+        view.rounds
+          .flatMap((round) => round.matches)
+          .every((match) => match.canEnterScore),
+      ).toBe(true);
     });
   });
 });

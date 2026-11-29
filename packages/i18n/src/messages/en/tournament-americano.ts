@@ -10,8 +10,6 @@ const rounds = (n: number) =>
   plural("en", n, { one: "1 round", other: "{n} rounds" });
 const games = (n: number) =>
   plural("en", n, { one: "1 game", other: "{n} games" });
-const courts = (n: number) =>
-  plural("en", n, { one: "1 court", other: "{n} courts" });
 const partners = (n: number) =>
   plural("en", n, { one: "1 partner", other: "{n} partners" });
 const fixedPairs = (n: number) =>
@@ -41,39 +39,6 @@ export const tournamentAmericano = {
     description: "Sign up alone, a new partner every round",
   },
   create: {
-    players: "Players",
-    playersUnit: (n: number) =>
-      plural("en", n, { one: "player", other: "players" }),
-    fewerPlayers: "Fewer players",
-    morePlayers: "More players",
-    playersHelp: (courtCount: number) =>
-      `Alone, in fours. ${courts(courtCount)}, nobody sits out.`,
-    rounds: "Rounds",
-    roundsUnit: (n: number) =>
-      plural("en", n, { one: "round", other: "rounds" }),
-    fewerRounds: "Fewer rounds",
-    moreRounds: "More rounds",
-    roundsHelp: (roundCount: number, max: number) =>
-      `${partners(roundCount)} each. ${max} is everyone with everyone.`,
-    headerPlayers: (n: number) =>
-      plural("en", n, { one: "player", other: "players" }),
-    headerGames: games,
-    summaryTitle: (gameCount: number, start: string, finish: string) =>
-      `${games(gameCount)}, ${start} to ${finish}`,
-    summaryCopy: (
-      roundCount: number,
-      courtCount: number,
-      matchMinutes: number,
-    ) =>
-      `${rounds(roundCount)} of ${games(courtCount)} on ${courts(courtCount)}, ${matchMinutes} minutes a game, back to back. One table of players at the end, ranked on games won.`,
-    noCourts:
-      "Record at least one Court in step 2: the rounds are laid out on the Courts.",
-    waitsForCourts: (recorded: number, needed: number) =>
-      `${courts(recorded)} recorded for ${games(needed)} a round, so some games wait for a free court.`,
-    finishTooLate:
-      "The rounds run past the last finish time of the day. Pick an earlier start, fewer rounds or shorter games.",
-    reviewFormat: (roundCount: number) => `Americano, ${rounds(roundCount)}`,
-    reviewPlayers: (n: number) => `${players(n)}, alone`,
     pricePerPlayer: (price: string) =>
       `Each player pays their own ${price} BD, since nobody enters as a team.`,
     levelCopy:
@@ -118,13 +83,6 @@ export const tournamentAmericano = {
       plural("en", n, { one: "1 waiting", other: "{n} waiting" }),
     foot: "When a seat opens, the next player in line takes it.",
   },
-  schedule: {
-    title: "Schedule",
-    meta: "partners after the draw",
-    roundShort: (n: number) => `R${n}`,
-    copy: (roundCount: number, matchMinutes: number, courtCount: number) =>
-      `${rounds(roundCount)} of ${matchMinutes}-minute games, ${courts(courtCount)} at once, a new partner every round. The player with the most games won wins the day.`,
-  },
   join: {
     seatsLeft: (n: number) =>
       n <= 0
@@ -160,8 +118,13 @@ export const tournamentAmericano = {
         : `${players(playerCount)}, ${rounds(roundCount)}, ${games(gameCount)}. Everyone gets ${partners(roundCount)}, all different. This is round 1: tap two players to swap them.`,
     round: (n: number) => `Round ${n}`,
     of: (total: number) => `of ${total}`,
-    when: (time: string, courtsLine: string) => `${time}, ${courtsLine}`,
-    court: (n: number) => `Court ${n}`,
+    rounds: "Rounds",
+    roundsUnit: (n: number) =>
+      plural("en", n, { one: "round", other: "rounds" }),
+    fewerRounds: "Fewer rounds",
+    moreRounds: "More rounds",
+    roundsHelp: (roundCount: number, max: number) =>
+      `${partners(roundCount)} each. ${max} is everyone with everyone.`,
     vs: "vs",
     make: (roundCount: number) =>
       roundCount === 1 ? "Make the round" : `Make all ${roundCount} rounds`,
@@ -172,8 +135,6 @@ export const tournamentAmericano = {
       `${players(n)} are in. The rounds need players in fours, so take a player off or wait for more.`,
     belowMinimum: (min: number) =>
       `At least ${players(min)} are needed to make the rounds.`,
-    fewerRounds: (roundCount: number, planned: number) =>
-      `With this many players, ${rounds(roundCount)} is everyone with everyone, so you get ${roundCount} of the ${planned} planned.`,
     posted: "Rounds made. Every player sees their partners.",
     selected: (name: string) => `${name}, picked to swap`,
   },
@@ -263,11 +224,11 @@ export const tournamentAmericano = {
   round: {
     title: (n: number) => `Round ${n}`,
     short: (n: number) => `R${n}`,
-    onCourt: (time: string, scored: number, total: number) =>
-      `${time}, on court. ${scored} of ${total} in`,
-    played: (time: string) => `${time}, played`,
-    next: (time: string) => `${time}, next`,
-    later: (time: string, gameCount: number) => `${time}, ${games(gameCount)}`,
+    onCourt: (scored: number, total: number) =>
+      `On court. ${scored} of ${total} in`,
+    played: "Played",
+    next: "Next",
+    later: games,
     enterScore: "Enter score",
     fixScore: "Fix score",
     confirm: "Confirm",
@@ -316,7 +277,6 @@ export const tournamentAmericano = {
     lost: (n: number) => `Round ${n}, lost`,
     onCourt: (n: number, court: string) => `Round ${n}, on court, ${court}`,
     upcoming: (n: number) => `Round ${n}`,
-    when: (time: string, court: string) => `${time}, ${court}`,
   },
   finished: {
     eyebrow: (date: string) => `Finished, ${date}`,

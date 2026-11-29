@@ -6,6 +6,7 @@ import * as React from "react";
 import { shortPlayerName } from "@repo/domain/player-name";
 import {
   AMERICANO_FIXED_PAIR_MAX,
+  AMERICANO_ROUND_MIN,
   americanoFixedPairNumber,
   americanoFixedPairsLeft,
   americanoRotatingPlayers,
@@ -71,6 +72,14 @@ function PairMark() {
   );
 }
 
+/**
+ * The Rounds the fixed pairs must leave room for. Only a count the Organizer
+ * picked holds them back: one worked out gives way to the pairs (ADR-0116).
+ */
+function fixedPairRoundLimit(rounds: number, roundsPicked: boolean) {
+  return roundsPicked ? rounds : AMERICANO_ROUND_MIN;
+}
+
 /** 1a: the Organizer's way into fixed pairs, under Make the rounds. */
 export function AmericanoFixedPairsCard({
   fixedPairs,
@@ -78,6 +87,7 @@ export function AmericanoFixedPairsCard({
   viewerGamePlayerId,
   players,
   rounds,
+  roundsPicked,
   onOpen,
 }: {
   fixedPairs: readonly AmericanoPair[];
@@ -85,13 +95,18 @@ export function AmericanoFixedPairsCard({
   viewerGamePlayerId: string | null;
   players: number;
   rounds: number;
+  roundsPicked: boolean;
   onOpen: () => void;
 }) {
   const messages = useMessages();
   const m = messages.tournamentAmericano.fixedPairs;
   const noRoom =
     fixedPairs.length === 0 &&
-    americanoFixedPairsLeft({ players, rounds, fixedPairs: 0 }) === 0;
+    americanoFixedPairsLeft({
+      players,
+      rounds: fixedPairRoundLimit(rounds, roundsPicked),
+      fixedPairs: 0,
+    }) === 0;
   const shortName = (id: string) =>
     id === viewerGamePlayerId
       ? messages.common.you
@@ -143,6 +158,7 @@ export function AmericanoFixedPairsSheet({
   saved,
   seats,
   rounds,
+  roundsPicked,
   viewerGamePlayerId,
   pending,
   error,
@@ -154,7 +170,9 @@ export function AmericanoFixedPairsSheet({
   saved: readonly AmericanoPair[];
   /** The seats on the Social: the pairs must fit the Rounds once it is full. */
   seats: number;
+  /** The Rounds planned: the Organizer's pick, or the count worked out. */
   rounds: number;
+  roundsPicked: boolean;
   viewerGamePlayerId: string | null;
   pending: boolean;
   error: MutationError;
@@ -177,7 +195,7 @@ export function AmericanoFixedPairsSheet({
   );
   const left = americanoFixedPairsLeft({
     players: seats,
-    rounds,
+    rounds: fixedPairRoundLimit(rounds, roundsPicked),
     fixedPairs: pairs.length,
   });
   const fullName = (id: string) =>
@@ -185,6 +203,10 @@ export function AmericanoFixedPairsSheet({
       ? messages.common.you
       : (names.get(id)?.name ?? "");
   const rotating = americanoRotatingPlayers(seats, pairs.length);
+  const roundsWithPairs =
+    roundsPicked || pairs.length === 0
+      ? rounds
+      : Math.max(AMERICANO_ROUND_MIN, Math.min(rounds, rotating - 1));
   const errorMessage = globalFormErrorMessage(error);
   const changed =
     pairs.length !== saved.length ||
@@ -269,7 +291,7 @@ export function AmericanoFixedPairsSheet({
                         {label}
                       </p>
                       <p className="text-muted-foreground text-[12px]">
-                        {m.together(rounds)}
+                        {m.together(roundsWithPairs)}
                       </p>
                     </div>
                     <Button
@@ -310,7 +332,7 @@ export function AmericanoFixedPairsSheet({
               <p className="text-muted-foreground text-meta">
                 {pairs.length >= AMERICANO_FIXED_PAIR_MAX
                   ? m.full(AMERICANO_FIXED_PAIR_MAX)
-                  : m.tooFewToRotate(rounds)}
+                  : m.tooFewToRotate(roundsWithPairs)}
               </p>
             ) : null}
           </section>
@@ -344,7 +366,7 @@ export function AmericanoFixedPairsSheet({
               })}
             </div>
             <p className="text-muted-foreground text-meta leading-relaxed">
-              {m.foot(rotating, rounds, left)}
+              {m.foot(rotating, roundsWithPairs, left)}
             </p>
           </section>
 

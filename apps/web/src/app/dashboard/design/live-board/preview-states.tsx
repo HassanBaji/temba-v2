@@ -6,7 +6,6 @@ import {
   changeBoardRotation,
   changeRoundClock,
   normalizeBoardMessage,
-  ROUND_CLOCK_ON_SCHEDULE,
 } from "@repo/domain/live-board";
 
 import {
@@ -56,6 +55,9 @@ const PREVIEW_SECONDS_LEFT = 11 * 60 + 38;
 
 function initialControl(): LiveBoardControlState {
   const now = new Date();
+  const roundStartedAt = new Date(
+    now.getTime() - (PREVIEW_ROUND_SECONDS - PREVIEW_SECONDS_LEFT) * 1000,
+  );
   return {
     id: "preview",
     code: "482913",
@@ -76,18 +78,16 @@ function initialControl(): LiveBoardControlState {
         connectedAt: new Date(now.getTime() - 8 * 60_000),
       },
     ],
-    roundClock: ROUND_CLOCK_ON_SCHEDULE,
+    roundClock: {
+      roundNumber: 4,
+      startedAt: roundStartedAt,
+      runningSince: roundStartedAt,
+      elapsedMs: 0,
+    },
     status: {
       phase: "live",
       screens: ["on_court", "table", "next_up"],
-      round: {
-        roundNumber: 4,
-        lengthSeconds: PREVIEW_ROUND_SECONDS,
-        schedule: {
-          startsAt: null,
-          endsAt: new Date(now.getTime() + PREVIEW_SECONDS_LEFT * 1000),
-        },
-      },
+      round: { roundNumber: 4, lengthSeconds: PREVIEW_ROUND_SECONDS },
     },
     serverNow: now,
   };

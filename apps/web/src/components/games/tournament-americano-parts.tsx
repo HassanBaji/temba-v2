@@ -3,17 +3,22 @@
 import { Link2Icon, PlusIcon, ShuffleIcon } from "lucide-react";
 import * as React from "react";
 
-import { formatGameClock } from "@repo/domain/format-game-start";
 import { initials } from "@repo/domain/initials";
 import { shortPlayerName } from "@repo/domain/player-name";
 import {
+  roundCourtNumbers,
+  socialMatchCourtLabel,
+} from "@repo/domain/social-courts";
+import {
   AMERICANO_PLAYER_MIN,
   AMERICANO_PLAYERS_PER_COURT,
+  AMERICANO_ROUND_MIN,
   americanoFixedPairNumber,
   americanoFixedPairsFit,
   americanoFixedPartner,
   americanoMatchCount,
   americanoRotatingPlayers,
+  americanoRoundMax,
   americanoRoundOf,
   americanoRounds,
   clampAmericanoRounds,
@@ -33,6 +38,7 @@ import { shuffledOrder } from "@repo/domain/tournament-king";
 import { SeriesBadge } from "~/components/series/series-badge";
 import type { SeriesTableBadges } from "~/components/series/series-edition-card-model";
 import { ResultMark } from "~/components/temba/result-mark";
+import { StepperField } from "~/components/games/stepper-field";
 import { Button } from "~/components/ui/button";
 import {
   Drawer,
@@ -267,37 +273,6 @@ export function AmericanoWaitlist({
             isViewer={entry.userId === viewerUserId}
             place={index + 1}
           />
-        </li>
-      ))}
-    </ol>
-  );
-}
-
-/** R1 to Rn with their start times; hatched until the Rounds are made. */
-export function AmericanoScheduleStrip({
-  starts,
-}: {
-  starts: readonly { roundNumber: number; start: Date }[];
-}) {
-  const m = useMessages().tournamentAmericano.schedule;
-  const locale = useLocale();
-  return (
-    <ol className="flex gap-1.5">
-      {starts.map((entry) => (
-        <li
-          key={entry.roundNumber}
-          className="flex min-w-0 flex-1 flex-col items-center gap-1.5"
-        >
-          <span className="text-muted-foreground text-[11px]">
-            {m.roundShort(entry.roundNumber)}
-          </span>
-          <span
-            aria-hidden="true"
-            className="border-rule hatch block h-9 w-full rounded-md border"
-          />
-          <span className="text-muted-foreground text-[11px] tabular-nums">
-            {formatGameClock(entry.start, locale).replace(/\s?[AP]M$/i, "")}
-          </span>
         </li>
       ))}
     </ol>
@@ -652,7 +627,6 @@ export function AmericanoYourRounds({
 }) {
   const m = useMessages();
   const a = m.tournamentAmericano.yourRounds;
-  const locale = useLocale();
   const played = viewerAmericanoMatches(matches, viewerGamePlayerId);
   if (played.length === 0) {
     return null;
@@ -746,12 +720,9 @@ export function AmericanoYourRounds({
                 <span className="font-expanded shrink-0 text-[17px] tabular-nums">
                   {score}
                 </span>
-              ) : entry.match.startTime ? (
+              ) : entry.match.courtName ? (
                 <span className="text-muted-foreground text-meta shrink-0">
-                  {a.when(
-                    formatGameClock(entry.match.startTime, locale),
-                    entry.match.courtName ?? "",
-                  )}
+                  {entry.match.courtName}
                 </span>
               ) : null}
             </li>
@@ -772,9 +743,11 @@ export function AmericanoDrawSheet({
   onOpenChange,
   players,
   roundCount,
+  roundCountPicked,
+  onRoundCount,
   viewerGamePlayerId,
-  courtNames,
-  firstStart,
+  courtCount,
+  namedCourts,
   pending,
   error,
   onMake,
@@ -785,10 +758,15 @@ export function AmericanoDrawSheet({
   players: readonly AmericanoPlayer[];
   /** Kept together in every Round; their chips cannot be swapped. */
   fixedPairs?: readonly AmericanoPair[];
+  /** The Rounds planned: the Organizer's pick, or the count worked out. */
   roundCount: number;
+  roundCountPicked: boolean;
+  /** Saves the Organizer's pick; rejects when it could not be saved. */
+  onRoundCount: (roundCount: number) => Promise<unknown>;
   viewerGamePlayerId: string | null;
-  courtNames: readonly string[];
-  firstStart: Date | null;
+  /** The Social's Court count, and the Courts named for it in number order. */
+  courtCount: number;
+  namedCourts: readonly string[];
   pending: boolean;
   error: MutationError;
   onMake: (gamePlayerIds: string[]) => Promise<void>;
@@ -802,10 +780,13 @@ export function AmericanoDrawSheet({
   );
   const [order, setOrder] = React.useState<string[]>(() => shuffledOrder(ids));
   const [picked, setPicked] = React.useState<string | null>(null);
+  const [ownRounds, setOwnRounds] = React.useState<number | null>(null);
+  const [roundSaves, setRoundSaves] = React.useState(0);
   React.useEffect(() => {
     if (open) {
       setOrder(shuffledOrder(ids));
       setPicked(null);
+      setOwnRounds(null);
     }
   }, [open, ids]);
 
@@ -815,7 +796,14 @@ export function AmericanoDrawSheet({
   );
   const enough = ids.length >= AMERICANO_PLAYER_MIN;
   const inFours = enough && ids.length % AMERICANO_PLAYERS_PER_COURT === 0;
-  const rounds = clampAmericanoRounds(roundCount, ids.length);
+  const planned = clampAmericanoRounds(ownRounds ?? roundCount, ids.length);
+  const rotating = americanoRotatingPlayers(ids.length, fixedPairs.length);
+  // A count nobody picked gives way to the fixed pairs (ADR-0116).
+  const rounds =
+    ownRounds == null && !roundCountPicked && fixedPairs.length > 0
+      ? Math.max(AMERICANO_ROUND_MIN, Math.min(planned, rotating - 1))
+      : planned;
+  const roundMax = americanoRoundMax(ids.length);
   const pairsFit = americanoFixedPairsFit({
     players: ids.length,
     rounds,
@@ -825,11 +813,28 @@ export function AmericanoDrawSheet({
   const roundOne = ready
     ? americanoRoundOf(americanoRounds(order, rounds, fixedPairs), 1)
     : [];
-  const courtLine =
-    courtNames.length > 0
-      ? m.hero.courtsLine(Math.min(courtNames.length, roundOne.length))
-      : "";
+  const courtNumbers = roundCourtNumbers(roundOne.length, courtCount);
   const errorMessage = globalFormErrorMessage(error);
+
+  function changeRounds(next: number) {
+    setOwnRounds(next);
+    setRoundSaves((count) => count + 1);
+    void onRoundCount(next)
+      .catch(() => setOwnRounds(null))
+      .finally(() => setRoundSaves((count) => count - 1));
+  }
+
+  function courtLabel(courtNumber: number | null) {
+    return socialMatchCourtLabel(
+      {
+        courtName:
+          courtNumber == null ? null : (namedCourts[courtNumber - 1] ?? null),
+        courtNumber,
+      },
+      { namedCourtCount: namedCourts.length, numbersCourts: true },
+      locale,
+    );
+  }
 
   function pick(id: string) {
     if (picked == null) {
@@ -865,10 +870,24 @@ export function AmericanoDrawSheet({
             />
           </div>
 
-          {rounds < roundCount && ready ? (
-            <p className="text-muted-foreground text-meta">
-              {m.draw.fewerRounds(rounds, roundCount)}
-            </p>
+          {inFours ? (
+            <StepperField
+              id="americano-round-count"
+              label={m.draw.rounds}
+              value={rounds}
+              unit={m.draw.roundsUnit(rounds)}
+              min={AMERICANO_ROUND_MIN}
+              max={roundMax}
+              step={1}
+              onChange={changeRounds}
+              decreaseLabel={m.draw.fewerRounds}
+              increaseLabel={m.draw.moreRounds}
+              description={
+                <p className="text-muted-foreground text-meta leading-relaxed">
+                  {m.draw.roundsHelp(rounds, roundMax)}
+                </p>
+              }
+            />
           ) : null}
 
           <div className="flex items-baseline justify-between gap-3">
@@ -878,9 +897,9 @@ export function AmericanoDrawSheet({
                 {m.draw.of(rounds)}
               </span>
             </p>
-            {firstStart ? (
+            {ready ? (
               <p className="text-muted-foreground text-meta">
-                {m.draw.when(formatGameClock(firstStart, locale), courtLine)}
+                {m.hero.courtsLine(Math.min(courtCount, roundOne.length))}
               </p>
             ) : null}
           </div>
@@ -892,9 +911,8 @@ export function AmericanoDrawSheet({
                   key={pairing.position}
                   className={cn(ROUND_CARD, "flex items-center gap-3 p-3")}
                 >
-                  <span className="text-meta w-14 shrink-0">
-                    {courtNames[pairing.position - 1] ??
-                      m.draw.court(pairing.position)}
+                  <span className="text-meta w-14 shrink-0 break-words leading-tight">
+                    {courtLabel(courtNumbers[pairing.position - 1] ?? null)}
                   </span>
                   <div className="flex min-w-0 flex-1 flex-col gap-1.5">
                     {[pairing.slot1, pairing.slot2].map((pair, index) => (
@@ -957,7 +975,7 @@ export function AmericanoDrawSheet({
             type="button"
             size="lg"
             className="w-full font-semibold"
-            disabled={pending || !ready}
+            disabled={pending || !ready || roundSaves > 0}
             aria-busy={pending}
             onClick={() => {
               void onMake(order).then(
