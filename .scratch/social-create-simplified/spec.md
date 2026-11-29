@@ -113,14 +113,14 @@ the court nor Americano (ADR-0087, ADR-0094).
 
 ### Summary card copy
 
-| Shape                | Title                                 | Line                                                            |
-| -------------------- | ------------------------------------- | --------------------------------------------------------------- |
-| Groups only          | "30 matches in 5 rounds"              | "Everyone in a group meets once. One table for each group."     |
-| Rounds               | "6 matches a round"                   | "One table. Add rounds for as long as you play."                |
-| Knockout only        | "11 matches in 4 rounds"              | "Lose once and you are done for the day."                       |
-| Groups then knockout | "30 group matches, then 3 knockout"   | "The best in each group carry on."                              |
-| King of the court    | "6 courts, winners move up"           | "Runs until your 7:00 PM finish. Nothing is scored."            |
-| Americano            | "6 matches a round"                   | "A new partner every round. 23 rounds would be everyone with everyone." |
+| Shape                | Title                               | Line                                                                    |
+| -------------------- | ----------------------------------- | ----------------------------------------------------------------------- |
+| Groups only          | "30 matches in 5 rounds"            | "Everyone in a group meets once. One table for each group."             |
+| Rounds               | "6 matches a round"                 | "One table. Add rounds for as long as you play."                        |
+| Knockout only        | "11 matches in 4 rounds"            | "Lose once and you are done for the day."                               |
+| Groups then knockout | "30 group matches, then 3 knockout" | "The best in each group carry on."                                      |
+| King of the court    | "6 courts, winners move up"         | "Runs until your 7:00 PM finish. Nothing is scored."                    |
+| Americano            | "6 matches a round"                 | "A new partner every round. 23 rounds would be everyone with everyone." |
 
 With a Game length, a fixed draw adds "At 30 min a game, about 2 h 30 of play.
 Done around 6:00 PM, before your 7:00 PM finish." or "…30 min past your 7:00 PM
