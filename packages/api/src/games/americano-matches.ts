@@ -203,6 +203,13 @@ export function americanoStartedRounds(
     });
 }
 
+/** The Rounds an Americano's posted Matches make up. */
+export function americanoPostedRoundCount(
+  rows: readonly { roundNumber: number | null }[],
+) {
+  return rows.reduce((last, row) => Math.max(last, row.roundNumber ?? 0), 0);
+}
+
 /** The Rounds an Americano will play at `players`, before they are made. */
 export async function americanoPlannedRoundCount(
   database: DbClient,

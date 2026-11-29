@@ -51,7 +51,9 @@ function samePlayersOnce(
  * Match seats its four players directly, on the Social's Courts in Court
  * order, with no clock time (ADR-0116). The Round count was not asked at
  * create: it is the Rounds that fit the window at the Game length, or the
- * default, unless the Organizer set one. Its fixed pairs (ADR-0113) partner in
+ * default, unless the Organizer set one. Only a count the Organizer picked
+ * is stored, so undoing the Rounds leaves the count free to be worked out
+ * again. Its fixed pairs (ADR-0113) partner in
  * every Round. Making the Rounds closes the seats and empties the Waitlist.
  */
 export async function postAmericanoRounds(
@@ -186,7 +188,6 @@ export async function postAmericanoRounds(
       .set({
         drawPostedAt: now,
         registrationClosedAt: locked.registrationClosedAt ?? now,
-        roundCount,
         updatedAt: now,
       })
       .where(eq(games.id, game.id));

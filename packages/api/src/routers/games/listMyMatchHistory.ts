@@ -50,6 +50,7 @@ import {
 import {
   americanoDayFinished,
   americanoMatchState,
+  americanoPostedRoundCount,
   americanoResults,
   loadAmericanoFixedPairs,
   loadAmericanoMatches,
@@ -652,7 +653,7 @@ async function americanoRows(
         fixedPairs,
       ),
       viewerGamePlayerId,
-      roundCount: game.roundCount ?? 0,
+      roundCount: americanoPostedRoundCount(matchRows),
       matchMinutes: game.matchMinutes,
       finished,
     });

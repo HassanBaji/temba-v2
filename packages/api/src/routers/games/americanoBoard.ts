@@ -2,6 +2,7 @@ import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
 import {
+  americanoRoundsWithFixedPairs,
   americanoTable,
   isAmericano,
   type AmericanoTableRow,
@@ -180,6 +181,7 @@ export async function americanoBoard(
     });
   }
 
+  const seats = Math.max(game.playersAllowed ?? 0, players.length);
   const table: AmericanoTableRow[] = americanoTable(
     players.map((player) => player.gamePlayerId),
     americanoResults(rows),
@@ -190,12 +192,13 @@ export async function americanoBoard(
     isOrganizer: organizer,
     posted: game.drawPostedAt != null,
     roundCount: game.drawPostedAt
-      ? (game.roundCount ?? rounds.length)
-      : await americanoPlannedRoundCount(
-          database,
-          game,
-          Math.max(game.playersAllowed ?? 0, players.length),
-        ),
+      ? rounds.length
+      : americanoRoundsWithFixedPairs({
+          rounds: await americanoPlannedRoundCount(database, game, seats),
+          picked: game.roundCount != null,
+          players: seats,
+          fixedPairs: fixedPairs.length,
+        }),
     /** False while the count is the one worked out, which gives way to the fixed pairs (ADR-0116). */
     roundCountPicked: game.roundCount != null,
     /** The Game length, or null when not set. */

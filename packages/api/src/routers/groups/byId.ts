@@ -56,6 +56,7 @@ import { mayCreateGameOnGroup } from "#src/games/access";
 import {
   americanoDayFinished,
   americanoMatchState,
+  americanoPostedRoundCount,
   americanoStartedRounds,
   americanoResults,
   loadAmericanoFixedPairs,
@@ -446,7 +447,7 @@ async function americanoPlayedSocial(
           })),
           table,
           viewerGamePlayerId: viewer.gamePlayerId,
-          roundCount: game.roundCount ?? 0,
+          roundCount: americanoPostedRoundCount(matchRows),
           matchMinutes: game.matchMinutes,
           finished,
         })

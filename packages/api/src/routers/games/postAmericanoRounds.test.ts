@@ -784,10 +784,32 @@ describe("postAmericanoRounds, Courts and the Round count nobody picked", () => 
       roundCount: 4,
       matchCount: 8,
     });
-    const game = await database.query.games.findFirst({
+  });
+
+  it("stores no Round count nobody picked, so undoing the Rounds leaves it free", async () => {
+    const { database, organizer, gameId, gamePlayerIds, make } =
+      await openAmericano({ players: 8 });
+    await expect(make()).resolves.toMatchObject({ roundCount: 7 });
+    const made = await database.query.games.findFirst({
       where: eq(games.id, gameId),
     });
-    expect(game?.roundCount).toBe(4);
+    expect(made?.roundCount).toBeNull();
+
+    await undoPoolDraw(asDb(database), {
+      gameId,
+      organizerUserId: organizer.id,
+    });
+    await setAmericanoFixedPairs(asDb(database), {
+      gameId,
+      organizerUserId: organizer.id,
+      pairs: [
+        {
+          firstGamePlayerId: gamePlayerIds[0]!,
+          secondGamePlayerId: gamePlayerIds[1]!,
+        },
+      ],
+    });
+    await expect(make()).resolves.toMatchObject({ roundCount: 5 });
   });
 
   it("counts a Round as two turns of the Courts when half the Matches wait", async () => {

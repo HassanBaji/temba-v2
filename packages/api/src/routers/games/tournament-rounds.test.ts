@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import {
@@ -440,6 +440,28 @@ describe("the Court of a Round's Matches", () => {
         namedCourts: ["Centre"],
       });
       await postEveryRound(database, seeded);
+      const centre = await database.query.courts.findFirst({
+        where: and(
+          eq(courts.venueId, seeded.venueId),
+          eq(courts.name, "Centre"),
+        ),
+      });
+      const rows = await poolMatches(database, seeded.gameId);
+      expect(
+        rows
+          .filter((row) => row.roundNumber === 1)
+          .map((row) => [row.courtNumber, row.courtId])
+          .sort(
+            ([left], [right]) =>
+              (Number(left) || Number.MAX_SAFE_INTEGER) -
+              (Number(right) || Number.MAX_SAFE_INTEGER),
+          ),
+      ).toEqual([
+        [1, centre?.id],
+        [2, null],
+        [3, null],
+        [null, null],
+      ]);
       const view = await tournamentRounds(database, {
         gameId: seeded.gameId,
         userId: seeded.owner.id,

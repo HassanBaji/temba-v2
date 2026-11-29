@@ -374,7 +374,7 @@ async function americanoSocialContent(
   return {
     kind: "social",
     ranks: "players",
-    roundCount: game.roundCount ?? rounds.length,
+    roundCount: rounds.length,
     matchMinutes: game.matchMinutes,
     rounds,
     tables: [
