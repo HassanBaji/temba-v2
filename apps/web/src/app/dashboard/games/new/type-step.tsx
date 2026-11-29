@@ -1,7 +1,6 @@
 import { Shuffle, Trophy } from "lucide-react";
 
 import { useLocale, useMessages } from "~/components/locale-provider";
-import { RovingRadioGroup } from "~/components/ui/roving-radio-group";
 import { SelectCard } from "~/components/ui/select-card";
 import {
   createGameTypeCards,
@@ -13,7 +12,10 @@ const ICONS = {
   friendly_tournament: Trophy,
 } as const;
 
-/** Step 1: a tap on a card goes straight on to step 2. */
+/**
+ * Step 1: a tap on a card goes straight on to step 2, so the cards are plain
+ * buttons. As radios, an arrow key would pick one and leave the step.
+ */
 export function TypeStep({
   selectedType,
   onSelect,
@@ -24,10 +26,11 @@ export function TypeStep({
   const m = useMessages();
   const locale = useLocale();
   return (
-    <RovingRadioGroup
+    <div
       id="game-type"
+      role="group"
       aria-label={m.webDashboard.createGame.gameType}
-      className="flex flex-col gap-3 outline-none"
+      className="flex flex-col gap-3"
     >
       {createGameTypeCards(locale).map((card) => {
         const selected = selectedType === card.id;
@@ -35,8 +38,8 @@ export function TypeStep({
         return (
           <SelectCard
             key={card.id}
-            role="radio"
             selected={selected}
+            aria-current={selected ? "true" : undefined}
             icon={<Icon className="size-[17px]" />}
             title={card.title}
             description={card.description}
@@ -47,6 +50,6 @@ export function TypeStep({
           />
         );
       })}
-    </RovingRadioGroup>
+    </div>
   );
 }

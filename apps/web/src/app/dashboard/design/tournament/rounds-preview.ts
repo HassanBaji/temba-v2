@@ -1,5 +1,5 @@
 import { generateRounds, seededRandom } from "@repo/domain/tournament-pairing";
-import { poolRoundSlots } from "@repo/domain/tournament-schedule";
+import { roundCourtNumbers } from "@repo/domain/social-courts";
 import type { TournamentFixture } from "@repo/domain/tournament-details-fixtures";
 import {
   pointsForOutcome,
@@ -78,17 +78,6 @@ export function roundsPreviewData(
     ? game.recordedCourts.map((court) => court.name)
     : ["Court 1", "Court 2", "Court 3", "Court 4"];
   const windowStart = new Date(game.windowStart ?? Date.now());
-  const windowEnd = new Date(
-    game.windowEnd ?? windowStart.getTime() + 8 * 60 * 60 * 1000,
-  );
-  const slots = poolRoundSlots({
-    poolSizes: sizes,
-    roundCount,
-    courtIds: courts,
-    windowStart,
-    windowEnd,
-    matchMinutes: game.matchMinutes,
-  });
   const made = generateRounds({
     pools,
     suggested,
@@ -105,13 +94,19 @@ export function roundsPreviewData(
     variant === "live" ? 2 : variant === "finished" ? roundCount + 1 : 0;
 
   const rounds: RoundsRound[] = made.map((round) => {
-    const roundSlots = slots.get(round.roundNumber) ?? [];
+    const roundCourts = roundCourtNumbers(
+      round.pairings.length,
+      courts.length,
+    ).map((courtNumber) => ({
+      courtNumber,
+      courtName: courtNumber == null ? null : (courts[courtNumber - 1] ?? null),
+    }));
     const posted = round.roundNumber <= postedThrough;
     const drafted = !posted && variant === "drafted";
     const matches: RoundsMatch[] =
       posted || drafted
         ? round.pairings.map((pairing, position) => {
-            const slot = roundSlots[position];
+            const court = roundCourts[position];
             const viewerSlot =
               viewerTeam?.id === pairing.slot1GameTeamId
                 ? (1 as const)
@@ -143,7 +138,6 @@ export function roundsPreviewData(
                 );
               }
             }
-            const enteredAt = slot?.endTime ?? windowStart;
             return {
               matchId: posted
                 ? `${game.id}-r${round.roundNumber}-${position}`
@@ -153,8 +147,8 @@ export function roundsPreviewData(
                 pools.find((pool) =>
                   pool.gameTeamIds.includes(pairing.slot1GameTeamId),
                 )?.poolIndex ?? null,
-              courtName: slot?.courtId ?? null,
-              startTime: slot?.startTime ?? null,
+              courtName: court?.courtName ?? null,
+              courtNumber: court?.courtNumber ?? null,
               slot1GameTeamId: pairing.slot1GameTeamId,
               slot2GameTeamId: pairing.slot2GameTeamId,
               state,
@@ -164,7 +158,7 @@ export function roundsPreviewData(
               enteredByName: null,
               standsAt:
                 state === "awaiting_confirmation"
-                  ? scoreStandsAt(enteredAt)
+                  ? scoreStandsAt(windowStart)
                   : null,
               viewerSlot,
               canEnterScore:
@@ -186,12 +180,8 @@ export function roundsPreviewData(
     return {
       roundNumber: round.roundNumber,
       state,
-      startTime: roundSlots[0]?.startTime ?? null,
       expectedMatchCount: round.pairings.length,
-      slots: roundSlots.map((slot) => ({
-        courtName: slot.courtId,
-        startTime: slot.startTime,
-      })),
+      courts: roundCourts,
       matches,
       cancelEffect: !game.isOrganizer ? null : posted ? "void" : "remove",
     };
@@ -205,7 +195,7 @@ export function roundsPreviewData(
     canAddRound: game.isOrganizer,
     poolCount: pools.length,
     courtCount: courts.length,
-    matchMinutes: game.matchMinutes ?? 45,
+    matchMinutes: game.matchMinutes,
     viewerGameTeamId: viewerTeam?.id ?? null,
     currentRoundNumber:
       variant === "live" && postedThrough > 0 ? postedThrough : null,

@@ -74,7 +74,7 @@ export function CourtCountCard({
               courtError ? "game-court-error" : "game-court-note"
             }
             tabIndex={-1}
-            className="grid grid-cols-2 gap-1.5 outline-none sm:grid-cols-4"
+            className="flex flex-wrap gap-1.5 outline-none"
           >
             {courts.map((court) => {
               const selected = courtIds.includes(court.id);
@@ -84,12 +84,11 @@ export function CourtCountCard({
                   selected={selected}
                   aria-pressed={selected}
                   disabled={!selected && full}
-                  className="px-2"
                   onClick={() => {
                     onToggleCourt(court.id);
                   }}
                 >
-                  <span className="truncate">{court.name}</span>
+                  {court.name}
                 </ChoiceChip>
               );
             })}

@@ -12,7 +12,7 @@ import {
 } from "~/app/dashboard/games/new/create-flow-shell";
 import { FriendlyGameSteps } from "~/app/dashboard/games/new/friendly-game-steps";
 import { FriendlyTournamentSteps } from "~/app/dashboard/games/new/friendly-tournament-steps";
-import { socialWhenValue } from "~/app/dashboard/games/new/_parts/social-when";
+import { SocialCreateHeader } from "~/app/dashboard/games/new/_parts/social-create-header";
 import { TypeStep } from "~/app/dashboard/games/new/type-step";
 import { ConfirmDialog } from "~/components/common/confirm-dialog";
 import { EmptyState } from "~/components/common/empty-state";
@@ -63,7 +63,6 @@ import {
   type CreateTournamentShape,
   type FriendlyGameDraft,
 } from "@repo/domain/create-game-flow";
-import { createSocialHeaderUnit } from "@repo/domain/create-social-summary";
 import { socialCourtCount, toggleNamedCourt } from "@repo/domain/social-courts";
 import {
   applyTeamCountChange,
@@ -952,25 +951,14 @@ function NewGameForm() {
 
   const preview =
     tournamentBranch && displayedStep > 2 ? (
-      <>
-        <h1 className="flex flex-wrap items-baseline gap-x-2">
-          <span className="font-expanded text-[44px] tabular-nums leading-none">
-            {createSizeValue(tournamentShape, teamCount)}
-          </span>
-          <span className="text-dim text-[18px] leading-none">
-            {createSocialHeaderUnit(
-              { tournamentShape, teamCount, venueCourtCount },
-              locale,
-            )}
-          </span>
-        </h1>
-        <div className="text-dim text-meta mt-2">
-          {socialWindow ? (
-            <p>{socialWhenValue({ day, ...socialWindow }, m, locale)}</p>
-          ) : null}
-          {selectedVenue ? <p>{selectedVenue.name}</p> : null}
-        </div>
-      </>
+      <SocialCreateHeader
+        tournamentShape={tournamentShape}
+        teamCount={teamCount}
+        venueCourtCount={venueCourtCount}
+        day={day}
+        socialWindow={socialWindow}
+        venueName={selectedVenue?.name ?? null}
+      />
     ) : kickoff && displayedStep > 1 && !tournamentBranch ? (
       <>
         <h1 className="flex flex-wrap items-baseline gap-x-2">

@@ -162,9 +162,8 @@ function LiveControlPreview() {
   if (!social) {
     return null;
   }
-  // The fixture's Round stays at 11:38 left while the rotation runs on the
-  // real clock, so the screens turn without the Round running out. A clock
-  // run by hand from the control is moved onto the fixture's time.
+  // The board is drawn at the fixture's time while the rotation and the Round
+  // clock run on the real one, so both are moved onto the fixture's time.
   const onFixture = (time: Date | null) =>
     time
       ? new Date(PREVIEW_NOW.getTime() - (clock.getTime() - time.getTime()))

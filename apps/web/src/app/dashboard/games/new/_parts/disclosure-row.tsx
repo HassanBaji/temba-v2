@@ -28,7 +28,7 @@ export function DisclosureRow({
       <button
         type="button"
         aria-expanded={open}
-        aria-controls={`${id}-panel`}
+        aria-controls={open ? `${id}-panel` : undefined}
         onClick={() => {
           onOpenChange(!open);
         }}

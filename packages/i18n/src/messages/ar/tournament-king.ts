@@ -38,33 +38,6 @@ export const tournamentKing = {
     title: "ملك الملعب",
     description: "الفائز يصعد ملعبًا والخاسر ينزل",
   },
-  create: {
-    courts: "الملاعب",
-    courtsMax: (max: number) => `الحد الأقصى ${max}`,
-    courtsUnit: (n: number) =>
-      plural("ar", n, {
-        zero: "ملاعب",
-        one: "ملعب",
-        two: "ملعبان",
-        few: "ملاعب",
-        many: "ملعبًا",
-        other: "ملعب",
-      }),
-    fewerCourts: "ملاعب أقل",
-    moreCourts: "ملاعب أكثر",
-    courtsHelp: (courtCount: number, teamCount: number) =>
-      `يبدأ فريقان على كل ملعب، فـ${courts(courtCount)} تعني ${teams(teamCount)}. الفائز يصعد ملعبًا والخاسر ينزل، والملعب 1 هو ملعب الملك. هذا يحل محل عدد الفرق من الخطوة 2.`,
-    courtsLabel: courts,
-    playTime: "مدة اللعب",
-    setPlayTime: "تحديد",
-    hoursMinutes: (hours: number, minutes: number) =>
-      minutes === 0 ? `${hours} س` : `${hours} س ${minutes} د`,
-    summaryTitle: (teamCount: number, start: string, finish: string) =>
-      `${teams(teamCount)}، من ${isolate(start)} إلى ${isolate(finish)}`,
-    summaryCopy: (courtCount: number, duration: string) =>
-      `${courts(courtCount)} لمدة ${isolate(duration)}. يسحب تمبا أي فريق يبدأ على أي ملعب. وعند النهاية ترتّب الفرق: الأول والثاني والثالث وهكذا. لا جولات تُعدّ ولا نتائج تُدخل.`,
-    reviewFormat: (courtCount: number) => `ملك الملعب، ${courts(courtCount)}`,
-  },
   court: {
     name: (court: number) => `الملعب ${court}`,
     kings: "ملعب الملك",

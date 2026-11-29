@@ -5,7 +5,7 @@ export const TOURNAMENT_TEAM_MIN = 4;
 export const TOURNAMENT_TEAM_MAX = 32;
 export const TOURNAMENT_TEAM_STEP = 2;
 export const TOURNAMENT_DEFAULT_TEAM_COUNT = 12;
-export const TOURNAMENT_DEFAULT_POOL_COUNT = 3;
+export const TOURNAMENT_DEFAULT_POOL_COUNT = 2;
 
 export const TOURNAMENT_TEAM_COUNTS: readonly number[] = Array.from(
   {
@@ -368,10 +368,6 @@ export function courtCountValue(courtCount: number, locale: Locale) {
     return m.common.none;
   }
   return m.tournament.sizing.courtCount(courtCount);
-}
-
-export function lastMatchFinishCopy(clock: string, locale: Locale) {
-  return messagesFor(locale).tournament.sizing.lastMatchFinish(clock);
 }
 
 export type RoundMeets = "once" | "partial" | "twice" | "somePartialSecond";

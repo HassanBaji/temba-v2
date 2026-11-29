@@ -351,8 +351,8 @@ describe("where helpers", () => {
   });
 
   it("formats the venue card line from court count and city", () => {
-    assert.equal(venueCardMeta(4, "Manama", "en"), "4 Courts · Manama");
-    assert.equal(venueCardMeta(1, "Riffa", "en"), "1 Court · Riffa");
+    assert.equal(venueCardMeta(4, "Manama", "en"), "4 courts, Manama");
+    assert.equal(venueCardMeta(1, "Riffa", "en"), "1 court, Riffa");
   });
 
   it("matches a venue search against name and city", () => {
@@ -692,7 +692,7 @@ describe("friendly tournament branch", () => {
 
   it("prefills the name from the day without a year", () => {
     const name = friendlyTournamentDefaultName("2026-09-25", "en");
-    assert.match(name, /^Social · /);
+    assert.match(name, /^Social, /);
     assert.equal(name.includes("2026"), false);
     assert.match(name, /25/);
   });
@@ -811,7 +811,7 @@ describe("friendly tournament branch", () => {
       createVenueCopy({ locked: false, groupKind: "loose", venues: [] }, "en", {
         manyCourts: true,
       }),
-      "Pick a Venue. Courts are optional.",
+      "Pick a Venue. The courts are worked out on the next step.",
     );
   });
 });
@@ -1182,11 +1182,11 @@ describe("football create flow", () => {
   it("says pitch for a football Venue", () => {
     assert.equal(
       venueCardMeta(2, "Manama", "en", "football"),
-      "2 pitches · Manama",
+      "2 pitches, Manama",
     );
     assert.equal(
       venueCardMeta(1, "Manama", "en", "football"),
-      "1 pitch · Manama",
+      "1 pitch, Manama",
     );
     assert.match(
       createVenueCopy(
@@ -1401,7 +1401,7 @@ describe("Arabic copy", () => {
       }).slice(1),
       ["نادي الأهلي، الملعب 2"],
     );
-    assert.equal(venueCardMeta(2, "المنامة", "ar"), "ملعبان · المنامة");
+    assert.equal(venueCardMeta(2, "المنامة", "ar"), "ملعبان، المنامة");
     assert.equal(
       gameTeamOfTwoCopy("6.50", "ar"),
       "13.000 د.ب لفريق من لاعبَين",

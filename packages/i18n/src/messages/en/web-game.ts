@@ -193,7 +193,7 @@ export const webGame = {
       teams: "Teams",
       courts: "Courts",
       players: "Players",
-      matchLength: "Match length",
+      matchLength: "Game length",
     },
     stepFailed: (step: string, message: string) => `${step}: ${message}`,
     movedToWaitlist: (n: number) =>

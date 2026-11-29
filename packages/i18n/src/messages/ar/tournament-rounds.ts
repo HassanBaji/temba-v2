@@ -135,8 +135,7 @@ export const tournamentRounds = {
     prompt: "كيف تريد أن تصنع الجولات؟",
     generateAllTitle: (count: number) =>
       count === 1 ? "اصنع الجولة" : `اصنع كل الجولات (${count})`,
-    generateAllBody:
-      "دوري كامل دفعة واحدة. بدّل أي مواجهة قبل النشر.",
+    generateAllBody: "دوري كامل دفعة واحدة. بدّل أي مواجهة قبل النشر.",
     generateAllNext: "مسودات أولًا، لم يُنشر شيء بعد",
     oneAtATimeTitle: "جولة بجولة",
     oneAtATimeBody:

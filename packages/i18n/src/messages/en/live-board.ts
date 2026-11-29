@@ -125,8 +125,7 @@ export const liveBoard = {
     resumeClock: "Resume",
     restartClock: "Start again",
     restartTitle: (round: number) => `Start round ${round} again?`,
-    restartBody:
-      "The clock starts over on every TV. Scores are not touched.",
+    restartBody: "The clock starts over on every TV. Scores are not touched.",
     restartKeep: "Keep the clock",
     clockNote:
       "The clock is for the TV. Every round waits for you to start it. Scores are not touched.",

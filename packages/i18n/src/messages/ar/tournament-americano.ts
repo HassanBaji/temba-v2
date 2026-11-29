@@ -475,14 +475,6 @@ export const tournamentAmericano = {
     kickAfterRounds:
       "أُعدّت الجولات، فكل لاعب موجود في كل جولة. بدّل اللاعبين في جولة بدلًا من ذلك.",
     useMakeRounds: "يُعدّ الأمريكانو جولاته من اللاعبين. استخدم أعدّ الجولات.",
-    recordCourts:
-      "سجّل ملعبًا واحدًا على الأقل في هذا السوشيال قبل إعداد الجولات.",
-    courtsRequired:
-      "سجّل ملعبًا واحدًا على الأقل: تُوزَّع الجولات على الملاعب.",
-    windowTooShort: (finish: string) =>
-      `تحتاج الجولات حتى ${isolate(finish)}. أخّر وقت الانتهاء أو سجّل ملاعب أكثر أو العب جولات أقل.`,
-    roundsOverrun:
-      "تتجاوز الجولات نهاية هذا السوشيال. سجّل ملاعب أكثر أو أخّر وقت الانتهاء.",
     fixedPairsMax: (max: number) => `ثبّت حتى ${upToPairs(max)}.`,
     fixedPairsTwice: "يكون اللاعب في زوج ثابت واحد فقط.",
     fixedPairsLocked:

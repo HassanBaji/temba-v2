@@ -149,8 +149,7 @@ export const liveBoard = {
     resumeClock: "استأنف",
     restartClock: "ابدأ من جديد",
     restartTitle: (round: number) => `بدء الجولة ${round} من جديد؟`,
-    restartBody:
-      "تبدأ الساعة من جديد على كل التلفزيونات. النتائج لا تتأثر.",
+    restartBody: "تبدأ الساعة من جديد على كل التلفزيونات. النتائج لا تتأثر.",
     restartKeep: "أبقِ الساعة",
     clockNote:
       "الساعة للتلفزيون فقط. تنتظر كل جولة أن تبدأها أنت. النتائج لا تتأثر.",

@@ -171,7 +171,8 @@ export const webAuth = {
       unsupportedType:
         "That photo could not be opened. Choose a JPEG, PNG or WebP image.",
       cropFailed: "That photo could not be prepared. Try another one.",
-      frameLabel: "Photo frame. Drag, or use the arrow keys, to move the photo.",
+      frameLabel:
+        "Photo frame. Drag, or use the arrow keys, to move the photo.",
       hint: "Drag to move. Pinch, scroll or use the slider to zoom.",
       zoom: "Zoom",
       zoomValue: (percent: number) => `${percent}%`,

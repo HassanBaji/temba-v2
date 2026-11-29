@@ -7,7 +7,9 @@ export const createGame = {
     pitchCount: (n: number) =>
       plural("en", n, { one: "1 pitch", other: "{n} pitches" }),
     venueCount: (n: number) =>
-      plural("en", n, { one: "1 Court", other: "{n} Courts" }),
+      n === 0
+        ? "No courts on record"
+        : plural("en", n, { one: "1 court", other: "{n} courts" }),
   },
   typeCards: {
     countsNote: "Both count toward your Level.",
@@ -26,8 +28,6 @@ export const createGame = {
     where: "Where",
     when: "When",
     levelAndPrice: "Level and price",
-    whereAndSize: "Where and size",
-    formatAndDay: "Format and day",
     whereAndWhen: "Where and when",
     formatAndPlayers: "Format and players",
     entryAndReview: "Entry and review",
@@ -77,10 +77,10 @@ export const createGame = {
       `Pick from ${min} to ${max} players, in fours`,
   },
   venue: {
-    courtsOptional: "Courts are optional.",
+    courtsOptional: "The courts are worked out on the next step.",
     pitchOptional: "Pitch is optional.",
     courtOptional: "Court is optional.",
-    skipCourts: "Skip Courts.",
+    skipCourts: "The courts are settled at the venue.",
     skipPitch: "Skip pitch.",
     skipCourt: "Skip Court.",
     lockedArchived: (skip: string) =>
@@ -90,7 +90,7 @@ export const createGame = {
     pick: (optional: string) => `Pick a Venue. ${optional}`,
     pickPartner: (optional: string) =>
       `Only partner Venues host public games. ${optional}`,
-    cardMeta: (courts: string, city: string) => `${courts} · ${city}`,
+    cardMeta: (courts: string, city: string) => `${courts}, ${city}`,
   },
   price: {
     currency: "BD",
@@ -120,7 +120,7 @@ export const createGame = {
     help: "Shown as a tag only. It does not stop anyone from joining.",
   },
   tournament: {
-    defaultName: (day: string) => `Social · ${day}`,
+    defaultName: (day: string) => `Social, ${day}`,
     defaultNameNoDay: "Social",
     groups: (n: number) =>
       plural("en", n, { one: "1 group", other: "{n} groups" }),
@@ -132,10 +132,6 @@ export const createGame = {
       }),
     groupMatches: (n: number) =>
       plural("en", n, { one: "1 group Match", other: "{n} group Matches" }),
-    scheduleLine: (matches: string, clock: string) =>
-      `${matches}, last Match finishes at ${clock}`,
-    scheduleLineBoth: (pool: string, knockout: string, clock: string) =>
-      `${pool} and ${knockout}, last Match finishes at ${clock}`,
   },
   format: {
     friendlyGame: "Friendly game",
@@ -282,17 +278,11 @@ export const createGame = {
         `${min} to ${max} players, in fours, never fewer than have joined. Players lock once the Rounds are made.`,
     },
     matchLength: {
-      title: "Match length",
       label: "Minutes",
-      shorter: "Shorter matches",
-      longer: "Longer matches",
-      hint: "Rounds are timed from this when the draw is posted. It locks then.",
     },
     courts: {
-      title: "Courts",
       loading: "Loading Courts…",
       none: "This Venue has no Courts for this sport.",
-      hint: "Rounds are scheduled on these Courts. Matches already posted keep their Court.",
     },
   },
   season: {

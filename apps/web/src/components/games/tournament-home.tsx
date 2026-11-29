@@ -524,6 +524,16 @@ export function TournamentHome({
             finished={finished}
             album={album}
             standings={tournamentStandingsView(data, locale)}
+            estimate={
+              <SocialEstimateLine
+                roundMatches={plannedSocialRoundMatches(data)}
+                courtCount={socialCourtCountOf(data)}
+                matchMinutes={data.matchMinutes}
+                windowStart={data.windowStart}
+                windowEnd={data.windowEnd}
+                className="text-muted-foreground mt-1"
+              />
+            }
             poolTables={data.poolTables}
             knockout={data.knockout}
             gameTeams={teamPlayers}
@@ -914,6 +924,7 @@ function TournamentStandingsTree({
   finished,
   album,
   standings,
+  estimate,
   poolTables,
   knockout,
   gameTeams,
@@ -932,6 +943,7 @@ function TournamentStandingsTree({
   finished: TournamentFinishedView | null;
   album: ReactNode;
   standings: TournamentStandingsView;
+  estimate: ReactNode;
   poolTables: GameDetail["poolTables"];
   knockout: GameDetail["knockout"];
   gameTeams: GameDetail["gameTeams"] | undefined;
@@ -971,6 +983,7 @@ function TournamentStandingsTree({
             heading={standings.heading}
             lead={standings.lead}
             championLine={standings.championLine}
+            estimate={estimate}
           />
         )}
         {hasSeries ? (

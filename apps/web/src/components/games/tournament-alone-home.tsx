@@ -34,7 +34,6 @@ import {
   TournamentPlayerDialog,
   type TournamentPlayer,
 } from "./tournament-player-dialog";
-import { ROUND_CARD } from "./tournament-round-parts";
 
 type AloneOnlyDetails = TournamentDetails & {
   canMakeTeamsAlone?: boolean;

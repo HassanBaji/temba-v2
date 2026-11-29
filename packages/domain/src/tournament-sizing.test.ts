@@ -7,7 +7,6 @@ import {
   defaultPoolCount,
   formatMatchesPerTeam,
   formatPoolSizeLine,
-  lastMatchFinishCopy,
   maxPoolCount,
   playersInPairsLine,
   poolCountForDrawnField,
@@ -192,8 +191,8 @@ describe("poolCountForDrawnField", () => {
 describe("defaults", () => {
   it("defaults to 12 Game teams and 3 Pools", () => {
     assert.equal(TOURNAMENT_DEFAULT_TEAM_COUNT, 12);
-    assert.equal(TOURNAMENT_DEFAULT_POOL_COUNT, 3);
-    assert.equal(defaultPoolCount(12), 3);
+    assert.equal(TOURNAMENT_DEFAULT_POOL_COUNT, 2);
+    assert.equal(defaultPoolCount(12), 2);
     assert.equal(defaultPoolCount(4), 1);
   });
 });
@@ -269,10 +268,6 @@ describe("create-screen copy", () => {
     assert.equal(courtCountValue(0, "en"), "None");
     assert.equal(courtCountValue(1, "en"), "1 Court");
     assert.equal(courtCountValue(2, "en"), "2 Courts");
-    assert.equal(
-      lastMatchFinishCopy("7:45 PM", "en"),
-      "The last Match would finish at 7:45 PM.",
-    );
   });
 });
 

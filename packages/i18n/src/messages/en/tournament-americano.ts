@@ -371,14 +371,6 @@ export const tournamentAmericano = {
       "The rounds are made, so every player is in every round. Swap players in a round instead.",
     useMakeRounds:
       "An Americano makes its rounds from the players. Use Make rounds.",
-    recordCourts:
-      "Record at least one Court on this Social before making the rounds.",
-    courtsRequired:
-      "Record at least one Court: the rounds are laid out on the Courts.",
-    windowTooShort: (finish: string) =>
-      `The rounds need until ${finish}. Move the finish later, record more Courts or play fewer rounds.`,
-    roundsOverrun:
-      "The rounds run past the end of this Social. Record more Courts or move the finish later.",
     fixedPairsMax: (max: number) => `Fix up to ${pairs(max)}.`,
     fixedPairsTwice: "A player can be in one fixed pair only.",
     fixedPairsLocked:
