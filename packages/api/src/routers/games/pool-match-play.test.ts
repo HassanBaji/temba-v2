@@ -18,10 +18,12 @@ import { confirmMatchResult } from "#src/routers/games/confirmMatchResult";
 import { createTournament } from "#src/routers/games/createTournament";
 import { drawPools } from "#src/routers/games/drawPools";
 import { enterTournamentScore } from "#src/routers/games/enterTournamentScore";
+import { listCourts } from "#src/routers/games/listCourts";
 import { listMyMatchHistoryRows } from "#src/routers/games/listMyMatchHistory";
 import { postPoolDraw } from "#src/routers/games/postPoolDraw";
 import { registerSeat } from "#src/routers/games/registerSeat";
 import { tournamentRounds } from "#src/routers/games/tournamentRounds";
+import { updateGameCourts } from "#src/routers/games/updateCourts";
 import { updateMatch } from "#src/routers/games/updateMatch";
 import { createPgliteDb, type TestDatabase } from "@repo/db/testing";
 
@@ -184,6 +186,7 @@ async function seedPostedTournament(database: TestDatabase, prefix: string) {
   });
   return {
     owner,
+    venue,
     courtA,
     courtB,
     gameId: created.id,
@@ -491,6 +494,64 @@ describe("Pool Match play", () => {
         slot1GameTeamId: target.slot1GameTeamId,
         slot2GameTeamId: target.slot2GameTeamId,
       });
+    } finally {
+      await close();
+    }
+  });
+
+  it("holds a Match to the named Courts while every Court is named, and to any Court of the Venue once fewer are", async () => {
+    const { db, close } = await createPgliteDb();
+    try {
+      const seeded = await seedPostedTournament(db, "any-court");
+      const courtC = await insertCourt(db, seeded.venue.id, "Court 3");
+      const elsewhere = await insertVenue(db);
+      const foreign = await insertCourt(db, elsewhere.id, "Court 1");
+      const target = (
+        await db.query.matches.findMany({
+          where: eq(matches.gameId, seeded.gameId),
+        })
+      ).find((row) => row.roundNumber === 1)!;
+      const moveTo = (courtId: string) =>
+        updateMatch(db, {
+          gameId: seeded.gameId,
+          userId: seeded.owner.id,
+          matchId: target.id,
+          courtId,
+        });
+      const offered = async () =>
+        (
+          await listCourts(db, {
+            gameId: seeded.gameId,
+            userId: seeded.owner.id,
+          })
+        ).map((court) => court.name);
+
+      expect(await offered()).toEqual(["Court 1", "Court 2"]);
+      await expect(moveTo(courtC.id)).rejects.toThrow(
+        "Court must be one of the Courts recorded on this Game",
+      );
+
+      await updateGameCourts(db, {
+        gameId: seeded.gameId,
+        userId: seeded.owner.id,
+        courtIds: [seeded.courtA.id],
+      });
+      expect(await offered()).toEqual(["Court 1", "Court 2", "Court 3"]);
+      await expect(moveTo(courtC.id)).resolves.toEqual({ ok: true });
+      const moved = await db.query.matches.findFirst({
+        where: eq(matches.id, target.id),
+      });
+      expect(moved?.courtId).toBe(courtC.id);
+      await expect(moveTo(foreign.id)).rejects.toThrow(
+        "Court must belong to this Game's Venue",
+      );
+
+      await updateGameCourts(db, {
+        gameId: seeded.gameId,
+        userId: seeded.owner.id,
+        courtIds: [],
+      });
+      await expect(moveTo(seeded.courtB.id)).resolves.toEqual({ ok: true });
     } finally {
       await close();
     }

@@ -237,7 +237,9 @@ describe("updateGameCaps on an americano Social", () => {
         const game = await database.query.games.findFirst({
           where: eq(games.id, gameId),
           columns: { courtCount: true },
-          with: { gameCourts: { with: { court: { columns: { name: true } } } } },
+          with: {
+            gameCourts: { with: { court: { columns: { name: true } } } },
+          },
         });
         return {
           courtCount: game?.courtCount,

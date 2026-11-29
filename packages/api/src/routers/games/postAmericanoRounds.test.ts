@@ -279,7 +279,9 @@ describe("postAmericanoRounds", () => {
     for (let roundNumber = 1; roundNumber <= 7; roundNumber += 1) {
       const inRound = rows.filter((row) => row.roundNumber === roundNumber);
       expect(
-        inRound.map((row) => row.courtNumber).sort((left, right) => left! - right!),
+        inRound
+          .map((row) => row.courtNumber)
+          .sort((left, right) => left! - right!),
       ).toEqual([1, 2, 3, 4]);
       expect(new Set(inRound.map((row) => row.courtId)).size).toBe(4);
     }
@@ -855,7 +857,10 @@ describe("postAmericanoRounds, Courts and the Round count nobody picked", () => 
     const repeats = repeatedPartners(pairings);
     expect(repeats).toHaveLength(1);
     expect(
-      isAmericanoFixedPair([[gamePlayerIds[0]!, gamePlayerIds[1]!]], repeats[0]!),
+      isAmericanoFixedPair(
+        [[gamePlayerIds[0]!, gamePlayerIds[1]!]],
+        repeats[0]!,
+      ),
     ).toBe(true);
   });
 });

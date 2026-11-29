@@ -247,3 +247,225 @@ describe("americanoBoard", () => {
     }
   });
 });
+
+describe("americanoBoard before the Rounds are made", () => {
+  async function openAmericano(
+    args: Partial<Parameters<typeof insertAmericano>[1]> & { players: number },
+  ) {
+    const { db: database, close } = await createPgliteDb();
+    onTestFinished(close);
+    const organizer = await insertAmericanoUser(database, "Hassan Haji");
+    const gameId = await insertAmericano(database, {
+      createdBy: organizer.id,
+      windowStart: START,
+      windowEnd: END,
+      ...args,
+    });
+    const read = () =>
+      americanoBoard(asDb(database), { gameId, userId: organizer.id });
+    return { database, organizer, gameId, read };
+  }
+
+  it("plans seven Rounds on a Court for every four players when nothing is picked or named", async () => {
+    const { read } = await openAmericano({
+      players: 16,
+      matchMinutes: null,
+      courtCount: 0,
+    });
+    expect(await read()).toMatchObject({
+      posted: false,
+      roundCount: 7,
+      roundCountPicked: false,
+      matchMinutes: null,
+      courtCount: 4,
+      namedCourts: [],
+      rounds: [],
+    });
+  });
+
+  it("plans the Rounds that fit the window at the Game length, on the Courts the Venue has", async () => {
+    const { read } = await openAmericano({
+      players: 16,
+      matchMinutes: 20,
+      courtCount: 2,
+      namedCourts: 1,
+    });
+    expect(await read()).toMatchObject({
+      roundCount: 3,
+      roundCountPicked: false,
+      matchMinutes: 20,
+      courtCount: 2,
+      namedCourts: ["Court 1"],
+    });
+  });
+
+  it("reads the picked Round count as picked", async () => {
+    const { read } = await openAmericano({ players: 8, rounds: 5 });
+    expect(await read()).toMatchObject({
+      roundCount: 5,
+      roundCountPicked: true,
+      matchMinutes: 30,
+      courtCount: 2,
+      namedCourts: ["Court 1", "Court 2"],
+    });
+  });
+});
+
+describe("americanoBoard Courts and the Round on court", () => {
+  async function madeOn(
+    args: Partial<Parameters<typeof insertAmericano>[1]> & { players: number },
+  ) {
+    const { db: database, close } = await createPgliteDb();
+    onTestFinished(close);
+    const organizer = await insertAmericanoUser(database, "Hassan Haji");
+    const gameId = await insertAmericano(database, {
+      createdBy: organizer.id,
+      rounds: 3,
+      windowStart: START,
+      windowEnd: END,
+      ...args,
+    });
+    const people = await insertAmericanoPlayers(database, args.players);
+    const gamePlayerIds = await registerAmericanoPlayers(
+      database,
+      gameId,
+      people,
+    );
+    await postAmericanoRounds(asDb(database), {
+      gameId,
+      organizerUserId: organizer.id,
+      gamePlayerIds,
+    });
+    return { database, organizer, gameId, people };
+  }
+
+  const courtsOf = (board: Awaited<ReturnType<typeof americanoBoard>>) =>
+    board.rounds.map((round) =>
+      round.matches.map((match) => [match.courtNumber, match.courtName]),
+    );
+
+  it("reads Court 1, Court 2 when the Social names no Court", async () => {
+    const { database, organizer, gameId } = await madeOn({
+      players: 8,
+      courtCount: 0,
+    });
+    const board = await americanoBoard(asDb(database), {
+      gameId,
+      userId: organizer.id,
+    });
+    const round = [
+      [1, "Court 1"],
+      [2, "Court 2"],
+    ];
+    expect(courtsOf(board)).toEqual([round, round, round]);
+    expect(board).toMatchObject({ courtCount: 2, namedCourts: [] });
+    expect(
+      board.rounds.some(
+        (entry) =>
+          "startTime" in entry ||
+          entry.matches.some((match) => "startTime" in match),
+      ),
+    ).toBe(false);
+  });
+
+  it("reads a named Court by its name, a numbered one as set on the day, and the rest as next free", async () => {
+    const { database, organizer, gameId } = await madeOn({
+      players: 16,
+      courtCount: 3,
+      namedCourts: 1,
+    });
+    const board = await americanoBoard(asDb(database), {
+      gameId,
+      userId: organizer.id,
+    });
+    const round = [
+      [1, "Court 1"],
+      [2, "Court set on the day"],
+      [3, "Court set on the day"],
+      [null, "Next free court"],
+    ];
+    expect(courtsOf(board)).toEqual([round, round, round]);
+    expect(board).toMatchObject({ courtCount: 3, namedCourts: ["Court 1"] });
+  });
+
+  it("puts Round 1 on court when the Social starts, and the next Round when the one before it is settled", async () => {
+    const { database, organizer, gameId, people } = await madeOn({
+      players: 8,
+    });
+    const statesAt = async (now: Date, userId = organizer.id) => {
+      const board = await americanoBoard(asDb(database), {
+        gameId,
+        userId,
+        now,
+      });
+      return board.rounds.map((round) =>
+        round.matches.map((match) => match.state),
+      );
+    };
+    const before = new Date(START.getTime() - 60 * 1000);
+    const during = new Date(START.getTime() + 20 * 60 * 1000);
+    expect(await statesAt(before)).toEqual([
+      ["scheduled", "scheduled"],
+      ["scheduled", "scheduled"],
+      ["scheduled", "scheduled"],
+    ]);
+    const early = await americanoBoard(asDb(database), {
+      gameId,
+      userId: organizer.id,
+      now: before,
+    });
+    expect(
+      early.rounds
+        .flatMap((round) => round.matches)
+        .some((match) => match.canEnterScore),
+    ).toBe(false);
+
+    expect(await statesAt(during)).toEqual([
+      ["on_court", "on_court"],
+      ["scheduled", "scheduled"],
+      ["scheduled", "scheduled"],
+    ]);
+    const seated = await americanoBoard(asDb(database), {
+      gameId,
+      userId: people[0]!.id,
+      now: during,
+    });
+    expect(
+      seated.rounds.map((round) =>
+        round.matches.map(
+          (match) => match.canEnterScore === (match.viewerSlot != null),
+        ),
+      ),
+    ).toEqual([
+      [true, true],
+      [true, true],
+      [true, true],
+    ]);
+    expect(
+      seated.rounds.map(
+        (round) => round.matches.filter((match) => match.canEnterScore).length,
+      ),
+    ).toEqual([1, 1, 1]);
+
+    vi.setSystemTime(during);
+    try {
+      const roundOne = seated.rounds[0]!.matches;
+      for (const match of roundOne) {
+        await enterTournamentScore(asDb(database), {
+          gameId,
+          matchId: match.matchId,
+          userId: organizer.id,
+          slot1GamesWon: 6,
+          slot2GamesWon: 4,
+        });
+      }
+    } finally {
+      vi.setSystemTime(new Date("2026-09-01T12:00:00"));
+    }
+    expect(await statesAt(during)).toEqual([
+      ["confirmed", "confirmed"],
+      ["on_court", "on_court"],
+      ["scheduled", "scheduled"],
+    ]);
+  });
+});

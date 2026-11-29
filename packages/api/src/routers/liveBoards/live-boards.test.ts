@@ -1283,14 +1283,14 @@ describe("the board control", () => {
 
   it("takes start, pause and resume only: there is no schedule to hand the clock back to", () => {
     const [input] = setRoundClockProcedure._def.inputs as [
-      { safeParse: (value: unknown) => { success: boolean } },
+      { parse: (value: unknown) => unknown },
     ];
     const gameId = crypto.randomUUID();
     for (const action of ["start", "pause", "resume"]) {
-      expect(input.safeParse({ gameId, action }).success, action).toBe(true);
+      expect(input.parse({ gameId, action })).toEqual({ gameId, action });
     }
     for (const action of ["schedule", "by_hand", "stop"]) {
-      expect(input.safeParse({ gameId, action }).success, action).toBe(false);
+      expect(() => input.parse({ gameId, action }), action).toThrow();
     }
   });
 
@@ -1331,7 +1331,7 @@ describe("the board control", () => {
       );
       expect(view.current).toMatchObject({
         roundNumber: 2,
-        state: "scheduled",
+        state: "on_court",
       });
       expect(view.clock).toEqual({ kind: "ready", seconds: 30 * 60 });
 

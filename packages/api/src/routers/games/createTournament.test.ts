@@ -537,6 +537,8 @@ describe("createTournament", () => {
         where: eq(games.id, created.id),
       });
       expect(row?.venueId).toBe(venue.id);
+      // An archived Venue offers no Court to pick, so it caps nothing.
+      expect(row?.courtCount).toBe(4);
     } finally {
       await close();
     }
@@ -798,7 +800,7 @@ describe("createTournament", () => {
     }
   });
 
-  it("works the Court count out from the size, capped by the Courts the Venue has on record", async () => {
+  it("works the Court count out from the size, capped by the Venue's Courts on record except for King of the court", async () => {
     const { db, close } = await createPgliteDb();
     try {
       const owner = await insertUser(db, "tournament-court-count@example.com");

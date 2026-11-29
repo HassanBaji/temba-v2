@@ -130,7 +130,7 @@ async function fillCompleteTeams(
   }
 }
 
-async function seedFewWeeksTournament(
+async function seedGroupsTournament(
   database: TestDatabase,
   prefix: string,
   options?: { isPublic?: boolean; postDraw?: boolean },
@@ -155,7 +155,6 @@ async function seedFewWeeksTournament(
     userId: owner.id,
   });
   const windowStart = new Date("2026-09-20T18:00:00.000Z");
-  const windowEnd = new Date("2026-10-04T18:45:00.000Z");
   const created = await createTournament(database, {
     createdBy: owner.id,
     name: "Autumn Friendly",
@@ -168,13 +167,8 @@ async function seedFewWeeksTournament(
     courtIds: [courtA.id, courtB.id],
     matchMinutes: 45,
     windowStart,
-    windowEnd: new Date(windowStart.getTime() + 24 * 60 * 60 * 1000),
+    windowEnd: new Date(windowStart.getTime() + 4 * 60 * 60 * 1000),
   });
-  // Legacy multi-week rows still schedule. Create refuses this window.
-  await database
-    .update(games)
-    .set({ windowEnd })
-    .where(eq(games.id, created.id));
   const players = await insertNamedUsers(database, prefix, 8);
   for (const player of players) {
     await database.insert(groupMembers).values({
@@ -218,7 +212,7 @@ describe("drawn tournament hub lists", () => {
   it("keeps a tournament without a posted Pool draw as one row with open seats", async () => {
     const { db, close } = await createPgliteDb();
     try {
-      const seeded = await seedFewWeeksTournament(db, "pre-draw", {
+      const seeded = await seedGroupsTournament(db, "pre-draw", {
         postDraw: false,
       });
       const viewer = seeded.players[0];
@@ -251,7 +245,7 @@ describe("drawn tournament hub lists", () => {
   it("expands My Games into the viewer's Pool Matches and keeps the Home carousel on the Game", async () => {
     const { db, close } = await createPgliteDb();
     try {
-      const seeded = await seedFewWeeksTournament(db, "expand");
+      const seeded = await seedGroupsTournament(db, "expand");
       const viewer = seeded.players[0];
       const otherPoolPlayer = seeded.players[2];
       if (!viewer || !otherPoolPlayer) {
@@ -269,10 +263,13 @@ describe("drawn tournament hub lists", () => {
         roundNumber: 1,
         roundCount: 3,
         courtName: "Court 1",
-        startTime: new Date("2026-09-20T18:00:00.000Z"),
       });
-      expect(mine[1]?.startTime).toEqual(new Date("2026-09-27T18:00:00.000Z"));
-      expect(mine[2]?.startTime).toEqual(new Date("2026-10-04T18:00:00.000Z"));
+      // No Match of a Social has a clock time: every row starts with the Social.
+      expect(mine.map((row) => row.startTime)).toEqual([
+        new Date("2026-09-20T18:00:00.000Z"),
+        new Date("2026-09-20T18:00:00.000Z"),
+        new Date("2026-09-20T18:00:00.000Z"),
+      ]);
       expect(
         mine[0]?.sides.flatMap((side) => [
           side.left?.userId,
@@ -308,50 +305,59 @@ describe("drawn tournament hub lists", () => {
     }
   });
 
-  it("sorts expanded Pool Matches among other Games by Match time", async () => {
+  it("keeps a Social's Pool Matches together in Round order, at the Social's start among other Games", async () => {
     const { db, close } = await createPgliteDb();
     try {
-      const seeded = await seedFewWeeksTournament(db, "sort");
+      const seeded = await seedGroupsTournament(db, "sort");
       const viewer = seeded.players[0];
       if (!viewer) {
         throw new Error("Expected a seated viewer");
       }
 
-      const friendly = await createFriendlyGame(db, {
-        createdBy: viewer.id,
-        name: "Evening Friendly",
-        groupId: seeded.groupId,
-        venueId: seeded.venue.id,
-        windowStart: new Date("2026-09-20T19:00:00.000Z"),
-        windowEnd: new Date("2026-09-20T21:00:00.000Z"),
-      });
-      const seated = await admit(db, {
-        game: friendly.game,
-        door: "register",
-        party: {
-          kind: "user",
-          userId: viewer.id,
-          seat: { sideIndex: 1, position: "left" },
-        },
-      });
-      expect(seated).toMatchObject({ ok: true });
+      const friendlyIds = new Map<string, string>();
+      for (const [name, start, end] of [
+        ["Afternoon Friendly", "17:00", "17:45"],
+        ["Evening Friendly", "19:00", "21:00"],
+      ] as const) {
+        const friendly = await createFriendlyGame(db, {
+          createdBy: viewer.id,
+          name,
+          groupId: seeded.groupId,
+          venueId: seeded.venue.id,
+          windowStart: new Date(`2026-09-20T${start}:00.000Z`),
+          windowEnd: new Date(`2026-09-20T${end}:00.000Z`),
+        });
+        const seated = await admit(db, {
+          game: friendly.game,
+          door: "register",
+          party: {
+            kind: "user",
+            userId: viewer.id,
+            seat: { sideIndex: 1, position: "left" },
+          },
+        });
+        expect(seated).toMatchObject({ ok: true });
+        friendlyIds.set(name, friendly.game.id);
+      }
 
       const rows = await listMyGamesHubRows(db, viewer.id, NOW);
       expect(rows.map((row) => row.name)).toEqual([
+        "Afternoon Friendly",
+        "Autumn Friendly",
+        "Autumn Friendly",
         "Autumn Friendly",
         "Evening Friendly",
-        "Autumn Friendly",
-        "Autumn Friendly",
       ]);
       expect(rows.map((row) => row.startTime)).toEqual([
+        new Date("2026-09-20T17:00:00.000Z"),
+        new Date("2026-09-20T18:00:00.000Z"),
+        new Date("2026-09-20T18:00:00.000Z"),
         new Date("2026-09-20T18:00:00.000Z"),
         new Date("2026-09-20T19:00:00.000Z"),
-        new Date("2026-09-27T18:00:00.000Z"),
-        new Date("2026-10-04T18:00:00.000Z"),
       ]);
-      expect(rows[0]?.roundNumber).toBe(1);
-      expect(rows[1]?.id).toBe(friendly.game.id);
-      expect(rows[1]?.matchId).toBeNull();
+      expect(rows.map((row) => row.roundNumber)).toEqual([null, 1, 2, 3, null]);
+      expect(rows[4]?.id).toBe(friendlyIds.get("Evening Friendly"));
+      expect(rows[4]?.matchId).toBeNull();
     } finally {
       await close();
     }
@@ -360,7 +366,7 @@ describe("drawn tournament hub lists", () => {
   it("does not expand Group home or public pickup after the Pool draw", async () => {
     const { db, close } = await createPgliteDb();
     try {
-      const seeded = await seedFewWeeksTournament(db, "unexpanded");
+      const seeded = await seedGroupsTournament(db, "unexpanded");
       const viewer = seeded.players[0];
       const stranger = await insertUser(db, "pickup-stranger@example.com");
       if (!viewer) {
@@ -649,9 +655,10 @@ describe("Knockout Matches on hub lists", () => {
 
       const quarter = await myRows(db, seeded, 4);
       expect(quarter).toHaveLength(1);
+      expect(q2.startTime).toBeNull();
       expect(quarter[0]).toMatchObject({
         matchId: q2.id,
-        startTime: q2.startTime,
+        startTime: new Date("2026-09-20T09:00:00"),
         roundNumber: null,
         roundCount: null,
         poolMatch: null,
@@ -726,7 +733,7 @@ describe("Knockout Matches on hub lists", () => {
     }
   });
 
-  it("sorts Knockout rows by their start time among other Games", async () => {
+  it("sorts a Social's Knockout row at the Social's start among other Games", async () => {
     const { db, close } = await createPgliteDb();
     try {
       const seeded = await seedKnockoutTournament(
@@ -736,15 +743,12 @@ describe("Knockout Matches on hub lists", () => {
       );
       const s1 = await knockoutMatchAt(db, seeded.gameId, 2, 1);
       const viewer = seeded.player(1);
-      const startTime = s1.startTime;
-      if (!startTime) {
-        throw new Error("Expected a scheduled Semi-final");
-      }
+      const socialStart = new Date("2026-09-20T09:00:00");
       const at = (minutes: number) =>
-        new Date(startTime.getTime() + minutes * 60 * 1000);
+        new Date(socialStart.getTime() + minutes * 60 * 1000);
       for (const [name, offset] of [
-        ["Before the semi", -120],
-        ["After the semi", 120],
+        ["Before the social", -120],
+        ["After its start", 120],
       ] as const) {
         const friendly = await createFriendlyGame(db, {
           createdBy: viewer.id,
@@ -768,9 +772,9 @@ describe("Knockout Matches on hub lists", () => {
 
       const rows = await listMyGamesHubRows(db, viewer.id, KNOCKOUT_NOW);
       expect(rows.map((row) => row.name)).toEqual([
-        "Before the semi",
+        "Before the social",
         "Knockout day",
-        "After the semi",
+        "After its start",
       ]);
       expect(rows[1]?.matchId).toBe(s1.id);
     } finally {
@@ -983,7 +987,7 @@ describe("one Games list row per Groups only tournament", () => {
   it("keeps the tournament as one row carrying the viewer's Rounds", async () => {
     const { db, close } = await createPgliteDb();
     try {
-      const seeded = await seedFewWeeksTournament(db, "one-card");
+      const seeded = await seedGroupsTournament(db, "one-card");
       const viewer = seeded.players[0];
       const partner = seeded.players[1];
       if (!viewer || !partner) {
@@ -1005,7 +1009,9 @@ describe("one Games list row per Groups only tournament", () => {
         viewerPosition: null,
         poolFinished: false,
         winner: null,
+        roundOnCourt: 1,
       });
+      expect(mine?.rounds.some((round) => "startTime" in round)).toBe(false);
       expect(
         [mine?.viewerTeam.left?.userId, mine?.viewerTeam.right?.userId].sort(),
       ).toEqual([viewer.id, partner.id].sort());
@@ -1037,7 +1043,7 @@ describe("one Games list row per Groups only tournament", () => {
   it("folds the history into one row once the tournament is over", async () => {
     const { db, close } = await createPgliteDb();
     try {
-      const seeded = await seedFewWeeksTournament(db, "one-history");
+      const seeded = await seedGroupsTournament(db, "one-history");
       const viewer = seeded.players[0];
       if (!viewer) {
         throw new Error("Expected a seated viewer");
@@ -1104,7 +1110,7 @@ describe("one Games list row per Groups only tournament", () => {
   it("leaves a tournament that is still live out of the grouped history", async () => {
     const { db, close } = await createPgliteDb();
     try {
-      const seeded = await seedFewWeeksTournament(db, "live-history");
+      const seeded = await seedGroupsTournament(db, "live-history");
       const viewer = seeded.players[0];
       if (!viewer) {
         throw new Error("Expected a seated viewer");
@@ -1124,7 +1130,7 @@ describe("one Games list row per Groups only tournament", () => {
       if (!first) {
         throw new Error("Expected the viewer's Round 1 Match");
       }
-      const during = new Date("2026-09-21T12:00:00.000Z");
+      const during = new Date("2026-09-20T19:00:00.000Z");
       vi.setSystemTime(during);
       try {
         await enterTournamentScore(db, {
