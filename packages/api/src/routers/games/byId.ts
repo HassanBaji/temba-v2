@@ -22,7 +22,6 @@ import {
   matchVerifierStamps,
   matches,
   performanceRatingResults,
-  performanceRatings,
   ratingEvents,
   ratings,
   teamMembers,
@@ -427,9 +426,9 @@ async function proveItImpact(
 
 /**
  * What a counting football Match did to the viewer's OVR: the
- * move and its four parts, the other side's mean OVR before the Match, the
- * viewer's settled rating and how many ratings they received, their goals
- * and their side's goals conceded, and whether they were voted MVP.
+ * move and its four parts, the other side's mean OVR before the Match,
+ * whether enough players rated the viewer (never the rating itself), their
+ * goals and their side's goals conceded, and whether they were voted MVP.
  */
 async function footballOvrImpact(
   database: DbClient,
@@ -454,7 +453,7 @@ async function footballOvrImpact(
     };
   },
 ): Promise<OvrImpact> {
-  const [events, slot1, slot2, own, received, goals, game] = await Promise.all([
+  const [events, slot1, own, goals, game] = await Promise.all([
     database.query.ratingEvents.findMany({
       where: eq(ratingEvents.matchId, args.match.id),
       columns: { userId: true, muBefore: true },
@@ -462,25 +461,13 @@ async function footballOvrImpact(
     args.match.slot1GameTeamId
       ? sideUserIds(database, args.match.slot1GameTeamId)
       : Promise.resolve([]),
-    args.match.slot2GameTeamId
-      ? sideUserIds(database, args.match.slot2GameTeamId)
-      : Promise.resolve([]),
     database.query.performanceRatingResults.findFirst({
       where: and(
         eq(performanceRatingResults.matchId, args.match.id),
         eq(performanceRatingResults.userId, args.userId),
       ),
-      columns: { ratingHundredths: true },
+      columns: { userId: true },
     }),
-    database
-      .select({ raterUserId: performanceRatings.raterUserId })
-      .from(performanceRatings)
-      .where(
-        and(
-          eq(performanceRatings.matchId, args.match.id),
-          eq(performanceRatings.rateeUserId, args.userId),
-        ),
-      ),
     database.query.matchGoals.findFirst({
       where: and(
         eq(matchGoals.matchId, args.match.id),
@@ -502,10 +489,12 @@ async function footballOvrImpact(
       ? ovrFromMu(args.event.muBefore)
       : opponents.reduce((sum, event) => sum + ovrFromMu(event.muBefore), 0) /
         opponents.length;
-  const seated = new Set([...slot1, ...slot2]);
   const score = footballScoreOf(args.match.sets[0] ?? null);
   const votedMvp = votedMvpUserId(game);
-  const resultPart = args.event.resultPart ?? 0;
+  // Reliability is internal, so what it added to a loss is told as part of
+  // the result.
+  const resultPart =
+    (args.event.resultPart ?? 0) + (args.event.reliabilityPart ?? 0);
   return {
     before: ovrFromMu(args.event.muBefore),
     after: ovrFromMu(args.event.muAfter),
@@ -522,15 +511,8 @@ async function footballOvrImpact(
       performance: args.event.performancePart,
       goals: args.event.goalsPart,
       mvp: args.event.mvpPart,
-      reliability: args.event.reliabilityPart,
     },
-    rating: own
-      ? {
-          hundredths: own.ratingHundredths,
-          ballots: received.filter((ballot) => seated.has(ballot.raterUserId))
-            .length,
-        }
-      : null,
+    rated: own != null,
     goals: score
       ? {
           scored: goals?.goals ?? 0,

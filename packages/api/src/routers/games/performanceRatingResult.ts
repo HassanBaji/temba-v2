@@ -8,7 +8,6 @@ import {
   groups,
   levelCheckResults,
   matchRatingWindows,
-  performanceRatingResults,
   performanceRatings,
   ratings,
 } from "@repo/db";
@@ -21,8 +20,6 @@ import {
 } from "@repo/domain/level-check";
 import { gameMvpView } from "@repo/domain/marks";
 import {
-  TRIM_FROM_BALLOTS,
-  minBallotsFor,
   ratingWindowState,
   type NoPerformanceReason,
   type PerformanceRatingResultData,
@@ -49,23 +46,19 @@ import {
   levelCheckAnswersByPlayer,
   type SidedMatch,
 } from "#src/ratings/level-check";
-import {
-  countedBallots,
-  settleRatingWindowIfDue,
-} from "#src/ratings/settle-rating-window";
+import { settleRatingWindowIfDue } from "#src/ratings/settle-rating-window";
 
 type DbClient = typeof db;
 
 /**
  * The caller's own result once a football Match's Rating window has
- * settled: their rating, how many ratings it came from and the game's
- * average, the result part and the performance part of their Tier points
+ * settled: the result part and the performance part of their Tier points
  * move, the new points, place and fish, and the MVP. Before the window
- * settles it returns the closing time and no rating. A viewer who did not
- * play gets no result. A window past its close is settled first. On a Match
- * that counts for Temba Level, padel included, a player gets what they were
- * rated and where it left their Reliability instead (ADR-0095), and on padel
+ * settles it returns the closing time. A viewer who did not play gets no
+ * result. A window past its close is settled first. On padel it returns
  * their own Level check: the verdict and the move, or why none settled.
+ * Ratings and Reliability are internal: no player is told what others
+ * rated them, nor their Reliability.
  */
 export async function performanceRatingResult(
   database: DbClient,
@@ -114,15 +107,7 @@ export async function performanceRatingResult(
     played,
     sport: game.sport,
     countsForLevel: window.countsForLevel,
-    reliability:
-      state === "settled" && played && window.countsForLevel
-        ? await reliabilityResult(database, {
-            match,
-            game,
-            window,
-            userId: args.userId,
-          })
-        : null,
+    levelCheckAsked: levelCheckAsked(window, game.sport),
     levelCheck:
       state === "settled" && played && levelCheckAsked(window, game.sport)
         ? await levelCheckResult(database, { match, userId: args.userId })
@@ -146,23 +131,9 @@ export async function performanceRatingResult(
     return pending;
   }
 
-  const results = await database.query.performanceRatingResults.findMany({
-    where: eq(performanceRatingResults.matchId, match.id),
-  });
-  const own = results.find((row) => row.userId === args.userId);
-  const ratingByUser = new Map(
-    results.map((row) => [row.userId, row.ratingHundredths]),
-  );
-
   const organizerIds = new Set(await gameAdminUserIds(database, game));
-  const received = (
-    await countedBallots(database, { match, game, window })
-  ).ballots.filter((ballot) => ballot.rateeUserId === args.userId);
 
-  let noRating: {
-    reason: NoPerformanceReason;
-    ballotsReceived: number;
-  } | null = null;
+  let noRating: NoPerformanceReason | null = null;
   if (event.ratingHundredths == null) {
     let reason: NoPerformanceReason = "too_few_ballots";
     if (window.mode === "organizer") {
@@ -180,7 +151,7 @@ export async function performanceRatingResult(
           ? "organizer_rated"
           : "organizer_did_not_rate";
     }
-    noRating = { reason, ballotsReceived: received.length };
+    noRating = reason;
   }
 
   const group = await database.query.groups.findFirst({
@@ -247,20 +218,6 @@ export async function performanceRatingResult(
       bibs: { slot1: bibOf(1), slot2: bibOf(2) },
       viewerSide: viewer.slot,
       weightPercent: window.weightPercent,
-      rating:
-        event.ratingHundredths != null && own
-          ? {
-              hundredths: event.ratingHundredths,
-              usualHundredths: event.usualHundredths,
-              ballotsReceived: received.length,
-              trimmed: received.length >= TRIM_FROM_BALLOTS,
-              organizerCountedDouble:
-                window.mode === "everyone" &&
-                window.organizerCountsDouble &&
-                received.some((ballot) => organizerIds.has(ballot.raterUserId)),
-              gameAverageHundredths: own.gameAverageHundredths,
-            }
-          : null,
       noRating,
       resultDelta: event.resultDelta,
       performanceDelta: event.performanceDelta,
@@ -294,61 +251,9 @@ export async function performanceRatingResult(
                       cast: mvp.votes.cast,
                     }
                   : null,
-              ratingHundredths: ratingByUser.get(mvpPlayer.userId) ?? null,
             }
           : null,
     },
-  };
-}
-
-/**
- * What a settled window did to the caller's Reliability: the two sides of the
- * step their rating made, or where it stands when too few rated them.
- */
-async function reliabilityResult(
-  database: DbClient,
-  args: {
-    match: Parameters<typeof countedBallots>[1]["match"];
-    game: Parameters<typeof countedBallots>[1]["game"] & {
-      sport: "padel" | "football";
-    };
-    window: Parameters<typeof countedBallots>[1]["window"];
-    userId: string;
-  },
-): Promise<PerformanceRatingResultData["reliability"]> {
-  const [own, rating, counted] = await Promise.all([
-    database.query.performanceRatingResults.findFirst({
-      where: and(
-        eq(performanceRatingResults.matchId, args.match.id),
-        eq(performanceRatingResults.userId, args.userId),
-      ),
-    }),
-    database.query.ratings.findFirst({
-      where: and(
-        eq(ratings.userId, args.userId),
-        eq(ratings.sport, args.game.sport),
-      ),
-      columns: { reliability: true },
-    }),
-    countedBallots(database, args),
-  ]);
-  if (!rating) {
-    return null;
-  }
-  const moved =
-    own?.reliabilityBefore != null && own.reliabilityAfter != null
-      ? { before: own.reliabilityBefore, after: own.reliabilityAfter }
-      : { before: rating.reliability, after: rating.reliability };
-  return {
-    ratingHundredths: own?.ratingHundredths ?? null,
-    ballotsReceived: counted.ballots.filter(
-      (ballot) => ballot.rateeUserId === args.userId,
-    ).length,
-    ballotsNeeded: minBallotsFor(
-      args.window.mode === "organizer" ? "organizer" : "everyone",
-      args.game.sport,
-    ),
-    ...moved,
   };
 }
 

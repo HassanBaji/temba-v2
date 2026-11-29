@@ -812,10 +812,10 @@ async function reverseReliability(
 }
 
 /**
- * Tells each padel player whose rating or Level check settled what they were
- * rated, where it left their Reliability and what the other players placed
- * them at, one row per player. A player with neither has nothing to be told:
- * their Level moved at completion.
+ * Tells each padel player whose Level check settled what the other players
+ * placed them at, one row per player. Their rating and Reliability are
+ * internal, so a player without a Level check has nothing to be told: their
+ * Level moved at completion.
  */
 async function notifyPadelWindowSettled(
   database: DbClient,
@@ -828,47 +828,29 @@ async function notifyPadelWindowSettled(
   const accountHolders = new Set(
     await matchSeatedUserIds(database, args.match),
   );
-  const [results, checks] = await Promise.all([
-    database
-      .select({
-        id: performanceRatingResults.id,
-        userId: performanceRatingResults.userId,
-      })
-      .from(performanceRatingResults)
-      .where(
-        and(
-          eq(performanceRatingResults.matchId, args.match.id),
-          isNotNull(performanceRatingResults.reliabilityAfter),
-        ),
-      ),
-    database
-      .select({ id: levelCheckResults.id, userId: levelCheckResults.userId })
-      .from(levelCheckResults)
-      .where(eq(levelCheckResults.matchId, args.match.id)),
-  ]);
-  const settledByUser = new Map<string, string>();
-  for (const row of [...checks, ...results]) {
-    settledByUser.set(row.userId, row.id);
-  }
-  for (const [userId, resultId] of settledByUser) {
-    if (!accountHolders.has(userId)) {
+  const checks = await database
+    .select({ id: levelCheckResults.id, userId: levelCheckResults.userId })
+    .from(levelCheckResults)
+    .where(eq(levelCheckResults.matchId, args.match.id));
+  for (const check of checks) {
+    if (!accountHolders.has(check.userId)) {
       continue;
     }
     await notify(database, {
       type: "performance_ratings_closed",
-      recipients: [{ userId, audience: "player" }],
+      recipients: [{ userId: check.userId, audience: "player" }],
       excludeUserIds: [],
       groupId: args.groupId,
       gameId: args.gameId,
-      dedupeKey: `performance_ratings_closed:${resultId}`,
+      dedupeKey: `performance_ratings_closed:${check.id}`,
     });
   }
 }
 
 /**
- * Tells each seated account holder their settled rating and the OVR move it
- * made on a Match that counts for Temba Level, one row per player, each
- * about their own rating event.
+ * Tells each seated account holder the OVR move their Match made once its
+ * ratings settled, on a Match that counts for Temba Level, one row per
+ * player, each about their own rating event.
  */
 async function notifyLevelRatingsClosed(
   database: DbClient,
@@ -906,8 +888,9 @@ async function notifyLevelRatingsClosed(
 }
 
 /**
- * Tells each seated account holder their settled rating and the Tier points
- * move it made, one row per player, each about their own `game` event.
+ * Tells each seated account holder the Tier points move their Match made
+ * once its ratings settled, one row per player, each about their own `game`
+ * event.
  */
 async function notifyRatingsClosed(
   database: DbClient,

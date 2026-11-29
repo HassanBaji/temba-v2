@@ -55,25 +55,3 @@ export function reliabilityLossFactor(reliability: number): number {
       FULL_RELIABILITY
   );
 }
-
-/** `85%`, a whole number. */
-export function formatReliability(reliability: number): string {
-  return `${Math.round(clampReliability(reliability))}%`;
-}
-
-/** A signed whole-number change: "+5", "−10", "0". */
-export function formatReliabilityDelta(delta: number): string {
-  const rounded = Math.round(delta);
-  if (rounded > 0) {
-    return `+${rounded}`;
-  }
-  if (rounded < 0) {
-    return `−${-rounded}`;
-  }
-  return "0";
-}
-
-/** How much more a loss costs at this Reliability, as a whole percent: 15 at 70. */
-export function reliabilityLossExtraPercent(reliability: number): number {
-  return Math.round((reliabilityLossFactor(reliability) - 1) * 100);
-}

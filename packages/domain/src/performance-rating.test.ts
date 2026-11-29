@@ -596,9 +596,7 @@ describe("rateGameView on padel (ADR-0095)", () => {
   it("asks about the partner and says what the ratings do", () => {
     const view = rateGameView(padel, rateGameDraft(padel), "en");
     expect(view.heading).toBe("Your partner");
-    expect(view.footnote).toBe(
-      "6 is an ordinary game. Low ratings from several players lower reliability, and a loss then costs more.",
-    );
+    expect(view.footnote).toBe("6 is an ordinary game.");
   });
 
   it("asks the Level check about all three, with opponents not optional", () => {
@@ -610,7 +608,7 @@ describe("rateGameView on padel (ADR-0095)", () => {
     const view = rateGameView(checked, rateGameDraft(checked), "en");
     expect(view.heading).toBe("How did they play?");
     expect(view.footnote).toBe(
-      "6 is an ordinary game. Low ratings from several players lower reliability, and a loss then costs more. The middle answer about each player can move their level. Nobody sees who gave what.",
+      "6 is an ordinary game. The middle answer about each player can move their level. Nobody sees who gave what.",
     );
     const opponents = view.sides.find((side) => side.slot === 2)!;
     expect(opponents.aside).toBeNull();
@@ -644,102 +642,61 @@ describe("performanceResultView on a Match that counts for Temba Level (ADR-0095
     played: true,
     sport: "padel",
     countsForLevel: true,
-    reliability: {
-      ratingHundredths: 300,
-      ballotsReceived: 2,
-      ballotsNeeded: 2,
-      before: 100,
-      after: 80,
-    },
+    levelCheckAsked: true,
     result: null,
   };
 
-  it("shows the rating and where it left Reliability", () => {
-    expect(performanceResultView(settled, "en")).toEqual({
-      kind: "reliability",
-      title: "Your rating",
-      rating: {
-        value: "3.0",
-        ofTen: "of 10",
-        spoken: "Rated 3.0 of 10",
-        note: "From 2 ratings.",
-      },
-      noRating: null,
-      reliability: {
-        title: "Reliability",
-        value: "80%",
-        delta: "−20",
-        spoken: "Reliability 80%, −20",
-        line: "Below 100% a loss costs more. At yours, 10% more.",
-      },
-      levelCheck: null,
-      footnote:
-        "Low ratings from several players lower it. An ordinary game or better brings it back.",
-    });
+  it("shows neither the rating nor Reliability", () => {
+    expect(performanceResultView(settled, "en")).toBeNull();
   });
 
-  it("adds the Level check's verdict and move", () => {
-    const view = performanceResultView(
-      {
-        ...settled,
-        levelCheck: {
-          kind: "checked",
-          agreed: false,
-          verdictLevelHundredths: 385,
-          muBefore: 1575,
-          muAfter: 1750,
-          ballotsCounted: 3,
-        },
-      },
-      "en",
-    );
-    expect(view?.kind === "reliability" && view.levelCheck).toEqual({
-      title: "Level check",
-      headline: "Players placed you at C+",
-      line: "Level 3.15 to 3.50.",
-    });
-  });
-
-  it("says why there is no rating and that Reliability stayed", () => {
-    const view = performanceResultView(
-      {
-        ...settled,
-        reliability: {
-          ratingHundredths: null,
-          ballotsReceived: 1,
-          ballotsNeeded: 2,
-          before: 100,
-          after: 100,
-        },
-      },
-      "en",
-    );
-    expect(view).toMatchObject({
-      kind: "reliability",
-      rating: null,
-      noRating:
-        "Only 1 player rated you, and it takes 2. Your reliability stays where it was.",
-      reliability: {
-        value: "100%",
-        delta: null,
-        line: "At 100% a loss costs only what the result says.",
-      },
-    });
-  });
-
-  it("says when the rating arrives while the window is open", () => {
+  it("shows the Level check's verdict and move", () => {
     expect(
       performanceResultView(
-        { ...settled, state: "open", reliability: null },
+        {
+          ...settled,
+          levelCheck: {
+            kind: "checked",
+            agreed: false,
+            verdictLevelHundredths: 385,
+            muBefore: 1575,
+            muAfter: 1750,
+            ballotsCounted: 3,
+          },
+        },
+        "en",
+      ),
+    ).toEqual({
+      kind: "levelCheck",
+      levelCheck: {
+        title: "Level check",
+        headline: "Players placed you at C+",
+        line: "Level 3.15 to 3.50.",
+      },
+    });
+  });
+
+  it("says when the Level check arrives while the window is open", () => {
+    expect(
+      performanceResultView({ ...settled, state: "open" }, "en", {
+        now: new Date("2026-11-12T18:00:00Z"),
+      }),
+    ).toEqual({
+      kind: "pending",
+      title: "Your result is on its way",
+      description:
+        "Closes tomorrow, 8:30 PM. Then you see where players placed your level.",
+    });
+  });
+
+  it("promises nothing while open when no Level check is asked", () => {
+    expect(
+      performanceResultView(
+        { ...settled, state: "open", levelCheckAsked: false },
         "en",
         { now: new Date("2026-11-12T18:00:00Z") },
       ),
-    ).toEqual({
-      kind: "pending",
-      title: "Your rating is on its way",
-      description:
-        "Closes tomorrow, 8:30 PM. Then you see your rating and what it did to your reliability.",
-    });
+    ).toBeNull();
   });
 });
 
@@ -791,14 +748,6 @@ describe("performanceResultView (screen 4c)", () => {
     bibs: { slot1: "black", slot2: "white" },
     viewerSide: 1,
     weightPercent: 30,
-    rating: {
-      hundredths: 740,
-      usualHundredths: 680,
-      ballotsReceived: 11,
-      trimmed: true,
-      organizerCountedDouble: true,
-      gameAverageHundredths: 660,
-    },
     noRating: null,
     resultDelta: 12,
     performanceDelta: 6,
@@ -822,7 +771,6 @@ describe("performanceResultView (screen 4c)", () => {
       isViewer: false,
       decidedBy: "vote",
       votes: { for: 6, cast: 11 },
-      ratingHundredths: 860,
     },
   };
 
@@ -847,15 +795,11 @@ describe("performanceResultView (screen 4c)", () => {
     return view;
   }
 
-  it("reads as the design's screen 4c", () => {
+  it("reads as the design's screen 4c, without the rating", () => {
     const view = settledView(settled());
     expect(view.gameLine).toBe("Your game, Thu 12 Nov");
     expect(view.scoreLine).toBe("Black 5–3 White");
-    expect(view.rating).toMatchObject({
-      value: "7.4",
-      ofTen: "of 10",
-      note: "From 11 ratings. The highest and lowest were dropped; the organizer’s counted double. The game’s average was 6.6.",
-    });
+    expect(view).not.toHaveProperty("rating");
     expect(view.points.aside).toBe("Thursday Football");
     expect(view.points.rows).toMatchObject([
       {
@@ -865,7 +809,7 @@ describe("performanceResultView (screen 4c)", () => {
       },
       {
         title: "How you played",
-        detail: "7.4 against your usual 6.8",
+        detail: "From how the players rated you",
         delta: "+6",
       },
     ]);
@@ -884,12 +828,15 @@ describe("performanceResultView (screen 4c)", () => {
     ]);
     expect(view.mvp).toEqual({
       title: "MVP: Ali M",
-      detail: "6 of 11 votes, rated 8.6",
+      detail: "6 of 11 votes",
     });
     expect(view.footnote).toBe(
       "A group game. It moved your tier points here and nothing else: not your Temba Level, not any Rank.",
     );
     expect(settledView(settled(), "ar").points.rows).toHaveLength(2);
+    expect(
+      settledView({ ...settled(), mode: "organizer" }).points.rows[1].detail,
+    ).toBe("From how the organizer rated you");
   });
 
   it("shows the two stored parts, which add up to the stored move", () => {
@@ -908,20 +855,18 @@ describe("performanceResultView (screen 4c)", () => {
   it("gives a player with no performance part the result part and the reason", () => {
     const tooFew = settledView(
       settled({
-        rating: null,
-        noRating: { reason: "too_few_ballots", ballotsReceived: 2 },
+        noRating: "too_few_ballots",
         performanceDelta: 0,
         delta: 12,
         pointsAfter: 1213,
       }),
     );
-    expect(tooFew.rating).toBeNull();
     expect(tooFew.points.rows).toMatchObject([
       { title: "The result", delta: "+12" },
       {
         title: "How you played",
         detail:
-          "Only 2 players rated you, and it takes 3. Yours moved on the result alone.",
+          "Too few players rated you, so yours moved on the result alone.",
         delta: "0",
       },
     ]);
@@ -936,26 +881,12 @@ describe("performanceResultView (screen 4c)", () => {
     for (const [reason, detail] of Object.entries(reasons)) {
       const view = settledView(
         settled({
-          rating: null,
-          noRating: {
-            reason: reason as keyof typeof reasons,
-            ballotsReceived: 0,
-          },
+          noRating: reason as keyof typeof reasons,
           performanceDelta: 0,
         }),
       );
       expect(view.points.rows[1].detail).toBe(detail);
     }
-    expect(
-      settledView(
-        settled({
-          rating: null,
-          noRating: { reason: "too_few_ballots", ballotsReceived: 0 },
-        }),
-      ).points.rows[1].detail,
-    ).toBe(
-      "Nobody rated you, and it takes 3. Yours moved on the result alone.",
-    );
   });
 
   it("hatches the tier while Provisional, and names a move between fish", () => {
@@ -1002,7 +933,7 @@ describe("performanceResultView (screen 4c)", () => {
     });
   });
 
-  it("says when the rating arrives while the window is open", () => {
+  it("says when the result arrives while the window is open", () => {
     const open: PerformanceRatingResultData = {
       state: "open",
       mode: "everyone",
@@ -1013,21 +944,21 @@ describe("performanceResultView (screen 4c)", () => {
     const now = new Date("2026-11-12T18:00:00Z");
     expect(performanceResultView(open, "en", { now })).toEqual({
       kind: "pending",
-      title: "Your rating is on its way",
+      title: "Your result is on its way",
       description:
-        "Closes tomorrow, 8:30 PM. Then you see your rating and what it did to your tier points.",
+        "Closes tomorrow, 8:30 PM. Then you see what it did to your tier points.",
     });
     expect(
       performanceResultView({ ...open, mode: "organizer" }, "en", { now }),
     ).toMatchObject({
       description:
-        "The organizer rates everyone. You see your rating and what it did to your tier points once they submit, by Fri 8:30 PM at the latest.",
+        "The organizer rates everyone. You see what it did to your tier points once they submit, by Fri 8:30 PM at the latest.",
     });
     expect(
       performanceResultView({ ...open, countsForLevel: true }, "en", { now }),
     ).toMatchObject({
       description:
-        "Closes tomorrow, 8:30 PM. Then you see your rating and what moved your OVR.",
+        "Closes tomorrow, 8:30 PM. Then you see what moved your OVR.",
     });
     expect(
       performanceResultView(open, "en", { now, viewerMayRate: true }),

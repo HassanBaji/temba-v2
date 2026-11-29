@@ -328,7 +328,7 @@ describe("ovrImpactView", () => {
       outcome: "won" as const,
       opponentAverage: 76.3,
       parts: { result: 0.6, performance: null, goals: null, mvp: null },
-      rating: null,
+      rated: false,
       goals: null,
       mvp: "none" as const,
     },
@@ -353,41 +353,6 @@ describe("ovrImpactView", () => {
     assert.equal(view.total.title, "74.2 to 74.8");
     assert.equal(view.total.delta, "+0.6");
     assert.equal(view.footnote, null);
-  });
-
-  it("adds a row for what low Reliability made a loss cost (ADR-0095)", () => {
-    const view = ovrImpactView(
-      {
-        ...resultOnly,
-        ovr: {
-          ...resultOnly.ovr,
-          before: 74.2,
-          after: 73.3,
-          resultPart: -0.6,
-          outcome: "lost" as const,
-          parts: {
-            result: -0.6,
-            performance: null,
-            goals: null,
-            mvp: null,
-            reliability: -0.3,
-          },
-        },
-      },
-      "en",
-    );
-    assert.deepEqual(
-      view.rows.map((row) => [row.title, row.delta]),
-      [
-        ["Result 40%", "−0.6"],
-        ["Reliability", "−0.3"],
-      ],
-    );
-    assert.equal(
-      view.rows[1]?.detail,
-      "Yours was below 100%, so the loss cost more",
-    );
-    assert.equal(view.total.delta, "−0.9");
   });
 
   it("says where the move left the OVR, never a band", () => {
@@ -415,7 +380,7 @@ describe("ovrImpactView", () => {
       before: 74.2,
       after: 75.0,
       parts: { result: 0.6, performance: 0.3, goals: -0.1, mvp: 0 },
-      rating: { hundredths: 780, ballots: 12 },
+      rated: true,
       goals: { scored: 1, conceded: 3 },
       mvp: "other" as const,
     },
@@ -427,7 +392,11 @@ describe("ovrImpactView", () => {
       view.rows.map((row) => [row.title, row.detail, row.delta]),
       [
         ["Result 40%", "Won, against a side averaging 76", "+0.6"],
-        ["Player ratings 30%", "7.8 from 12 teammates and opponents", "+0.3"],
+        [
+          "Player ratings 30%",
+          "From how your teammates and opponents rated you",
+          "+0.3",
+        ],
         [
           "Goals 20%",
           "1 scored, 3 conceded while you played. Conceded weighs more at the back",
@@ -449,7 +418,7 @@ describe("ovrImpactView", () => {
           ...fourParts.ovr,
           after: 75.2,
           parts: { result: 0.6, performance: 0, goals: -0.1, mvp: 0.5 },
-          rating: null,
+          rated: false,
           mvp: "you",
         },
       },
@@ -523,7 +492,7 @@ describe("ovrImpactView at the 40 floor and the 99 ceiling", () => {
       outcome: "lost" as const,
       opponentAverage: 52,
       parts: { result: -1.2, performance: -1.8, goals: -1.2, mvp: -0.1 },
-      rating: { hundredths: 410, ballots: 6 },
+      rated: true,
       goals: { scored: 0, conceded: 5 },
       mvp: "other" as const,
     },
