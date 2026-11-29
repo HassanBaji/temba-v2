@@ -83,7 +83,8 @@ export const tournamentAmericano = {
   },
   hero: {
     players: "players, alone",
-    rounds: (matchMinutes: number) => `rounds of ${matchMinutes} min`,
+    rounds: (matchMinutes: number | null) =>
+      matchMinutes == null ? "rounds" : `rounds of ${matchMinutes} min`,
     perPlayer: (currency: string) => `${currency} per player`,
     entry: "entry",
     seats: (taken: number, total: number) => `${taken} of ${total} seats`,
@@ -348,11 +349,13 @@ export const tournamentAmericano = {
       venue: string | null,
       playerCount: number,
       roundCount: number,
-      matchMinutes: number,
+      matchMinutes: number | null,
     ) =>
       [
         venue,
-        `${players(playerCount)}, ${rounds(roundCount)} of ${matchMinutes} min`,
+        matchMinutes == null
+          ? `${players(playerCount)}, ${rounds(roundCount)}`
+          : `${players(playerCount)}, ${rounds(roundCount)} of ${matchMinutes} min`,
       ]
         .filter(Boolean)
         .join(". "),

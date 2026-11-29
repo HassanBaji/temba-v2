@@ -15,12 +15,9 @@ import {
   canShowUndoPoolDraw,
 } from "./tournament-pool-draw";
 import { hasPools, isRoundsShape } from "./tournament-rounds";
+import { socialEstimate } from "./social-estimate";
+import { sizeTournamentRounds } from "./tournament-schedule";
 import {
-  isOneDayTournamentWindow,
-  sizeTournamentRounds,
-} from "./tournament-schedule";
-import {
-  oneDayFit,
   roundCountRange,
   resolveRoundCount,
   sizeFriendlyTournament,
@@ -150,7 +147,8 @@ export type TournamentRoundsGame = {
   teamsAllowed: number | null;
   windowStart: Date | null;
   windowEnd: Date | null;
-  recordedCourts: readonly unknown[];
+  /** The Social's Court count (ADR-0116). */
+  courtCount: number;
   matchMinutes: number | null;
 };
 
@@ -185,18 +183,18 @@ export function tournamentRoundsPlan(
     return null;
   }
   const rounds = sizeTournamentRounds(poolSizes, roundCount);
-  const overruns =
-    game.windowStart != null &&
-    game.windowEnd != null &&
-    game.recordedCourts.length > 0 &&
-    isOneDayTournamentWindow(game.windowStart, game.windowEnd) &&
-    oneDayFit({
-      start: game.windowStart,
-      finish: game.windowEnd,
-      roundMatches: rounds.roundMatches,
-      courtCount: game.recordedCourts.length,
-      matchMinutes: game.matchMinutes,
-    }).overruns;
+  // Only a Social with a Game length has an estimate to run past its finish.
+  const estimate =
+    game.windowStart != null && game.windowEnd != null
+      ? socialEstimate({
+          roundMatches: rounds.roundMatches,
+          courtCount: game.courtCount,
+          matchMinutes: game.matchMinutes,
+          windowStart: game.windowStart,
+          windowEnd: game.windowEnd,
+        })
+      : null;
+  const overruns = (estimate?.overMinutes ?? 0) > 0;
   return {
     poolSizes,
     range: roundCountRange(poolSizes),

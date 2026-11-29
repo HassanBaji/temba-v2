@@ -47,7 +47,6 @@ import {
   americanoPlayedSummary,
   type AmericanoPlayedSummary,
 } from "@repo/domain/tournament-americano-view";
-import { tournamentMatchMinutes } from "@repo/domain/tournament-sizing";
 import {
   americanoDayFinished,
   americanoMatchState,
@@ -628,11 +627,11 @@ async function americanoRows(
       loadAmericanoMatches(database, game.id),
       loadAmericanoFixedPairs(database, game.id),
     ]);
+    // A day in Played is finished or past its window, so every Round has started.
     const viewMatches = matchRows.map((row) => ({
       roundNumber: row.roundNumber,
       courtName: row.court?.name ?? null,
-      startTime: row.startTime,
-      state: americanoMatchState(row, now),
+      state: americanoMatchState(row, true),
       slot1PlayerIds: row.slot1,
       slot2PlayerIds: row.slot2,
       slot1GamesWon: row.sets[0]?.slot1GamesWon ?? null,
@@ -654,7 +653,7 @@ async function americanoRows(
       ),
       viewerGamePlayerId,
       roundCount: game.roundCount ?? 0,
-      matchMinutes: tournamentMatchMinutes(game.matchMinutes),
+      matchMinutes: game.matchMinutes,
       finished,
     });
     const viewer = players.find(

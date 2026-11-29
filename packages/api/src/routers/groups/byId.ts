@@ -56,6 +56,7 @@ import { mayCreateGameOnGroup } from "#src/games/access";
 import {
   americanoDayFinished,
   americanoMatchState,
+  americanoStartedRounds,
   americanoResults,
   loadAmericanoFixedPairs,
   loadAmericanoMatches,
@@ -90,7 +91,6 @@ import {
   postedKnockoutRounds,
 } from "@repo/domain/tournament-knockout-view";
 import { hasKnockout, isDrawnTournament } from "@repo/domain/tournament-rounds";
-import { tournamentMatchMinutes } from "@repo/domain/tournament-sizing";
 import { matchOutcome } from "@repo/domain/match-outcome";
 import { isFootballBib, type FootballBib } from "@repo/domain/football-lineup";
 import {
@@ -409,6 +409,7 @@ async function americanoPlayedSocial(
     return null;
   }
   const finished = americanoDayFinished(matchRows);
+  const startedOf = americanoStartedRounds(matchRows, game, now);
   const table = americanoTable(
     players.map((player) => player.gamePlayerId),
     americanoResults(matchRows),
@@ -437,8 +438,7 @@ async function americanoPlayedSocial(
           matches: matchRows.map((row) => ({
             roundNumber: row.roundNumber,
             courtName: row.court?.name ?? null,
-            startTime: row.startTime,
-            state: americanoMatchState(row, now),
+            state: americanoMatchState(row, startedOf(row)),
             slot1PlayerIds: row.slot1,
             slot2PlayerIds: row.slot2,
             slot1GamesWon: row.sets[0]?.slot1GamesWon ?? null,
@@ -447,7 +447,7 @@ async function americanoPlayedSocial(
           table,
           viewerGamePlayerId: viewer.gamePlayerId,
           roundCount: game.roundCount ?? 0,
-          matchMinutes: tournamentMatchMinutes(game.matchMinutes),
+          matchMinutes: game.matchMinutes,
           finished,
         })
       : null,

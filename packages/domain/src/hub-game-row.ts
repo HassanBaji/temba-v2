@@ -45,7 +45,6 @@ export type MyTournamentPair = {
 export type MyTournamentRound = {
   matchId: string;
   roundNumber: number | null;
-  startTime: Date | null;
   courtName: string | null;
   completed: boolean;
   cancelled: boolean;
@@ -69,6 +68,8 @@ export type MyTournament = {
   poolFinished: boolean;
   /** The Pool winner, once the Pool is finished. */
   winner: MyTournamentPair | null;
+  /** The Round on court across the whole Social; null once every posted Match is settled (ADR-0116). */
+  roundOnCourt: number | null;
   rounds: MyTournamentRound[];
 };
 

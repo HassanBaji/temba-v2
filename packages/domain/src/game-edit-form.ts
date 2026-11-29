@@ -77,9 +77,9 @@ export type GameEditDraft = {
   courtId: string | null;
   /** A Friendly tournament's Game team count. */
   teamCount: number | null;
-  /** A tournament's recorded Courts, sorted. */
+  /** A Social's named Courts, sorted: any number up to its Court count (ADR-0116). */
   courtIds: string[];
-  /** A Social's match length. */
+  /** A Social's Game length, or null for "Not set". */
   matchMinutes: number | null;
   genderTag: GameGenderTag | null;
 };
@@ -244,7 +244,7 @@ export function gameEditSectionsFor(game: {
   drawPosted?: boolean;
   /** An Americano counts players, not Game teams, and has no Pool Rounds. */
   americano?: boolean;
-  /** King of the court plays no timed Matches. */
+  /** King of the court has no Rounds, so no Game length to time them on a Live board. */
   king?: boolean;
   /** The caller decides whether the Game's Series can be shown or changed. */
   series?: boolean;
@@ -264,7 +264,8 @@ export function gameEditSectionsFor(game: {
     teams: beforeDraw && !game.americano,
     players: beforeDraw && game.americano === true,
     courts: tournament,
-    matchLength: beforeDraw && !game.king,
+    // The Game length only runs the Live board's Round clock, so it stays open after the draw.
+    matchLength: tournament && !game.king,
     price: true,
     level: !football,
     // Nobody joins a Challenge Game, so it has nobody to tell who it is for.
@@ -295,7 +296,7 @@ export type GameEditStep =
   | { kind: "teams"; teamCount: number }
   | { kind: "players"; playersAllowed: number }
   | { kind: "courts"; courtIds: string[] }
-  | { kind: "matchLength"; matchMinutes: number }
+  | { kind: "matchLength"; matchMinutes: number | null }
   | { kind: "price"; pricePerPlayerFils: number | null }
   | {
       kind: "level";
@@ -442,15 +443,8 @@ export function gameEditPlan(
       ...(has("season") ? { seasonId: draft.seasonId } : {}),
     });
   }
-  // A Social's Courts belong to its Venue, so a new Venue carries them.
+  // A Social's named Courts belong to its Venue, so a new Venue carries them.
   const placeCarriesCourts = has("place") && sections.courts;
-  if (placeCarriesCourts && draft.courtIds.length === 0) {
-    return {
-      ok: false,
-      field: "courts",
-      message: messagesFor(locale).game.errors.courtsAtLeastOne,
-    };
-  }
   if (has("place") && draft.venueId) {
     steps.push({
       kind: "place",
@@ -482,7 +476,7 @@ export function gameEditPlan(
   if (has("courts") && !placeCarriesCourts) {
     steps.push({ kind: "courts", courtIds: sortedCourtIds(draft.courtIds) });
   }
-  if (has("matchLength") && draft.matchMinutes != null) {
+  if (has("matchLength")) {
     steps.push({ kind: "matchLength", matchMinutes: draft.matchMinutes });
   }
   if (has("price")) {

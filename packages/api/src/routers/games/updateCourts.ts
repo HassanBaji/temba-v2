@@ -18,9 +18,11 @@ import {
 import { assertCourtAtGameVenue } from "#src/games/assert-court-assignable";
 
 /**
- * A Friendly tournament's recorded Courts, the ones its Rounds are scheduled
- * on. Allowed while the tournament runs, so a Court can join or leave between
- * Rounds: Matches already posted keep the Court they were given.
+ * The Courts a Social names, any number up to its Court count, none included
+ * (ADR-0116). Allowed while the Social runs, so a Court can be named or
+ * un-named between Rounds: Matches already posted keep the Court they were
+ * given. A Social from before the Court count still records at least one,
+ * since the Courts it records are its count.
  */
 export async function updateGameCourts(
   database: typeof db,
@@ -51,8 +53,14 @@ export async function updateGameCourts(
     throw new TRPCError({ code: "FORBIDDEN", message: m.played });
   }
   const courtIds = [...new Set(args.courtIds)];
-  if (courtIds.length === 0) {
+  if (game.courtCount == null && courtIds.length === 0) {
     throw new TRPCError({ code: "BAD_REQUEST", message: m.courtsAtLeastOne });
+  }
+  if (game.courtCount != null && courtIds.length > game.courtCount) {
+    throw new TRPCError({
+      code: "BAD_REQUEST",
+      message: messagesFor(locale).socialCreate.courts.tooMany(game.courtCount),
+    });
   }
   for (const courtId of courtIds) {
     await assertCourtAtGameVenue(database, game, courtId, locale);
@@ -60,9 +68,11 @@ export async function updateGameCourts(
 
   await database.transaction(async (tx) => {
     await tx.delete(gameCourts).where(eq(gameCourts.gameId, game.id));
-    await tx
-      .insert(gameCourts)
-      .values(courtIds.map((courtId) => ({ gameId: game.id, courtId })));
+    if (courtIds.length > 0) {
+      await tx
+        .insert(gameCourts)
+        .values(courtIds.map((courtId) => ({ gameId: game.id, courtId })));
+    }
     await tx.update(games).set({ updatedAt: now }).where(eq(games.id, game.id));
   });
   return { ok: true as const };
@@ -72,7 +82,7 @@ export const updateCourts = protectedProcedure
   .input(
     z.object({
       gameId: z.string().uuid(),
-      courtIds: z.array(z.string().uuid()).min(1).max(32),
+      courtIds: z.array(z.string().uuid()).max(32),
     }),
   )
   .mutation(async ({ ctx, input }) => {

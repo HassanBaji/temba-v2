@@ -7,10 +7,7 @@ import { type GameRow } from "#src/games/access";
 
 type DbClient = typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
 
-async function recordedCourtIdsForGame(
-  database: DbClient,
-  gameId: string,
-) {
+async function recordedCourtIdsForGame(database: DbClient, gameId: string) {
   const rows = await database.query.gameCourts.findMany({
     where: eq(gameCourts.gameId, gameId),
     columns: { courtId: true },
@@ -24,14 +21,24 @@ async function recordedCourtIdsForGame(
 /**
  * The Courts a Match on this Game may use, or `null` for any Court of the
  * Venue. A Friendly game's recorded Court is its current one, not a pool,
- * so the Organizer can move it to any Court of the Venue.
+ * so the Organizer can move it to any Court of the Venue. A Social that names
+ * fewer Courts than its Court count plays the rest on Courts settled at the
+ * Venue, so it is not held to the named ones either (ADR-0116).
  */
 export async function recordedCourtPool(
   database: DbClient,
-  game: Pick<GameRow, "id" | "format">,
+  game: Pick<GameRow, "id" | "format" | "courtCount">,
 ) {
   if (game.format === "friendly_game") {
     return null;
   }
-  return recordedCourtIdsForGame(database, game.id);
+  const named = await recordedCourtIdsForGame(database, game.id);
+  if (
+    named != null &&
+    game.courtCount != null &&
+    named.length < game.courtCount
+  ) {
+    return null;
+  }
+  return named;
 }

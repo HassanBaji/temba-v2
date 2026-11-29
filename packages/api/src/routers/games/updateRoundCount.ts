@@ -4,6 +4,10 @@ import { z } from "zod";
 
 import { games } from "@repo/db";
 
+import {
+  americanoRoundMax,
+  isAmericano,
+} from "@repo/domain/tournament-americano";
 import { hasPools, isRoundsShape } from "@repo/domain/tournament-rounds";
 import {
   sizeFriendlyTournament,
@@ -15,7 +19,11 @@ import { DEFAULT_LOCALE, type Locale } from "@repo/i18n/locale";
 import { protectedProcedure } from "#src/trpc";
 import { resolveAppUser } from "#src/auth/resolve-app-user";
 import { type db } from "#src/db";
-import { assertGameOrganizer, requireGame } from "#src/games/access";
+import {
+  assertGameOrganizer,
+  requireGame,
+  type GameRow,
+} from "#src/games/access";
 import { assertPoolDrawNotPosted } from "#src/games/assert-pool-draw-not-posted";
 
 type DbClient = typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -38,6 +46,9 @@ export async function updateGameRoundCount(
       code: "BAD_REQUEST",
       message: messagesFor(locale).game.errors.editCancelled,
     });
+  }
+  if (isAmericano(game.format, game.tournamentShape)) {
+    return updateAmericanoRoundCount(database, game, args.roundCount, locale);
   }
   if (!hasPools(game.format, game.poolCount) || game.poolCount == null) {
     throw new TRPCError({
@@ -70,6 +81,35 @@ export async function updateGameRoundCount(
     .where(eq(games.id, game.id));
 
   return { ok: true as const, roundCount: rounds.roundCount };
+}
+
+/**
+ * An Americano's Round count is not asked at create (ADR-0116). The Organizer
+ * may pick one until the Rounds are made, or clear it back to the Rounds that
+ * fit the window.
+ */
+async function updateAmericanoRoundCount(
+  database: DbClient,
+  game: GameRow,
+  roundCount: number | null,
+  locale: Locale,
+) {
+  const m = messagesFor(locale).tournamentAmericano.errors;
+  if (game.drawPostedAt) {
+    throw new TRPCError({ code: "FORBIDDEN", message: m.roundsMade });
+  }
+  const roundMax = americanoRoundMax(game.playersAllowed ?? 0);
+  if (
+    roundCount != null &&
+    (!Number.isInteger(roundCount) || roundCount < 1 || roundCount > roundMax)
+  ) {
+    throw new TRPCError({ code: "BAD_REQUEST", message: m.rounds(roundMax) });
+  }
+  await database
+    .update(games)
+    .set({ roundCount, updatedAt: new Date() })
+    .where(eq(games.id, game.id));
+  return { ok: true as const, roundCount };
 }
 
 export const updateRoundCount = protectedProcedure

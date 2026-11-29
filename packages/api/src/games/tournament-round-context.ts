@@ -3,7 +3,6 @@ import { and, asc, eq, isNotNull } from "drizzle-orm";
 
 import {
   MatchStatusEnum,
-  gameCourts,
   gameTeams,
   matches,
   tournamentDraftMatches,
@@ -17,14 +16,9 @@ import type {
   RoundPairing,
   RoundSlotState,
 } from "@repo/domain/tournament-pairing";
+import { compareCourtNumbers } from "@repo/domain/social-courts";
 import { pointsForOutcome } from "@repo/domain/tournament-round-state";
 import { hasPools, isDrawnTournament } from "@repo/domain/tournament-rounds";
-import {
-  poolRoundSlots,
-  scheduleRoundSlots,
-  sizeTournamentRounds,
-  type RoundSlot,
-} from "@repo/domain/tournament-schedule";
 import {
   resolveRoundCount,
   roundCountRange,
@@ -35,7 +29,7 @@ import { DEFAULT_LOCALE, type Locale } from "@repo/i18n/locale";
 
 import { type db } from "#src/db";
 import { type GameRow } from "#src/games/access";
-import { matchTimes } from "#src/games/helpers/match-times";
+import { loadSocialCourts, type SocialCourts } from "#src/games/social-courts";
 
 type DbClient = typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
 
@@ -52,8 +46,8 @@ export type TournamentRoundContext = {
   maxRoundCount: number;
   /** A Knockout Match has a Set, a result or a Walkover. */
   knockoutStarted: boolean;
-  courtIds: string[];
-  slots: Map<number, RoundSlot[]>;
+  /** The Court count and the named Courts: a posted Round takes its Courts from them (ADR-0116). */
+  courts: SocialCourts;
   drafts: Map<number, RoundPairing[]>;
   posted: Map<number, PostedPoolMatch[]>;
 };
@@ -93,15 +87,12 @@ export async function loadTournamentRoundContext(
   database: DbClient,
   game: GameRow,
 ): Promise<TournamentRoundContext> {
-  const [teamRows, courtRows, draftRows, matchRows] = await Promise.all([
+  const [teamRows, courts, draftRows, matchRows] = await Promise.all([
     database.query.gameTeams.findMany({
       where: eq(gameTeams.gameId, game.id),
       columns: { id: true, sideIndex: true, poolIndex: true },
     }),
-    database.query.gameCourts.findMany({
-      where: eq(gameCourts.gameId, game.id),
-      with: { court: { columns: { id: true, name: true } } },
-    }),
+    loadSocialCourts(database, game),
     database.query.tournamentDraftMatches.findMany({
       where: eq(tournamentDraftMatches.gameId, game.id),
       orderBy: [
@@ -117,7 +108,7 @@ export async function loadTournamentRoundContext(
           orderBy: (table, { asc: ascending }) => [ascending(table.setNumber)],
         },
       },
-      orderBy: [asc(matches.startTime), asc(matches.createdAt)],
+      orderBy: [asc(matches.roundNumber), asc(matches.createdAt)],
     }),
   ]);
 
@@ -152,24 +143,6 @@ export async function loadTournamentRoundContext(
 
   const poolSizes = pools.map((pool) => pool.gameTeamIds.length);
   const roundCount = resolveRoundCount(poolSizes, game.roundCount) ?? 0;
-  const courtIds = courtRows
-    .flatMap((row) => (row.court ? [row.court] : []))
-    .sort(
-      (left, right) =>
-        left.name.localeCompare(right.name) || left.id.localeCompare(right.id),
-    )
-    .map((court) => court.id);
-  const slots =
-    game.windowStart && game.windowEnd
-      ? poolRoundSlots({
-          poolSizes,
-          roundCount,
-          courtIds,
-          windowStart: game.windowStart,
-          windowEnd: game.windowEnd,
-          matchMinutes: game.matchMinutes,
-        })
-      : new Map<number, RoundSlot[]>();
 
   const drafts = new Map<number, RoundPairing[]>();
   for (const row of draftRows) {
@@ -190,15 +163,19 @@ export async function loadTournamentRoundContext(
     list.push(match);
     posted.set(match.roundNumber, list);
   }
-  const courtOrder = (courtId: string | null) => {
-    const index = courtId ? courtIds.indexOf(courtId) : -1;
+  // A Social from before Court numbers falls back to the times and Courts its draw gave.
+  const namedOrder = (courtId: string | null) => {
+    const index = courtId
+      ? courts.named.findIndex((court) => court.id === courtId)
+      : -1;
     return index < 0 ? Number.MAX_SAFE_INTEGER : index;
   };
   for (const list of posted.values()) {
     list.sort(
       (left, right) =>
+        compareCourtNumbers(left.courtNumber, right.courtNumber) ||
         (left.startTime?.getTime() ?? 0) - (right.startTime?.getTime() ?? 0) ||
-        courtOrder(left.courtId) - courtOrder(right.courtId) ||
+        namedOrder(left.courtId) - namedOrder(right.courtId) ||
         left.id.localeCompare(right.id),
     );
   }
@@ -218,8 +195,7 @@ export async function loadTournamentRoundContext(
           match.status === MatchStatusEnum.COMPLETED ||
           match.status === MatchStatusEnum.CANCELLED),
     ),
-    courtIds,
-    slots,
+    courts,
     drafts,
     posted,
   };
@@ -410,8 +386,7 @@ export function assertKnockoutNotStarted(
 
 /**
  * Puts the Knockout after `poolRoundCount` Pool Rounds: its Round numbers
- * follow the last Pool Round, and its Courts and times are laid out again the
- * way posting the draw laid them out.
+ * follow the last Pool Round. Its Matches keep the Courts the draw gave them.
  */
 export async function moveKnockoutAfterPoolRounds(
   database: DbClient,
@@ -419,7 +394,7 @@ export async function moveKnockoutAfterPoolRounds(
   poolRoundCount: number,
 ) {
   const knockoutRows = await database
-    .select()
+    .select({ id: matches.id, knockoutRound: matches.knockoutRound })
     .from(matches)
     .where(
       and(
@@ -429,63 +404,13 @@ export async function moveKnockoutAfterPoolRounds(
     )
     .orderBy(asc(matches.knockoutRound), asc(matches.knockoutPosition))
     .for("update");
-  if (knockoutRows.length === 0) {
-    return;
-  }
-
-  type KnockoutRow = (typeof knockoutRows)[number];
-  const byKnockoutRound = new Map<number, KnockoutRow[]>();
-  for (const row of knockoutRows) {
-    const list = byKnockoutRound.get(row.knockoutRound ?? 0) ?? [];
-    list.push(row);
-    byKnockoutRound.set(row.knockoutRound ?? 0, list);
-  }
-  const poolSizes = context.pools.map((pool) => pool.gameTeamIds.length);
-  const rounds: { roundNumber: number; items: (KnockoutRow | null)[] }[] = [
-    ...sizeTournamentRounds(poolSizes, poolRoundCount).roundMatches.map(
-      (count, index) => ({
-        roundNumber: index + 1,
-        items: Array.from({ length: count }, () => null),
-      }),
-    ),
-    ...[...byKnockoutRound.entries()].map(([knockoutRound, items]) => ({
-      roundNumber: poolRoundCount + knockoutRound,
-      items,
-    })),
-  ];
-
-  const { windowStart, windowEnd } = context.game;
-  const scheduled =
-    windowStart && windowEnd
-      ? scheduleRoundSlots({
-          rounds,
-          courtIds: context.courtIds,
-          windowStart,
-          windowEnd,
-          matchMinutes: context.game.matchMinutes,
-        })
-      : [];
-  const slotOf = new Map(
-    scheduled.flatMap((slot) => (slot.item ? [[slot.item.id, slot]] : [])),
-  );
 
   const now = new Date();
   for (const row of knockoutRows) {
-    const slot = slotOf.get(row.id);
     await database
       .update(matches)
       .set({
         roundNumber: poolRoundCount + (row.knockoutRound ?? 0),
-        ...(slot
-          ? matchTimes({
-              startTime: slot.startTime,
-              endTime: slot.endTime,
-              durationInMinutes: null,
-              courtId: slot.courtId,
-              slot1GameTeamId: row.slot1GameTeamId,
-              slot2GameTeamId: row.slot2GameTeamId,
-            })
-          : {}),
         updatedAt: now,
       })
       .where(eq(matches.id, row.id));

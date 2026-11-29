@@ -180,7 +180,8 @@ export const tournamentAmericano = {
   },
   hero: {
     players: "لاعبون، فرادى",
-    rounds: (matchMinutes: number) => `جولات من ${matchMinutes} دقيقة`,
+    rounds: (matchMinutes: number | null) =>
+      matchMinutes == null ? "جولات" : `جولات من ${matchMinutes} دقيقة`,
     perPlayer: (currency: string) => `${currency} لكل لاعب`,
     entry: "الدخول",
     seats: (taken: number, total: number) => `${taken} من ${total} مقعدًا`,
@@ -479,11 +480,13 @@ export const tournamentAmericano = {
       venue: string | null,
       playerCount: number,
       roundCount: number,
-      matchMinutes: number,
+      matchMinutes: number | null,
     ) =>
       [
         venue,
-        `${players(playerCount)}، ${rounds(roundCount)} من ${matchMinutes} دقيقة`,
+        matchMinutes == null
+          ? `${players(playerCount)}، ${rounds(roundCount)}`
+          : `${players(playerCount)}، ${rounds(roundCount)} من ${matchMinutes} دقيقة`,
       ]
         .filter(Boolean)
         .join(". "),

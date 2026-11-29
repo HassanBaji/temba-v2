@@ -47,7 +47,6 @@ import {
 } from "./tournament-rounds";
 import {
   sizeFriendlyTournament,
-  tournamentMatchMinutes,
 } from "./tournament-sizing";
 import {
   viewerTournamentMatchCount,
@@ -409,14 +408,17 @@ export function tournamentDetailRows(args: {
       args.locale,
     );
   }
+  // The Game length is optional (ADR-0116), so its row shows only when set.
   const rows: TournamentDetailRow[] = [
     ...head,
-    {
-      label: m.tournament.sizing.eachMatchRow,
-      value: m.tournament.details.minutes(
-        tournamentMatchMinutes(args.matchMinutes),
-      ),
-    },
+    ...(args.matchMinutes == null
+      ? []
+      : [
+          {
+            label: m.tournament.sizing.eachMatchRow,
+            value: m.tournament.details.minutes(args.matchMinutes),
+          },
+        ]),
   ];
   const price = formatPricePerPlayerFils(args.pricePerPlayerFils, args.locale);
   if (price) {
@@ -521,7 +523,6 @@ export function tournamentHomeView(
           windowStart: game.windowStart,
           windowEnd: game.windowEnd,
           roundCount,
-          matchMinutes: game.matchMinutes,
         })
       : [];
   const canJoin = joinKind === "join";

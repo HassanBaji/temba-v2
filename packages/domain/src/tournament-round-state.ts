@@ -18,8 +18,8 @@ export function tournamentMatchState(args: {
   status: string | null;
   notFinishedAt: Date | string | null;
   hasResult: boolean;
-  startTime: Date | string | null;
-  now: Date;
+  /** Its Round is on court (`socialMatchStarted`). */
+  started: boolean;
 }): TournamentMatchState {
   if (args.status === MATCH_STATUS.CANCELLED) {
     return "cancelled";
@@ -33,10 +33,83 @@ export function tournamentMatchState(args: {
   if (args.hasResult) {
     return "awaiting_confirmation";
   }
-  if (!args.startTime || new Date(args.startTime) <= args.now) {
-    return "on_court";
+  return args.started ? "on_court" : "scheduled";
+}
+
+type PostedMatchRow = {
+  roundNumber: number | null;
+  status: string | null;
+  notFinishedAt?: Date | string | null;
+};
+
+function isSettledMatchRow(match: PostedMatchRow) {
+  return (
+    match.status === MATCH_STATUS.COMPLETED ||
+    match.status === MATCH_STATUS.CANCELLED ||
+    Boolean(match.notFinishedAt)
+  );
+}
+
+/**
+ * The Round on court: the first Round with a posted Match that is not
+ * settled. No Match of a Social has a clock time, so the Rounds follow each
+ * other (ADR-0116). Null once every posted Match is settled.
+ */
+export function roundOnCourt(matches: readonly PostedMatchRow[]) {
+  let first: number | null = null;
+  for (const match of matches) {
+    if (match.roundNumber == null || isSettledMatchRow(match)) {
+      continue;
+    }
+    if (first == null || match.roundNumber < first) {
+      first = match.roundNumber;
+    }
   }
-  return "scheduled";
+  return first;
+}
+
+export function socialHasStarted(
+  windowStart: Date | string | null | undefined,
+  now: Date,
+) {
+  return !windowStart || new Date(windowStart) <= now;
+}
+
+/**
+ * A Match has started once the Social has and its Round is the one on court,
+ * or one before it.
+ */
+export function socialMatchStarted(args: {
+  windowStart: Date | string | null | undefined;
+  now: Date;
+  roundNumber: number | null;
+  roundOnCourt: number | null;
+}) {
+  if (!socialHasStarted(args.windowStart, args.now)) {
+    return false;
+  }
+  return (
+    args.roundNumber == null ||
+    args.roundOnCourt == null ||
+    args.roundNumber <= args.roundOnCourt
+  );
+}
+
+/**
+ * A score goes in on any posted Match once the Social has started, a Match of
+ * a later Round included: a score someone forgot in Round 1 must not hold up
+ * Round 2.
+ */
+export function socialMatchTakesScore(
+  state: TournamentMatchState,
+  socialStarted: boolean,
+) {
+  return (
+    state === "on_court" ||
+    state === "awaiting_confirmation" ||
+    state === "not_finished" ||
+    (state === "scheduled" && socialStarted)
+  );
 }
 
 export function isSettledTournamentMatch(state: TournamentMatchState) {

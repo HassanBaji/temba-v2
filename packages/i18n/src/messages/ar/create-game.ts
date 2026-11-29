@@ -33,12 +33,12 @@ export const createGame = {
     countsNote: "كلاهما يُحتسب في مستواك.",
     friendlyGame: {
       title: "مباراة",
-      description: "مباراة واحدة، ويساعدك Temba في ملء الأماكن الشاغرة.",
+      description: "مباراة واحدة على ملعب واحد، لأربعة لاعبين.",
       rating: "تُحتسب في مستواك",
     },
     friendlyTournament: {
       title: "سوشيال",
-      description: "عدة فرق تتنافس في يوم واحد.",
+      description: "مباريات عديدة في جلسة واحدة، أزواجًا أو بتسجيل كل لاعب وحده.",
       rating: "تُحتسب في مستواك",
     },
   },
@@ -48,6 +48,8 @@ export const createGame = {
     levelAndPrice: "المستوى والسعر",
     whereAndSize: "المكان والحجم",
     formatAndDay: "النظام واليوم",
+    whereAndWhen: "المكان والوقت",
+    formatAndPlayers: "النظام واللاعبون",
     entryAndReview: "الاشتراك والمراجعة",
     sizeAndPrice: "الحجم والسعر",
   },
@@ -59,11 +61,11 @@ export const createGame = {
   shapes: {
     groupsOnly: {
       title: "مجموعات فقط",
-      description: "يلعب الجميع العدد نفسه من المباريات",
+      description: "كل فريقين في المجموعة يلتقيان مرة",
     },
     rounds: {
       title: "جولات",
-      description: "جدول واحد. أنت تحدد عدد الجولات",
+      description: "جدول واحد، وجولات بقدر ما تشاء",
     },
     knockoutOnly: {
       title: "خروج المغلوب فقط",
@@ -88,6 +90,10 @@ export const createGame = {
     playersAllowedBetween: (min: number, max: number) =>
       `يجب أن يكون عدد اللاعبين المسموح به بين ${min} و${max}`,
     pickGroupsCount: "اختر عدد المجموعات",
+    teamsBetween: (min: number, max: number) =>
+      `اختر من ${min} إلى ${max} فريقًا، بزيادة فريقين`,
+    playersBetween: (min: number, max: number) =>
+      `اختر من ${min} إلى ${max} لاعبًا، بزيادة أربعة`,
   },
   venue: {
     courtsOptional: "الملاعب اختيارية.",

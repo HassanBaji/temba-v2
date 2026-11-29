@@ -76,7 +76,10 @@ export const games = pgTable(
     poolCount: integer("pool_count"),
     tournamentShape: tournamentShapes("tournament_shape"),
     qualifiersPerPool: integer("qualifiers_per_pool"),
+    /** A Social's Game length. Optional: it only runs the Live board's Round clock (ADR-0116). */
     matchMinutes: integer("match_minutes"),
+    /** A Social's Court count, worked out from its size at create (ADR-0116). */
+    courtCount: integer("court_count"),
     roundCount: integer("round_count"),
     drawPostedAt: timestamp("draw_posted_at"),
     /** King of the court: when the Organizer first posted the final order. */

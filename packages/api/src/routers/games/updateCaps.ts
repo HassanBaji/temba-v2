@@ -18,6 +18,7 @@ import { gamePlayers, gameTeams, gameWaitlist, games } from "@repo/db";
 import { protectedProcedure } from "#src/trpc";
 import { resolveAppUser } from "#src/auth/resolve-app-user";
 import { type db } from "#src/db";
+import { restoreSocialCourtCount } from "#src/games/social-courts";
 import {
   FRIENDLY_PLAYERS_ALLOWED,
   FRIENDLY_TEAMS_ALLOWED,
@@ -251,6 +252,10 @@ async function resizeTournament(
       updatedAt: new Date(),
     })
     .where(eq(games.id, game.id));
+  await restoreSocialCourtCount(database, game, {
+    teamCount,
+    venueId: game.venueId,
+  });
   return movedToWaitlist;
 }
 
@@ -294,6 +299,10 @@ async function resizeAmericano(
       updatedAt: new Date(),
     })
     .where(eq(games.id, game.id));
+  await restoreSocialCourtCount(database, game, {
+    teamCount: americanoTeamCountOfPlayers(players),
+    venueId: game.venueId,
+  });
 }
 
 /** A raised cap fills its new places from the Waitlist, in queue order. */

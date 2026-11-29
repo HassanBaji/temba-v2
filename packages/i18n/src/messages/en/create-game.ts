@@ -13,12 +13,12 @@ export const createGame = {
     countsNote: "Both count toward your Level.",
     friendlyGame: {
       title: "Game",
-      description: "One Match. Temba fills the open seats.",
+      description: "One match on one court, for four players.",
       rating: "Counts for your rating",
     },
     friendlyTournament: {
       title: "Social",
-      description: "Several Game teams over one day.",
+      description: "Many matches in one session, in pairs or signing up alone.",
       rating: "Counts for your rating",
     },
   },
@@ -28,6 +28,8 @@ export const createGame = {
     levelAndPrice: "Level and price",
     whereAndSize: "Where and size",
     formatAndDay: "Format and day",
+    whereAndWhen: "Where and when",
+    formatAndPlayers: "Format and players",
     entryAndReview: "Entry and review",
     sizeAndPrice: "Size and price",
   },
@@ -39,11 +41,11 @@ export const createGame = {
   shapes: {
     groupsOnly: {
       title: "Groups only",
-      description: "Everyone plays the same number of games",
+      description: "Everyone in a group meets once",
     },
     rounds: {
       title: "Rounds",
-      description: "One table. You pick how many Rounds are played",
+      description: "One table, as many rounds as you like",
     },
     knockoutOnly: {
       title: "Knockout only",
@@ -56,7 +58,7 @@ export const createGame = {
   },
   unevenGroups:
     "Groups are uneven. Some Game teams play one more Match than others.",
-  matchMinutes: "Match length must be from 10 to 120 minutes, in steps of 5",
+  matchMinutes: "Game length must be from 10 to 120 minutes, in steps of 5",
   validation: {
     pickGroup: "Pick a Group",
     pickVenue: "Pick a Venue",
@@ -69,6 +71,10 @@ export const createGame = {
     playersAllowedBetween: (min: number, max: number) =>
       `Players allowed must be between ${min} and ${max}`,
     pickGroupsCount: "Pick a groups count",
+    teamsBetween: (min: number, max: number) =>
+      `Pick from ${min} to ${max} teams, in twos`,
+    playersBetween: (min: number, max: number) =>
+      `Pick from ${min} to ${max} players, in fours`,
   },
   venue: {
     courtsOptional: "Courts are optional.",

@@ -1,8 +1,8 @@
 import type { Locale } from "@repo/i18n/locale";
 
 import {
-  DEFAULT_MATCH_MINUTES,
   DEFAULT_TOURNAMENT_SHAPE,
+  MATCH_MINUTES_NOT_SET,
   earliestCreateDay,
   friendlyTournamentDefaultName,
   parseCreateTournamentShape,
@@ -39,8 +39,8 @@ export type CreateGameDraft = {
   teamCount: number;
   tournamentShape: CreateTournamentShape;
   poolCount: number;
-  roundCount: number | null;
   qualifiersPerPool: number;
+  /** A Social's Game length as typed; empty is "Not set" (ADR-0116). */
   matchMinutes: string;
   name: string;
   nameTouched: boolean;
@@ -69,7 +69,8 @@ type DraftStorage = {
   removeItem(key: string): void;
 };
 
-const DRAFT_VERSION = 1;
+// 2: a Social sets its day on step 2, and its Round count is no longer asked (ADR-0116).
+const DRAFT_VERSION = 2;
 
 const CREATE_GAME_TYPES: readonly CreateGameTypeId[] = [
   "friendly_game",
@@ -96,9 +97,8 @@ export function initialCreateGameDraft(
     teamCount: TOURNAMENT_DEFAULT_TEAM_COUNT,
     tournamentShape: DEFAULT_TOURNAMENT_SHAPE,
     poolCount: defaultPoolCount(TOURNAMENT_DEFAULT_TEAM_COUNT),
-    roundCount: null,
     qualifiersPerPool: DEFAULT_QUALIFIERS_PER_POOL,
-    matchMinutes: String(DEFAULT_MATCH_MINUTES),
+    matchMinutes: MATCH_MINUTES_NOT_SET,
     name: friendlyTournamentDefaultName(day, locale),
     nameTouched: false,
     customName: "",
@@ -136,7 +136,6 @@ export function serializeCreateGameDraft(draft: CreateGameDraft) {
     teamCount: draft.teamCount,
     tournamentShape: draft.tournamentShape,
     poolCount: draft.poolCount,
-    roundCount: draft.roundCount,
     qualifiersPerPool: draft.qualifiersPerPool,
     matchMinutes: draft.matchMinutes,
     name: draft.name,
@@ -237,7 +236,6 @@ export function parseCreateGameDraft(
     !isCount(record.teamCount) ||
     tournamentShape == null ||
     !isCount(record.poolCount) ||
-    !(record.roundCount === null || isCount(record.roundCount)) ||
     !isCount(qualifiersPerPool) ||
     !isFootballSideSize(sideSize) ||
     !isCount(playersAllowed) ||
@@ -266,7 +264,6 @@ export function parseCreateGameDraft(
     teamCount: record.teamCount,
     tournamentShape,
     poolCount: record.poolCount,
-    roundCount: record.roundCount,
     qualifiersPerPool,
     matchMinutes: record.matchMinutes as string,
     name: record.name as string,

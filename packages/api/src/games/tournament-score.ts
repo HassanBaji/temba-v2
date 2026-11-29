@@ -145,8 +145,8 @@ export async function viewerMayConfirmEnteredScore(
     status: match.status,
     notFinishedAt: match.notFinishedAt,
     hasResult: matchOutcome(match.sets).result !== "none",
-    startTime: match.startTime,
-    now: args.now,
+    // Only a waiting score is asked about, which no Round order changes.
+    started: true,
   });
   if (state !== "awaiting_confirmation") {
     return false;

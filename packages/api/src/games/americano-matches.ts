@@ -11,12 +11,18 @@ import {
 
 import { type AmericanoResult } from "@repo/domain/tournament-americano";
 import { matchOutcome } from "@repo/domain/match-outcome";
+import { compareCourtNumbers } from "@repo/domain/social-courts";
+import { americanoPlannedRounds } from "@repo/domain/social-estimate";
 import {
+  roundOnCourt,
+  socialMatchStarted,
   tournamentMatchState,
   type TournamentMatchState,
 } from "@repo/domain/tournament-round-state";
 
 import { type db } from "#src/db";
+import { type GameRow } from "#src/games/access";
+import { loadSocialCourts } from "#src/games/social-courts";
 
 type DbClient =
   | typeof db
@@ -104,7 +110,7 @@ export async function loadAmericanoFixedPairs(
 export async function loadAmericanoMatches(database: DbClient, gameId: string) {
   const rows = await database.query.matches.findMany({
     where: eq(matches.gameId, gameId),
-    orderBy: [asc(matches.roundNumber), asc(matches.startTime)],
+    orderBy: [asc(matches.roundNumber), asc(matches.courtNumber)],
     with: {
       sets: {
         columns: { slot1GamesWon: true, slot2GamesWon: true },
@@ -122,6 +128,7 @@ export async function loadAmericanoMatches(database: DbClient, gameId: string) {
 type AmericanoMatchRow = {
   id: string;
   roundNumber: number | null;
+  courtNumber: number | null;
   startTime: Date | null;
   americanoSeats: readonly { gamePlayerId: string; slot: number }[];
   court?: { name: string } | null;
@@ -151,6 +158,7 @@ export function americanoMatchesOf<Row extends AmericanoMatchRow>(
     .sort(
       (left, right) =>
         left.roundNumber - right.roundNumber ||
+        compareCourtNumbers(left.courtNumber, right.courtNumber) ||
         (left.startTime?.getTime() ?? 0) - (right.startTime?.getTime() ?? 0) ||
         (left.court?.name ?? "").localeCompare(right.court?.name ?? "") ||
         left.id.localeCompare(right.id),
@@ -162,15 +170,62 @@ export type AmericanoMatch = Awaited<
 >[number];
 
 export function americanoMatchState(
-  row: Pick<AmericanoMatch, "status" | "notFinishedAt" | "sets" | "startTime">,
-  now: Date,
+  row: Pick<AmericanoMatch, "status" | "notFinishedAt" | "sets">,
+  started: boolean,
 ): TournamentMatchState {
   return tournamentMatchState({
     status: row.status,
     notFinishedAt: row.notFinishedAt,
     hasResult: matchOutcome(row.sets).result !== "none",
-    startTime: row.startTime,
-    now,
+    started,
+  });
+}
+
+/**
+ * Says of each Match whether its Round has started: the Social has, and every
+ * Round before it is settled (ADR-0116).
+ */
+export function americanoStartedRounds(
+  rows: readonly Pick<
+    AmericanoMatch,
+    "roundNumber" | "status" | "notFinishedAt"
+  >[],
+  game: { windowStart: Date | null },
+  now: Date,
+) {
+  const onCourt = roundOnCourt(rows);
+  return (row: { roundNumber: number | null }) =>
+    socialMatchStarted({
+      windowStart: game.windowStart,
+      now,
+      roundNumber: row.roundNumber,
+      roundOnCourt: onCourt,
+    });
+}
+
+/** The Rounds an Americano will play at `players`, before they are made. */
+export async function americanoPlannedRoundCount(
+  database: DbClient,
+  game: Pick<
+    GameRow,
+    | "id"
+    | "courtCount"
+    | "teamsAllowed"
+    | "roundCount"
+    | "matchMinutes"
+    | "windowStart"
+    | "windowEnd"
+  >,
+  players: number,
+) {
+  const courts = await loadSocialCourts(database, game);
+  return americanoPlannedRounds({
+    roundCount: game.roundCount,
+    players,
+    courtCount: courts.courtCount,
+    matchMinutes: game.matchMinutes,
+    windowStart: game.windowStart,
+    windowEnd: game.windowEnd,
   });
 }
 

@@ -6,13 +6,6 @@ export const TOURNAMENT_TEAM_MAX = 32;
 export const TOURNAMENT_TEAM_STEP = 2;
 export const TOURNAMENT_DEFAULT_TEAM_COUNT = 12;
 export const TOURNAMENT_DEFAULT_POOL_COUNT = 3;
-export const TOURNAMENT_SLOT_MINUTES = 45;
-
-export function tournamentMatchMinutes(
-  matchMinutes: number | null | undefined,
-) {
-  return matchMinutes ?? TOURNAMENT_SLOT_MINUTES;
-}
 
 export const TOURNAMENT_TEAM_COUNTS: readonly number[] = Array.from(
   {
@@ -340,40 +333,6 @@ export function sizeFriendlyTournament(
       roundCount: poolPassLength(maxPoolSize),
       playerCount: teamCount * 2,
     },
-  };
-}
-
-export type OneDayFit = {
-  slotCount: number | null;
-  lastFinish: Date | null;
-  overruns: boolean;
-};
-
-// Rounds run back to back and a Round only starts once the last one has
-// cleared the Courts, so each Round rounds up to whole slots on its own.
-export function oneDayFit(input: {
-  start: Date;
-  finish: Date;
-  roundMatches: readonly number[];
-  courtCount: number;
-  matchMinutes: number | null;
-}): OneDayFit {
-  if (input.courtCount < 1) {
-    return { slotCount: null, lastFinish: null, overruns: true };
-  }
-
-  const slotCount = input.roundMatches.reduce(
-    (total, matches) => total + Math.ceil(matches / input.courtCount),
-    0,
-  );
-  const minutes = tournamentMatchMinutes(input.matchMinutes);
-  const lastFinish = new Date(
-    input.start.getTime() + slotCount * minutes * 60 * 1000,
-  );
-  return {
-    slotCount,
-    lastFinish,
-    overruns: lastFinish.getTime() > input.finish.getTime(),
   };
 }
 

@@ -2,18 +2,21 @@ import { TRPCError } from "@trpc/server";
 import { eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 
-import { courts, gameTeams } from "@repo/db";
+import { courts, gameTeams, matches as matchesTable } from "@repo/db";
 
 import { matchOutcome } from "@repo/domain/match-outcome";
 import { expectedRoundMatchCount } from "@repo/domain/tournament-pairing";
 import {
   currentRoundNumber,
+  roundOnCourt,
+  socialHasStarted,
+  socialMatchStarted,
+  socialMatchTakesScore,
   tournamentMatchState,
   tournamentRoundState,
   type TournamentMatchState,
   type TournamentRoundState,
 } from "@repo/domain/tournament-round-state";
-import { tournamentMatchMinutes } from "@repo/domain/tournament-sizing";
 import { messagesFor } from "@repo/i18n/messages";
 import { DEFAULT_LOCALE, type Locale } from "@repo/i18n/locale";
 
@@ -34,6 +37,7 @@ import {
   mayConfirmEnteredScore,
 } from "#src/games/tournament-score";
 import { matchSideSeats } from "#src/games/match-result-confirmations";
+import { roundCourtPlaces, socialCourtNamer } from "#src/games/social-courts";
 
 type DbClient = typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
 
@@ -48,8 +52,9 @@ export type TournamentRoundMatch = {
   matchId: string | null;
   position: number;
   poolIndex: number | null;
+  /** The Court as its screens print it: a named Court, "Court 3", or one still to be set (ADR-0116). */
   courtName: string | null;
-  startTime: Date | null;
+  courtNumber: number | null;
   slot1GameTeamId: string;
   slot2GameTeamId: string;
   state: TournamentMatchState | "draft";
@@ -68,9 +73,9 @@ export type TournamentRoundMatch = {
 export type TournamentRound = {
   roundNumber: number;
   state: TournamentRoundState;
-  startTime: Date | null;
   expectedMatchCount: number;
-  slots: { courtName: string | null; startTime: Date }[];
+  /** The Court of each Match position, for a Round still being paired. */
+  courts: { courtName: string | null; courtNumber: number | null }[];
   matches: TournamentRoundMatch[];
   /**
    * What the Organizer's Cancel does to this Round: `remove` takes it off the
@@ -143,12 +148,13 @@ export async function tournamentRounds(
     team.members.some((member) => member.id === args.userId),
   );
 
+  // A posted Match keeps the Court it was given, even one since un-named.
   const courtIds = [
     ...new Set(
       [...context.posted.values()]
         .flat()
         .flatMap((match) => (match.courtId ? [match.courtId] : []))
-        .concat(context.courtIds),
+        .concat(context.courts.named.map((court) => court.id)),
     ),
   ];
   const courtRows =
@@ -158,7 +164,15 @@ export async function tournamentRounds(
           where: inArray(courts.id, courtIds),
           columns: { id: true, name: true },
         });
-  const courtName = new Map(courtRows.map((court) => [court.id, court.name]));
+  const namedCourt = new Map(courtRows.map((court) => [court.id, court.name]));
+  const courtNameOf = socialCourtNamer(context.courts, locale);
+  // The Knockout follows the Pool Rounds, so it counts toward the Round on court too.
+  const everyMatch = await database.query.matches.findMany({
+    where: eq(matchesTable.gameId, game.id),
+    columns: { roundNumber: true, status: true, notFinishedAt: true },
+  });
+  const onCourt = roundOnCourt(everyMatch);
+  const socialStarted = socialHasStarted(game.windowStart, now);
 
   async function postedMatch(
     match: PostedPoolMatch,
@@ -171,8 +185,12 @@ export async function tournamentRounds(
       status: match.status,
       notFinishedAt: match.notFinishedAt,
       hasResult: outcome.result !== "none",
-      startTime: match.startTime,
-      now,
+      started: socialMatchStarted({
+        windowStart: game.windowStart,
+        now,
+        roundNumber: match.roundNumber,
+        roundOnCourt: onCourt,
+      }),
     });
     const sides = await matchSideSeats(database, match);
     const entered =
@@ -182,10 +200,7 @@ export async function tournamentRounds(
     const viewerSlot =
       sides.find((side) => side.userIds.includes(args.userId))?.slot ?? null;
     const set = match.sets[0];
-    const live =
-      state === "on_court" ||
-      state === "awaiting_confirmation" ||
-      state === "not_finished";
+    const live = socialMatchTakesScore(state, socialStarted);
     const enteredByName = entered
       ? (membersOf
           .get(entered.slot === 1 ? slot1 : slot2)
@@ -195,8 +210,13 @@ export async function tournamentRounds(
       matchId: match.id,
       position,
       poolIndex: context.poolOf.get(slot1) ?? null,
-      courtName: match.courtId ? (courtName.get(match.courtId) ?? null) : null,
-      startTime: match.startTime,
+      courtName: courtNameOf({
+        courtName: match.courtId
+          ? (namedCourt.get(match.courtId) ?? null)
+          : null,
+        courtNumber: match.courtNumber,
+      }),
+      courtNumber: match.courtNumber,
       slot1GameTeamId: slot1,
       slot2GameTeamId: slot2,
       state,
@@ -242,18 +262,33 @@ export async function tournamentRounds(
   ) {
     const posted = context.posted.get(roundNumber) ?? [];
     const draft = organizer ? (context.drafts.get(roundNumber) ?? []) : [];
-    const slots = context.slots.get(roundNumber) ?? [];
+    const expectedMatchCount = expectedRoundMatchCount(
+      context.pools,
+      roundNumber,
+      context.suggested,
+    );
+    const places = roundCourtPlaces(
+      context.courts,
+      Math.max(expectedMatchCount, draft.length),
+    ).map((place) => ({
+      courtNumber: place.courtNumber,
+      courtName: courtNameOf({
+        courtName: place.courtId
+          ? (namedCourt.get(place.courtId) ?? null)
+          : null,
+        courtNumber: place.courtNumber,
+      }),
+    }));
     const matches: TournamentRoundMatch[] =
       posted.length > 0
         ? await Promise.all(posted.map(postedMatch))
         : draft.map((pairing, position) => {
-            const slot = slots[position];
             return {
               matchId: null,
               position,
               poolIndex: context.poolOf.get(pairing.slot1GameTeamId) ?? null,
-              courtName: slot ? (courtName.get(slot.courtId) ?? null) : null,
-              startTime: slot?.startTime ?? null,
+              courtName: places[position]?.courtName ?? null,
+              courtNumber: places[position]?.courtNumber ?? null,
               slot1GameTeamId: pairing.slot1GameTeamId,
               slot2GameTeamId: pairing.slot2GameTeamId,
               state: "draft" as const,
@@ -277,16 +312,8 @@ export async function tournamentRounds(
           match.state === "draft" ? [] : [match.state],
         ),
       }),
-      startTime: slots[0]?.startTime ?? posted[0]?.startTime ?? null,
-      expectedMatchCount: expectedRoundMatchCount(
-        context.pools,
-        roundNumber,
-        context.suggested,
-      ),
-      slots: slots.map((slot) => ({
-        courtName: courtName.get(slot.courtId) ?? null,
-        startTime: slot.startTime,
-      })),
+      expectedMatchCount,
+      courts: places,
       matches,
       cancelEffect: organizer ? cancelEffectFor(roundNumber) : null,
     });
@@ -302,8 +329,9 @@ export async function tournamentRounds(
       context.roundCount < context.maxRoundCount &&
       !context.knockoutStarted,
     poolCount: context.pools.length,
-    courtCount: context.courtIds.length,
-    matchMinutes: tournamentMatchMinutes(game.matchMinutes),
+    courtCount: context.courts.courtCount,
+    /** The Game length, or null when not set. */
+    matchMinutes: game.matchMinutes,
     viewerGameTeamId: viewerTeam?.gameTeamId ?? null,
     currentRoundNumber: currentRoundNumber(rounds),
     pools: context.pools.map((pool) => ({
