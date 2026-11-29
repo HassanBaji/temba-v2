@@ -35,7 +35,8 @@ ago. Organizers at Venues with no Courts on record could not post a draw at all.
 - **The Round count is not asked at create.** A Groups shape plays one Pass, the Rounds shape
   starts on its default, and an Americano takes the Rounds that fit its window at the Game length,
   or seven without one, when its Rounds are made. The Organizer can still pick a number before
-  the draw.
+  the draw. Only a picked number is stored for an Americano: one that was worked out gives way to
+  its fixed pairs instead of refusing them.
 - **The Organizer starts every Round on a Live board.** With no schedule there is nothing to
   follow: the Round on court waits for Start, then counts down from the Game length, or counts up
   when the Social has none.

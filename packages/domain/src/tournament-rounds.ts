@@ -197,10 +197,7 @@ export function tournamentRoundSchedule(args: {
 }): TournamentRoundScheduleEntry[] {
   const windowStart = asDate(args.windowStart);
   const windowEnd = asDate(args.windowEnd);
-  if (
-    args.roundCount < 1 ||
-    isOneDayTournamentWindow(windowStart, windowEnd)
-  ) {
+  if (args.roundCount < 1 || isOneDayTournamentWindow(windowStart, windowEnd)) {
     return [];
   }
   return fewWeeksRoundStarts(windowStart, windowEnd, args.roundCount).map(

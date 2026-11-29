@@ -80,7 +80,11 @@ clock time.
   its default and the Organizer adds or cancels Rounds after the draw
   (ADR-0090). An Americano takes the Rounds that fit the window when it has a
   Game length, else seven, worked out when the Rounds are made.
-- The Organizer can still change it before the draw from the edit surfaces.
+- The Organizer can still change it before the draw from the edit surfaces, and
+  an Americano's from the draw drawer on the web.
+- Only a count the Organizer picked is stored for an Americano. One that was
+  worked out gives way to the fixed pairs, and undoing the Rounds leaves it
+  free to be worked out again.
 
 ### Live board Round clock
 

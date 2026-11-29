@@ -45,9 +45,7 @@ import {
   tournamentRoundSchedule,
   type TournamentRoundScheduleEntry,
 } from "./tournament-rounds";
-import {
-  sizeFriendlyTournament,
-} from "./tournament-sizing";
+import { sizeFriendlyTournament } from "./tournament-sizing";
 import {
   viewerTournamentMatchCount,
   viewerTournamentTotalFils,
