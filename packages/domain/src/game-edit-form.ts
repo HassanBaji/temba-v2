@@ -443,6 +443,13 @@ export function gameEditPlan(
       ...(has("season") ? { seasonId: draft.seasonId } : {}),
     });
   }
+  // The size goes first: it sets the Court count the named Courts are held to.
+  if (has("teams") && draft.teamCount != null) {
+    steps.push({ kind: "teams", teamCount: draft.teamCount });
+  }
+  if (has("players") && draft.playersAllowed != null) {
+    steps.push({ kind: "players", playersAllowed: draft.playersAllowed });
+  }
   // A Social's named Courts belong to its Venue, so a new Venue carries them.
   const placeCarriesCourts = has("place") && sections.courts;
   if (has("place") && draft.venueId) {
@@ -466,12 +473,6 @@ export function gameEditPlan(
         ? { sideSize: draft.sideSize }
         : {}),
     });
-  }
-  if (has("teams") && draft.teamCount != null) {
-    steps.push({ kind: "teams", teamCount: draft.teamCount });
-  }
-  if (has("players") && draft.playersAllowed != null) {
-    steps.push({ kind: "players", playersAllowed: draft.playersAllowed });
   }
   if (has("courts") && !placeCarriesCourts) {
     steps.push({ kind: "courts", courtIds: sortedCourtIds(draft.courtIds) });
