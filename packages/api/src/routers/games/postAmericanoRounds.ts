@@ -11,6 +11,7 @@ import {
   americanoRotatingPlayers,
   americanoRoundOf,
   americanoRounds,
+  americanoRoundsWithFixedPairs,
   isAmericano,
 } from "@repo/domain/tournament-americano";
 import { americanoPlannedRounds } from "@repo/domain/social-estimate";
@@ -113,15 +114,12 @@ export async function postAmericanoRounds(
       windowStart: locked.windowStart,
       windowEnd: locked.windowEnd,
     });
-    // A count nobody picked gives way to the fixed pairs instead of refusing them.
-    const rotating = americanoRotatingPlayers(
-      players.length,
-      fixedPairs.length,
-    );
-    const roundCount =
-      locked.roundCount == null && fixedPairs.length > 0
-        ? Math.max(1, Math.min(planned, rotating - 1))
-        : planned;
+    const roundCount = americanoRoundsWithFixedPairs({
+      rounds: planned,
+      picked: locked.roundCount != null,
+      players: players.length,
+      fixedPairs: fixedPairs.length,
+    });
     if (
       !americanoFixedPairsFit({
         players: players.length,
@@ -131,7 +129,10 @@ export async function postAmericanoRounds(
     ) {
       throw new TRPCError({
         code: "BAD_REQUEST",
-        message: m.fixedPairsTooMany(rotating, roundCount),
+        message: m.fixedPairsTooMany(
+          americanoRotatingPlayers(players.length, fixedPairs.length),
+          roundCount,
+        ),
       });
     }
     const pairings = americanoRounds(

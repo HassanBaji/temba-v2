@@ -18,6 +18,7 @@ import {
   americanoFixedPartner,
   americanoMatchCount,
   americanoRotatingPlayers,
+  americanoRoundsWithFixedPairs,
   americanoRoundMax,
   americanoRoundOf,
   americanoRounds,
@@ -797,12 +798,12 @@ export function AmericanoDrawSheet({
   const enough = ids.length >= AMERICANO_PLAYER_MIN;
   const inFours = enough && ids.length % AMERICANO_PLAYERS_PER_COURT === 0;
   const planned = clampAmericanoRounds(ownRounds ?? roundCount, ids.length);
-  const rotating = americanoRotatingPlayers(ids.length, fixedPairs.length);
-  // A count nobody picked gives way to the fixed pairs (ADR-0116).
-  const rounds =
-    ownRounds == null && !roundCountPicked && fixedPairs.length > 0
-      ? Math.max(AMERICANO_ROUND_MIN, Math.min(planned, rotating - 1))
-      : planned;
+  const rounds = americanoRoundsWithFixedPairs({
+    rounds: planned,
+    picked: ownRounds != null || roundCountPicked,
+    players: ids.length,
+    fixedPairs: fixedPairs.length,
+  });
   const roundMax = americanoRoundMax(ids.length);
   const pairsFit = americanoFixedPairsFit({
     players: ids.length,

@@ -94,6 +94,29 @@ export function americanoFixedPairsFit(input: {
   );
 }
 
+/**
+ * The Rounds made once the fixed pairs are set aside. A Round count the
+ * Organizer picked stands, and the pairs must fit it; one nobody picked gives
+ * way to them, down to one Round (ADR-0116).
+ */
+export function americanoRoundsWithFixedPairs(input: {
+  rounds: number;
+  picked: boolean;
+  players: number;
+  fixedPairs: number;
+}) {
+  if (input.picked || input.fixedPairs === 0) {
+    return input.rounds;
+  }
+  return Math.max(
+    AMERICANO_ROUND_MIN,
+    Math.min(
+      input.rounds,
+      americanoRotatingPlayers(input.players, input.fixedPairs) - 1,
+    ),
+  );
+}
+
 /** How many more fixed pairs may be added: up to the most allowed, while they still fit. */
 export function americanoFixedPairsLeft(input: {
   players: number;

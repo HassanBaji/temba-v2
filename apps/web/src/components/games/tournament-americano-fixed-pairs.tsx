@@ -10,6 +10,7 @@ import {
   americanoFixedPairNumber,
   americanoFixedPairsLeft,
   americanoRotatingPlayers,
+  americanoRoundsWithFixedPairs,
   type AmericanoPair,
 } from "@repo/domain/tournament-americano";
 
@@ -203,10 +204,12 @@ export function AmericanoFixedPairsSheet({
       ? messages.common.you
       : (names.get(id)?.name ?? "");
   const rotating = americanoRotatingPlayers(seats, pairs.length);
-  const roundsWithPairs =
-    roundsPicked || pairs.length === 0
-      ? rounds
-      : Math.max(AMERICANO_ROUND_MIN, Math.min(rounds, rotating - 1));
+  const roundsWithPairs = americanoRoundsWithFixedPairs({
+    rounds,
+    picked: roundsPicked,
+    players: seats,
+    fixedPairs: pairs.length,
+  });
   const errorMessage = globalFormErrorMessage(error);
   const changed =
     pairs.length !== saved.length ||

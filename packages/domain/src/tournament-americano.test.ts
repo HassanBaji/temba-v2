@@ -7,6 +7,7 @@ import {
   americanoFixedPartner,
   americanoRoundOf,
   americanoRounds,
+  americanoRoundsWithFixedPairs,
   americanoTable,
   americanoWinners,
   clampAmericanoPlayers,
@@ -318,5 +319,48 @@ describe("americanoTable", () => {
   it("lists players with no result at the bottom with zeros", () => {
     const table = americanoTable(["a", "b"], []);
     expect(table.map((row) => row.played)).toEqual([0, 0]);
+  });
+});
+
+describe("americanoRoundsWithFixedPairs", () => {
+  it("keeps the Rounds when there is no fixed pair", () => {
+    expect(
+      americanoRoundsWithFixedPairs({
+        rounds: 10,
+        picked: false,
+        players: 12,
+        fixedPairs: 0,
+      }),
+    ).toBe(10);
+  });
+
+  it("keeps a picked count, which the pairs must then fit", () => {
+    expect(
+      americanoRoundsWithFixedPairs({
+        rounds: 10,
+        picked: true,
+        players: 12,
+        fixedPairs: 2,
+      }),
+    ).toBe(10);
+  });
+
+  it("lowers a count nobody picked to what the rotating players allow", () => {
+    expect(
+      americanoRoundsWithFixedPairs({
+        rounds: 10,
+        picked: false,
+        players: 12,
+        fixedPairs: 2,
+      }),
+    ).toBe(7);
+    expect(
+      americanoRoundsWithFixedPairs({
+        rounds: 5,
+        picked: false,
+        players: 12,
+        fixedPairs: 2,
+      }),
+    ).toBe(5);
   });
 });
