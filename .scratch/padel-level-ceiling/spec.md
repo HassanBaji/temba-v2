@@ -1,6 +1,6 @@
 # Padel Level: the Lower-band rule, the B- Level ceiling and a second recalculation
 
-Status: revised 2026-11-30 after the owner's second round of answers. Fifteen decisions are **settled by the owner** (section 5.1). **One question is open** (section 5.2, **[Q1]**: what the recalculation does with an Operator's Level overrides above B- made before this ships), and one is deferred to the Official tournament spec. The rest of the spec is written as if the recommendation for Q1 were accepted, with the tag at every place that depends on it. Tickets are drafted in section 20 and are **not** in Linear. `CONTEXT.md` and `docs/adr/` are unchanged; sections 4 and 16 list what the tickets will change.
+Status: revised 2026-11-30 after the owner's third answer. Sixteen decisions are **settled by the owner** (section 5.1); none is open, and one is deferred to the Official tournament spec. Tickets are in Linear (section 20). `CONTEXT.md` and `docs/adr/` are unchanged; sections 4 and 16 list what the tickets will change.
 
 Source: the owner's request, in their words:
 
@@ -153,7 +153,7 @@ So **the current step already makes a win over a pair one band lower worth about
 
 1. **A band letter is a coarse measure of a gap.** A band is 0.70 wide, so "a whole band below" by letter can be a gap of 0.02 (4.21 against 4.19) or 1.38. The owner chose the letter (U1); section 8 shows what the edge does.
 2. **The partner.** The step weighs the partner (ADR-0070); the Lower-band rule does not (U4, U7). A strong player beside a weak partner can face a pair a band below them and still be the underdog. Section 7 keeps that case visible.
-3. **"Anyone B gets back to B-" and "operator can place people" pull against each other** at one point: an Operator's overrides above B- that already exist. **[Q1]**
+3. **"Anyone B gets back to B-" and "operator can place people" pull against each other** at one point: an Operator's overrides above B- that already exist. Settled by U16: they come down.
 4. **An upheld Level dispute is written as an Operator's override** (2.5). Left alone it would count as a placement and lift a ceiling. Section 10.3 separates the two.
 5. **Official tournaments feed Official Rank, and ADR-0065 says the ladders never feed each other** ("Points never flow up", Temba Level is "fed only by Games that count for Temba Level"). Lifting a Level's ceiling from official play is a new link between two ladders. It keeps the rule if official results never move a Level and only lift its ceiling. ADR-0065 needs an amendment either way.
 6. **A second recalculation contradicts ADR-0100** and meets the three obstacles of 2.6.
@@ -186,7 +186,7 @@ First round:
 | --- | --- | --- | --- |
 | U1 | "Lower ranking: a whole level example B- and C+" | A pair is "lower" when it reads a whole band letter below the player. A pair inside the player's own band is not lower. | Yes. Nothing rates by band today, so the comparison is new (DD2). The edge between two bands now matters a great deal (section 8, R1). |
 | U2 | "The B- rule: gains points until almost B then gets no points (loses points only)" | The cap is the top of the B- band: a B- gains until just short of B, then wins add nothing and losses still count. | Yes, with one precision the code forces: "almost B" is **Level 4.80**. From 4.85 a Game Level range already reads the player as B (2.1), so a cap of 4.89 would show B- and be refused by "up to B-" Games. See DD4. |
-| U3 | "At the the top: Anyone B gets back to B-" | No player keeps a Level above B- that they declared, earned in Games, or were set to by a Level setter or a Verifier. | Yes, but it reverses something ADR-0100 protected: the recalculation never changed the Level an override set. Whether it covers an Operator's own earlier overrides is **[Q1]**. |
+| U3 | "At the the top: Anyone B gets back to B-" | No player keeps a Level above B- that they declared, earned in Games, or were set to by a Level setter or a Verifier. | Yes, but it reverses something ADR-0100 protected: the recalculation never changed the Level an override set. Whether it covers an Operator's own earlier overrides is U16. |
 | U4 | "Average rating of the team" | In doubles, the opposing pair's level is the average of its two players. | Yes: `compositeOpponent` already takes the mean μ (2.3). |
 | U5 | "We want to also apply to past matches and adjust players rating based on it" | Every padel Level is recalculated from its history under the new rules. | Possible, by running the existing replay engine under a new rule set. It contradicts ADR-0100's "not run again" and meets the three obstacles of 2.6; section 9 says what each needs. |
 
@@ -196,7 +196,7 @@ Second round:
 | --- | --- | --- | --- |
 | U6 | "wins counts as 0.25, loses counts as 1.5. and same for B-" | Against a pair a band below, a win counts ×0.25 and a loss ×1.5, for every band from C+ up. A B- under the ceiling gains at ×0.25 from such a win: not zero, not ×0.5. Neither factor grows with the gap. | Yes. 1.5 is exactly ADR-0099's limit and joins its "larger applies" rule; nothing else touches a win today, so 0.25 has nothing to combine with (section 6.1). |
 | U7 | "Penalty not off" | No partner guard. The rule applies whenever the opposing pair averages a band below the player, whatever the player's own partner is. | Yes. The consequence is in section 7: a B- beside a D+ partner who beats two C+ players gains +0.023 instead of +0.094. |
-| U8 | "operator can place people" | The Operator's Level override stays open above B- and places a player there. Declarations stop at B-; a Level setter's and a Verifier's overrides stop at 4.8. | Yes, with three things to build: something stored so the next Match and the next recalculation do not pull the player back (section 10), a way to tell a placement from an upheld Level dispute, which uses the same door (2.5), and a rule for overrides that already exist (**[Q1]**). |
+| U8 | "operator can place people" | The Operator's Level override stays open above B- and places a player there. Declarations stop at B-; a Level setter's and a Verifier's overrides stop at 4.8. | Yes, with three things to build: something stored so the next Match and the next recalculation do not pull the player back (section 10), a way to tell a placement from an upheld Level dispute, which uses the same door (2.5), and a rule for overrides that already exist (U16). |
 | U9 | "other all recommended": where a player brought back from B lands | Wherever the replay of their history puts them, with any declaration above B-, and any override above the ceiling that is not a Placement, read as the ceiling, 4.80. | Yes. A past B with a losing history can land below B- (9.6). |
 | U10 | Place awards and Level checks | A Place award follows both rules: it is rated as wins against the field through the same step, so the field's average is "the other pair". A Level check is only held at the ceiling. | Yes. |
 | U11 | Provisional players | Covered, by the band shown. | Yes. Cost: a Provisional C+ at φ 250 who loses to a pair a band below moves −0.74 Level instead of −0.50. |
@@ -205,11 +205,15 @@ Second round:
 | U14 | Rating history | Rewritten in place by the recalculation; old numbers stay only in the run's backup. | Yes, it is what the engine does. |
 | U15 | What players are told | One `level_recalculated` Notification, in the app only, to each account holder whose two-decimal Level or band letter changes. No email, existing copy. | Yes, the type, the copy and the already-emailed write exist. |
 
+Third round:
+
+| # | The owner's words | How it is read | Does it fit the code? |
+| --- | --- | --- | --- |
+| U16 | "bring them down" (on the Operator's Level overrides above B- that already exist) | The recalculation brings every earlier override above B- down to the ceiling, whoever set it. Only a Placement made with the new door (LC-6) is kept, so the Operator can read the dry-run list and place whoever should stay up before the apply. | Yes: this was the recommendation, option (a). |
+
 ### 5.2 Open
 
-| Tag | Question | Recommendation | Why |
-| --- | --- | --- | --- |
-| **[Q1]** | **An Operator's Level overrides above B- that already exist when the recalculation runs.** The owner said "Anyone B gets back to B-" and later "operator can place people". (a) The recalculation brings them down like every other override, and the Operator places afresh whoever should be above B-. (b) Every earlier override above B- made by an Operator counts as a Placement and is kept. | (a) | Those overrides were routine corrections made when anyone could reach B by playing; none was a decision to hold a player above everyone else. Under (a) "anyone" keeps its plain meaning and a Placement is always a deliberate act made under the new rule. Either way the dry-run report lists every affected player, with who set the Level, when, the Level set and where they would land (9.2). And because a Placement made with the new door before the apply is kept by it, the Operator can read that list, place the players who should stay up, and then apply. (b) is one replay rule: an `operator` row above the ceiling is read as a Placement. |
+Nothing. The former Q1 is settled by U16.
 
 Deferred to the Official tournament spec: what exactly lifts a ceiling there (taking part or a result; to B only or band by band). The seam in section 10 fits either.
 
@@ -378,7 +382,7 @@ The existing command and engine (2.6), run once more under a third rule set, `"l
 3. **A Level override, by what it is.**
    - **A Placement** (`operator`, `ceiling_band` set on the row): kept exactly, and from that point the replayed Rating carries that ceiling.
    - **An Operator's override with no `ceiling_band`**: sets the replayed ceiling back to the default, as it does live (10.2).
-   - **Any override above the replayed Rating's ceiling that is not a Placement**: replayed as an override to the ceiling, and the apply writes the lowered `mu_after` on the `level_overrides` row. This is the one place the second run does what the first refused to: it changes the Level an override set (U3). Reported as `override-above-ceiling`. **[Q1]** decides whether an Operator's earlier rows fall here (recommended) or are read as Placements.
+   - **Any override above the replayed Rating's ceiling that is not a Placement**: replayed as an override to the ceiling, and the apply writes the lowered `mu_after` on the `level_overrides` row. This is the one place the second run does what the first refused to: it changes the Level an override set (U3). Reported as `override-above-ceiling`. U16 decides whether an Operator's earlier rows fall here (recommended) or are read as Placements.
    - **Any other override**: kept exactly, as before.
 4. **The report lists the players of `override-above-ceiling`**: name, who set the Level by door (`set_by_role`), when, the Level set, the Level today and the Level after the run. It is the Operator's list of whom to place afresh. A Placement made with the new door before the apply is kept by it, so the list can be worked through first.
 5. **The new columns.** The apply writes `lower_band_part` and `ceiling_part` beside the before and after values it already writes. It does not write `ratings.ceiling_band`: the replay derives it from the Placements and reports any Rating whose stored ceiling differs (`ceiling-mismatch`), which should be none.
@@ -550,7 +554,7 @@ The existing "Coming with official tournaments" (`rating.ts:96`) stays the Offic
    select count(*) from level_check_results;
    ```
 
-   The third count, by door, is the size of **[Q1]**.
+   The third count, by door, is how many overrides U16 brings down.
 3. **LC-7 to LC-9 deploy**, then the production run of 9.5, including the Operator's placing step.
 4. **The Level check.** If it is off in production, it stays off until the run is done. If it is on, LC-9 is required first.
 
@@ -564,7 +568,7 @@ The existing "Coming with official tournaments" (`rating.ts:96`) stays the Offic
 
 **ADR-0118, "A padel Level stops at the top of B- unless an Operator places it higher."** Amends ADR-0065 (official play will lift a Level ceiling; no points flow), ADR-0098 (a padel declaration offers D to B-), ADR-0023 and ADR-0072 (a Level setter's and a Verifier's override stop at B-), ADR-0046 (an Operator's override above B- is a Placement and lifts the Rating's ceiling), ADR-0097 (an upheld dispute's restore is held at the ceiling and is never a Placement), ADR-0089 and ADR-0101 (a Place award and a Level check are held). Decision, in short: the ceiling at 4.80 and why not 4.90; held in the step, last; losses untouched; `ratings.ceiling_band` and `level_overrides.ceiling_band`; section 10.2's rules for a placed player; Official tournament reserved, lifting ceilings and never moving Levels. Considered: a ceiling on entering B-; no exception at all; a Placement with no ceiling; a Placement that is lost on falling under B-; deriving a Rating's ceiling from its overrides on every write; letting a Level setter or a Verifier place.
 
-**ADR-0119, "Padel Levels were recalculated a second time, under the Lower-band rule and the Level ceiling."** Amends ADR-0100 ("It runs once"; "kept as they were: the Level each Level override set"). Decision, in short: section 9, with **[Q1]** as the owner settles it. Considered: new Matches only (the planner's first recommendation); setting everyone above B- to 4.80 without a replay; an appended history line; a migration that rewrites Ratings (no dry run, no backup, no report, and it would run in every environment).
+**ADR-0119, "Padel Levels were recalculated a second time, under the Lower-band rule and the Level ceiling."** Amends ADR-0100 ("It runs once"; "kept as they were: the Level each Level override set"). Decision, in short: section 9, with U16 as the owner settles it. Considered: new Matches only (the planner's first recommendation); setting everyone above B- to 4.80 without a replay; an appended history line; a migration that rewrites Ratings (no dry run, no backup, no report, and it would run in every environment).
 
 `packages/api/README.md`: the runbook gains the second run, its counts and its checklist.
 
@@ -600,7 +604,7 @@ The existing "Coming with official tournaments" (`rating.ts:96`) stays the Offic
 - **R7 A past B can land below B-** (9.6).
 - **R8 A pile-up at 4.80.** Everyone good enough ends within a few hundredths of the ceiling, so the Level stops ordering the top players, and By level tables and Make teams see them as equal. Pairs that beat a true 5.3 held at 4.80 are rated as having beaten a 4.80. Placements order only the few an Operator placed.
 - **R9 A Placement erodes without peers** (section 8, item 3), and is an Operator's judgement with no Match behind it. It is audited like any Level override; it cannot be disputed into existence, and the player can dispute an override that removes it.
-- **R10 Two readings of the existing Operator overrides** until **[Q1]** is answered. Under the recommendation, a player an Operator set to B last month is lowered by the run unless placed again first.
+- **R10 Existing Operator overrides come down** (U16). A player an Operator set to B last month is lowered by the run unless placed again first.
 - **R11 An override is rewritten.** Level setters and Verifiers who set a player above B- will find that Level lowered. Level disputes on such an override then describe a Level the player no longer has.
 - **R12 A Provisional player's loss to a band below is very large**: −0.74 Level at φ 250.
 - **R13 Stacked rules on one Match.** Reliability, the Prove-it rule, the Lower-band rule, the ceiling and a Level check can all touch one played Game. The largest loss factor applies once, each rule has its own stored part, and where two rules cover one loss only the earlier one's line shows (6.1).
@@ -611,7 +615,7 @@ The existing "Coming with official tournaments" (`rating.ts:96`) stays the Offic
 
 ## 20. Tickets
 
-Vertical slices, published to Linear on 2026-11-30: LC-1 to LC-6 are TEM-506 to TEM-511, LC-7 is TEM-512, LC-8 is TEM-514 and LC-9 is TEM-513. Only LC-7 and LC-8 rest on the open question.
+Vertical slices, published to Linear on 2026-11-30: LC-1 to LC-6 are TEM-506 to TEM-511, LC-7 is TEM-512, LC-8 is TEM-514 and LC-9 is TEM-513. LC-7 and LC-8 follow U16.
 
 | # | Title | Rests on | Blocked by |
 | --- | --- | --- | --- |
@@ -621,8 +625,8 @@ Vertical slices, published to Linear on 2026-11-30: LC-1 to LC-6 are TEM-506 to 
 | LC-4 | A Place award and a Level check are held at the ceiling, and a Place award follows the Lower-band rule | none | LC-2 |
 | LC-5 | A padel declaration stops at B- | none | LC-2 |
 | LC-6 | A Level setter and a Verifier stop at B-, and an Operator's override above it is a Placement | none | LC-2 |
-| LC-7 | A dry run reports what recalculating every padel Level under the new rules would change | Q1 | LC-4, LC-6 |
-| LC-8 | The second recalculation rewrites padel Ratings, with a backup, a restore and a Notification | Q1 | LC-7; LC-9 if production has Level checks |
+| LC-7 | A dry run reports what recalculating every padel Level under the new rules would change | U16 | LC-4, LC-6 |
+| LC-8 | The second recalculation rewrites padel Ratings, with a backup, a restore and a Notification | U16 | LC-7; LC-9 if production has Level checks |
 | LC-9 | The recalculation replays a settled Level check (only if production has any) | none | LC-7 |
 
 The production run is a human step, written as a runbook checklist on LC-8 (9.5). LC-5 and LC-6 must be deployed before it. LC-9 is cancelled if `select count(*) from level_check_results` is zero on production and the Level check stays off until the run is done.
@@ -706,7 +710,7 @@ The production run is a human step, written as a runbook checklist on LC-8 (9.5)
 - A ledger replayed under `"declared-band"` gives the same result as before this ticket.
 - Under the new rule set no replayed Rating is above its ceiling, and none shows B, B+ or A except one a Placement put there.
 - A declared A who never played is reported at 4.80 under `start-above-ceiling`.
-- An unmarked override to 5.95 is reported under `override-above-ceiling` with `set_by_role`, whatever the door **[Q1]**; a Placement at 5.95 is kept and is not on the list.
+- An unmarked override to 5.95 is reported under `override-above-ceiling` with `set_by_role`, whatever the door (U16); a Placement at 5.95 is kept and is not on the list.
 - Placing a listed player and running the dry run again takes them off the list.
 - Nobody's confirmation changes.
 - The dry run writes nothing and still refuses while a Level check result exists.
