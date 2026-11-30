@@ -31,7 +31,11 @@ import {
   OVR_MIN,
   ovrFromMu,
 } from "@repo/domain/football-ovr";
-import { LEVEL_TENTHS_MAX, LEVEL_TENTHS_MIN } from "@repo/domain/level-range";
+import {
+  LEVEL_TENTHS_MAX,
+  LEVEL_TENTHS_MIN,
+  tenthsToLevelBand,
+} from "@repo/domain/level-range";
 import {
   LEVEL_OVERRIDE_NOTE_MAX,
   LEVEL_OVERRIDE_REASONS,
@@ -143,7 +147,8 @@ function aboveLevel(level: number, bound: number) {
  * A padel override's Level and the ceiling it leaves (ADR-0118). A Level
  * setter and a Verifier stop at the default ceiling and never change one. An
  * Operator who may place sets the ceiling every time: the band set above B-,
- * the default at or under it. An Operator who may not (an upheld Level
+ * the default at or under it. The band is read as a Game Level range reads
+ * the Level, in tenths, so 4.85 places in B while 4.84 still reads B-. An Operator who may not (an upheld Level
  * dispute) is held at the Rating's ceiling and leaves it.
  */
 function padelOverrideCeiling(
@@ -181,7 +186,9 @@ function padelOverrideCeiling(
       setsCeiling: false,
     };
   }
-  const band = bandFromLevel(args.level);
+  const band = tenthsToLevelBand(
+    Math.round(Number(formatLevel(args.level)) * 10),
+  );
   return {
     level: args.level,
     ceilingBand:

@@ -1,4 +1,7 @@
-import type { RatingReplayTable } from "@repo/db";
+import type {
+  LEVEL_OVERRIDE_SET_BY_ROLE_VALUES,
+  RatingReplayTable,
+} from "@repo/db";
 import type { ClassicGlicko } from "@repo/domain/glicko2";
 import { applyIdleInflation } from "@repo/domain/idle";
 import {
@@ -90,7 +93,7 @@ export type ReplayOverride = LedgerValues & {
   levelBandBefore: LevelBand;
   levelBandAfter: LevelBand;
   /** The door it was set through; an Operator's sets the Level ceiling. */
-  setByRole?: string;
+  setByRole?: (typeof LEVEL_OVERRIDE_SET_BY_ROLE_VALUES)[number];
   /** On an Operator's override, the ceiling band it left (ADR-0118). */
   ceilingBand?: LevelBand | null;
   createdAt: Date;

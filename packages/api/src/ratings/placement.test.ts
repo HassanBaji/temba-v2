@@ -186,6 +186,26 @@ describe("a Placement", () => {
   });
 });
 
+describe("the band a Placement reads", () => {
+  it("places 4.85 in B, as a Game Level range reads it, and leaves 4.84 at the default", async () => {
+    await withDb(async (db) => {
+      const { a, b, d } = await newPlayers(db);
+      await setAsOperator(db, d, [
+        [a, 4.85],
+        [b, 4.84],
+      ]);
+      const overrides = await db.query.levelOverrides.findMany();
+      const ceilingOf = (player: Player) =>
+        overrides.find((row) => row.userId === player.id)?.ceilingBand;
+
+      expect((await padelRating(db, a)).ceilingBand).toBe("B2");
+      expect(ceilingOf(a)).toBe("B2");
+      expect((await padelRating(db, b)).ceilingBand).toBeNull();
+      expect(ceilingOf(b)).toBeNull();
+    });
+  });
+});
+
 describe("the replay and a Placement", () => {
   it("reproduces held Matches around a Placement and an Operator's undo, which the Rating's ceiling now would not", async () => {
     await withDb(async (db) => {

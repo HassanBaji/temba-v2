@@ -634,7 +634,7 @@ describe("setMemberLevel and the Level ceiling", () => {
           setMemberLevel(db, { ...args, levelTenths: 49, locale: "ar" }),
         ).rejects.toMatchObject({
           code: "BAD_REQUEST",
-          message: `حدّد مستوى ${"⁨"}4.8${"⁩"} أو أقل. وحده Temba يستطيع وضع لاعب في مستوى أعلى.`,
+          message: `حدّد مستوى ${isolate("4.8")} أو أقل. وحده Temba يستطيع وضع لاعب في مستوى أعلى.`,
         });
         expect(await overridesFor(db, target.id)).toHaveLength(0);
 
