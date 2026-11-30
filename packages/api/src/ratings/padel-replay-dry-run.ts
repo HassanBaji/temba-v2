@@ -5,8 +5,11 @@ import {
   replayPadelLedger,
   type PadelLedger,
   type PadelReplay,
+  type PadelReplayRules,
 } from "#src/ratings/padel-replay";
 import {
+  loadLevelMinimumsAboveCeiling,
+  loadOpenLevelDisputes,
   loadPadelLedger,
   loadUpcomingLevelRangeSeats,
 } from "#src/ratings/padel-replay-load";
@@ -17,23 +20,40 @@ import {
 
 export type DbClient = typeof db;
 
-/** Loads the padel ledger in `tx`, replays it under both rule sets and builds the report. */
+/** The rule set the command's dry run reports (spec 9.1 of the Level ceiling). */
+export const PADEL_REPLAY_COMMAND_RULES: PadelReplayRules =
+  "lower-band-ceiling";
+
+/**
+ * Loads the padel ledger in `tx`, replays it under `rules` and the baseline,
+ * and under the Declared band rules too when `rules` is another rule set,
+ * and builds the report.
+ */
 export async function replayAndReport(
   tx: DbTx,
-  args: { host: string; now: Date },
+  args: { host: string; now: Date; rules: PadelReplayRules },
 ): Promise<{
   ledger: PadelLedger;
   replay: PadelReplay;
   report: PadelReplayReport;
 }> {
   const loadStart = performance.now();
+  const held = args.rules === "lower-band-ceiling";
   const ledger = await loadPadelLedger(tx);
   const upcoming = await loadUpcomingLevelRangeSeats(tx, args.now);
+  const openDisputes = held ? await loadOpenLevelDisputes(tx) : [];
+  const levelMinimumsAboveCeiling = held
+    ? await loadLevelMinimumsAboveCeiling(tx, args.now)
+    : [];
   const loadMs = performance.now() - loadStart;
 
   const computeStart = performance.now();
-  const replay = replayPadelLedger(ledger, "declared-band");
+  const replay = replayPadelLedger(ledger, args.rules);
   const baseline = replayPadelLedger(ledger, "baseline");
+  const declaredBand =
+    args.rules === "declared-band"
+      ? undefined
+      : replayPadelLedger(ledger, "declared-band");
   const computeMs = performance.now() - computeStart;
 
   const report = buildPadelReplayReport({
@@ -41,7 +61,10 @@ export async function replayAndReport(
     ledger,
     replay,
     baseline,
+    declaredBand,
     upcoming,
+    openDisputes,
+    levelMinimumsAboveCeiling,
     loadMs,
     computeMs,
   });
@@ -62,16 +85,18 @@ export async function levelCheckRefusal(
 
 /**
  * The dry run: reads the padel ledger in one read-only, repeatable-read
- * transaction, replays it under the Declared band rules and under the
- * baseline, and reports what would change. Writes nothing.
+ * transaction, replays it under `rules` (the command's, the Lower-band rule
+ * and the Level ceiling, by default) and under the baseline, and reports what
+ * would change. Writes nothing.
  */
 export async function dryRunPadelReplay(
   database: DbClient,
-  args: { host: string; now?: Date },
+  args: { host: string; now?: Date; rules?: PadelReplayRules },
 ): Promise<PadelReplayReport> {
   const now = args.now ?? new Date();
+  const rules = args.rules ?? PADEL_REPLAY_COMMAND_RULES;
   const { report } = await database.transaction(
-    (tx) => replayAndReport(tx, { host: args.host, now }),
+    (tx) => replayAndReport(tx, { host: args.host, now, rules }),
     { isolationLevel: "repeatable read", accessMode: "read only" },
   );
   return report;

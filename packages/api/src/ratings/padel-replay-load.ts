@@ -2,6 +2,7 @@ import {
   and,
   eq,
   gt,
+  gte,
   inArray,
   isNotNull,
   isNull,
@@ -10,12 +11,14 @@ import {
 } from "drizzle-orm";
 
 import {
+  challenges,
   gamePlayers,
   gameTeamPlayers,
   gameTeams,
   games,
   GroupSportEnum,
   kingPlaceAwards,
+  levelDisputes,
   levelOverrides,
   matches,
   ratingEvents,
@@ -23,6 +26,7 @@ import {
   user,
   type DbTx,
 } from "@repo/db";
+import { LEVEL_BAND_MIN_TENTHS } from "@repo/domain/level-range";
 
 import type {
   PadelLedger,
@@ -38,6 +42,20 @@ export type UpcomingLevelRangeSeat = {
   userId: string;
   levelMinTenths: number | null;
   levelMaxTenths: number | null;
+};
+
+export type OpenLevelDispute = {
+  disputeId: string;
+  levelOverrideId: string;
+  raisedAt: Date;
+};
+
+export type LevelMinimumAboveCeiling = {
+  kind: "game" | "challenge";
+  id: string;
+  levelMinTenths: number;
+  /** A Game's start, a Challenge's expiry. */
+  at: Date;
 };
 
 function padelMatchIds(tx: DbTx) {
@@ -358,5 +376,76 @@ export async function loadUpcomingLevelRangeSeats(
     );
   return rows.flatMap((row) =>
     row.userId ? [{ ...row, userId: row.userId }] : [],
+  );
+}
+
+/** Every open Level dispute on a padel Level override. */
+export async function loadOpenLevelDisputes(
+  tx: DbTx,
+): Promise<OpenLevelDispute[]> {
+  return tx
+    .select({
+      disputeId: levelDisputes.id,
+      levelOverrideId: levelDisputes.levelOverrideId,
+      raisedAt: levelDisputes.createdAt,
+    })
+    .from(levelDisputes)
+    .innerJoin(
+      levelOverrides,
+      eq(levelOverrides.id, levelDisputes.levelOverrideId),
+    )
+    .where(
+      and(eq(levelDisputes.status, "open"), eq(levelOverrides.sport, PADEL)),
+    );
+}
+
+/**
+ * Every upcoming padel Game and open padel Challenge whose Level minimum is
+ * B or above: after the recalculation only a placed player passes it.
+ */
+export async function loadLevelMinimumsAboveCeiling(
+  tx: DbTx,
+  now: Date,
+): Promise<LevelMinimumAboveCeiling[]> {
+  const minimum = LEVEL_BAND_MIN_TENTHS.B2;
+  const [gameRows, challengeRows] = await Promise.all([
+    tx
+      .select({
+        id: games.id,
+        levelMinTenths: games.levelMinTenths,
+        at: games.windowStart,
+      })
+      .from(games)
+      .where(
+        and(
+          eq(games.sport, PADEL),
+          isNull(games.cancelledAt),
+          gt(games.windowStart, now),
+          gte(games.levelMinTenths, minimum),
+        ),
+      ),
+    tx
+      .select({
+        id: challenges.id,
+        levelMinTenths: challenges.levelMinTenths,
+        at: challenges.expiresAt,
+      })
+      .from(challenges)
+      .where(
+        and(
+          eq(challenges.sport, PADEL),
+          eq(challenges.status, "open"),
+          gt(challenges.expiresAt, now),
+          gte(challenges.levelMinTenths, minimum),
+        ),
+      ),
+  ]);
+  return [
+    ...gameRows.map((row) => ({ kind: "game" as const, ...row })),
+    ...challengeRows.map((row) => ({ kind: "challenge" as const, ...row })),
+  ].flatMap(({ levelMinTenths, at, ...row }) =>
+    levelMinTenths === null || at === null
+      ? []
+      : [{ ...row, levelMinTenths, at }],
   );
 }

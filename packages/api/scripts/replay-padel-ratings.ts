@@ -1,13 +1,20 @@
 /**
  * The Level recalculation (ADR-0100): replays every padel Rated Match, Place
- * award and Level override under the Declared band rules and reports per
- * player what their Level would become.
+ * award and Level override and reports per player what their Level would
+ * become. The rule set is the second recalculation's: the Declared band
+ * rules with the Lower-band rule and the Level ceiling, every start and every
+ * override above the ceiling that is not a Placement read as the ceiling.
  *
  * Dry run (the default): reads in one read-only transaction and writes
- * nothing. Exits non-zero when the recalculation would change who is
+ * nothing. Prints first whether the stored ledger matches the baseline and
+ * the Declared band rules, and lists the starts and overrides read as the
+ * ceiling, the players who lose B or above, the open Level disputes on those
+ * overrides, and the upcoming Games and open Challenges whose minimum is B
+ * or above. Exits non-zero when the recalculation would change who is
  * confirmed.
  *
- * --apply: in one transaction, locks rating writes, backs up every row whose
+ * --apply: refuses under this rule set for now, writing nothing; under the
+ * Declared band rules it, in one transaction, locks rating writes, backs up every row whose
  * values differ and writes the replayed values. Tells each account holder
  * whose shown Level or band letter changed, in the app only. Prints the run
  * id. Refuses while rows cannot be recomputed unless --carry-unplaced is
@@ -35,6 +42,7 @@ import { applyPadelReplay } from "#src/ratings/padel-replay-apply";
 import {
   dryRunPadelReplay,
   levelCheckRefusal,
+  PADEL_REPLAY_COMMAND_RULES,
 } from "#src/ratings/padel-replay-dry-run";
 import {
   formatPadelReplayReport,
@@ -137,6 +145,7 @@ async function main() {
   const result = await applyPadelReplay(db, {
     host,
     carryUnplaced: command.carryUnplaced,
+    rules: PADEL_REPLAY_COMMAND_RULES,
   });
   console.log(formatPadelReplayReport(result.report, "apply").join("\n"));
   await writeReport(result.report, command.report);

@@ -7,20 +7,31 @@ import {
   type LevelBand,
   type PadelConfirmation,
 } from "@repo/domain/level";
-import { displayLabelFromStoredBand } from "@repo/domain/level-bands";
+import {
+  displayLabelFromStoredBand,
+  LEVEL_BANDS,
+} from "@repo/domain/level-bands";
+import { PADEL_LEVEL_CEILING_BAND } from "@repo/domain/level-ceiling";
 
 import { displayedLevelPassesRange } from "#src/games/user-allowed-by-level-range";
 import {
+  isPlacement,
   padelReplayDifferences,
   type PadelLedger,
   type PadelReplay,
+  type PadelReplayRules,
   type ReplayAnomaly,
+  type ReplayOverride,
   type ReplayRating,
   type ReplayStart,
   type ReplayStartKind,
   type ReplayStartSource,
 } from "#src/ratings/padel-replay";
-import type { UpcomingLevelRangeSeat } from "#src/ratings/padel-replay-load";
+import type {
+  LevelMinimumAboveCeiling,
+  OpenLevelDispute,
+  UpcomingLevelRangeSeat,
+} from "#src/ratings/padel-replay-load";
 import { perReplayTable } from "#src/ratings/padel-replay-tables";
 
 export type PadelReplayPlayerRow = {
@@ -49,8 +60,42 @@ type OutsideLevelRange = UpcomingLevelRangeSeat & {
   wasOutside: boolean;
 };
 
+type StartAboveCeilingRow = {
+  userId: string;
+  name: string;
+  declaredBand: LevelBand | null;
+  levelDeclared: number;
+  levelStart: number;
+  levelBefore: number;
+  levelAfter: number;
+};
+
+type OverrideAboveCeilingRow = {
+  overrideId: string;
+  userId: string;
+  name: string;
+  setByRole: ReplayOverride["setByRole"] | null;
+  at: Date;
+  levelSet: number;
+  levelReadAs: number;
+  levelBefore: number;
+  levelAfter: number;
+};
+
+type DisputeOnLoweredOverride = OpenLevelDispute & {
+  userId: string;
+  name: string;
+};
+
+type StoredLedgerCheck = {
+  events: number;
+  reproduced: number;
+  withinTolerance: number;
+};
+
 export type PadelReplayReport = {
   host: string;
+  rules: PadelReplayRules;
   counts: {
     players: number;
     matches: number;
@@ -69,7 +114,23 @@ export type PadelReplayReport = {
   told: string[];
   outsideLevelRange: OutsideLevelRange[];
   differences: Record<RatingReplayTable, number>;
-  baseline: { events: number; reproduced: number; withinTolerance: number };
+  baseline: StoredLedgerCheck;
+  /** The stored ledger against the Declared band rules: whether the first recalculation was applied. */
+  declaredBandCheck: StoredLedgerCheck | null;
+  /** `start-above-ceiling`: declared above the Level ceiling, replayed from it. */
+  startsAboveCeiling: StartAboveCeilingRow[];
+  /**
+   * `override-above-ceiling`: Level overrides above the ceiling that are not
+   * Placements, read as the ceiling, whose player no Placement came after:
+   * the Operator's list of whom to place afresh.
+   */
+  overridesAboveCeiling: OverrideAboveCeilingRow[];
+  /** The same overrides whose player has been placed since. */
+  overridesAboveCeilingPlacedSince: number;
+  /** Players who show B or above today and below B after the recalculation. */
+  lostBOrAbove: PadelReplayPlayerRow[];
+  disputesOnLoweredOverrides: DisputeOnLoweredOverride[];
+  levelMinimumsAboveCeiling: LevelMinimumAboveCeiling[];
   anomalies: ReplayAnomaly[];
   loadMs: number;
   computeMs: number;
@@ -120,7 +181,10 @@ function storedConfirmations(
   return confirmations;
 }
 
-function baselineReproduction(ledger: PadelLedger, baseline: PadelReplay) {
+function storedLedgerCheck(
+  ledger: PadelLedger,
+  baseline: PadelReplay,
+): StoredLedgerCheck {
   let reproduced = 0;
   let withinTolerance = 0;
   for (const event of ledger.events) {
@@ -269,13 +333,94 @@ function differenceCounts(
   );
 }
 
-/** The dry-run report from the ledger and both passes over it. */
+function aboveCeilingBand(band: LevelBand): boolean {
+  return (
+    LEVEL_BANDS.indexOf(band) > LEVEL_BANDS.indexOf(PADEL_LEVEL_CEILING_BAND)
+  );
+}
+
+function startAboveCeilingRows(
+  replay: PadelReplay,
+  rowByUser: ReadonlyMap<string, PadelReplayPlayerRow>,
+): StartAboveCeilingRow[] {
+  return replay.startsAboveCeiling.flatMap((start) => {
+    const row = rowByUser.get(start.userId);
+    return row
+      ? [
+          {
+            userId: start.userId,
+            name: row.name,
+            declaredBand: start.declaredBand,
+            levelDeclared: levelFromMu(start.mu),
+            levelStart: levelFromMu(start.ceilingMu),
+            levelBefore: row.levelBefore,
+            levelAfter: row.levelAfter,
+          },
+        ]
+      : [];
+  });
+}
+
+function overrideAboveCeilingRows(
+  replay: PadelReplay,
+  rowByUser: ReadonlyMap<string, PadelReplayPlayerRow>,
+  nameOf: ReadonlyMap<string, string>,
+): OverrideAboveCeilingRow[] {
+  return replay.overridesAboveCeiling.map((override) => {
+    const row = rowByUser.get(override.userId);
+    return {
+      overrideId: override.overrideId,
+      userId: override.userId,
+      name: nameOf.get(override.userId) ?? "",
+      setByRole: override.setByRole,
+      at: override.at,
+      levelSet: levelFromMu(override.muSet),
+      levelReadAs: levelFromMu(override.ceilingMu),
+      levelBefore: row?.levelBefore ?? levelFromMu(override.muSet),
+      levelAfter: row?.levelAfter ?? levelFromMu(override.ceilingMu),
+    };
+  });
+}
+
+/** Each player's latest Placement. */
+function lastPlacedAt(ledger: PadelLedger): Map<string, Date> {
+  const placedAt = new Map<string, Date>();
+  for (const override of ledger.overrides.filter(isPlacement)) {
+    const latest = placedAt.get(override.userId);
+    if (!latest || override.createdAt > latest) {
+      placedAt.set(override.userId, override.createdAt);
+    }
+  }
+  return placedAt;
+}
+
+function disputesOnLowered(
+  lowered: readonly OverrideAboveCeilingRow[],
+  disputes: readonly OpenLevelDispute[],
+): DisputeOnLoweredOverride[] {
+  const overrideById = new Map(lowered.map((row) => [row.overrideId, row]));
+  return disputes.flatMap((dispute) => {
+    const override = overrideById.get(dispute.levelOverrideId);
+    return override
+      ? [{ ...dispute, userId: override.userId, name: override.name }]
+      : [];
+  });
+}
+
+/**
+ * The dry-run report from the ledger and the passes over it: the rule set
+ * reported, the baseline and, when the rule set is not the Declared band
+ * rules, a Declared band pass to check the stored ledger against.
+ */
 export function buildPadelReplayReport(args: {
   host: string;
   ledger: PadelLedger;
   replay: PadelReplay;
   baseline: PadelReplay;
+  declaredBand?: PadelReplay;
   upcoming: readonly UpcomingLevelRangeSeat[];
+  openDisputes?: readonly OpenLevelDispute[];
+  levelMinimumsAboveCeiling?: readonly LevelMinimumAboveCeiling[];
   loadMs: number;
   computeMs: number;
 }): PadelReplayReport {
@@ -293,6 +438,17 @@ export function buildPadelReplayReport(args: {
       confirmationBefore: before.get(rating.userId) ?? UNCONFIRMED,
     }),
   );
+  const rowByUser = new Map(rows.map((row) => [row.userId, row]));
+  const overridesAboveCeiling = overrideAboveCeilingRows(
+    replay,
+    rowByUser,
+    nameOf,
+  );
+  const placedAt = lastPlacedAt(ledger);
+  const unplaced = overridesAboveCeiling.filter((row) => {
+    const placed = placedAt.get(row.userId);
+    return !placed || placed <= row.at;
+  });
   const byMove = [...rows].sort((left, right) => right.move - left.move);
   const confirmationChanges = rows.filter(
     (row) =>
@@ -302,6 +458,7 @@ export function buildPadelReplayReport(args: {
 
   return {
     host: args.host,
+    rules: replay.rules,
     counts: {
       players: ledger.ratings.length,
       matches: new Set(ledger.events.map((row) => row.matchId)).size,
@@ -326,7 +483,23 @@ export function buildPadelReplayReport(args: {
       .map((row) => row.userId),
     outsideLevelRange: outsideLevelRanges(ledger, replay, rows, args.upcoming),
     differences: differenceCounts(ledger, replay),
-    baseline: baselineReproduction(ledger, args.baseline),
+    baseline: storedLedgerCheck(ledger, args.baseline),
+    declaredBandCheck: args.declaredBand
+      ? storedLedgerCheck(ledger, args.declaredBand)
+      : null,
+    startsAboveCeiling: startAboveCeilingRows(replay, rowByUser),
+    overridesAboveCeiling: unplaced,
+    overridesAboveCeilingPlacedSince:
+      overridesAboveCeiling.length - unplaced.length,
+    lostBOrAbove: rows.filter(
+      (row) =>
+        aboveCeilingBand(row.bandBefore) && !aboveCeilingBand(row.bandAfter),
+    ),
+    disputesOnLoweredOverrides: disputesOnLowered(
+      overridesAboveCeiling,
+      args.openDisputes ?? [],
+    ),
+    levelMinimumsAboveCeiling: [...(args.levelMinimumsAboveCeiling ?? [])],
     anomalies: replay.anomalies,
     loadMs: args.loadMs,
     computeMs: args.computeMs,
@@ -396,6 +569,51 @@ function levelRangeLines(report: PadelReplayReport): string[] {
   ];
 }
 
+function storedLedgerLines(report: PadelReplayReport): string[] {
+  const check = report.declaredBandCheck;
+  return [
+    `Baseline pass (φ 350, no Prove-it rule): reproduces ${report.baseline.reproduced} of ${report.baseline.events} stored rating events exactly, ${report.baseline.withinTolerance} within ${BASELINE_TOLERANCE}.`,
+    ...(check
+      ? [
+          `Declared band pass: reproduces ${check.reproduced} of ${check.events} stored rating events exactly, ${check.withinTolerance} within ${BASELINE_TOLERANCE}. When it does not reproduce every one, the stored ledger was not written under the Declared band rules and this run applies them too.`,
+        ]
+      : []),
+  ];
+}
+
+function dayOf(date: Date): string {
+  return date.toISOString().slice(0, 10);
+}
+
+function ceilingLines(report: PadelReplayReport): string[] {
+  const disputes = report.disputesOnLoweredOverrides;
+  const minimums = report.levelMinimumsAboveCeiling;
+  return [
+    `Declared above the Level ceiling, replayed from 4.80 [start-above-ceiling] (${report.startsAboveCeiling.length}):`,
+    ...report.startsAboveCeiling.map(
+      (row) =>
+        `  ${playerLabel(row)}: declared ${row.declaredBand ? displayLabelFromStoredBand(row.declaredBand) : "–"} at ${row.levelDeclared.toFixed(2)}, starts at ${row.levelStart.toFixed(2)}; today ${row.levelBefore.toFixed(2)}, after ${row.levelAfter.toFixed(2)}`,
+    ),
+    `Level overrides above the ceiling that are not Placements, read as the ceiling, whose player is not placed since [override-above-ceiling] (${report.overridesAboveCeiling.length}; ${report.overridesAboveCeilingPlacedSince} more whose player has been placed since):`,
+    ...report.overridesAboveCeiling.map(
+      (row) =>
+        `  ${playerLabel(row)}: set by ${row.setByRole ?? "unknown"} on ${dayOf(row.at)} to ${row.levelSet.toFixed(2)}, read as ${row.levelReadAs.toFixed(2)}; today ${row.levelBefore.toFixed(2)}, after ${row.levelAfter.toFixed(2)} (override ${row.overrideId})`,
+    ),
+    `Players who lose B or above: ${report.lostBOrAbove.length}.`,
+    ...report.lostBOrAbove.map(moveLine),
+    `Open Level disputes on an override read as the ceiling: ${disputes.length}.`,
+    ...disputes.map(
+      (dispute) =>
+        `  ${playerLabel(dispute)}: dispute ${dispute.disputeId} raised ${dayOf(dispute.raisedAt)} on override ${dispute.levelOverrideId}`,
+    ),
+    `Upcoming Games and open Challenges whose Level minimum is B or above: ${minimums.length}.`,
+    ...minimums.map(
+      (row) =>
+        `  ${row.kind === "game" ? "Game" : "Challenge"} ${row.id}: minimum ${row.levelMinTenths} tenths, ${row.kind === "game" ? "starts" : "expires"} ${row.at.toISOString()}`,
+    ),
+  ];
+}
+
 function anomalyLines(report: PadelReplayReport): string[] {
   const names = new Map(report.rows.map((row) => [row.userId, row.name]));
   const userLabel = (userId: string) =>
@@ -419,6 +637,9 @@ export function formatPadelReplayReport(
     mode === "apply"
       ? `Padel Level recalculation, apply against ${report.host}, in one transaction.`
       : `Padel Level recalculation, dry run against ${report.host}. Nothing is written.`,
+    `Rules: ${report.rules}.`,
+    "",
+    ...storedLedgerLines(report),
     "",
     `Players ${counts.players}, Rated Matches ${counts.matches}, rating events ${counts.events}, Level overrides ${counts.overrides}, Place awards ${counts.awards}.`,
     "",
@@ -434,8 +655,9 @@ export function formatPadelReplayReport(
     "",
     ...levelRangeLines(report),
     "",
-    `Baseline pass (φ 350, no Prove-it rule): reproduces ${report.baseline.reproduced} of ${report.baseline.events} stored rating events exactly, ${report.baseline.withinTolerance} within ${BASELINE_TOLERANCE}.`,
-    "",
+    ...(report.rules === "lower-band-ceiling"
+      ? [...ceilingLines(report), ""]
+      : []),
     ...anomalyLines(report),
     "",
     `Loaded in ${report.loadMs.toFixed(0)} ms, computed in ${report.computeMs.toFixed(0)} ms.`,
