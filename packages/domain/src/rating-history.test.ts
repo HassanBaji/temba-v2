@@ -573,6 +573,50 @@ describe("ratingHistoryLine", () => {
     });
   });
 
+  it("says when the Level ceiling held a Place award or a Level check, in English and Arabic", () => {
+    const award = item({
+      kind: "king_place",
+      id: "held-award",
+      at: THU_12_NOV,
+      sport: "padel",
+      muBefore: muFromLevel(4.74),
+      muAfter: muFromLevel(4.8),
+      venueName: "Janabiyah Padel Park",
+      finalPlace: 1,
+      teamCount: 8,
+      heldAt: "B3",
+    });
+    const check = item({
+      kind: "level_check",
+      id: "held-check",
+      at: THU_12_NOV,
+      sport: "padel",
+      muBefore: muFromLevel(4.7),
+      muAfter: muFromLevel(4.8),
+      venueName: "Janabiyah Padel Park",
+      verdictBand: "B",
+      agreed: false,
+      heldAt: "B3",
+    });
+    expect(ratingHistoryLine(award, VIEWER, "en")).toMatchObject({
+      detail: "Finished 1st of 8, Janabiyah Padel Park. Held at the top of B-",
+      delta: "+0.06",
+      after: "4.80",
+    });
+    expect(ratingHistoryLine(check, VIEWER, "en")).toMatchObject({
+      detail:
+        "Players placed you at B, Janabiyah Padel Park. Held at the top of B-",
+      delta: "+0.10",
+      after: "4.80",
+    });
+    expect(ratingHistoryLine(award, VIEWER, "ar").detail).toMatch(
+      /ثُبّت عند أعلى /,
+    );
+    expect(ratingHistoryLine(check, VIEWER, "ar").detail).toMatch(
+      /ثُبّت عند أعلى /,
+    );
+  });
+
   it("marks the Match that confirmed a Level as a milestone", () => {
     const confirmed = item({
       kind: "level_confirmed",

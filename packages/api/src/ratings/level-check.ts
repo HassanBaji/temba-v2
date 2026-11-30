@@ -12,6 +12,7 @@ import {
 } from "@repo/db";
 import { padelMatchesRemainingToConfirm } from "@repo/domain/level";
 import { displayLabelFromStoredBand } from "@repo/domain/level-bands";
+import { padelCeilingMu } from "@repo/domain/level-ceiling";
 import {
   LEVEL_CHECK_OUTLIER_MATCHES_RUNNING,
   levelCheckRaterDistances,
@@ -330,7 +331,12 @@ export async function settleLevelChecks(
     if (!row) {
       continue;
     }
-    const step = levelCheckStep(row, verdict, weight);
+    const step = levelCheckStep(
+      row,
+      verdict,
+      weight,
+      padelCeilingMu(row.ceilingBand),
+    );
     await database
       .update(ratings)
       .set({
@@ -352,6 +358,7 @@ export async function settleLevelChecks(
       phiBefore: row.phi,
       muAfter: step.mu,
       phiAfter: step.phi,
+      ceilingPart: step.ceilingPart === 0 ? null : step.ceilingPart,
       levelBandBefore: row.levelBand,
       createdAt: args.now,
     });

@@ -101,6 +101,8 @@ export const REPLAY_TABLES: Record<RatingReplayTable, ReplayTable<string>> = {
     columns: {
       field_mu: "float8",
       field_phi: "float8",
+      lower_band_part: "float8",
+      ceiling_part: "float8",
       mu_before: "float8",
       phi_before: "float8",
       sigma_before: "float8",
@@ -117,6 +119,8 @@ export const REPLAY_TABLES: Record<RatingReplayTable, ReplayTable<string>> = {
         award && {
           field_mu: award.fieldMu,
           field_phi: award.fieldPhi,
+          lower_band_part: award.lowerBandPart,
+          ceiling_part: award.ceilingPart,
           mu_before: award.muBefore,
           phi_before: award.phiBefore,
           sigma_before: award.sigmaBefore,

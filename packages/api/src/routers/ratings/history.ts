@@ -383,7 +383,10 @@ export async function ratingHistory(
   ]);
   const tierEntryById = new Map(tierEntries.map((entry) => [entry.id, entry]));
   const ceilingBand = page.some(
-    (entry) => entry.source === "event" && entry.row.event.ceilingPart !== null,
+    (entry) =>
+      (entry.source === "event" && entry.row.event.ceilingPart !== null) ||
+      (entry.source === "award" && entry.row.award.ceilingPart !== null) ||
+      (entry.source === "check" && entry.row.check.ceilingPart !== null),
   )
     ? ((
         await database.query.ratings.findFirst({
@@ -472,6 +475,10 @@ export async function ratingHistory(
           venueName: game?.venueName ?? null,
           finalPlace: award.finalPlace,
           teamCount: game?.teamCount ?? 0,
+          heldAt:
+            award.ceilingPart === null
+              ? null
+              : heldAtBand({ muAfter: award.muAfter, ceilingBand }),
         },
       ];
     }
@@ -490,6 +497,10 @@ export async function ratingHistory(
             levelCheckVerdictLevel(check.verdictLevelHundredths),
           ),
           agreed: check.agreed,
+          heldAt:
+            check.ceilingPart === null
+              ? null
+              : heldAtBand({ muAfter: check.muAfter, ceilingBand }),
         },
       ];
     }

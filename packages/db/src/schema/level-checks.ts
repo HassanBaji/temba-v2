@@ -85,6 +85,11 @@ export const levelCheckResults = pgTable(
     phiBefore: doublePrecision("phi_before").notNull(),
     muAfter: doublePrecision("mu_after").notNull(),
     phiAfter: doublePrecision("phi_after").notNull(),
+    /**
+     * What the Level ceiling kept out of the check's move (ADR-0118), in μ
+     * points, zero or below. Null when it kept nothing.
+     */
+    ceilingPart: doublePrecision("ceiling_part"),
     levelBandBefore: ratingLevelBands("level_band_before").notNull(),
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },

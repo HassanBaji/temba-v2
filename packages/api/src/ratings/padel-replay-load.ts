@@ -125,6 +125,8 @@ function padelAwards(tx: DbTx) {
       wins: kingPlaceAwards.wins,
       fieldMu: kingPlaceAwards.fieldMu,
       fieldPhi: kingPlaceAwards.fieldPhi,
+      lowerBandPart: kingPlaceAwards.lowerBandPart,
+      ceilingPart: kingPlaceAwards.ceilingPart,
       muBefore: kingPlaceAwards.muBefore,
       phiBefore: kingPlaceAwards.phiBefore,
       sigmaBefore: kingPlaceAwards.sigmaBefore,

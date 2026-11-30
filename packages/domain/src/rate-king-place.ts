@@ -61,6 +61,10 @@ export type KingPlaceResult = {
   before: RatingGlickoState;
   after: ClassicGlicko;
   levelBand: LevelBand;
+  /** What the Lower-band rule took from the award, over every step (ADR-0117); 0 or below. */
+  lowerBandPart: number;
+  /** What the Level ceiling kept out of the award, over every step (ADR-0118); 0 or below. */
+  ceilingPart: number;
 };
 
 type Pair<T> = [T, T];
@@ -69,6 +73,8 @@ type Pair<T> = [T, T];
  * Rates a placed pair as `wins` wins against the field, pair against pair as
  * a Rated Match is (ADR-0070). Each whole win is one full step, taken one
  * after the other, and a part of a win is one step blended by that part.
+ * Each player keeps their own Lower-band and ceiling inputs on every step,
+ * so the field's mean stands as the other pair (ADR-0117, ADR-0118).
  */
 export function rateKingPlace(input: {
   pair: Pair<DoublesPlayerInput>;
@@ -78,15 +84,18 @@ export function rateKingPlace(input: {
 }): Pair<KingPlaceResult> {
   const { now } = input;
   const opponent = kingFieldPlayer(input.field);
-  const next = (step: {
-    after: ClassicGlicko;
-    levelBand: LevelBand;
-  }): DoublesPlayerInput => ({
+  const next = (
+    player: DoublesPlayerInput,
+    step: { after: ClassicGlicko; levelBand: LevelBand },
+  ): DoublesPlayerInput => ({
+    ...player,
     state: { ...step.after, levelBand: step.levelBand },
     lastRatedAt: now,
   });
   let pair = input.pair;
   let before: Pair<RatingGlickoState> = [pair[0].state, pair[1].state];
+  const lowerBandParts: Pair<number> = [0, 0];
+  const ceilingParts: Pair<number> = [0, 0];
   let stepped = false;
   let remaining = input.wins;
 
@@ -104,12 +113,22 @@ export function rateKingPlace(input: {
       before = [first.before, second.before];
       stepped = true;
     }
-    pair = [next(first), next(second)];
+    lowerBandParts[0] += first.lowerBandPart;
+    lowerBandParts[1] += second.lowerBandPart;
+    ceilingParts[0] += first.ceilingPart;
+    ceilingParts[1] += second.ceilingPart;
+    pair = [next(pair[0], first), next(pair[1], second)];
   }
 
   const result = (index: 0 | 1): KingPlaceResult => {
     const { levelBand, ...after } = pair[index].state;
-    return { before: before[index], after, levelBand };
+    return {
+      before: before[index],
+      after,
+      levelBand,
+      lowerBandPart: lowerBandParts[index],
+      ceilingPart: ceilingParts[index],
+    };
   };
   return [result(0), result(1)];
 }

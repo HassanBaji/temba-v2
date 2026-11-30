@@ -9,6 +9,7 @@ import {
   user,
 } from "@repo/db";
 import { gameRates } from "@repo/domain/game-rating-eligibility";
+import { padelCeilingMu } from "@repo/domain/level-ceiling";
 import type { DoublesPlayerInput } from "@repo/domain/rate-doubles-match";
 import {
   kingField,
@@ -190,7 +191,17 @@ export async function applyKingPlaceAwards(
   });
   const field = kingField(fieldUserIds.map(inputOf), now);
   const placings = field
-    ? rateKingPlaces({ teams, guestIds, field, inputOf, now })
+    ? rateKingPlaces({
+        teams,
+        guestIds,
+        field,
+        inputOf,
+        rulesOf: (userId) => ({
+          lowerBand: true,
+          ceilingMu: padelCeilingMu(rowByUser.get(userId)?.ceilingBand),
+        }),
+        now,
+      })
     : [];
   const awardedUserIds: string[] = [];
   for (const { userId, result, ...placing } of placings) {
@@ -213,6 +224,8 @@ export async function applyKingPlaceAwards(
       muAfter: result.after.mu,
       phiAfter: result.after.phi,
       sigmaAfter: result.after.sigma,
+      lowerBandPart: result.lowerBandPart === 0 ? null : result.lowerBandPart,
+      ceilingPart: result.ceilingPart === 0 ? null : result.ceilingPart,
       levelBandBefore: before.levelBand,
       lastRatedAtBefore: row?.lastRatedAt ?? null,
       createdAt: now,
@@ -262,18 +275,29 @@ export type KingPlacing = {
   result: KingPlaceResult;
 };
 
+export type KingPlaceRules = Pick<
+  DoublesPlayerInput,
+  "lowerBand" | "ceilingMu"
+>;
+
 /**
  * Rates the players of each placed Game team against the field, in the order
- * of `teams`. A Guest player is not rated.
+ * of `teams`, each with the Lower-band rule and the Level ceiling `rulesOf`
+ * gives them (ADR-0117, ADR-0118). A Guest player is not rated.
  */
 export function rateKingPlaces(args: {
   teams: readonly { finalPlace: number | null; userIds: readonly string[] }[];
   guestIds: ReadonlySet<string>;
   field: KingField;
   inputOf: (userId: string) => DoublesPlayerInput;
+  rulesOf: (userId: string) => KingPlaceRules;
   now: Date;
 }): KingPlacing[] {
-  const { field, inputOf, now } = args;
+  const { field, now } = args;
+  const inputOf = (userId: string): DoublesPlayerInput => ({
+    ...args.inputOf(userId),
+    ...args.rulesOf(userId),
+  });
   const placings: KingPlacing[] = [];
   for (const team of args.teams) {
     const wins = kingPlaceWins(team.finalPlace);

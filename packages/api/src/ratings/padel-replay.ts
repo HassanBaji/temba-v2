@@ -101,6 +101,8 @@ export type ReplayAward = LedgerValues & {
   wins: number;
   fieldMu: number;
   fieldPhi: number;
+  lowerBandPart: number | null;
+  ceilingPart: number | null;
   levelBandBefore: LevelBand;
   lastRatedAtBefore: Date | null;
   createdAt: Date;
@@ -161,6 +163,8 @@ export type ReplayedOverride = {
 export type ReplayedAward = LedgerValues & {
   fieldMu: number;
   fieldPhi: number;
+  lowerBandPart: number | null;
+  ceilingPart: number | null;
   levelBandBefore: LevelBand;
   lastRatedAtBefore: Date | null;
 };
@@ -790,9 +794,15 @@ function replayOverride(walk: Walk, override: ReplayOverride) {
   });
 }
 
-/** Each placed player of a Game, rated by the live writer's own pairing from the Ratings before the Game's awards. */
+/**
+ * Each placed player of a Game, rated by the live writer's own pairing from
+ * the Ratings before the Game's awards. The Lower-band rule (ADR-0117) and
+ * the Level ceiling (ADR-0118) are each passed exactly where the stored
+ * award kept a share of them, as for a Match's seats.
+ */
 function placeKingGame(walk: Walk, unit: AwardsUnit): Map<string, KingPlacing> {
   const { at } = unit;
+  const awardByUser = new Map(unit.awards.map((row) => [row.userId, row]));
   const teams = walk.kingGameById.get(unit.id)?.teams ?? [];
   const fieldUserIds = [
     ...new Set(teams.flatMap((team) => team.userIds)),
@@ -807,6 +817,16 @@ function placeKingGame(walk: Walk, unit: AwardsUnit): Map<string, KingPlacing> {
         guestIds: walk.guestIds,
         field,
         inputOf: (userId) => inputOf(walk, userId, at),
+        rulesOf: (userId) => {
+          const award = awardByUser.get(userId);
+          return {
+            lowerBand: award?.lowerBandPart != null,
+            ceilingMu:
+              award?.ceilingPart != null
+                ? padelCeilingMu(walk.ratingByUser.get(userId)?.ceilingBand)
+                : null,
+          };
+        },
         now: at,
       })
     : [];
@@ -836,6 +856,12 @@ function replayAwards(walk: Walk, unit: AwardsUnit) {
     walk.awards.set(award.id, {
       fieldMu: recomputed ? recomputed.field.mu : award.fieldMu,
       fieldPhi: recomputed ? recomputed.field.phi : award.fieldPhi,
+      lowerBandPart: recomputed
+        ? nullWhenZero(recomputed.result.lowerBandPart)
+        : award.lowerBandPart,
+      ceilingPart: recomputed
+        ? nullWhenZero(recomputed.result.ceilingPart)
+        : award.ceilingPart,
       muBefore: state.mu,
       phiBefore: state.phi,
       sigmaBefore: state.sigma,

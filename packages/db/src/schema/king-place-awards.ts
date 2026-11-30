@@ -44,6 +44,16 @@ export const kingPlaceAwards = pgTable(
     muAfter: doublePrecision("mu_after").notNull(),
     phiAfter: doublePrecision("phi_after").notNull(),
     sigmaAfter: doublePrecision("sigma_after").notNull(),
+    /**
+     * What the Lower-band rule took from the award (ADR-0117), in μ points,
+     * zero or below. Null when it changed nothing.
+     */
+    lowerBandPart: doublePrecision("lower_band_part"),
+    /**
+     * What the Level ceiling kept out of the award (ADR-0118), in μ points,
+     * zero or below. Null when it kept nothing.
+     */
+    ceilingPart: doublePrecision("ceiling_part"),
     levelBandBefore: ratingLevelBands("level_band_before").notNull(),
     lastRatedAtBefore: timestamp("last_rated_at_before"),
     createdAt: timestamp("created_at").notNull().defaultNow(),

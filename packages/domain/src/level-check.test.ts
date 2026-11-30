@@ -412,6 +412,50 @@ describe("levelCheckStep", () => {
     );
     expect(past.levelBand).toBe("C1");
   });
+
+  describe("at the Level ceiling", () => {
+    const ceilingMu = muFromLevel(4.8);
+    const at = (level: number) => ({
+      mu: muFromLevel(level),
+      phi: 250,
+      levelBand: "B3" as const,
+    });
+
+    it("holds a verdict of B on a player at 4.70 at 4.80", () => {
+      const free = levelCheckStep(at(4.7), on(5.25), 1, null);
+      const held = levelCheckStep(at(4.7), on(5.25), 1, ceilingMu);
+
+      expect(free.mu).toBeGreaterThan(ceilingMu);
+      expect(held.mu).toBe(ceilingMu);
+      expect(held.ceilingPart).toBeCloseTo(ceilingMu - free.mu, 9);
+      expect(held.phi).toBe(free.phi);
+      expect(held.levelBand).toBe("B3");
+    });
+
+    it("leaves a check that lowers a Level unchanged", () => {
+      const free = levelCheckStep(at(4.7), on(3.85), 1, null);
+      const held = levelCheckStep(at(4.7), on(3.85), 1, ceilingMu);
+
+      expect(held).toEqual(free);
+      expect(held.ceilingPart).toBe(0);
+      expect(held.mu).toBeLessThan(muFromLevel(4.7));
+    });
+
+    it("never lowers a Level already above the ceiling", () => {
+      const above = { ...at(5.1), levelBand: "B2" as const };
+      const held = levelCheckStep(above, on(6.65), 1, ceilingMu);
+
+      expect(held.mu).toBe(above.mu);
+      expect(held.ceilingPart).toBeLessThan(0);
+    });
+
+    it("moves as before under the ceiling", () => {
+      const free = levelCheckStep(atC(250), on(3.85), 1, null);
+
+      expect(levelCheckStep(atC(250), on(3.85), 1, ceilingMu)).toEqual(free);
+      expect(free.ceilingPart).toBe(0);
+    });
+  });
 });
 
 describe("Rate the game's Level check", () => {
@@ -467,7 +511,27 @@ describe("levelCheckResultView", () => {
       title: "Level check",
       headline: "Players placed you at C",
       line: "Level 2.45 to 2.61.",
+      held: null,
     });
+  });
+
+  it("says when the Level ceiling held the move, in English and Arabic", () => {
+    const held = {
+      kind: "checked" as const,
+      agreed: false,
+      verdictLevelHundredths: 525,
+      muBefore: muFromLevel(4.7),
+      muAfter: muFromLevel(4.8),
+      ballotsCounted: 3,
+      heldAt: "B3" as const,
+    };
+    expect(levelCheckResultView(held, "en")).toEqual({
+      title: "Level check",
+      headline: "Players placed you at B",
+      line: "Level 4.70 to 4.80.",
+      held: "Held at the top of B-.",
+    });
+    expect(levelCheckResultView(held, "ar").held).toContain("B-");
   });
 
   it("says when players agreed, and why nothing settled", () => {

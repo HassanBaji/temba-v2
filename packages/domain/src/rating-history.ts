@@ -347,6 +347,11 @@ export type RatingHistoryItemData =
       finalPlace: number;
       /** The Game teams on a court: the "of" beside the place. */
       teamCount: number;
+      /**
+       * The band whose top the Level ceiling held this Place award at
+       * (ADR-0118); null or left out when it held nothing.
+       */
+      heldAt?: LevelBand | null;
     }
   | {
       /** A Level check that settled with a padel Match's Rating window. */
@@ -359,6 +364,11 @@ export type RatingHistoryItemData =
       venueName: string | null;
       verdictBand: AssignableDisplayLevelBand;
       agreed: boolean;
+      /**
+       * The band whose top the Level ceiling held this Level check at
+       * (ADR-0118); null or left out when it held nothing.
+       */
+      heldAt?: LevelBand | null;
     }
   | (TierGameEntry & { group: GroupRef; band: TierBand | null })
   | (TierAdjustmentEntry & { group: GroupRef; band: TierBand | null })
@@ -525,13 +535,21 @@ function levelMatchLine(
       item.lowerBand === "won" ? m.level.lowerBandWin : m.level.lowerBandLoss,
     );
   }
-  if (item.heldAt) {
-    detail = m.level.withParts(
-      detail,
-      m.level.heldAt(displayLabelFromStoredBand(item.heldAt)),
-    );
-  }
-  return { title: m.level.title, detail };
+  return {
+    title: m.level.title,
+    detail: withHeldAt(detail, item.heldAt, locale),
+  };
+}
+
+function withHeldAt(
+  detail: string,
+  heldAt: LevelBand | null | undefined,
+  locale: Locale,
+) {
+  const m = messagesFor(locale).rating.ratingHistory.level;
+  return heldAt
+    ? m.withParts(detail, m.heldAt(displayLabelFromStoredBand(heldAt)))
+    : detail;
 }
 
 function bandTitle(
@@ -603,15 +621,21 @@ export function ratingHistoryLine(
         item.finalPlace,
         item.teamCount,
       );
-      detail = item.venueName ? m.level.detail(place, item.venueName) : place;
+      detail = withHeldAt(
+        item.venueName ? m.level.detail(place, item.venueName) : place,
+        item.heldAt,
+        locale,
+      );
     } else if (item.kind === "level_check") {
       const copy = all.rating.levelCheck.history;
       icon = { kind: "level" };
       title = copy.title;
       const verdict = item.agreed ? copy.agreed : copy.placed(item.verdictBand);
-      detail = item.venueName
-        ? m.level.detail(verdict, item.venueName)
-        : verdict;
+      detail = withHeldAt(
+        item.venueName ? m.level.detail(verdict, item.venueName) : verdict,
+        item.heldAt,
+        locale,
+      );
     } else {
       icon = { kind: "override" };
       title = item.restoresLevel ? m.override.restoredTitle : m.override.title;
