@@ -1218,6 +1218,16 @@ export async function gameById(
                   })
                 )(args.userId),
               );
+        const viewerCeiling =
+          viewerRatingEvent.ceilingPart === null
+            ? null
+            : await database.query.ratings.findFirst({
+                where: and(
+                  eq(ratings.userId, args.userId),
+                  eq(ratings.sport, viewerRatingEvent.sport),
+                ),
+                columns: { ceilingBand: true },
+              });
         ratingImpact = {
           levelChange,
           newLevel,
@@ -1237,19 +1247,11 @@ export async function gameById(
               viewerRatingEvent.levelBandBefore ?? bandFromLevel(beforeLevel),
           }),
           heldAt:
-            viewerRatingEvent.ceilingPart === null
+            viewerCeiling === null
               ? null
               : heldAtBand({
                   muAfter: viewerRatingEvent.muAfter,
-                  ceilingBand: (
-                    await database.query.ratings.findFirst({
-                      where: and(
-                        eq(ratings.userId, args.userId),
-                        eq(ratings.sport, viewerRatingEvent.sport),
-                      ),
-                      columns: { ceilingBand: true },
-                    })
-                  )?.ceilingBand,
+                  ceilingBand: viewerCeiling?.ceilingBand,
                 }),
           ovr:
             viewerRatingEvent.sport === "football"

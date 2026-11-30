@@ -65,5 +65,11 @@ describe("Level ceiling", () => {
       heldAtBand({ muAfter: padelCeilingMu("B2"), ceilingBand: "B2" }),
     ).toBe("B2");
     expect(heldAtBand({ muAfter: 2600, ceilingBand: null })).toBe("B3");
+    expect(
+      heldAtBand({ muAfter: padelCeilingMu("B2"), ceilingBand: null }),
+    ).toBe("B3");
+    expect(
+      heldAtBand({ muAfter: padelCeilingMu("A"), ceilingBand: "B2" }),
+    ).toBe("B2");
   });
 });

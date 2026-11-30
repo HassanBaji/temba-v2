@@ -63,5 +63,8 @@ export function heldAtBand(args: {
   muAfter: number;
   ceilingBand: LevelBand | null | undefined;
 }): LevelBand {
-  return bandOfCeilingMu(args.muAfter) ?? padelCeilingBand(args.ceilingBand);
+  const ceilingBand = padelCeilingBand(args.ceilingBand);
+  return args.muAfter <= ceilingMuOfBand(ceilingBand)
+    ? (bandOfCeilingMu(args.muAfter) ?? ceilingBand)
+    : ceilingBand;
 }

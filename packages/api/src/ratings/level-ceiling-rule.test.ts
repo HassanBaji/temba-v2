@@ -219,6 +219,24 @@ describe("the Level ceiling on a padel Rated Match (ADR-0118)", () => {
     });
   });
 
+  it("names B- when a default-ceiling Rating kept at 5.50, the top of B, wins", async () => {
+    await withDb(async (db) => {
+      const match = await playedPadel(db, pairs(at(5.5), at(5.5)));
+      const events = await eventsOf(db, match);
+      expect(events.a.muAfter).toBe(padelCeilingMu("B2"));
+      expect(events.a.ceilingPart).toBeLessThan(0);
+
+      const held = await gameById(api(db), {
+        gameId: match.gameId,
+        userId: match.a.id,
+      });
+      expect(held.ratingImpact?.heldAt).toBe("B3");
+      expect(ratingImpactView(held.ratingImpact!, "en").heldAtLine).toBe(
+        "Held at the top of B-.",
+      );
+    });
+  });
+
   it("raises a Rating whose ceiling band is B to 5.50 and holds it there", async () => {
     await withDb(async (db) => {
       const match = await playedPadel(
@@ -365,6 +383,17 @@ describe("the Level ceiling on a padel Rated Match (ADR-0118)", () => {
           level: starts[seat].level,
           reason: "new_to_group",
         });
+        if (starts[seat].ceilingBand) {
+          await database
+            .update(ratings)
+            .set({ ceilingBand: starts[seat].ceilingBand })
+            .where(
+              and(
+                eq(ratings.userId, match[seat].id),
+                eq(ratings.sport, "padel"),
+              ),
+            );
+        }
       }
       await completeMatch(api(database), {
         gameId: match.gameId,
@@ -390,6 +419,27 @@ describe("the Level ceiling on a padel Rated Match (ADR-0118)", () => {
             events.a.ceilingPart,
           );
           expect(replay.events.get(events.c.id)?.ceilingPart).toBeNull();
+          expect(padelReplayDifferences(ledger, replay)).toEqual([]);
+        }
+      });
+    });
+
+    it("reproduces a win held at 5.50 by a stored B ceiling band", async () => {
+      await withDb(async (db) => {
+        const match = await overriddenPadel(
+          db,
+          pairs(at(5.49, "B2"), at(5.49, "B2")),
+        );
+        const events = await eventsOf(db, match);
+        expect(events.a.muAfter).toBe(padelCeilingMu("B2"));
+        expect(events.a.ceilingPart).not.toBeNull();
+
+        const ledger = await readLedger(db);
+        for (const rules of RULE_SETS) {
+          const replay = replayPadelLedger(ledger, rules);
+          expect(replay.events.get(events.a.id)?.ceilingPart).toBe(
+            events.a.ceilingPart,
+          );
           expect(padelReplayDifferences(ledger, replay)).toEqual([]);
         }
       });
