@@ -20,6 +20,7 @@ import {
   type RatingHistoryItemData,
   type RatingHistoryLadder,
 } from "@repo/domain/rating-history";
+import { lowerBandOutcome } from "@repo/domain/game-rating-impact";
 import type { Sport } from "@repo/domain/sport";
 import { sportSchema } from "@repo/validators/sport";
 
@@ -409,12 +410,7 @@ export async function ratingHistory(
           muAfter: event.muAfter,
           venueName: game?.venue?.name ?? null,
           sets: match ? setsFromSideOf(match, userId) : null,
-          lowerBand:
-            event.lowerBandPart == null || event.outcomeScore === 0.5
-              ? null
-              : event.outcomeScore === 1
-                ? "won"
-                : "lost",
+          lowerBand: lowerBandOutcome(event.lowerBandPart, event.outcomeScore),
           football:
             event.sport === "football"
               ? {

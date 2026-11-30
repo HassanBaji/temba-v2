@@ -203,20 +203,27 @@ export type LowerBandImpact = {
   band: LevelBand;
 };
 
+/** Whether a stored Lower-band share cut a win or added to a loss; null when it took nothing. */
+export function lowerBandOutcome(
+  part: number | null,
+  outcomeScore: number,
+): LowerBandImpact["outcome"] | null {
+  if (part === null || outcomeScore === 0.5) {
+    return null;
+  }
+  return outcomeScore === 1 ? "won" : "lost";
+}
+
 /** A stored Lower-band share as the played Game reads it; null when it took nothing. */
 export function lowerBandImpact(event: {
   part: number | null;
   outcomeScore: number;
   band: LevelBand;
 }): LowerBandImpact | null {
-  if (event.part === null || event.outcomeScore === 0.5) {
-    return null;
-  }
-  return {
-    part: event.part,
-    outcome: event.outcomeScore === 1 ? "won" : "lost",
-    band: event.band,
-  };
+  const outcome = lowerBandOutcome(event.part, event.outcomeScore);
+  return event.part === null || outcome === null
+    ? null
+    : { part: event.part, outcome, band: event.band };
 }
 
 /** The played Game's line when the Lower-band rule cut a win or made a loss cost more. */

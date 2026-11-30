@@ -448,17 +448,17 @@ describe("rateDoublesMatch under the Prove-it rule (ADR-0099)", () => {
 });
 
 describe("rateDoublesMatch under the Lower-band rule (ADR-0117)", () => {
-  type Seat = { level: number; band?: LevelBand };
+  type Seat = { level: number; band?: LevelBand; phi?: number };
   type Extra = Partial<Omit<DoublesPlayerInput, "state" | "lastRatedAt">>;
 
   function seat(
-    { level, band }: Seat,
+    { level, band, phi = 100 }: Seat,
     extra: Extra = { lowerBand: true },
   ): DoublesPlayerInput {
     return {
       state: {
         mu: muFromLevel(level),
-        phi: 100,
+        phi,
         sigma: 0.06,
         levelBand: band ?? bandFromLevel(level),
       },
@@ -472,12 +472,13 @@ describe("rateDoublesMatch under the Lower-band rule (ADR-0117)", () => {
     other: [Seat, Seat],
     outcome: DoublesOutcome,
     extra: Extra = { lowerBand: true },
+    weight = 1,
   ) {
     return rateDoublesMatch({
       slot1: [seat(own[0], extra), seat(own[1], extra)],
       slot2: [seat(other[0], extra), seat(other[1], extra)],
       outcome,
-      weight: 1,
+      weight,
       now,
     });
   }
@@ -498,9 +499,50 @@ describe("rateDoublesMatch under the Lower-band rule (ADR-0117)", () => {
     own: [Seat, Seat];
     other: [Seat, Seat];
     outcome: DoublesOutcome;
+    weight?: number;
     now: number;
     next: number;
   }[] = [
+    {
+      name: "C+ beats C at weight 0.5",
+      own: pair(3.85),
+      other: pair(3.15),
+      outcome: "slot1",
+      weight: 0.5,
+      now: 0.007,
+      next: 0.002,
+    },
+    {
+      name: "C+ loses to C at weight 0.5",
+      own: pair(3.85),
+      other: pair(3.15),
+      outcome: "slot2",
+      weight: 0.5,
+      now: -0.047,
+      next: -0.07,
+    },
+    {
+      name: "Provisional C+ at φ 250 beats a confirmed C pair",
+      own: [
+        { level: 3.85, phi: 250 },
+        { level: 3.85, phi: 250 },
+      ],
+      other: pair(3.15),
+      outcome: "slot1",
+      now: 0.073,
+      next: 0.018,
+    },
+    {
+      name: "Provisional C+ at φ 250 loses to a confirmed C pair",
+      own: [
+        { level: 3.85, phi: 250 },
+        { level: 3.85, phi: 250 },
+      ],
+      other: pair(3.15),
+      outcome: "slot2",
+      now: -0.495,
+      next: -0.743,
+    },
     {
       name: "C beats C-, below C+",
       own: pair(3.15),
@@ -707,8 +749,14 @@ describe("rateDoublesMatch under the Lower-band rule (ADR-0117)", () => {
   ];
 
   it.each(rows)("$name: $now today, $next under the rule", (row) => {
-    const today = play(row.own, row.other, row.outcome, {});
-    const ruled = play(row.own, row.other, row.outcome);
+    const today = play(row.own, row.other, row.outcome, {}, row.weight);
+    const ruled = play(
+      row.own,
+      row.other,
+      row.outcome,
+      { lowerBand: true },
+      row.weight,
+    );
     expect(levelMove(today.slot1[0])).toBe(row.now);
     expect(levelMove(ruled.slot1[0])).toBe(row.next);
   });

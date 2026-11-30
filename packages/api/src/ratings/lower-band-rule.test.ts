@@ -9,7 +9,14 @@ import {
   type DoublesPlayerInput,
 } from "@repo/domain/rate-doubles-match";
 
+import { applyLevelOverride } from "#src/ratings/apply-level-override";
 import { setUpMatch } from "#src/ratings/group-rated-match.test-support";
+import {
+  padelReplayDifferences,
+  replayPadelLedger,
+  type PadelReplayRules,
+} from "#src/ratings/padel-replay";
+import { readLedger } from "#src/ratings/padel-replay-history.test-support";
 import { gameById } from "#src/routers/games/byId";
 import { completeMatch } from "#src/routers/games/completeMatch";
 import { reportWrongScore } from "#src/routers/games/reportWrongScore";
@@ -271,6 +278,123 @@ describe("the Lower-band rule (ADR-0117)", () => {
           where: eq(ratingEvents.matchId, match.matchId),
         }),
       ).toEqual([]);
+    });
+  });
+
+  describe("replayed under the existing Level recalculation rule sets", () => {
+    const RULE_SETS: PadelReplayRules[] = ["baseline", "declared-band"];
+
+    /**
+     * The four start where a Level override set them, which the replay walks
+     * as it is, then a and b beat c and d.
+     */
+    async function overriddenPadel(
+      database: TestDatabase,
+      starts: Record<Seat, Start>,
+    ) {
+      const match = await setUpMatch(database, {
+        rated: true,
+        groupRated: false,
+      });
+      for (const seat of SEATS) {
+        await applyLevelOverride(api(database), {
+          sport: "padel",
+          setterUserId: match.a.id,
+          setByRole: "operator",
+          targetUserId: match[seat].id,
+          groupId: null,
+          level: starts[seat].level,
+          reason: "new_to_group",
+        });
+      }
+      for (const seat of SEATS) {
+        await database
+          .update(ratings)
+          .set({ reliability: starts[seat].reliability ?? 100 })
+          .where(
+            and(eq(ratings.userId, match[seat].id), eq(ratings.sport, "padel")),
+          );
+      }
+      await completeMatch(api(database), {
+        gameId: match.gameId,
+        matchId: match.matchId,
+        userId: match.a.id,
+      });
+      return match;
+    }
+
+    async function replayDifferences(database: TestDatabase) {
+      const ledger = await readLedger(database);
+      return {
+        ledger,
+        differences: RULE_SETS.map((rules) =>
+          padelReplayDifferences(ledger, replayPadelLedger(ledger, rules)),
+        ),
+      };
+    }
+
+    it("reproduces a covered win and a covered loss exactly, their Lower-band parts included", async () => {
+      await withDb(async (db) => {
+        const won = await overriddenPadel(db, {
+          a: at(3.85),
+          b: at(3.85),
+          c: at(3.15),
+          d: at(3.15),
+        });
+        const wonEvents = await eventsOf(db, won);
+        expect(wonEvents.a.lowerBandPart).not.toBeNull();
+
+        const { ledger, differences } = await replayDifferences(db);
+        expect(
+          ledger.events.filter((event) => event.lowerBandPart != null),
+        ).toHaveLength(2);
+        for (const rules of RULE_SETS) {
+          const replay = replayPadelLedger(ledger, rules);
+          expect(replay.events.get(wonEvents.a.id)?.lowerBandPart).toBe(
+            wonEvents.a.lowerBandPart,
+          );
+          expect(replay.events.get(wonEvents.c.id)?.lowerBandPart).toBeNull();
+        }
+        expect(differences).toEqual([[], []]);
+      });
+
+      await withDb(async (db) => {
+        const lost = await overriddenPadel(db, {
+          a: at(3.15),
+          b: at(3.15),
+          c: at(3.85),
+          d: at(3.85),
+        });
+        const lostEvents = await eventsOf(db, lost);
+        expect(lostEvents.c.lowerBandPart).not.toBeNull();
+
+        const { ledger, differences } = await replayDifferences(db);
+        for (const rules of RULE_SETS) {
+          expect(
+            replayPadelLedger(ledger, rules).events.get(lostEvents.c.id)
+              ?.lowerBandPart,
+          ).toBe(lostEvents.c.lowerBandPart);
+        }
+        expect(differences).toEqual([[], []]);
+      });
+    });
+
+    it("reproduces a covered loss at Reliability 0, whose part is null, without the rule", async () => {
+      await withDb(async (db) => {
+        const match = await overriddenPadel(db, {
+          a: at(3.15),
+          b: at(3.15),
+          c: at(3.85, { reliability: 0 }),
+          d: at(3.85),
+        });
+        const events = await eventsOf(db, match);
+        expect(events.c.lowerBandPart).toBeNull();
+        expect(events.c.reliabilityLossFactor).toBe(1.5);
+        expect(events.d.lowerBandPart).not.toBeNull();
+
+        const { differences } = await replayDifferences(db);
+        expect(differences).toEqual([[], []]);
+      });
     });
   });
 });

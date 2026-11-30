@@ -4,6 +4,7 @@ import { describe, it } from "vitest";
 import {
   lowerBandImpact,
   lowerBandLine,
+  lowerBandOutcome,
   ovrImpactView,
   proveItLine,
   ratingImpactChangeDirection,
@@ -262,6 +263,9 @@ describe("lowerBandImpact", () => {
       lowerBandImpact({ part: null, outcomeScore: 0, band: "B3" }),
       null,
     );
+    assert.equal(lowerBandOutcome(-4, 1), "won");
+    assert.equal(lowerBandOutcome(-9, 0), "lost");
+    assert.equal(lowerBandOutcome(null, 1), null);
   });
 });
 
