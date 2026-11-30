@@ -25,7 +25,10 @@ import type { Locale } from "@repo/i18n/locale";
 import { messagesFor } from "@repo/i18n/messages";
 
 /** A Social as `games.byId` sends it: the details and its Court count (ADR-0116). */
-export type SocialDetails = TournamentDetails & { courtCount: number | null };
+export type SocialDetails = TournamentDetails & {
+  courtCount: number | null;
+  courtCountStored: boolean;
+};
 
 /**
  * The Court count a Social plays on. One from before the count was stored

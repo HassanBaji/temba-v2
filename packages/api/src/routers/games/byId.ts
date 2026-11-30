@@ -1443,6 +1443,8 @@ export async function gameById(
     matchMinutes: game.matchMinutes,
     /** A Social's Court count, named or not; null on any other Game. */
     courtCount: socialCourts?.courtCount ?? null,
+    /** False on a Social from before the count was stored: the Courts it records are its count. */
+    courtCountStored: socialCourts?.numbersCourts ?? false,
     drawPostedAt: game.drawPostedAt,
     finalOrderPostedAt: game.finalOrderPostedAt,
     /** The viewer's Place award on a King of the court Game; null without one. */

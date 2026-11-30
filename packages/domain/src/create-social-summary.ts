@@ -187,6 +187,15 @@ export function createSocialHeaderUnit(
     : m.headerTeams(input.teamCount, courtCount);
 }
 
+/** What the Play row reads for a shape with no fixed number of Matches. */
+function openPlayValue(input: SummaryInput, locale: Locale) {
+  const m = messagesFor(locale).socialCreate.summary;
+  const perRound = openMatchesPerRound(input.plan);
+  return perRound == null
+    ? m.king(socialCourtCount(input))
+    : m.matchesARound(perRound);
+}
+
 /** The review's Game length and Play rows. */
 export function createSocialReviewPlay(input: SummaryInput, locale: Locale) {
   const m = messagesFor(locale).socialCreate.review;
@@ -198,7 +207,7 @@ export function createSocialReviewPlay(input: SummaryInput, locale: Locale) {
       : gameLengthLabel(input.matchMinutes, locale),
     play:
       matchCount == null
-        ? m.playOpen
+        ? openPlayValue(input, locale)
         : estimate
           ? m.playEstimate(
               matchCount,

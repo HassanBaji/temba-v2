@@ -927,6 +927,21 @@ describe("validateTournamentStepThree", () => {
     }
   });
 
+  it("ignores a Game length left over from another format on King of the court", () => {
+    const king = {
+      ...tournament,
+      tournamentShape: "king_of_the_court",
+      teamCount: 8,
+      matchMinutes: "7",
+    } as const;
+    assert.equal(validateTournamentStepThree(king, "en"), null);
+    const result = validateFriendlyTournamentSubmit(king, NOW, false, "en");
+    assert.equal(result.ok, true);
+    if (result.ok) {
+      assert.equal("matchMinutes" in result.input, false);
+    }
+  });
+
   it("flags an Americano outside 8 to 24 players or not in fours", () => {
     const americano = { ...tournament, tournamentShape: "americano" } as const;
     for (const teamCount of [2, 14, 5]) {

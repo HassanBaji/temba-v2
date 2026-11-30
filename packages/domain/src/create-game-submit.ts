@@ -402,8 +402,13 @@ export function validateTournamentStepThree(
       step: 3 as const,
     };
   }
-  const minutes = parseCreateMatchMinutes(draft.matchMinutes, locale);
-  if (!minutes.ok) {
+  // King of the court has no Game length, so whatever was typed for another
+  // format is neither shown nor sent.
+  const minutes =
+    draft.tournamentShape === "king_of_the_court"
+      ? null
+      : parseCreateMatchMinutes(draft.matchMinutes, locale);
+  if (minutes && !minutes.ok) {
     return {
       ok: false as const,
       field: "matchMinutes",

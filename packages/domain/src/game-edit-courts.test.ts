@@ -5,6 +5,7 @@ import { gameEditCourtCount, type GameEditSocial } from "./game-edit-courts";
 const social: GameEditSocial = {
   tournamentShape: "groups_only",
   courtCount: 6,
+  courtCountStored: true,
   americano: false,
 };
 const saved = { venueId: "venue-a", teamCount: 12, playersAllowed: 24 };
@@ -87,5 +88,38 @@ describe("gameEditCourtCount", () => {
         venueCourtCount: 2,
       }),
     ).toBe(5);
+  });
+
+  it("follows an Americano that grows, whatever its saved Game team count says", () => {
+    const americano = { ...social, courtCount: 2, americano: true };
+    const eight = { venueId: "venue-a", teamCount: 4, playersAllowed: 8 };
+    expect(
+      gameEditCourtCount({
+        social: americano,
+        saved: eight,
+        draft: { ...eight, playersAllowed: 24 },
+        venueCourtCount: 8,
+      }),
+    ).toBe(6);
+  });
+
+  it("lets a Social from before the Court count record any of its Venue's Courts", () => {
+    const older = { ...social, courtCount: 2, courtCountStored: false };
+    expect(
+      gameEditCourtCount({
+        social: older,
+        saved,
+        draft: saved,
+        venueCourtCount: 8,
+      }),
+    ).toBe(8);
+    expect(
+      gameEditCourtCount({
+        social: older,
+        saved,
+        draft: saved,
+        venueCourtCount: 0,
+      }),
+    ).toBe(2);
   });
 });

@@ -181,7 +181,6 @@ export const socialCreate = {
     playMatches: (matchCount: number) => matches(matchCount),
     playEstimate: (matchCount: number, play: string, done: string) =>
       `${matches(matchCount)}, about ${play}, done around ${done}`,
-    playOpen: "Until you end it",
   },
   matchCourt: {
     numbered: (n: number) => `Court ${n}`,

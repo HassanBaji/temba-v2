@@ -6,6 +6,8 @@ import {
   gameCourts,
   games,
   groups,
+  matches,
+  MatchStatusEnum,
   user,
   venues,
 } from "@repo/db/schema";
@@ -360,6 +362,32 @@ describe("Social Game length", () => {
         matchMinutes: null,
       });
       expect((await gameRow(db, seeded.gameId)).matchMinutes).toBeNull();
+    } finally {
+      await close();
+    }
+  });
+
+  it("still changes the Game length once a Match is completed", async () => {
+    const { db, close } = await createPgliteDb();
+    try {
+      const seeded = await setUp(db);
+      await db
+        .update(games)
+        .set({ drawPostedAt: new Date() })
+        .where(eq(games.id, seeded.gameId));
+      await db.insert(matches).values({
+        gameId: seeded.gameId,
+        roundNumber: 1,
+        courtNumber: 1,
+        status: MatchStatusEnum.COMPLETED,
+        completedAt: new Date(),
+      });
+      await updateGameMatchMinutes(db, {
+        gameId: seeded.gameId,
+        userId: seeded.ownerId,
+        matchMinutes: 30,
+      });
+      expect((await gameRow(db, seeded.gameId)).matchMinutes).toBe(30);
     } finally {
       await close();
     }

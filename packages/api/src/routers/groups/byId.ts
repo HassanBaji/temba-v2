@@ -125,6 +125,7 @@ import { isGroupApprover } from "#src/groups/helpers/is-group-approver";
 import { requireGroup } from "#src/groups/helpers/require-group";
 import {
   groupFormMarks,
+  formMatchTime,
   type GroupFormMatch,
 } from "@repo/domain/member-form-marks";
 import {
@@ -227,6 +228,7 @@ type GroupGameMatch = {
   startTime: Date | null;
   status: string | null;
   createdAt: Date;
+  roundNumber?: number | null;
   court?: { name: string } | null;
   slot1GameTeam: GroupSlotTeam;
   slot2GameTeam: GroupSlotTeam;
@@ -275,7 +277,11 @@ function playedMatchForViewer(
     if (left !== right) {
       return right - left;
     }
-    return b.createdAt.getTime() - a.createdAt.getTime();
+    // A Social's Matches share one moment: the later Round is the later Match.
+    return (
+      (b.roundNumber ?? 0) - (a.roundNumber ?? 0) ||
+      b.createdAt.getTime() - a.createdAt.getTime()
+    );
   });
   for (const match of sorted) {
     const viewerSlot = seatedUserSlotOnMatch(
@@ -1074,6 +1080,7 @@ export async function groupById(
           id: true,
           gameId: true,
           startTime: true,
+          completedAt: true,
           status: true,
           createdAt: true,
           slot1GameTeamId: true,
@@ -1227,7 +1234,7 @@ export async function groupById(
       formMatches.push({
         ...occupants,
         status: match.status,
-        startTime: match.startTime,
+        startTime: formMatchTime(match, game),
         createdAt: match.createdAt,
         sets: match.sets,
       });

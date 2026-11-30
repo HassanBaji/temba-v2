@@ -1,5 +1,6 @@
 import type { DbClient } from "@repo/db";
 import { type Locale } from "@repo/i18n/locale";
+import { messagesFor } from "@repo/i18n/messages";
 import { asc, eq, inArray, or, type SQL } from "drizzle-orm";
 
 import { awaitsOrganizerTeams } from "@repo/domain/alone-teams";
@@ -97,6 +98,7 @@ export const hubListColumns = {
   finalOrderPostedAt: true,
   sideSize: true,
   challengeId: true,
+  courtCount: true,
 } as const;
 
 export const hubListWith = {
@@ -121,10 +123,16 @@ export const hubListWith = {
       city: true,
     },
   },
+  gameCourts: {
+    columns: {
+      courtId: true,
+    },
+  },
   matches: {
     columns: {
       id: true,
       gameId: true,
+      courtNumber: true,
       startTime: true,
       status: true,
       notFinishedAt: true,
@@ -211,6 +219,31 @@ export const hubListWith = {
   },
 } as const;
 
+/**
+ * The Court a Match reads on the Games hub: its Court's own name, or "Court 3"
+ * for a Social that names no Court (ADR-0116). The hub puts the Court in a
+ * sentence, so a Match waiting for a Court, or on one still to be set, reads
+ * none here.
+ */
+function hubMatchCourtName(
+  row: HubQueryRow,
+  match: HubQueryRow["matches"][number] | undefined,
+  locale: Locale,
+) {
+  const courtName = match?.court?.name ?? null;
+  if (
+    courtName ||
+    match?.courtNumber == null ||
+    row.format !== "friendly_tournament" ||
+    (row.gameCourts?.length ?? 0) > 0
+  ) {
+    return courtName;
+  }
+  return messagesFor(locale).socialCreate.matchCourt.numbered(
+    match.courtNumber,
+  );
+}
+
 export type HubQueryRow = {
   id: string;
   name: string | null;
@@ -249,6 +282,10 @@ export type HubQueryRow = {
   finalOrderPostedAt: Date | null;
   sideSize: number | null;
   challengeId: string | null;
+  /** A Social's Court count; absent or null on a row from before it was stored (ADR-0116). */
+  courtCount?: number | null;
+  /** The Courts a Social names. */
+  gameCourts?: readonly { courtId: string }[];
   group: {
     id: string;
     /** Nullable on `groups`; hub rows carry `groupName: null` for an unnamed Group. */
@@ -258,6 +295,7 @@ export type HubQueryRow = {
   matches: {
     id: string;
     gameId: string;
+    courtNumber?: number | null;
     startTime: Date | null;
     status: string | null;
     notFinishedAt?: Date | null;
@@ -595,7 +633,7 @@ function knockoutRoundsFromRow(
       knockoutRound: match.knockoutRound,
       knockoutPosition: match.knockoutPosition,
       startTime: match.startTime,
-      courtName: match.court?.name ?? null,
+      courtName: hubMatchCourtName(row, match, locale),
       slot1GameTeamId: match.slot1GameTeamId,
       slot2GameTeamId: match.slot2GameTeamId,
       status: match.status,
@@ -933,7 +971,7 @@ export function myTournamentFromRow(
     rounds: pool.viewerRounds.map((round) => ({
       matchId: round.matchId,
       roundNumber: round.roundNumber,
-      courtName: matchesById.get(round.matchId)?.court?.name ?? null,
+      courtName: hubMatchCourtName(row, matchesById.get(round.matchId), locale),
       completed: round.status === "completed",
       cancelled: round.cancelled,
       outcome: round.viewerOutcome,
@@ -1059,7 +1097,7 @@ export function expandDrawnTournamentHubRows(
         matchId: match.id,
         roundNumber: knockoutMatch ? null : match.roundNumber,
         roundCount: knockoutMatch ? null : roundCount,
-        courtName: match.court?.name ?? null,
+        courtName: hubMatchCourtName(row, match, viewer.locale),
         sides,
         registeredUserCount,
         playersAllowed: 4,

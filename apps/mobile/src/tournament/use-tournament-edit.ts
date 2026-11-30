@@ -68,6 +68,7 @@ export function useTournamentEdit({
       ? {
           tournamentShape: game.tournamentShape,
           courtCount: socialCourtCountOf(game),
+          courtCountStored: game.courtCountStored,
           americano,
         }
       : null,

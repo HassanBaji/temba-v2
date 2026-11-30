@@ -89,10 +89,12 @@ import {
   CREATE_FLOW_MATCH_MINUTES_START,
 } from "@repo/domain/create-game-flow";
 import {
+  gameEditCourtCount,
+  type GameEditSocial,
+} from "@repo/domain/game-edit-courts";
+import {
   namedCourtsNote,
   namedCourtsValue,
-  SOCIAL_TEAMS_PER_COURT,
-  socialCourtCount,
   toggleNamedCourt,
   trimNamedCourts,
 } from "@repo/domain/social-courts";
@@ -126,7 +128,7 @@ export type GameEditContext = {
     chosen: boolean;
   } | null;
   /** A Social's shape and its Court count as stored (ADR-0116). */
-  social?: { tournamentShape: string | null; courtCount: number } | null;
+  social?: GameEditSocial | null;
 };
 
 export type GameEditSeriesContext = {
@@ -823,31 +825,6 @@ function TeamsSection({
   );
 }
 
-/**
- * The Court count a Social will have once the draft is saved: the stored one,
- * or the one a new size or Venue works out to.
- */
-function draftCourtCount(
-  edit: GameEditController,
-  social: NonNullable<GameEditContext["social"]>,
-) {
-  const { saved, draft, courts } = edit;
-  if (
-    draft.teamCount === saved.teamCount &&
-    draft.playersAllowed === saved.playersAllowed &&
-    draft.venueId === saved.venueId
-  ) {
-    return social.courtCount;
-  }
-  return socialCourtCount({
-    tournamentShape: social.tournamentShape,
-    teamCount:
-      draft.teamCount ??
-      Math.ceil((draft.playersAllowed ?? 0) / SOCIAL_TEAMS_PER_COURT),
-    venueCourtCount: courts.choices.length,
-  });
-}
-
 /** Naming a Social's Courts: optional, up to its Court count (ADR-0116). */
 function CourtsSection({
   edit,
@@ -862,7 +839,12 @@ function CourtsSection({
   const m = useMessages();
   const copy = m.createGame.edit.courts;
   const { draft, update, courts } = edit;
-  const courtCount = draftCourtCount(edit, social);
+  const courtCount = gameEditCourtCount({
+    social,
+    saved: edit.saved,
+    draft,
+    venueCourtCount: courts.choices.length,
+  });
   const picked = new Set(draft.courtIds);
   const full = picked.size >= courtCount;
   const overCount = !courts.loading && draft.courtIds.length > courtCount;

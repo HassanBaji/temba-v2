@@ -12,11 +12,7 @@ import { DEFAULT_LOCALE, type Locale } from "@repo/i18n/locale";
 import { protectedProcedure } from "#src/trpc";
 import { resolveAppUser } from "#src/auth/resolve-app-user";
 import { type db } from "#src/db";
-import {
-  assertGameNotFrozen,
-  assertGameOrganizer,
-  requireGame,
-} from "#src/games/access";
+import { assertGameOrganizer, requireGame } from "#src/games/access";
 
 /**
  * A Social's Game length: set, changed or cleared at any time before the
@@ -47,7 +43,15 @@ export async function updateGameMatchMinutes(
   if (isKingOfTheCourt(game.format, game.tournamentShape)) {
     throw new TRPCError({ code: "BAD_REQUEST", message: m.matchMinutesKing });
   }
-  await assertGameNotFrozen(database, game, args.now ?? new Date(), locale);
+  // Open until the Social's window ends, a played Round or not: it times
+  // nothing, so a confirmed score does not lock it (ADR-0116).
+  if (game.cancelledAt) {
+    throw new TRPCError({ code: "BAD_REQUEST", message: m.editCancelled });
+  }
+  const now = args.now ?? new Date();
+  if (game.windowEnd != null && game.windowEnd.getTime() <= now.getTime()) {
+    throw new TRPCError({ code: "FORBIDDEN", message: m.played });
+  }
   if (args.matchMinutes != null && !isMatchMinutes(args.matchMinutes)) {
     throw new TRPCError({
       code: "BAD_REQUEST",

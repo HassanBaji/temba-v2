@@ -1809,6 +1809,8 @@ export default function GameHomePage({
                   ? {
                       tournamentShape: data.tournamentShape,
                       courtCount,
+                      courtCountStored: data.courtCountStored,
+                      americano: isAmericano(data.format, data.tournamentShape),
                     }
                   : null,
             }}

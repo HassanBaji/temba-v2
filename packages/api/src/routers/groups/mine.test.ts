@@ -319,6 +319,53 @@ describe("groups.mine list facts", () => {
     }
   });
 
+  it("keeps a Match with no clock time out of form until its Game's window has ended", async () => {
+    const { db, close } = await createPgliteDb();
+    try {
+      const viewer = await insertUser(db, "mine-drawn-viewer@example.com");
+      const rival = await insertUser(db, "mine-drawn-rival@example.com");
+      const venue = await insertVenue(db);
+      const group = await insertGroup(db, {
+        name: "Drawn Ahead",
+        createdBy: rival.id,
+        members: [{ userId: rival.id }, { userId: viewer.id }],
+      });
+      const drawn = await insertGame(db, {
+        createdBy: rival.id,
+        venueId: venue.id,
+        groupId: group.id,
+        windowStart: NEXT_START,
+        windowEnd: NEXT_END,
+      });
+      await seatAndScore(db, {
+        ...drawn,
+        slot1UserId: viewer.id,
+        slot2UserId: rival.id,
+        sets: [],
+        status: MatchStatusEnum.PENDING,
+      });
+      // Posted before today, as a Social's draw is, with no start time.
+      await db
+        .update(matches)
+        .set({
+          startTime: null,
+          createdAt: new Date(NOW.getTime() - 24 * 60 * 60 * 1000),
+        })
+        .where(eq(matches.id, drawn.matchId));
+
+      const before = await mine(db, { userId: viewer.id, now: NOW });
+      expect(before[0]?.formMarks).toEqual([]);
+
+      const after = await mine(db, {
+        userId: viewer.id,
+        now: new Date(NEXT_END.getTime() + 60 * 1000),
+      });
+      expect(after[0]?.formMarks).toEqual(["not-played"]);
+    } finally {
+      await close();
+    }
+  });
+
   it("ranks the viewer in a Group that is not Verified from its Unrated Games", async () => {
     const { db, close } = await createPgliteDb();
     try {

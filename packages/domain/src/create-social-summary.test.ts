@@ -440,14 +440,14 @@ describe("createSocialReviewPlay", () => {
     });
   });
 
-  it("plays an open shape until the Organizer ends it", () => {
+  it("says how many Matches a Round of an open shape has, not when it ends", () => {
     expect(createSocialReviewPlay(social("rounds"), "en")).toEqual({
       gameLength: "Not set",
-      play: "Until you end it",
+      play: "6 matches a round",
     });
     expect(
       createSocialReviewPlay(social("americano", { matchMinutes: 20 }), "en"),
-    ).toEqual({ gameLength: "20 min", play: "Until you end it" });
+    ).toEqual({ gameLength: "20 min", play: "6 matches a round" });
   });
 
   it("has no Game length row for King of the court", () => {
@@ -456,7 +456,7 @@ describe("createSocialReviewPlay", () => {
         social("king_of_the_court", { matchMinutes: 30 }),
         "en",
       ),
-    ).toEqual({ gameLength: null, play: "Until you end it" });
+    ).toEqual({ gameLength: null, play: "6 courts, winners move up" });
   });
 
   it("reads in Arabic", () => {

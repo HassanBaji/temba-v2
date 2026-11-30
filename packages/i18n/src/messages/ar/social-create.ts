@@ -279,7 +279,6 @@ export const socialCreate = {
     playMatches: (matchCount: number) => matches(matchCount),
     playEstimate: (matchCount: number, play: string, done: string) =>
       `${matches(matchCount)}، نحو ${isolate(play)}، ينتهي قرابة ${isolate(done)}`,
-    playOpen: "حتى تنهيه",
   },
   matchCourt: {
     numbered: (n: number) => `ملعب ${n}`,

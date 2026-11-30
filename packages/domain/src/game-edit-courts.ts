@@ -1,12 +1,17 @@
-import type { GameEditDraft } from "@repo/domain/game-edit-form";
-import { socialCourtCount } from "@repo/domain/social-courts";
-import { americanoTeamCountOfPlayers } from "@repo/domain/tournament-americano";
+import type { GameEditDraft } from "./game-edit-form";
+import { socialCourtCount } from "./social-courts";
+import { americanoTeamCountOfPlayers } from "./tournament-americano";
 
 /** What the Edit game sheet needs of a Social to cap the naming of its Courts. */
 export type GameEditSocial = {
   tournamentShape: string | null;
   /** The Court count the Social holds now (ADR-0116). */
   courtCount: number;
+  /**
+   * False on a Social from before the Court count was stored. The Courts it
+   * records are its count, so it may record any of its Venue's.
+   */
+  courtCountStored: boolean;
   /** An Americano's size is its players, edited as such. */
   americano: boolean;
 };
@@ -28,7 +33,8 @@ function teamCountOf(draft: SizedDraft, americano: boolean) {
 /**
  * The Court count naming is capped at while the sheet is open. It is the
  * Social's own count until the draft moves the Venue or changes the size:
- * saving either works the count out again, so the cap follows the draft.
+ * saving either works the count out again, so the cap follows the draft. A
+ * Social from before the count was stored has no cap but its Venue's Courts.
  */
 export function gameEditCourtCount(input: {
   social: GameEditSocial;
@@ -43,7 +49,9 @@ export function gameEditCourtCount(input: {
     saved.venueId === draft.venueId &&
     teamCountOf(saved, social.americano) === teamCount
   ) {
-    return social.courtCount;
+    return social.courtCountStored
+      ? social.courtCount
+      : Math.max(social.courtCount, input.venueCourtCount);
   }
   return socialCourtCount({
     tournamentShape: social.tournamentShape,

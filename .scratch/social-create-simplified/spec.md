@@ -51,6 +51,8 @@ clock time.
   Social names no Court; "Court set on the day" when it names some but not this
   one; "Next free court" for a Match with no number; nothing on a Social from
   before this change.
+- The Games hub puts the Court in a sentence, so there a Match reads only a
+  named Court or "Court N", and none otherwise.
 
 ### No clock times
 
@@ -63,16 +65,26 @@ clock time.
   Round 1 must not block Round 2.
 - Order inside a Round is Court number, then the Matches waiting for a Court.
 
+### Form and history
+
+- For a member's form and last-played date, a Match with no clock time was
+  played when it was completed. One still open counts as not played only once
+  its Social's window has ended, so a draw posted days ahead adds nothing.
+- Where two Matches of a Social tie on time, the later Round is the later
+  Match.
+
 ### Game length
 
 - `games.match_minutes` is null when not set. 10 to 120 minutes in steps of 5.
-- It is read by the Live board's Round clock and by the estimate ("about 2 h 30
-  of play, done around 6:00 PM"). Nothing else reads it.
+- It is read by the Live board's Round clock, by the estimate ("about 2 h 30
+  of play, done around 6:00 PM"), and by an Americano's worked-out Round count
+  (below). It times no Match.
 - The estimate is `waves * length` summed over the Rounds, where a Round's
   waves are its Matches over the Court count, rounded up. Running past the
   finish is a line in the summary and blocks nothing.
-- The Organizer may set, change or clear it until the Social's window ends. King
-  of the court has none.
+- The Organizer may set, change or clear it until the Social's window ends,
+  whether or not a Match is completed. King of the court has none, and a value
+  typed for another format is neither validated nor sent for it.
 
 ### Round count
 
