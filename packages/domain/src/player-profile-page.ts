@@ -292,9 +292,11 @@ export function profileLevelView(
       statusDetail,
       lead: all.rating.ceiling.next(ceiling.next),
       trail:
-        ceiling.atCeiling || ceiling.top == null
-          ? all.rating.screen.level.ceilingReached(ceiling.band)
-          : m.ofTheWayToTop(ceiling.percent, ceiling.band),
+        ceiling.top == null
+          ? null
+          : ceiling.atCeiling
+            ? all.rating.screen.level.ceilingReached(ceiling.band)
+            : m.ofTheWayToTop(ceiling.percent, ceiling.band),
       percent: ceiling.percent,
       hatched: false,
       trend: options.trend,

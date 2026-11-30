@@ -223,6 +223,21 @@ describe("playerLevelCardView at the Level ceiling", () => {
     });
   });
 
+  it("claims no top for a B kept above the default ceiling", () => {
+    expect(
+      playerLevelCardView(
+        { ...bMinus, levelBand: "B2", levelValue: 5.2, atCeiling: true },
+        "en",
+      ),
+    ).toMatchObject({
+      lines: [
+        "Confirmed, 12 rated matches",
+        "B+ comes with official tournaments.",
+      ],
+      fillPercent: 100,
+    });
+  });
+
   it("leaves a C+ card unchanged", () => {
     const cPlus = { ...bMinus, levelBand: "C1" as const, levelValue: 3.8 };
     const {

@@ -237,6 +237,15 @@ describe("profileLevelView at the Level ceiling", () => {
     assert.equal(view.caption, "Top of B-. B comes with official tournaments.");
   });
 
+  it("claims no top for a B kept above the default ceiling", () => {
+    const view = profileLevelView(
+      { ...bMinus, band: "B2", levelValue: 5.2, atCeiling: true },
+      "en",
+    );
+    assert.equal(view.fillPercent, 100);
+    assert.equal(view.caption, "B+ comes with official tournaments.");
+  });
+
   it("reads the ceiling in Arabic", () => {
     assert.equal(
       profileLevelView(bMinus, "ar").caption,

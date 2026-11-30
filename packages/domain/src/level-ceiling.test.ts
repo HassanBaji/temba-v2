@@ -170,6 +170,12 @@ describe("levelCeilingProgress", () => {
     });
   });
 
+  it("is at the ceiling once the rounded Level reaches it, whatever μ says", () => {
+    expect(
+      levelCeilingProgress({ ...bMinus, levelValue: 4.799, atCeiling: false }),
+    ).toMatchObject({ percent: 100, atCeiling: true });
+  });
+
   it("reads a band above the ceiling as full, with no ceiling Level to reach", () => {
     expect(
       levelCeilingProgress({

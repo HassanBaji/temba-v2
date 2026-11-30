@@ -154,13 +154,15 @@ export function playerLevelCardView(
   if (ceiling) {
     const lines = [
       confirmed,
-      ceiling.atCeiling || ceiling.top == null
-        ? m.level.ceilingCaption(ceiling.band, ceiling.next)
-        : m.level.towardCeilingCaption(
-            ceiling.percent,
-            ceiling.band,
-            ceiling.next,
-          ),
+      ceiling.top == null
+        ? messagesFor(locale).rating.ceiling.next(ceiling.next)
+        : ceiling.atCeiling
+          ? m.level.ceilingCaption(ceiling.band, ceiling.next)
+          : m.level.towardCeilingCaption(
+              ceiling.percent,
+              ceiling.band,
+              ceiling.next,
+            ),
     ];
     return {
       ...base,

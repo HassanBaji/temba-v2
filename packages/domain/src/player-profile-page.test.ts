@@ -605,6 +605,20 @@ describe("profileLevelView at the Level ceiling", () => {
     ).toMatchObject({ lead: "2 of 5 matches to confirm", hatched: true });
   });
 
+  it("claims no top for a B kept above the default ceiling", () => {
+    expect(
+      profileLevelView(
+        { ...bMinus, levelBand: "B2", levelValue: 5.2, atCeiling: true },
+        options,
+        "en",
+      ),
+    ).toMatchObject({
+      lead: "B+ comes with official tournaments.",
+      trail: null,
+      percent: 100,
+    });
+  });
+
   it("reads the ceiling in Arabic", () => {
     expect(profileLevelView(bMinus, options, "ar")).toMatchObject({
       lead: `الفئة ${isolate("B")} تأتي مع البطولات الرسمية.`,

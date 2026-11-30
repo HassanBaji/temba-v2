@@ -99,7 +99,10 @@ export function ratingCeiling(args: {
 export type LevelCeilingProgress = {
   /** The band the player shows, whose top they can reach and no more. */
   band: AssignableDisplayLevelBand;
-  /** The ceiling's Level, while the player shows their ceiling band. */
+  /**
+   * The ceiling's Level, while the player shows their ceiling band; null for
+   * a Rating kept above its ceiling, which has no top of its band to reach.
+   */
   top: number | null;
   /** The way from the bottom of the band shown to the ceiling. */
   percent: number;
@@ -138,9 +141,14 @@ export function levelCeilingProgress(args: {
     return null;
   }
   const band = displayLabelFromStoredBand(args.levelBand);
-  const atCeiling = args.atCeiling === true;
   if (displayIndex(args.levelBand) > displayIndex(args.ceilingBand)) {
-    return { band, top: null, percent: 100, atCeiling, next };
+    return {
+      band,
+      top: null,
+      percent: 100,
+      atCeiling: args.atCeiling === true,
+      next,
+    };
   }
   const top = ceilingLevelOfBand(args.ceilingBand);
   const lower = Math.min(
@@ -150,8 +158,9 @@ export function levelCeilingProgress(args: {
   );
   const width = Math.round(top * 100) - lower;
   const level = Math.round(clampLevel(args.levelValue) * 100 + 1e-8);
-  const percent = atCeiling
-    ? 100
-    : Math.min(100, Math.max(0, Math.round(((level - lower) / width) * 100)));
-  return { band, top, percent, atCeiling, next };
+  const percent =
+    args.atCeiling === true
+      ? 100
+      : Math.min(100, Math.max(0, Math.round(((level - lower) / width) * 100)));
+  return { band, top, percent, atCeiling: percent >= 100, next };
 }

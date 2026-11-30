@@ -395,18 +395,25 @@ export function ratingsLevelView(
       atCeiling: rating.atCeiling,
     });
     if (ceiling) {
+      const sentence = messagesFor(locale).rating.ceiling.next(ceiling.next);
       ringPercent = ceiling.percent;
-      footer = {
-        label: m.ceilingReached(ceiling.band),
-        value: ceiling.top == null ? null : formatPadelLevel(ceiling.top, 2),
-        detail:
-          ceiling.top == null || ceiling.atCeiling
-            ? null
-            : m.ofTheWay(ceiling.percent),
-        result: null,
-        pips: null,
-      };
-      ceilingNext = messagesFor(locale).rating.ceiling.next(ceiling.next);
+      footer =
+        ceiling.top == null
+          ? {
+              label: sentence,
+              value: null,
+              detail: null,
+              result: null,
+              pips: null,
+            }
+          : {
+              label: m.ceilingReached(ceiling.band),
+              value: formatPadelLevel(ceiling.top, 2),
+              detail: ceiling.atCeiling ? null : m.ofTheWay(ceiling.percent),
+              result: null,
+              pips: null,
+            };
+      ceilingNext = ceiling.top == null ? null : sentence;
     } else if (next == null) {
       ringPercent = 100;
       footer = {

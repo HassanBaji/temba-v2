@@ -151,6 +151,25 @@ describe("heroView", () => {
     assert.equal(at.ring.label, "Top of B-");
   });
 
+  it("claims no top for a B kept above the default ceiling", () => {
+    const base = profile();
+    const view = heroView(
+      profile({
+        level: {
+          ...base.level!,
+          rating: 5.2,
+          levelBand: "B2",
+          atCeiling: true,
+        },
+      }),
+      "en",
+    );
+    if (view.kind !== "rated") throw new Error("Expected a rated Level");
+    assert.equal(view.ring.percent, 100);
+    assert.equal(view.ring.label, "B");
+    assert.equal(view.outlook, "B+ comes with official tournaments.");
+  });
+
   it("names the ceiling in Arabic", () => {
     const base = profile();
     const view = heroView(

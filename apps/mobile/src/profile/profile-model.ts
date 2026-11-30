@@ -183,11 +183,13 @@ export function heroView(profile: MyProfile, locale: Locale): HeroView {
       ? {
           percent: ceiling.percent,
           label:
-            ceiling.atCeiling || ceiling.top == null
-              ? messagesFor(locale).rating.screen.level.ceilingReached(
-                  ceiling.band,
-                )
-              : m.percentToTop(ceiling.percent),
+            ceiling.top == null
+              ? ceiling.band
+              : ceiling.atCeiling
+                ? messagesFor(locale).rating.screen.level.ceilingReached(
+                    ceiling.band,
+                  )
+                : m.percentToTop(ceiling.percent),
           provisional: false,
         }
       : {

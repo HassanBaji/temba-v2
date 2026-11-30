@@ -127,9 +127,11 @@ export function profileLevelView(
       : (ceiling?.percent ?? input.progressPercent ?? 0),
   );
   const progressCaption = ceiling
-    ? ceiling.atCeiling || ceiling.top == null
-      ? m.ceilingCaption(ceiling.band, ceiling.next)
-      : m.towardCeilingCaption(ceiling.percent, ceiling.band, ceiling.next)
+    ? ceiling.top == null
+      ? messagesFor(locale).rating.ceiling.next(ceiling.next)
+      : ceiling.atCeiling
+        ? m.ceilingCaption(ceiling.band, ceiling.next)
+        : m.towardCeilingCaption(ceiling.percent, ceiling.band, ceiling.next)
     : displayNext == null
       ? m.topBand
       : m.progressTo(Math.round(fillPercent), displayNext);

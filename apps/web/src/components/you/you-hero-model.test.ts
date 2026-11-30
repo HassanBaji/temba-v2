@@ -83,6 +83,18 @@ describe("heroView at the Level ceiling", () => {
     expect(view.ring.label).toBe("2 of 5 to confirm");
   });
 
+  it("claims no top for a B kept above the default ceiling", () => {
+    const view = heroView(
+      {
+        level: bMinus({ rating: 5.2, levelBand: "B2", atCeiling: true }),
+        ratedMatchCount: 24,
+      },
+      "en",
+    );
+    expect(view.ring).toEqual({ percent: 100, label: "B" });
+    expect(view.outlook).toBe("B+ comes with official tournaments.");
+  });
+
   it("names the ceiling in Arabic", () => {
     const view = heroView({ level: bMinus(), ratedMatchCount: 24 }, "ar");
     expect(view.outlook).toBe("الفئة \u2068B\u2069 تأتي مع البطولات الرسمية.");

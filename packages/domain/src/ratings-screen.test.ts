@@ -454,7 +454,7 @@ describe("ratingsLevelView at the Level ceiling", () => {
     });
   });
 
-  it("holds a B above the default ceiling at its band with a full ring", () => {
+  it("claims no top for a B kept above the default ceiling, with a full ring", () => {
     const view = ratingsLevelView(
       ceilingLevel(5.2, { levelBand: "B2", atCeiling: true }),
       "padel",
@@ -462,8 +462,25 @@ describe("ratingsLevelView at the Level ceiling", () => {
     );
     expect(view).toMatchObject({
       ringPercent: 100,
-      footer: { label: "Top of B", value: null, detail: null },
-      ceilingNext: "B+ comes with official tournaments.",
+      footer: {
+        label: "B+ comes with official tournaments.",
+        value: null,
+        detail: null,
+      },
+      ceilingNext: null,
+    });
+    expect(JSON.stringify(view)).not.toContain("Top of");
+  });
+
+  it("reads the top of B- when the Level rounds to 4.80 just under the ceiling", () => {
+    const view = ratingsLevelView(
+      ceilingLevel(4.799, { atCeiling: false }),
+      "padel",
+      "en",
+    );
+    expect(view).toMatchObject({
+      ringPercent: 100,
+      footer: { label: "Top of B-", value: "4.80", detail: null },
     });
   });
 
