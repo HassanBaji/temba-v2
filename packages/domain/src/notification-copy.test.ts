@@ -733,11 +733,8 @@ describe("notificationCopy for the MVP", () => {
     assert.notEqual(superseded("ar"), null);
   });
 
-  it("tells a player their rating and their points move once ratings close", () => {
-    const closed = (
-      ratingHundredths: number | null,
-      locale: "en" | "ar" = "en",
-    ) =>
+  it("tells a player their points move once ratings close, never their rating", () => {
+    const closed = (locale: "en" | "ar" = "en") =>
       notificationCopy(
         {
           type: "performance_ratings_closed",
@@ -750,7 +747,6 @@ describe("notificationCopy for the MVP", () => {
             pointsBefore: 1201,
             pointsAfter: 1219,
             delta: 18,
-            ratingHundredths,
             reason: null,
             note: null,
           },
@@ -758,20 +754,13 @@ describe("notificationCopy for the MVP", () => {
         locale,
       );
     assert.equal(
-      closed(740)
+      closed()
         ?.title.map((part) => part.text)
         .join(""),
       "Ratings are in for Thursday Padel",
     );
-    assert.equal(
-      closed(740)?.subline,
-      "You were rated 7.4. Tier points +18, now 1,219.",
-    );
-    assert.equal(
-      closed(null)?.subline,
-      "No rating for you this time. Tier points +18 on the result, now 1,219.",
-    );
-    assert.notEqual(closed(740, "ar"), null);
+    assert.equal(closed()?.subline, "Tier points +18, now 1,219.");
+    assert.notEqual(closed("ar"), null);
     assert.equal(
       notificationCopy(
         {
@@ -788,11 +777,8 @@ describe("notificationCopy for the MVP", () => {
     );
   });
 
-  it("tells a player their rating and their OVR move once ratings close on a Match that counts", () => {
-    const closed = (
-      ratingHundredths: number | null,
-      locale: "en" | "ar" = "en",
-    ) =>
+  it("tells a player their OVR move once ratings close on a Match that counts, never their rating", () => {
+    const closed = (locale: "en" | "ar" = "en") =>
       notificationCopy(
         {
           type: "performance_ratings_closed",
@@ -801,39 +787,28 @@ describe("notificationCopy for the MVP", () => {
           group: null,
           game,
           tier: null,
-          ovrMove: { before: 74.2, after: 75, ratingHundredths },
+          ovrMove: { before: 74.2, after: 75 },
         },
         locale,
       );
     assert.equal(
-      closed(780)
+      closed()
         ?.title.map((part) => part.text)
         .join(""),
       "Ratings are in for Thursday Padel",
     );
-    assert.equal(closed(780)?.subline, "You were rated 7.8. OVR +0.8, now 75.");
-    assert.equal(
-      closed(null)?.subline,
-      "No rating for you this time. OVR +0.8, now 75.",
-    );
-    assert.match(closed(780, "ar")?.subline ?? "", /تقييمك/);
+    assert.equal(closed()?.subline, "OVR +0.8, now 75.");
+    assert.match(closed("ar")?.subline ?? "", /OVR/);
   });
 
-  it("tells a padel player their rating and their Level check together, or either alone", () => {
+  it("tells a padel player their Level check, and nothing without one", () => {
     const closed = (
-      moves: {
-        reliabilityMove?: {
-          before: number;
-          after: number;
-          ratingHundredths: number;
-        } | null;
-        levelCheckMove?: {
-          agreed: boolean;
-          band: string;
-          levelBefore: string;
-          levelAfter: string;
-        } | null;
-      },
+      levelCheckMove: {
+        agreed: boolean;
+        band: string;
+        levelBefore: string;
+        levelAfter: string;
+      } | null,
       locale: "en" | "ar" = "en",
     ) =>
       notificationCopy(
@@ -845,10 +820,10 @@ describe("notificationCopy for the MVP", () => {
           game,
           tier: null,
           ovrMove: null,
-          ...moves,
+          levelCheckMove,
         },
         locale,
-      )?.subline;
+      );
     const placed = {
       agreed: false,
       band: "C",
@@ -856,24 +831,20 @@ describe("notificationCopy for the MVP", () => {
       levelAfter: "2.61",
     };
     assert.equal(
-      closed({
-        reliabilityMove: { before: 100, after: 100, ratingHundredths: 700 },
-        levelCheckMove: placed,
-      }),
-      "You were rated 7.0. Reliability stays at 100%. Players placed you at C: level 2.45 to 2.61.",
+      closed(placed)?.subline,
+      "Players placed you at C: level 2.45 to 2.61.",
     );
     assert.equal(
       closed({
-        levelCheckMove: {
-          agreed: true,
-          band: "C-",
-          levelBefore: "2.45",
-          levelAfter: "2.45",
-        },
-      }),
+        agreed: true,
+        band: "C-",
+        levelBefore: "2.45",
+        levelAfter: "2.45",
+      })?.subline,
       "Players agreed with your level, 2.45.",
     );
-    assert.match(closed({ levelCheckMove: placed }, "ar") ?? "", /وضعك/);
+    assert.match(closed(placed, "ar")?.subline ?? "", /وضعك/);
+    assert.equal(closed(null), null);
   });
 
   it("returns null without a Game or for the wrong audience", () => {

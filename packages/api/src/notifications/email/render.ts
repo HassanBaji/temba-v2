@@ -25,7 +25,6 @@ export type NotificationEmailInput = Pick<
   | "levelSet"
   | "tier"
   | "ovrMove"
-  | "reliabilityMove"
   | "levelCheckMove"
   | "placeAward"
   | "dispute"

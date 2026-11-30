@@ -330,7 +330,7 @@ export async function ratingHistory(
     disputes,
     kingGameById,
     tierEntries,
-    ratingByMatch,
+    ratedMatchIds,
     goalsByMatch,
   ] = await Promise.all([
     ratingHistoryMatches(database, [
@@ -354,12 +354,9 @@ export async function ratingHistory(
       ),
     ),
     footballMatchIds.length === 0
-      ? new Map<string, number>()
+      ? new Set<string>()
       : database
-          .select({
-            matchId: performanceRatingResults.matchId,
-            ratingHundredths: performanceRatingResults.ratingHundredths,
-          })
+          .select({ matchId: performanceRatingResults.matchId })
           .from(performanceRatingResults)
           .where(
             and(
@@ -367,10 +364,7 @@ export async function ratingHistory(
               inArray(performanceRatingResults.matchId, footballMatchIds),
             ),
           )
-          .then(
-            (rows) =>
-              new Map(rows.map((row) => [row.matchId, row.ratingHundredths])),
-          ),
+          .then((rows) => new Set(rows.map((row) => row.matchId))),
     footballMatchIds.length === 0
       ? new Map<string, number>()
       : database
@@ -418,10 +412,9 @@ export async function ratingHistory(
           football:
             event.sport === "football"
               ? {
-                  ratingHundredths:
-                    event.performancePart == null
-                      ? null
-                      : (ratingByMatch.get(event.matchId) ?? null),
+                  rated:
+                    event.performancePart != null &&
+                    ratedMatchIds.has(event.matchId),
                   goals:
                     event.goalsPart == null
                       ? 0
