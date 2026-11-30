@@ -48,7 +48,8 @@ export type PadelReplayApply =
       report: PadelReplayReport;
     }
   | { kind: "unchanged"; report: PadelReplayReport }
-  | { kind: "refused"; reason: string; report: PadelReplayReport };
+  | { kind: "refused"; reason: string; report: PadelReplayReport }
+  | { kind: "unsupported"; reason: string };
 
 /** The rows the replay could not recompute and carried over by their stored move. */
 function carriedOverRows(replay: PadelReplay): number {
@@ -62,9 +63,6 @@ function replayRefusal(
   carriedUnplaced: number,
   carryUnplaced: boolean,
 ): string | null {
-  if (report.rules === "lower-band-ceiling") {
-    return "the apply cannot yet write the Lower-band rule and Level ceiling rule set; only its dry run runs";
-  }
   if (report.failed) {
     return "the recalculation would change who is confirmed";
   }
@@ -195,8 +193,9 @@ async function recordRun(
  * nothing is not recorded. Each account holder whose shown Level or band
  * letter changes gets one `level_recalculated` Notification, written already
  * emailed. Refuses while the recalculation would change who is confirmed,
- * while a row cannot be recomputed unless `carryUnplaced`, and under the
- * "lower-band-ceiling" rules, whose overrides it cannot yet write.
+ * and while a row cannot be recomputed unless `carryUnplaced`. Under the
+ * "lower-band-ceiling" rules, whose lowered overrides it cannot yet write, it
+ * refuses before taking a lock or reading anything.
  */
 export async function applyPadelReplay(
   database: DbClient,
@@ -207,6 +206,14 @@ export async function applyPadelReplay(
     rules?: PadelReplayRules;
   },
 ): Promise<PadelReplayApply> {
+  const rules = args.rules ?? "declared-band";
+  if (rules === "lower-band-ceiling") {
+    return {
+      kind: "unsupported",
+      reason:
+        "the apply cannot yet write the Lower-band rule and Level ceiling rule set; only its dry run runs",
+    };
+  }
   return database.transaction(
     async (tx): Promise<PadelReplayApply> => {
       await lockRatings(tx);
@@ -214,7 +221,7 @@ export async function applyPadelReplay(
       const { ledger, replay, report } = await replayAndReport(tx, {
         host: args.host,
         now: appliedAt,
-        rules: args.rules ?? "declared-band",
+        rules,
       });
       const carriedUnplaced = carriedOverRows(replay);
       const refusal =

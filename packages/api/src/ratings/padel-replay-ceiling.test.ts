@@ -373,13 +373,16 @@ describe("the padel recalculation under the Lower-band rule and the Level ceilin
       await dryRun(database);
       expect(await tableChecksums(database)).toEqual(before);
 
+      const transaction = vi.spyOn(database, "transaction");
       const applied = await applyPadelReplay(asDb(database), {
         host: "pglite",
         carryUnplaced: true,
         now: NOW,
         rules: RULES,
       });
-      expect(applied.kind).toBe("refused");
+      expect(applied.kind).toBe("unsupported");
+      expect(transaction).not.toHaveBeenCalled();
+      transaction.mockRestore();
       expect(await tableChecksums(database)).toEqual(before);
 
       expect(await levelCheckRefusal(asDb(database))).toBeNull();
@@ -398,6 +401,134 @@ describe("the padel recalculation under the Lower-band rule and the Level ceilin
         levelBandBefore: "C2",
       });
       expect(await levelCheckRefusal(asDb(database))).not.toBeNull();
+    });
+  });
+  it("starts a stored Declared band of B whose start μ reads B- at the ceiling, as B-", async () => {
+    await withDb(async (database) => {
+      await writeHistory(database, "declared-band");
+      const bea = await insertUser(database, "bea");
+      await database.insert(ratings).values({
+        userId: bea,
+        sport: "padel",
+        mu: 2200,
+        phi: 120,
+        sigma: 0.06,
+        levelBand: "B2",
+        declaredBand: "B2",
+        selfDeclaredAt: new Date(),
+      });
+      const ledger = await readLedger(database);
+      expect(
+        replayPadelLedger(ledger, "declared-band").ratings.get(bea),
+      ).toMatchObject({ mu: 2200, levelBand: "B2", declaredBand: "B2" });
+
+      const replay = replayPadelLedger(ledger, RULES);
+      expect(replay.ratings.get(bea)).toMatchObject({
+        mu: padelCeilingMu(null),
+        levelBand: "B3",
+        declaredBand: "B2",
+      });
+      expect(replay.startsAboveCeiling).toContainEqual(
+        expect.objectContaining({ userId: bea, declaredBand: "B2", mu: 2200 }),
+      );
+      const report = await dryRun(database);
+      expect(report.lostBOrAbove.map((row) => row.userId)).toContain(bea);
+    });
+  });
+
+  it("puts the default ceiling back on an Operator's undo of a Placement, so a later win is held at 4.80", async () => {
+    await withDb(async (database) => {
+      const { w } = await writeHistory(database, "declared-band");
+      const [pat, mate, o1, o2] = await Promise.all(
+        ["pat", "mate", "o1", "o2"].map((name) => insertUser(database, name)),
+      );
+      for (const player of [mate!, o1!, o2!]) {
+        await override(database, w, player, 4.7, at(54));
+      }
+      await override(database, w, pat!, 5.95, at(55));
+      await override(database, w, pat!, 4.79, at(56));
+      await ratedMatch(database, w, {
+        where: "club",
+        slot1: [pat!, mate!],
+        slot2: [o1!, o2!],
+        outcome: "slot1",
+        when: at(57),
+      });
+      const ledger = await readLedger(database);
+      expect(ledger.overrides.filter((row) => row.userId === pat)).toEqual([
+        expect.objectContaining({ setByRole: "operator", ceilingBand: "B1" }),
+        expect.objectContaining({ setByRole: "operator", ceilingBand: null }),
+      ]);
+
+      const replay = replayPadelLedger(ledger, RULES);
+      const win = ledger.events.find((row) => row.userId === pat)!;
+      expect(replay.events.get(win.id)?.muAfter).toBe(padelCeilingMu(null));
+      expect(replay.events.get(win.id)?.ceilingPart).not.toBeNull();
+      expect(replay.ratings.get(pat!)?.levelBand).toBe("B3");
+      expect(replay.overridesAboveCeiling).toEqual([]);
+    });
+  });
+
+  it("raises a player placed in B+ to 6.20, the top of the band, and holds them there", async () => {
+    await withDb(async (database) => {
+      const { w } = await writeHistory(database, "declared-band");
+      const [pat, mate, o1, o2] = await Promise.all(
+        ["pat", "mate", "o1", "o2"].map((name) => insertUser(database, name)),
+      );
+      for (const player of [pat!, mate!]) {
+        await override(database, w, player, 6.1, at(54));
+      }
+      for (const player of [o1!, o2!]) {
+        await override(database, w, player, 6.15, at(54, 1));
+      }
+      for (const day of [55, 56, 57, 58, 59, 60]) {
+        await ratedMatch(database, w, {
+          where: "club",
+          slot1: [pat!, mate!],
+          slot2: [o1!, o2!],
+          outcome: "slot1",
+          when: at(day),
+        });
+      }
+      const ledger = await readLedger(database);
+      const replay = replayPadelLedger(ledger, RULES);
+      const top = padelCeilingMu("B1");
+      expect(levelFromMu(top)).toBeCloseTo(6.2, 9);
+      expect(replay.ratings.get(pat!)).toMatchObject({
+        mu: top,
+        levelBand: "B1",
+      });
+      const wins = ledger.events
+        .filter((row) => row.userId === pat)
+        .map((row) => replay.events.get(row.id)!);
+      expect(wins.at(-1)).toMatchObject({ muBefore: top, muAfter: top });
+    });
+  });
+
+  it("holds a row carried over by its stored move at the ceiling", async () => {
+    await withDb(async (database) => {
+      const { olga } = await ceilingHistory(database);
+      const ledger = await readLedger(database);
+      const event = ledger.events.findLast((row) => row.userId === olga)!;
+      const match = ledger.matches.find((row) => row.id === event.matchId)!;
+      match.slot1 = [];
+      match.slot2 = [];
+      for (const row of ledger.events.filter(
+        (candidate) => candidate.matchId === event.matchId,
+      )) {
+        row.outcomeScore = 0.5;
+      }
+      event.muAfter = event.muBefore + 200;
+
+      const replay = replayPadelLedger(ledger, RULES);
+      expect(replay.anomalies).toContainEqual(
+        expect.objectContaining({
+          rule: "carried-over",
+          userIds: expect.arrayContaining([olga]),
+        }),
+      );
+      expect(replay.events.get(event.id)?.muAfter).toBe(padelCeilingMu(null));
+      expect(replay.ratings.get(olga)?.mu).toBe(padelCeilingMu(null));
     });
   });
 });

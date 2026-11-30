@@ -364,21 +364,24 @@ function startAboveCeilingRows(
 function overrideAboveCeilingRows(
   replay: PadelReplay,
   rowByUser: ReadonlyMap<string, PadelReplayPlayerRow>,
-  nameOf: ReadonlyMap<string, string>,
 ): OverrideAboveCeilingRow[] {
-  return replay.overridesAboveCeiling.map((override) => {
+  return replay.overridesAboveCeiling.flatMap((override) => {
     const row = rowByUser.get(override.userId);
-    return {
-      overrideId: override.overrideId,
-      userId: override.userId,
-      name: nameOf.get(override.userId) ?? "",
-      setByRole: override.setByRole,
-      at: override.at,
-      levelSet: levelFromMu(override.muSet),
-      levelReadAs: levelFromMu(override.ceilingMu),
-      levelBefore: row?.levelBefore ?? levelFromMu(override.muSet),
-      levelAfter: row?.levelAfter ?? levelFromMu(override.ceilingMu),
-    };
+    return row
+      ? [
+          {
+            overrideId: override.overrideId,
+            userId: override.userId,
+            name: row.name,
+            setByRole: override.setByRole,
+            at: override.at,
+            levelSet: levelFromMu(override.muSet),
+            levelReadAs: levelFromMu(override.ceilingMu),
+            levelBefore: row.levelBefore,
+            levelAfter: row.levelAfter,
+          },
+        ]
+      : [];
   });
 }
 
@@ -439,11 +442,7 @@ export function buildPadelReplayReport(args: {
     }),
   );
   const rowByUser = new Map(rows.map((row) => [row.userId, row]));
-  const overridesAboveCeiling = overrideAboveCeilingRows(
-    replay,
-    rowByUser,
-    nameOf,
-  );
+  const overridesAboveCeiling = overrideAboveCeilingRows(replay, rowByUser);
   const placedAt = lastPlacedAt(ledger);
   const unplaced = overridesAboveCeiling.filter((row) => {
     const placed = placedAt.get(row.userId);

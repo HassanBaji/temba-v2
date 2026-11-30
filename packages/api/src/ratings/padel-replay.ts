@@ -503,12 +503,19 @@ function recoverStarts(
   return starts;
 }
 
+/**
+ * Under "lower-band-ceiling", a declared start whose Declared band is above
+ * B-, or whose μ is above the ceiling, starts at the ceiling (U9). The
+ * Declared band is the one every rule set reads, a stored one included.
+ */
 function startAboveCeiling(start: ReplayStart, rules: PadelReplayRules) {
   return (
     rules === "lower-band-ceiling" &&
     start.kind !== "not-declared" &&
     start.declaredBand !== null &&
-    start.mu > DEFAULT_CEILING_MU
+    (LEVEL_BANDS.indexOf(start.declaredBand) >
+      LEVEL_BANDS.indexOf(padelCeilingBand(null)) ||
+      start.mu > DEFAULT_CEILING_MU)
   );
 }
 
