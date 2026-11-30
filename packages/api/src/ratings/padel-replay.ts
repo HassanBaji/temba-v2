@@ -75,6 +75,7 @@ export type ReplayEvent = LedgerValues & {
   lastRatedAtBefore: Date | null;
   reliabilityPart: number | null;
   proveItPart: number | null;
+  lowerBandPart: number | null;
   reliabilityLossFactor: number | null;
   createdAt: Date;
 };
@@ -140,6 +141,7 @@ export type ReplayedEvent = LedgerValues & {
   lastRatedAtBefore: Date | null;
   reliabilityPart: number | null;
   proveItPart: number | null;
+  lowerBandPart: number | null;
   reliabilityLossFactor: number | null;
 };
 
@@ -607,6 +609,7 @@ function carryOverEvent(
     lastRatedAtBefore: state.lastRatedAt,
     reliabilityPart: event.reliabilityPart,
     proveItPart: event.proveItPart,
+    lowerBandPart: event.lowerBandPart,
     reliabilityLossFactor: storedLossFactor(event),
   });
   walk.states.set(event.userId, {
@@ -649,7 +652,13 @@ function matchSeats(
   return fromScores;
 }
 
-/** Each seat's input as the live writer builds it: the stored loss factor, the Prove-it rule, a Guest player at the mean. */
+/**
+ * Each seat's input as the live writer builds it: the stored loss factor, the
+ * Prove-it rule, a Guest player at the mean. The Lower-band rule (ADR-0117)
+ * is passed exactly where the stored event kept a share of it: where the
+ * live writer applied it and it changed nothing, leaving it out gives the
+ * same move.
+ */
 function seatInputs(
   walk: Walk,
   seats: Seats,
@@ -664,6 +673,7 @@ function seatInputs(
       return {
         ...inputOf(walk, userId, at),
         lossFactor: event ? replayLossFactor(event) : 1,
+        lowerBand: event?.lowerBandPart != null,
         proveIt:
           walk.rules === "declared-band" &&
           proveItApplies(
@@ -716,6 +726,7 @@ function rateMatch(
       lastRatedAtBefore: input.lastRatedAt ?? null,
       reliabilityPart: nullWhenZero(result.reliabilityPart),
       proveItPart: nullWhenZero(result.proveItPart),
+      lowerBandPart: nullWhenZero(result.lowerBandPart),
       reliabilityLossFactor: storedLossFactor(event),
     });
     walk.states.set(userId, {

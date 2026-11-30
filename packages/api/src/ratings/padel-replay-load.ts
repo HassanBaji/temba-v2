@@ -84,6 +84,7 @@ function padelEvents(tx: DbTx) {
       lastRatedAtBefore: ratingEvents.lastRatedAtBefore,
       reliabilityPart: ratingEvents.reliabilityPart,
       proveItPart: ratingEvents.proveItPart,
+      lowerBandPart: ratingEvents.lowerBandPart,
       reliabilityLossFactor: ratingEvents.reliabilityLossFactor,
       createdAt: ratingEvents.createdAt,
     })
