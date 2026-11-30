@@ -37,6 +37,7 @@ export function RatingImpactCard({
     sentence,
     directionText,
     proveItLine,
+    lowerBandLine,
   } = ratingImpactView(ratingImpact, locale);
   const Icon = ICONS[direction];
 
@@ -79,6 +80,11 @@ export function RatingImpactCard({
         {proveItLine ? (
           <Text size="meta" tone="muted">
             {proveItLine}
+          </Text>
+        ) : null}
+        {lowerBandLine ? (
+          <Text size="meta" tone="muted">
+            {lowerBandLine}
           </Text>
         ) : null}
       </View>

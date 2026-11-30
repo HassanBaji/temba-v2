@@ -133,6 +133,13 @@ export const ratingEvents = pgTable(
      */
     proveItPart: doublePrecision("prove_it_part"),
     /**
+     * What the Lower-band rule took from a padel Match's move (ADR-0117), in
+     * μ points, zero or below: the gain it removed from a win, or what it
+     * added to a loss beyond Reliability and the Prove-it rule. Null when it
+     * changed nothing.
+     */
+    lowerBandPart: doublePrecision("lower_band_part"),
+    /**
      * The Reliability loss factor this Match read for the player
      * (ADR-0099), so the Match can be recomputed exactly. Null when it was 1.
      */

@@ -479,6 +479,8 @@ export const rating = {
           other: "{n} هدف",
         }),
       mvp: "أفضل لاعب",
+      lowerBandWin: "زوج أدنى بمستوى، لذا حُسب الفوز بربع قيمته",
+      lowerBandLoss: "زوج أدنى بمستوى، لذا حُسبت الخسارة مرة ونصفًا",
     },
     kingPlace: {
       title: "المستوى، ملك الملعب",
@@ -1029,6 +1031,12 @@ export const rating = {
   proveIt: {
     line: (band: string) =>
       `حدّدت مستواك ${isolate(band)} وخسرت أمام زوج في مستواك، لذا حُسبت هذه الخسارة مرة ونصفًا.`,
+  },
+  lowerBand: {
+    win: (band: string) =>
+      `كان الزوج الآخر أدنى من ${isolate(band)} بمستوى، لذا حُسب هذا الفوز بربع قيمته.`,
+    loss: (band: string) =>
+      `كان الزوج الآخر أدنى من ${isolate(band)} بمستوى، لذا حُسبت هذه الخسارة مرة ونصفًا.`,
   },
   levelCheck: {
     question: (name: string) => `بأي مستوى لعب ${name}؟`,

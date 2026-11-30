@@ -6,6 +6,7 @@ import {
 } from "./glicko2";
 import { applyIdleInflation } from "./idle";
 import {
+  bandFromLevel,
   bandWithHysteresis,
   expectedScoreWithinProveIt,
   levelFromMu,
@@ -13,6 +14,11 @@ import {
   type LevelBand,
   type RatingGlickoState,
 } from "./level";
+import {
+  ASSIGNABLE_DISPLAY_LEVEL_BANDS,
+  displayLabelFromStoredBand,
+  LEVEL_BANDS,
+} from "./level-bands";
 
 export type DoublesOutcome = "slot1" | "slot2" | "draw";
 
@@ -30,6 +36,11 @@ export type DoublesPlayerInput = {
    * `PROVE_IT_LOSS_FACTOR` times as far.
    */
   proveIt?: boolean;
+  /**
+   * Whether the Lower-band rule applies to this player (ADR-0117). Left out,
+   * the step is today's.
+   */
+  lowerBand?: boolean;
 };
 
 export type DoublesPlayerResult = {
@@ -45,9 +56,54 @@ export type DoublesPlayerResult = {
    * whole extra, never more than the larger factor alone.
    */
   proveItPart: number;
+  /**
+   * The share of the μ move the Lower-band rule took (ADR-0117); 0 or below.
+   * On a win, the gain it removed; on a loss, what it added beyond the larger
+   * of Reliability and the Prove-it rule.
+   */
+  lowerBandPart: number;
 };
 
 type Pair<T> = [T, T];
+
+/**
+ * The Lower-band rule (ADR-0117): from C+, a win over a pair whose average
+ * Level reads a whole band letter below counts a quarter, and a loss to one
+ * counts one and a half times. The same for every band from C+.
+ */
+export const LOWER_BAND_FROM_BAND: LevelBand = "C1";
+export const LOWER_BAND_WIN_FACTOR = 0.25;
+export const LOWER_BAND_LOSS_FACTOR = 1.5;
+
+function letterIndex(band: LevelBand): number {
+  return ASSIGNABLE_DISPLAY_LEVEL_BANDS.indexOf(
+    displayLabelFromStoredBand(band),
+  );
+}
+
+/**
+ * Whether the Lower-band rule covers a player who shows `own.levelBand`
+ * against a pair whose mean μ is `opposingPairMu`. The player's letter is the
+ * one they show, or the one their own Level falls in while hysteresis still
+ * shows them the band above, so a player at 4.15 showing B- is not a band
+ * above a pair at 4.18. Their own partner plays no part.
+ */
+export function lowerBandCovers(
+  own: RatingGlickoState,
+  opposingPairMu: number,
+): boolean {
+  if (
+    LEVEL_BANDS.indexOf(own.levelBand) <
+    LEVEL_BANDS.indexOf(LOWER_BAND_FROM_BAND)
+  ) {
+    return false;
+  }
+  const ownLetter = Math.min(
+    letterIndex(own.levelBand),
+    letterIndex(bandFromLevel(levelFromMu(own.mu))),
+  );
+  return letterIndex(bandFromLevel(levelFromMu(opposingPairMu))) < ownLetter;
+}
 
 /**
  * How much of the gap to a partner shifts a player's opponent (ADR-0070). At 1
@@ -129,8 +185,10 @@ function ratePlayer(args: {
   weight: number;
   lossFactor: number;
   proveIt: boolean;
+  lowerBand: boolean;
 }): DoublesPlayerResult {
-  const { before, opponent, score, weight, lossFactor, proveIt } = args;
+  const { before, opponent, score, weight, lossFactor, proveIt, lowerBand } =
+    args;
   const star = glicko2Step(before, opponent, score);
   const stepped = blendWeightedStep(before, star, weight);
   const step = stepped.mu - before.mu;
@@ -143,7 +201,18 @@ function ratePlayer(args: {
       : 1;
   const proveItPart =
     proveItFactor > lossFactor ? (proveItFactor - lossFactor) * step : 0;
-  const after = { ...stepped, mu: stepped.mu + reliabilityPart + proveItPart };
+  const earlierLossFactor = Math.max(lossFactor, proveItFactor);
+  const lowerBandPart = !lowerBand
+    ? 0
+    : score === 1
+      ? (LOWER_BAND_WIN_FACTOR - 1) * step
+      : score === 0 && LOWER_BAND_LOSS_FACTOR > earlierLossFactor
+        ? (LOWER_BAND_LOSS_FACTOR - earlierLossFactor) * step
+        : 0;
+  const after = {
+    ...stepped,
+    mu: stepped.mu + reliabilityPart + proveItPart + lowerBandPart,
+  };
   return {
     before,
     after,
@@ -151,6 +220,7 @@ function ratePlayer(args: {
     levelBand: bandWithHysteresis(levelFromMu(after.mu), before.levelBand),
     reliabilityPart,
     proveItPart,
+    lowerBandPart,
   };
 }
 
@@ -160,7 +230,10 @@ function ratePlayer(args: {
  * once in Glicko-2 by their own φ, and the step is blended by `weight`. Idle
  * RD inflation runs per player before composites are built. A player who
  * lost moves `lossFactor` times as far, or `PROVE_IT_LOSS_FACTOR` times
- * when the Prove-it rule covers them and that is larger (ADR-0099).
+ * when the Prove-it rule covers them and that is larger (ADR-0099). A
+ * player the Lower-band rule covers gains a quarter of a win and loses
+ * `LOWER_BAND_LOSS_FACTOR` times, the largest loss factor applying, never
+ * the product (ADR-0117).
  */
 export function rateDoublesMatch(
   input: RateDoublesMatchInput,
@@ -188,6 +261,9 @@ export function rateDoublesMatch(
         weight,
         lossFactor: lossFactorOf(input.slot1[0]),
         proveIt: input.slot1[0].proveIt ?? false,
+        lowerBand:
+          (input.slot1[0].lowerBand ?? false) &&
+          lowerBandCovers(slot1[0], slot2Composite.mu),
       }),
       ratePlayer({
         before: slot1[1],
@@ -196,6 +272,9 @@ export function rateDoublesMatch(
         weight,
         lossFactor: lossFactorOf(input.slot1[1]),
         proveIt: input.slot1[1].proveIt ?? false,
+        lowerBand:
+          (input.slot1[1].lowerBand ?? false) &&
+          lowerBandCovers(slot1[1], slot2Composite.mu),
       }),
     ],
     slot2: [
@@ -206,6 +285,9 @@ export function rateDoublesMatch(
         weight,
         lossFactor: lossFactorOf(input.slot2[0]),
         proveIt: input.slot2[0].proveIt ?? false,
+        lowerBand:
+          (input.slot2[0].lowerBand ?? false) &&
+          lowerBandCovers(slot2[0], slot1Composite.mu),
       }),
       ratePlayer({
         before: slot2[1],
@@ -214,6 +296,9 @@ export function rateDoublesMatch(
         weight,
         lossFactor: lossFactorOf(input.slot2[1]),
         proveIt: input.slot2[1].proveIt ?? false,
+        lowerBand:
+          (input.slot2[1].lowerBand ?? false) &&
+          lowerBandCovers(slot2[1], slot1Composite.mu),
       }),
     ],
   };

@@ -302,6 +302,11 @@ export type RatingHistoryItemData =
       venueName: string | null;
       /** Scored Sets from the User's own side; null when unreadable. */
       sets: { own: number; opponent: number }[] | null;
+      /**
+       * Whether the Lower-band rule cut this padel win or made this loss cost
+       * more (ADR-0117); null or left out when it changed nothing.
+       */
+      lowerBand?: "won" | "lost" | null;
       /** What fed a football move beyond the result; null on padel. */
       football: {
         /** Whether the player ratings counted; the rating itself stays internal. */
@@ -504,6 +509,12 @@ function levelMatchLine(
       parts.push(m.level.mvp);
     }
     detail = m.level.withParts(detail, parts.join(m.separator));
+  }
+  if (item.lowerBand) {
+    detail = m.level.withParts(
+      detail,
+      item.lowerBand === "won" ? m.level.lowerBandWin : m.level.lowerBandLoss,
+    );
   }
   return { title: m.level.title, detail };
 }

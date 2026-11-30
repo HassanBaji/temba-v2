@@ -3,14 +3,21 @@ import { describe, expect, it } from "vitest";
 import { glicko2Step } from "./glicko2";
 import { IDLE_PERIOD_MS } from "./idle";
 import {
+  bandFromLevel,
   bandWithHysteresis,
   initialRatingFromChoice,
   levelFromMu,
+  muFromLevel,
+  type LevelBand,
   type SelfDeclareChoice,
 } from "./level";
 import {
   DOUBLES_PARTNER_WEIGHT,
+  LOWER_BAND_LOSS_FACTOR,
+  LOWER_BAND_WIN_FACTOR,
+  lowerBandCovers,
   rateDoublesMatch,
+  type DoublesOutcome,
   type DoublesPlayerInput,
 } from "./rate-doubles-match";
 
@@ -436,6 +443,428 @@ describe("rateDoublesMatch under the Prove-it rule (ADR-0099)", () => {
     expect(moveOf(proven.slot2[0])).toBeCloseTo(
       moveOf(plain.slot2[0]) * 1.5,
       8,
+    );
+  });
+});
+
+describe("rateDoublesMatch under the Lower-band rule (ADR-0117)", () => {
+  type Seat = { level: number; band?: LevelBand };
+  type Extra = Partial<Omit<DoublesPlayerInput, "state" | "lastRatedAt">>;
+
+  function seat(
+    { level, band }: Seat,
+    extra: Extra = { lowerBand: true },
+  ): DoublesPlayerInput {
+    return {
+      state: {
+        mu: muFromLevel(level),
+        phi: 100,
+        sigma: 0.06,
+        levelBand: band ?? bandFromLevel(level),
+      },
+      lastRatedAt: now,
+      ...extra,
+    };
+  }
+
+  function play(
+    own: [Seat, Seat],
+    other: [Seat, Seat],
+    outcome: DoublesOutcome,
+    extra: Extra = { lowerBand: true },
+  ) {
+    return rateDoublesMatch({
+      slot1: [seat(own[0], extra), seat(own[1], extra)],
+      slot2: [seat(other[0], extra), seat(other[1], extra)],
+      outcome,
+      weight: 1,
+      now,
+    });
+  }
+
+  function levelMove(result: {
+    before: { mu: number };
+    after: { mu: number };
+  }) {
+    return Number(((result.after.mu - result.before.mu) / 500).toFixed(3));
+  }
+
+  const pair = (level: number): [Seat, Seat] => [{ level }, { level }];
+
+  // Section 7 of `.scratch/padel-level-ceiling/spec.md`: weight 1, two equal
+  // partners, everyone confirmed at φ 100. Moves in Level.
+  const rows: {
+    name: string;
+    own: [Seat, Seat];
+    other: [Seat, Seat];
+    outcome: DoublesOutcome;
+    now: number;
+    next: number;
+  }[] = [
+    {
+      name: "C beats C-, below C+",
+      own: pair(3.15),
+      other: pair(2.45),
+      outcome: "slot1",
+      now: 0.014,
+      next: 0.014,
+    },
+    {
+      name: "C+ beats C",
+      own: pair(3.85),
+      other: pair(3.15),
+      outcome: "slot1",
+      now: 0.014,
+      next: 0.003,
+    },
+    {
+      name: "C+ loses to C",
+      own: pair(3.85),
+      other: pair(3.15),
+      outcome: "slot2",
+      now: -0.094,
+      next: -0.14,
+    },
+    {
+      name: "C+ beats C+",
+      own: pair(3.85),
+      other: pair(3.85),
+      outcome: "slot1",
+      now: 0.052,
+      next: 0.052,
+    },
+    {
+      name: "C+ loses to C+",
+      own: pair(3.85),
+      other: pair(3.85),
+      outcome: "slot2",
+      now: -0.052,
+      next: -0.052,
+    },
+    {
+      name: "C+ 4.15 beats C+ 3.55, same band though far apart",
+      own: pair(4.15),
+      other: pair(3.55),
+      outcome: "slot1",
+      now: 0.017,
+      next: 0.017,
+    },
+    {
+      name: "C+ 3.55 beats C 3.45, the edge",
+      own: pair(3.55),
+      other: pair(3.45),
+      outcome: "slot1",
+      now: 0.045,
+      next: 0.011,
+    },
+    {
+      name: "C+ 3.55 loses to C 3.45, the edge",
+      own: pair(3.55),
+      other: pair(3.45),
+      outcome: "slot2",
+      now: -0.059,
+      next: -0.088,
+    },
+    {
+      name: "B- beats C+",
+      own: pair(4.55),
+      other: pair(3.85),
+      outcome: "slot1",
+      now: 0.014,
+      next: 0.003,
+    },
+    {
+      name: "B- loses to C+",
+      own: pair(4.55),
+      other: pair(3.85),
+      outcome: "slot2",
+      now: -0.094,
+      next: -0.14,
+    },
+    {
+      name: "B- 4.25 beats C+ 4.15, the edge",
+      own: pair(4.25),
+      other: pair(4.15),
+      outcome: "slot1",
+      now: 0.045,
+      next: 0.011,
+    },
+    {
+      name: "B- 4.25 loses to C+ 4.15, the edge",
+      own: pair(4.25),
+      other: pair(4.15),
+      outcome: "slot2",
+      now: -0.059,
+      next: -0.088,
+    },
+    {
+      name: "B- beats B-",
+      own: pair(4.55),
+      other: pair(4.55),
+      outcome: "slot1",
+      now: 0.052,
+      next: 0.052,
+    },
+    {
+      name: "B- loses to B-",
+      own: pair(4.55),
+      other: pair(4.55),
+      outcome: "slot2",
+      now: -0.052,
+      next: -0.052,
+    },
+    {
+      name: "B- 4.76 beats B- 4.55",
+      own: pair(4.76),
+      other: pair(4.55),
+      outcome: "slot1",
+      now: 0.037,
+      next: 0.037,
+    },
+    {
+      name: "B- 4.80 loses to C+",
+      own: pair(4.8),
+      other: pair(3.85),
+      outcome: "slot2",
+      now: -0.101,
+      next: -0.152,
+    },
+    {
+      name: "B- with a D+ partner beats two C+",
+      own: [{ level: 4.55 }, { level: 1.75 }],
+      other: pair(3.85),
+      outcome: "slot1",
+      now: 0.094,
+      next: 0.023,
+    },
+    {
+      name: "B- with a D+ partner loses to two C+",
+      own: [{ level: 4.55 }, { level: 1.75 }],
+      other: pair(3.85),
+      outcome: "slot2",
+      now: -0.014,
+      next: -0.021,
+    },
+    {
+      name: "B- with a C partner beats two C+",
+      own: [{ level: 4.55 }, { level: 3.15 }],
+      other: pair(3.85),
+      outcome: "slot1",
+      now: 0.052,
+      next: 0.013,
+    },
+    {
+      name: "B- with a C partner loses to two C+",
+      own: [{ level: 4.55 }, { level: 3.15 }],
+      other: pair(3.85),
+      outcome: "slot2",
+      now: -0.052,
+      next: -0.077,
+    },
+    {
+      name: "B 5.25 beats B- 4.70",
+      own: pair(5.25),
+      other: pair(4.7),
+      outcome: "slot1",
+      now: 0.019,
+      next: 0.005,
+    },
+    {
+      name: "B 5.25 loses to B- 4.70",
+      own: pair(5.25),
+      other: pair(4.7),
+      outcome: "slot2",
+      now: -0.087,
+      next: -0.13,
+    },
+    {
+      name: "B 5.25 beats B 5.25",
+      own: pair(5.25),
+      other: pair(5.25),
+      outcome: "slot1",
+      now: 0.052,
+      next: 0.052,
+    },
+    {
+      name: "B- 4.60 beats B- 4.60",
+      own: pair(4.6),
+      other: pair(4.6),
+      outcome: "slot1",
+      now: 0.052,
+      next: 0.052,
+    },
+    {
+      name: "4.85 showing B- beats B- 4.60",
+      own: [
+        { level: 4.85, band: "B3" },
+        { level: 4.85, band: "B3" },
+      ],
+      other: pair(4.6),
+      outcome: "slot1",
+      now: 0.035,
+      next: 0.035,
+    },
+  ];
+
+  it.each(rows)("$name: $now today, $next under the rule", (row) => {
+    const today = play(row.own, row.other, row.outcome, {});
+    const ruled = play(row.own, row.other, row.outcome);
+    expect(levelMove(today.slot1[0])).toBe(row.now);
+    expect(levelMove(ruled.slot1[0])).toBe(row.next);
+  });
+
+  it("uses the same factors for C+, B-, B, B+ and A", () => {
+    const cases: [number, number][] = [
+      [3.85, 3.15],
+      [4.55, 3.85],
+      [5.25, 4.55],
+      [5.95, 5.25],
+      [6.65, 5.95],
+    ];
+    for (const [own, other] of cases) {
+      for (const [outcome, factor] of [
+        ["slot1", LOWER_BAND_WIN_FACTOR],
+        ["slot2", LOWER_BAND_LOSS_FACTOR],
+      ] as const) {
+        const today = play(pair(own), pair(other), outcome, {}).slot1[0];
+        const ruled = play(pair(own), pair(other), outcome).slot1[0];
+        const step = today.after.mu - today.before.mu;
+        expect(ruled.after.mu - ruled.before.mu).toBeCloseTo(step * factor, 8);
+        expect(ruled.lowerBandPart).toBeCloseTo(step * (factor - 1), 8);
+      }
+    }
+    expect(LOWER_BAND_WIN_FACTOR).toBe(0.25);
+    expect(LOWER_BAND_LOSS_FACTOR).toBe(1.5);
+  });
+
+  it("does not grow with the gap", () => {
+    for (const other of [3.45, 3.15, 2.45, 1.05]) {
+      const today = play(pair(3.55), pair(other), "slot2", {}).slot1[0];
+      const ruled = play(pair(3.55), pair(other), "slot2").slot1[0];
+      expect(ruled.after.mu - ruled.before.mu).toBeCloseTo(
+        (today.after.mu - today.before.mu) * 1.5,
+        8,
+      );
+    }
+  });
+
+  it("moves a player below C+, a draw, a pair in the same band and a caller that leaves it out as today", () => {
+    const cases: [[Seat, Seat], [Seat, Seat], DoublesOutcome][] = [
+      [pair(3.15), pair(2.45), "slot1"],
+      [pair(3.15), pair(2.45), "slot2"],
+      [pair(3.85), pair(3.15), "draw"],
+      [pair(4.55), pair(4.25), "slot1"],
+      [pair(4.55), pair(4.25), "slot2"],
+    ];
+    for (const [own, other, outcome] of cases) {
+      const today = play(own, other, outcome, {});
+      const ruled = play(own, other, outcome);
+      expect(ruled.slot1[0].after).toEqual(today.slot1[0].after);
+      expect(ruled.slot1[0].lowerBandPart).toBe(0);
+    }
+    const leftOut = play(pair(3.85), pair(3.15), "slot2", {});
+    const off = play(pair(3.85), pair(3.15), "slot2", { lowerBand: false });
+    expect(leftOut).toEqual(off);
+    expect(leftOut.slot1[0].lowerBandPart).toBe(0);
+  });
+
+  it("reads the letter a player's Level falls in while hysteresis still shows the band above", () => {
+    const showingBMinus = {
+      mu: muFromLevel(4.15),
+      phi: 100,
+      sigma: 0.06,
+      levelBand: "B3" as const,
+    };
+    expect(lowerBandCovers(showingBMinus, muFromLevel(4.18))).toBe(false);
+    expect(lowerBandCovers(showingBMinus, muFromLevel(3.45))).toBe(true);
+
+    const ruled = play(
+      [
+        { level: 4.15, band: "B3" },
+        { level: 4.15, band: "B3" },
+      ],
+      pair(4.18),
+      "slot2",
+    );
+    expect(ruled.slot1[0].lowerBandPart).toBe(0);
+  });
+
+  it("reads the band a player shows when hysteresis still shows the band below", () => {
+    const showingCPlus = {
+      mu: muFromLevel(4.25),
+      phi: 100,
+      sigma: 0.06,
+      levelBand: "C1" as const,
+    };
+    expect(lowerBandCovers(showingCPlus, muFromLevel(3.85))).toBe(false);
+    expect(lowerBandCovers(showingCPlus, muFromLevel(3.45))).toBe(true);
+  });
+
+  it("covers 3.55 against 3.45 and not 4.15 against 3.55", () => {
+    const at = (level: number) => ({
+      mu: muFromLevel(level),
+      phi: 100,
+      sigma: 0.06,
+      levelBand: bandFromLevel(level),
+    });
+    expect(lowerBandCovers(at(3.55), muFromLevel(3.45))).toBe(true);
+    expect(lowerBandCovers(at(4.15), muFromLevel(3.55))).toBe(false);
+  });
+
+  it("costs a covered loss at Reliability 0 one and a half times, not 2.25", () => {
+    const today = play(pair(3.85), pair(3.15), "slot2", {}).slot1[0];
+    const ruled = play(pair(3.85), pair(3.15), "slot2", {
+      lowerBand: true,
+      lossFactor: 1.5,
+    }).slot1[0];
+    const step = today.after.mu - today.before.mu;
+    expect(ruled.after.mu - ruled.before.mu).toBeCloseTo(step * 1.5, 8);
+    expect(ruled.reliabilityPart).toBeCloseTo(step * 0.5, 8);
+    expect(ruled.lowerBandPart).toBe(0);
+  });
+
+  it("adds only what is beyond Reliability when Reliability is partly down", () => {
+    const today = play(pair(3.85), pair(3.15), "slot2", {}).slot1[0];
+    const ruled = play(pair(3.85), pair(3.15), "slot2", {
+      lowerBand: true,
+      lossFactor: 1.2,
+    }).slot1[0];
+    const step = today.after.mu - today.before.mu;
+    expect(ruled.after.mu - ruled.before.mu).toBeCloseTo(step * 1.5, 8);
+    expect(ruled.reliabilityPart).toBeCloseTo(step * 0.2, 8);
+    expect(ruled.lowerBandPart).toBeCloseTo(step * 0.3, 8);
+  });
+
+  it("leaves the extra to the Prove-it rule when both cover one loss", () => {
+    const today = play(pair(3.55), pair(3.45), "slot2", {}).slot1[0];
+    const ruled = play(pair(3.55), pair(3.45), "slot2", {
+      lowerBand: true,
+      proveIt: true,
+    }).slot1[0];
+    const step = today.after.mu - today.before.mu;
+    expect(ruled.after.mu - ruled.before.mu).toBeCloseTo(step * 1.5, 8);
+    expect(ruled.proveItPart).toBeCloseTo(step * 0.5, 8);
+    expect(ruled.lowerBandPart).toBe(0);
+  });
+
+  it("moves the partner and both opponents exactly as without the rule", () => {
+    const own: [Seat, Seat] = [{ level: 4.55 }, { level: 3.15 }];
+    for (const outcome of ["slot1", "slot2"] as const) {
+      const today = play(own, pair(3.85), outcome, {});
+      const ruled = play(own, pair(3.85), outcome);
+      expect(ruled.slot1[0].lowerBandPart).toBeLessThan(0);
+      expect(ruled.slot1[1]).toEqual(today.slot1[1]);
+      expect(ruled.slot2).toEqual(today.slot2);
+    }
+  });
+
+  it("keeps φ, σ and the band's hysteresis as the step leaves them", () => {
+    const today = play(pair(3.85), pair(3.15), "slot2", {}).slot1[0];
+    const ruled = play(pair(3.85), pair(3.15), "slot2").slot1[0];
+    expect(ruled.after.phi).toBe(today.after.phi);
+    expect(ruled.after.sigma).toBe(today.after.sigma);
+    expect(ruled.levelBand).toBe(
+      bandWithHysteresis(levelFromMu(ruled.after.mu), ruled.before.levelBand),
     );
   });
 });

@@ -108,6 +108,7 @@ describe("playedPadelModel", () => {
       line: "You played with Maryam K",
       ratingLine: "Counts for rating, C+ moves up",
       proveItLine: null,
+      lowerBandLine: null,
       tag: "WON",
       won: true,
     });
@@ -134,6 +135,31 @@ describe("playedPadelModel", () => {
     assert.equal(
       lost.you?.proveItLine,
       "You declared C+ and lost to a pair at your level, so this loss counted one and a half times.",
+    );
+  });
+
+  it("adds the Lower-band line when the rule cut the viewer's win, in English and Arabic", () => {
+    const input = {
+      ...place,
+      sides,
+      viewerUserId: VIEWER,
+      match,
+      groupName: null,
+      rated: true,
+      ratingImpact: {
+        levelChange: 0,
+        newLevelBand: "C1" as const,
+        lowerBand: { part: -5, outcome: "won" as const, band: "C1" as const },
+      },
+      confirmation: { confirmedByOrganizer: false },
+    };
+    assert.equal(
+      playedPadelModel(input, "en").you?.lowerBandLine,
+      "The other pair was a level below C+, so this win counted a quarter.",
+    );
+    assert.match(
+      playedPadelModel(input, "ar").you?.lowerBandLine ?? "",
+      /لذا حُسب هذا الفوز بربع قيمته\.$/,
     );
   });
 

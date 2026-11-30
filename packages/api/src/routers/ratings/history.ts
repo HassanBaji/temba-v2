@@ -409,6 +409,12 @@ export async function ratingHistory(
           muAfter: event.muAfter,
           venueName: game?.venue?.name ?? null,
           sets: match ? setsFromSideOf(match, userId) : null,
+          lowerBand:
+            event.lowerBandPart == null || event.outcomeScore === 0.5
+              ? null
+              : event.outcomeScore === 1
+                ? "won"
+                : "lost",
           football:
             event.sport === "football"
               ? {

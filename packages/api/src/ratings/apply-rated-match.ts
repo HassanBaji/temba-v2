@@ -404,6 +404,7 @@ async function applyTembaRatedMatch(
     proveIt:
       confirmation !== null &&
       proveItApplies(rowByUser.get(userId)?.declaredBand, confirmation(userId)),
+    lowerBand: sport === "padel",
   }));
   const rated = rateDoublesMatch({
     slot1: [playerInput(slots.slot1[0]), playerInput(slots.slot1[1])],
@@ -426,8 +427,15 @@ async function applyTembaRatedMatch(
       continue;
     }
 
-    const { before, after, score, levelBand, reliabilityPart, proveItPart } =
-      player;
+    const {
+      before,
+      after,
+      score,
+      levelBand,
+      reliabilityPart,
+      proveItPart,
+      lowerBandPart,
+    } = player;
     const lossFactor = lossFactorOf(player.userId);
 
     try {
@@ -449,6 +457,7 @@ async function applyTembaRatedMatch(
           lastRatedAtBefore: rowByUser.get(player.userId)?.lastRatedAt ?? null,
           reliabilityPart: reliabilityPart === 0 ? null : reliabilityPart,
           proveItPart: proveItPart === 0 ? null : proveItPart,
+          lowerBandPart: lowerBandPart === 0 ? null : lowerBandPart,
           reliabilityLossFactor: lossFactor === 1 ? null : lossFactor,
           createdAt: now,
         })

@@ -52,6 +52,7 @@ export function GameRatingImpactBlock({
     sentence,
     directionText,
     proveItLine,
+    lowerBandLine,
   } = ratingImpactView(ratingImpact, locale);
   const DirectionIcon = DIRECTION_ICON[direction];
 
@@ -94,6 +95,11 @@ export function GameRatingImpactBlock({
       {proveItLine ? (
         <p className="border-rule text-muted-foreground text-meta border-t px-[22px] py-4">
           {proveItLine}
+        </p>
+      ) : null}
+      {lowerBandLine ? (
+        <p className="border-rule text-muted-foreground text-meta border-t px-[22px] py-4">
+          {lowerBandLine}
         </p>
       ) : null}
     </section>

@@ -350,6 +350,42 @@ describe("ratingHistoryLine", () => {
     });
   });
 
+  it("says when the Lower-band rule cut a padel win or made a loss cost more, in English and Arabic", () => {
+    const padelMatch = (lowerBand: "won" | "lost" | null) =>
+      item({
+        kind: "level_match",
+        id: "padel",
+        at: THU_12_NOV,
+        sport: "padel",
+        muBefore: muFromLevel(3.85),
+        muAfter: muFromLevel(lowerBand === "lost" ? 3.71 : 3.85),
+        venueName: "Galali",
+        sets: [
+          {
+            own: lowerBand === "lost" ? 3 : 6,
+            opponent: lowerBand === "lost" ? 6 : 3,
+          },
+        ],
+        lowerBand,
+        football: null,
+      });
+    expect(ratingHistoryLine(padelMatch("won"), VIEWER, "en").detail).toBe(
+      "Won 6–3, Galali. Pair a level below, so the win counted a quarter",
+    );
+    expect(ratingHistoryLine(padelMatch("lost"), VIEWER, "en").detail).toBe(
+      "Lost 3–6, Galali. Pair a level below, so the loss counted one and a half times",
+    );
+    expect(ratingHistoryLine(padelMatch("lost"), VIEWER, "ar").detail).toMatch(
+      /زوج أدنى بمستوى، لذا حُسبت الخسارة مرة ونصفًا$/,
+    );
+    expect(ratingHistoryLine(padelMatch("won"), VIEWER, "ar").detail).toMatch(
+      /زوج أدنى بمستوى، لذا حُسب الفوز بربع قيمته$/,
+    );
+    expect(ratingHistoryLine(padelMatch(null), VIEWER, "en").detail).toBe(
+      "Won 6–3, Galali",
+    );
+  });
+
   it("reads a Level override as adjusted on performance, with no setter and a way to dispute it", () => {
     expect(ratingHistoryLine(CALIBRATION, VIEWER, "en")).toMatchObject({
       icon: { kind: "override" },

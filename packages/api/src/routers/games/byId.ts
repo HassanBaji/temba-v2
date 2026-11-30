@@ -124,6 +124,8 @@ import { padelConfirmations } from "#src/ratings/level-confirmed";
 import { mayCalibrateAll } from "#src/ratings/verifier-calibration";
 import { ovrFromMu } from "@repo/domain/football-ovr";
 import {
+  lowerBandImpact,
+  type LowerBandImpact,
   type OvrImpact,
   type ProveItImpact,
 } from "@repo/domain/game-rating-impact";
@@ -1084,6 +1086,12 @@ export async function gameById(
      * the band the viewer declared (ADR-0099). Null when it added nothing.
      */
     proveIt: ProveItImpact | null;
+    /**
+     * What the Lower-band rule took from the viewer's padel Match, in μ
+     * points, and the band they showed before it (ADR-0117). Null when it
+     * changed nothing.
+     */
+    lowerBand: LowerBandImpact | null;
     /** A football Match's move in OVR, by part (ADR-0069). */
     ovr: OvrImpact | null;
   } | null = null;
@@ -1172,6 +1180,8 @@ export async function gameById(
               mvpPart: true,
               reliabilityPart: true,
               proveItPart: true,
+              lowerBandPart: true,
+              levelBandBefore: true,
             },
           })
         : undefined;
@@ -1212,6 +1222,12 @@ export async function gameById(
           proveIt: await proveItImpact(database, {
             userId: args.userId,
             part: viewerRatingEvent.proveItPart,
+          }),
+          lowerBand: lowerBandImpact({
+            part: viewerRatingEvent.lowerBandPart,
+            outcomeScore: viewerRatingEvent.outcomeScore,
+            band:
+              viewerRatingEvent.levelBandBefore ?? bandFromLevel(beforeLevel),
           }),
           ovr:
             viewerRatingEvent.sport === "football"

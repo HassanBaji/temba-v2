@@ -25,8 +25,10 @@ import type { FriendlyGameHeroMatch } from "./friendly-game-hero";
 import { gameGenderTagLabel } from "./game-gender-tag";
 import { sideSizeLabel } from "./game-shape";
 import {
+  lowerBandLine,
   proveItLine,
   ratingScopeOf,
+  type LowerBandImpact,
   type ProveItImpact,
 } from "./game-rating-impact";
 import {
@@ -99,6 +101,8 @@ export type PlayedYouLine = {
   ratingLine: string;
   /** Why a loss cost more: the Prove-it rule's line (ADR-0099). */
   proveItLine?: string | null;
+  /** Why a win counted less or a loss more: the Lower-band rule's line (ADR-0117). */
+  lowerBandLine?: string | null;
   tag: "WON" | "LOST" | "DRAW";
   won: boolean;
 };
@@ -107,6 +111,7 @@ export type PlayedRatingImpact = {
   levelChange: number;
   newLevelBand: LevelBand;
   proveIt?: ProveItImpact | null;
+  lowerBand?: LowerBandImpact | null;
 };
 
 /** A football Match's Rating move, read in OVR from the μ it left (ADR-0087). */
@@ -459,6 +464,7 @@ export function playedPadelModel(
             ? gameRatingScopeLabel(scope, locale)
             : playedRatingLine(input.rated, input.ratingImpact, locale),
         proveItLine: proveItLine(input.ratingImpact?.proveIt, locale),
+        lowerBandLine: lowerBandLine(input.ratingImpact?.lowerBand, locale),
         tag: youTag(youWord),
         won: aWon,
       }

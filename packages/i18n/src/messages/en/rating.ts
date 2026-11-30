@@ -414,6 +414,9 @@ export const rating = {
       goals: (n: number) =>
         plural("en", n, { one: "1 goal", other: "{n} goals" }),
       mvp: "MVP",
+      lowerBandWin: "Pair a level below, so the win counted a quarter",
+      lowerBandLoss:
+        "Pair a level below, so the loss counted one and a half times",
     },
     kingPlace: {
       title: "Level, King of the court",
@@ -910,6 +913,12 @@ export const rating = {
   proveIt: {
     line: (band: string) =>
       `You declared ${band} and lost to a pair at your level, so this loss counted one and a half times.`,
+  },
+  lowerBand: {
+    win: (band: string) =>
+      `The other pair was a level below ${band}, so this win counted a quarter.`,
+    loss: (band: string) =>
+      `The other pair was a level below ${band}, so this loss counted one and a half times.`,
   },
   levelCheck: {
     question: (name: string) => `What level did ${name} play at?`,
