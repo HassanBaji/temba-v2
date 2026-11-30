@@ -14,6 +14,7 @@ import {
   type LevelBand,
   type RatingGlickoState,
 } from "./level";
+import { holdAtCeiling } from "./level-ceiling";
 import {
   ASSIGNABLE_DISPLAY_LEVEL_BANDS,
   displayLabelFromStoredBand,
@@ -41,6 +42,11 @@ export type DoublesPlayerInput = {
    * the step is today's.
    */
   lowerBand?: boolean;
+  /**
+   * The μ this player's Level may not rise past (ADR-0118), applied last.
+   * Left out or null, the step is today's.
+   */
+  ceilingMu?: number | null;
 };
 
 export type DoublesPlayerResult = {
@@ -62,6 +68,8 @@ export type DoublesPlayerResult = {
    * of Reliability and the Prove-it rule.
    */
   lowerBandPart: number;
+  /** The share of the μ move the Level ceiling kept out (ADR-0118); 0 or below. */
+  ceilingPart: number;
 };
 
 type Pair<T> = [T, T];
@@ -186,9 +194,18 @@ function ratePlayer(args: {
   lossFactor: number;
   proveIt: boolean;
   lowerBand: boolean;
+  ceilingMu: number | null;
 }): DoublesPlayerResult {
-  const { before, opponent, score, weight, lossFactor, proveIt, lowerBand } =
-    args;
+  const {
+    before,
+    opponent,
+    score,
+    weight,
+    lossFactor,
+    proveIt,
+    lowerBand,
+    ceilingMu,
+  } = args;
   const star = glicko2Step(before, opponent, score);
   const stepped = blendWeightedStep(before, star, weight);
   const step = stepped.mu - before.mu;
@@ -209,10 +226,12 @@ function ratePlayer(args: {
       : score === 0 && LOWER_BAND_LOSS_FACTOR > earlierLossFactor
         ? (LOWER_BAND_LOSS_FACTOR - earlierLossFactor) * step
         : 0;
-  const after = {
-    ...stepped,
-    mu: stepped.mu + reliabilityPart + proveItPart + lowerBandPart,
-  };
+  const earnedMu = stepped.mu + reliabilityPart + proveItPart + lowerBandPart;
+  const heldMu =
+    ceilingMu === null
+      ? earnedMu
+      : holdAtCeiling({ muBefore: before.mu, earnedMu, ceilingMu });
+  const after = { ...stepped, mu: heldMu };
   return {
     before,
     after,
@@ -221,6 +240,7 @@ function ratePlayer(args: {
     reliabilityPart,
     proveItPart,
     lowerBandPart,
+    ceilingPart: heldMu - earnedMu,
   };
 }
 
@@ -233,7 +253,8 @@ function ratePlayer(args: {
  * when the Prove-it rule covers them and that is larger (ADR-0099). A
  * player the Lower-band rule covers gains a quarter of a win and loses
  * `LOWER_BAND_LOSS_FACTOR` times, the largest loss factor applying, never
- * the product (ADR-0117).
+ * the product (ADR-0117). Last, a player with a `ceilingMu` is held there:
+ * a win never lifts them past it and nothing is lowered (ADR-0118).
  */
 export function rateDoublesMatch(
   input: RateDoublesMatchInput,
@@ -264,6 +285,7 @@ export function rateDoublesMatch(
         lowerBand:
           (input.slot1[0].lowerBand ?? false) &&
           lowerBandCovers(slot1[0], slot2Composite.mu),
+        ceilingMu: input.slot1[0].ceilingMu ?? null,
       }),
       ratePlayer({
         before: slot1[1],
@@ -275,6 +297,7 @@ export function rateDoublesMatch(
         lowerBand:
           (input.slot1[1].lowerBand ?? false) &&
           lowerBandCovers(slot1[1], slot2Composite.mu),
+        ceilingMu: input.slot1[1].ceilingMu ?? null,
       }),
     ],
     slot2: [
@@ -288,6 +311,7 @@ export function rateDoublesMatch(
         lowerBand:
           (input.slot2[0].lowerBand ?? false) &&
           lowerBandCovers(slot2[0], slot1Composite.mu),
+        ceilingMu: input.slot2[0].ceilingMu ?? null,
       }),
       ratePlayer({
         before: slot2[1],
@@ -299,6 +323,7 @@ export function rateDoublesMatch(
         lowerBand:
           (input.slot2[1].lowerBand ?? false) &&
           lowerBandCovers(slot2[1], slot1Composite.mu),
+        ceilingMu: input.slot2[1].ceilingMu ?? null,
       }),
     ],
   };

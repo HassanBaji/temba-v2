@@ -71,6 +71,7 @@ export const REPLAY_TABLES: Record<RatingReplayTable, ReplayTable<string>> = {
       reliability_part: "float8",
       prove_it_part: "float8",
       lower_band_part: "float8",
+      ceiling_part: "float8",
       reliability_loss_factor: "float8",
     },
     stampsUpdatedAt: false,
@@ -89,6 +90,7 @@ export const REPLAY_TABLES: Record<RatingReplayTable, ReplayTable<string>> = {
           reliability_part: event.reliabilityPart,
           prove_it_part: event.proveItPart,
           lower_band_part: event.lowerBandPart,
+          ceiling_part: event.ceilingPart,
           reliability_loss_factor: event.reliabilityLossFactor,
         }
       );

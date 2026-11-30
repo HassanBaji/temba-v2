@@ -11,6 +11,7 @@ import {
   type LevelBand,
   type SelfDeclareChoice,
 } from "./level";
+import { padelCeilingMu } from "./level-ceiling";
 import {
   DOUBLES_PARTNER_WEIGHT,
   LOWER_BAND_LOSS_FACTOR,
@@ -914,5 +915,275 @@ describe("rateDoublesMatch under the Lower-band rule (ADR-0117)", () => {
     expect(ruled.levelBand).toBe(
       bandWithHysteresis(levelFromMu(ruled.after.mu), ruled.before.levelBand),
     );
+  });
+});
+
+describe("rateDoublesMatch held at the Level ceiling (ADR-0118)", () => {
+  type Seat = {
+    level: number;
+    band?: LevelBand;
+    phi?: number;
+    ceilingBand?: LevelBand | null;
+  };
+
+  function seat(
+    { level, band, phi = 100, ceilingBand = null }: Seat,
+    rules: boolean,
+  ): DoublesPlayerInput {
+    return {
+      state: {
+        mu: muFromLevel(level),
+        phi,
+        sigma: 0.06,
+        levelBand: band ?? bandFromLevel(level),
+      },
+      lastRatedAt: now,
+      ...(rules
+        ? { lowerBand: true, ceilingMu: padelCeilingMu(ceilingBand) }
+        : {}),
+    };
+  }
+
+  function play(
+    own: [Seat, Seat],
+    other: [Seat, Seat],
+    outcome: DoublesOutcome,
+    rules = true,
+  ) {
+    return rateDoublesMatch({
+      slot1: [seat(own[0], rules), seat(own[1], rules)],
+      slot2: [seat(other[0], rules), seat(other[1], rules)],
+      outcome,
+      weight: 1,
+      now,
+    });
+  }
+
+  function levelMove(result: {
+    before: { mu: number };
+    after: { mu: number };
+  }) {
+    return Number(((result.after.mu - result.before.mu) / 500).toFixed(3));
+  }
+
+  const pair = (level: number): [Seat, Seat] => [{ level }, { level }];
+  const placed = (level: number, band?: LevelBand): [Seat, Seat] => [
+    { level, band, ceilingBand: "B2" },
+    { level, band, ceilingBand: "B2" },
+  ];
+
+  // Section 7 of `.scratch/padel-level-ceiling/spec.md`: weight 1, two equal
+  // partners, everyone confirmed at φ 100. Moves in Level.
+  const rows: {
+    name: string;
+    own: [Seat, Seat];
+    other: [Seat, Seat];
+    outcome: DoublesOutcome;
+    now: number;
+    next: number;
+    held: number;
+  }[] = [
+    {
+      name: "B- at 4.76 beats a B- pair at 4.55",
+      own: pair(4.76),
+      other: pair(4.55),
+      outcome: "slot1",
+      now: 0.037,
+      next: 0.037,
+      held: 0,
+    },
+    {
+      name: "B- at the ceiling beats a B- pair at 4.60",
+      own: pair(4.8),
+      other: pair(4.6),
+      outcome: "slot1",
+      now: 0.038,
+      next: 0,
+      held: -0.038,
+    },
+    {
+      name: "B- at the ceiling loses to a B- pair at 4.60",
+      own: pair(4.8),
+      other: pair(4.6),
+      outcome: "slot2",
+      now: -0.066,
+      next: -0.066,
+      held: 0,
+    },
+    {
+      name: "B- at the ceiling loses to a C+ pair at 3.85",
+      own: pair(4.8),
+      other: pair(3.85),
+      outcome: "slot2",
+      now: -0.101,
+      next: -0.152,
+      held: 0,
+    },
+    {
+      name: "placed B at 5.25 beats a B- pair at 4.70",
+      own: placed(5.25),
+      other: pair(4.7),
+      outcome: "slot1",
+      now: 0.019,
+      next: 0.005,
+      held: 0,
+    },
+    {
+      name: "placed B at 5.25 loses to a B- pair at 4.70",
+      own: placed(5.25),
+      other: pair(4.7),
+      outcome: "slot2",
+      now: -0.087,
+      next: -0.13,
+      held: 0,
+    },
+    {
+      name: "placed B at 5.25 beats another placed B pair",
+      own: placed(5.25),
+      other: placed(5.25),
+      outcome: "slot1",
+      now: 0.052,
+      next: 0.052,
+      held: 0,
+    },
+    {
+      name: "placed B at 5.48 beats another placed B pair",
+      own: placed(5.48),
+      other: placed(5.25),
+      outcome: "slot1",
+      now: 0.036,
+      next: 0.02,
+      held: -0.016,
+    },
+    {
+      name: "placed B fallen to 4.60 beats a B- pair at 4.60",
+      own: placed(4.6, "B3"),
+      other: pair(4.6),
+      outcome: "slot1",
+      now: 0.052,
+      next: 0.052,
+      held: 0,
+    },
+    {
+      name: "placed B back at 4.85 beats a B- pair at 4.60",
+      own: placed(4.85, "B3"),
+      other: pair(4.6),
+      outcome: "slot1",
+      now: 0.035,
+      next: 0.035,
+      held: 0,
+    },
+  ];
+
+  for (const row of rows) {
+    it(`holds section 7: ${row.name}`, () => {
+      const today = play(row.own, row.other, row.outcome, false).slot1[0];
+      const ruled = play(row.own, row.other, row.outcome).slot1[0];
+      expect(levelMove(today)).toBe(row.now);
+      expect(levelMove(ruled)).toBe(row.next);
+      expect(Number((ruled.ceilingPart / 500).toFixed(3)) + 0).toBe(row.held);
+    });
+  }
+
+  it("ends a win from 4.76 at or under 4.80", () => {
+    const ruled = play(pair(4.76), pair(4.55), "slot1").slot1[0];
+    expect(ruled.after.mu).toBeLessThanOrEqual(padelCeilingMu(null));
+    expect(levelFromMu(ruled.after.mu)).toBeLessThanOrEqual(4.8);
+  });
+
+  it("moves a win at 4.80 exactly 0 and keeps what it held out", () => {
+    const today = play(pair(4.8), pair(4.6), "slot1", false).slot1[0];
+    const ruled = play(pair(4.8), pair(4.6), "slot1").slot1[0];
+    expect(ruled.after.mu).toBe(ruled.before.mu);
+    expect(ruled.ceilingPart).toBeLessThan(0);
+    expect(ruled.after.mu - ruled.ceilingPart).toBeCloseTo(today.after.mu, 9);
+  });
+
+  it("leaves a loss at 4.80 unchanged", () => {
+    const today = play(pair(4.8), pair(4.6), "slot2", false).slot1[0];
+    const ruled = play(pair(4.8), pair(4.6), "slot2").slot1[0];
+    expect(ruled.after).toEqual(today.after);
+    expect(ruled.ceilingPart).toBe(0);
+  });
+
+  it("lets a Rating above its ceiling fall on a loss and never rise on a win", () => {
+    const above = pair(5.2);
+    const won = play(above, pair(5.2), "slot1").slot1[0];
+    expect(won.after.mu).toBe(won.before.mu);
+    expect(won.ceilingPart).toBeLessThan(0);
+    const lost = play(above, pair(5.2), "slot2");
+    const lostToday = play(above, pair(5.2), "slot2", false);
+    expect(lost.slot1[0].after).toEqual(lostToday.slot1[0].after);
+    expect(lost.slot1[0].after.mu).toBeLessThan(lost.slot1[0].before.mu);
+  });
+
+  it("never lowers a Level", () => {
+    for (const level of [4.5, 4.79, 4.8, 4.81, 5.5, 6.5]) {
+      for (const outcome of ["slot1", "slot2", "draw"] as const) {
+        const today = play(pair(level), pair(level), outcome, false).slot1[0];
+        const ruled = play(pair(level), pair(level), outcome).slot1[0];
+        expect(ruled.after.mu).toBeGreaterThanOrEqual(
+          Math.min(today.after.mu, ruled.before.mu),
+        );
+        expect(ruled.ceilingPart).toBeLessThanOrEqual(0);
+      }
+    }
+  });
+
+  it("raises a Rating with a B ceiling to 5.50 and holds it there", () => {
+    const rising = play(placed(5.47), placed(5.47), "slot1").slot1[0];
+    expect(rising.after.mu).toBe(padelCeilingMu("B2"));
+    expect(levelFromMu(rising.after.mu)).toBe(5.5);
+    expect(rising.ceilingPart).toBeLessThan(0);
+    const atTop = play(placed(5.5), placed(5.0), "slot1").slot1[0];
+    expect(atTop.after.mu).toBe(atTop.before.mu);
+  });
+
+  it("still narrows φ on a held win, and keeps σ and the band as the step leaves them", () => {
+    const today = play(pair(4.8), pair(4.6), "slot1", false).slot1[0];
+    const ruled = play(pair(4.8), pair(4.6), "slot1").slot1[0];
+    expect(ruled.after.phi).toBe(today.after.phi);
+    expect(ruled.after.phi).toBeLessThan(ruled.before.phi);
+    expect(ruled.after.sigma).toBe(today.after.sigma);
+    expect(ruled.levelBand).toBe("B3");
+  });
+
+  it("is applied after the Lower-band rule, so a quartered win near the ceiling is then held", () => {
+    const quartered = rateDoublesMatch({
+      slot1: [seat({ level: 4.79 }, false), seat({ level: 4.79 }, false)].map(
+        (input) => ({ ...input, lowerBand: true }),
+      ) as [DoublesPlayerInput, DoublesPlayerInput],
+      slot2: [seat({ level: 3.5 }, false), seat({ level: 3.5 }, false)],
+      outcome: "slot1",
+      weight: 1,
+      now,
+    }).slot1[0];
+    const held = play(pair(4.79), pair(3.5), "slot1").slot1[0];
+    expect(held.lowerBandPart).toBe(quartered.lowerBandPart);
+    expect(held.after.mu).toBe(
+      Math.min(quartered.after.mu, padelCeilingMu(null)),
+    );
+    expect(held.ceilingPart).toBeCloseTo(held.after.mu - quartered.after.mu, 9);
+  });
+
+  it("moves the partner and both opponents exactly as their own ceilings say", () => {
+    const today = play(pair(4.5), pair(4.5), "slot1", false);
+    const ruled = play(pair(4.5), pair(4.5), "slot1");
+    expect(ruled).toEqual(today);
+  });
+
+  it("is today's step when the ceiling is left out or null", () => {
+    const today = play(pair(4.8), pair(4.6), "slot1", false);
+    const nulled = rateDoublesMatch({
+      slot1: [seat(pair(4.8)[0], false), seat(pair(4.8)[1], false)].map(
+        (input) => ({ ...input, ceilingMu: null }),
+      ) as [DoublesPlayerInput, DoublesPlayerInput],
+      slot2: [seat(pair(4.6)[0], false), seat(pair(4.6)[1], false)],
+      outcome: "slot1",
+      weight: 1,
+      now,
+    });
+    expect(nulled).toEqual(today);
+    expect(today.slot1[0].ceilingPart).toBe(0);
   });
 });

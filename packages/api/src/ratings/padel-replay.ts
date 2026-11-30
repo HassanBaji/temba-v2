@@ -18,6 +18,7 @@ import {
   type PadelConfirmation,
   type RatingGlickoState,
 } from "@repo/domain/level";
+import { padelCeilingMu } from "@repo/domain/level-ceiling";
 import {
   rateDoublesMatch,
   type DoublesPlayerInput,
@@ -59,6 +60,7 @@ export type ReplayRating = {
   sigma: number;
   levelBand: LevelBand;
   declaredBand: LevelBand | null;
+  ceilingBand: LevelBand | null;
   selfDeclaredAt: Date | null;
   lastRatedAt: Date | null;
   createdAt: Date;
@@ -76,6 +78,7 @@ export type ReplayEvent = LedgerValues & {
   reliabilityPart: number | null;
   proveItPart: number | null;
   lowerBandPart: number | null;
+  ceilingPart: number | null;
   reliabilityLossFactor: number | null;
   createdAt: Date;
 };
@@ -142,6 +145,7 @@ export type ReplayedEvent = LedgerValues & {
   reliabilityPart: number | null;
   proveItPart: number | null;
   lowerBandPart: number | null;
+  ceilingPart: number | null;
   reliabilityLossFactor: number | null;
 };
 
@@ -610,6 +614,7 @@ function carryOverEvent(
     reliabilityPart: event.reliabilityPart,
     proveItPart: event.proveItPart,
     lowerBandPart: event.lowerBandPart,
+    ceilingPart: event.ceilingPart,
     reliabilityLossFactor: storedLossFactor(event),
   });
   walk.states.set(event.userId, {
@@ -655,9 +660,9 @@ function matchSeats(
 /**
  * Each seat's input as the live writer builds it: the stored loss factor, the
  * Prove-it rule, a Guest player at the mean. The Lower-band rule (ADR-0117)
- * is passed exactly where the stored event kept a share of it: where the
- * live writer applied it and it changed nothing, leaving it out gives the
- * same move.
+ * and the Level ceiling (ADR-0118) are each passed exactly where the stored
+ * event kept a share of them: where the live writer applied one and it
+ * changed nothing, leaving it out gives the same move.
  */
 function seatInputs(
   walk: Walk,
@@ -674,6 +679,10 @@ function seatInputs(
         ...inputOf(walk, userId, at),
         lossFactor: event ? replayLossFactor(event) : 1,
         lowerBand: event?.lowerBandPart != null,
+        ceilingMu:
+          event?.ceilingPart != null
+            ? padelCeilingMu(walk.ratingByUser.get(userId)?.ceilingBand)
+            : null,
         proveIt:
           walk.rules === "declared-band" &&
           proveItApplies(
@@ -727,6 +736,7 @@ function rateMatch(
       reliabilityPart: nullWhenZero(result.reliabilityPart),
       proveItPart: nullWhenZero(result.proveItPart),
       lowerBandPart: nullWhenZero(result.lowerBandPart),
+      ceilingPart: nullWhenZero(result.ceilingPart),
       reliabilityLossFactor: storedLossFactor(event),
     });
     walk.states.set(userId, {

@@ -57,6 +57,7 @@ function padelRatings(tx: DbTx) {
       sigma: ratings.sigma,
       levelBand: ratings.levelBand,
       declaredBand: ratings.declaredBand,
+      ceilingBand: ratings.ceilingBand,
       selfDeclaredAt: ratings.selfDeclaredAt,
       lastRatedAt: ratings.lastRatedAt,
       createdAt: ratings.createdAt,
@@ -85,6 +86,7 @@ function padelEvents(tx: DbTx) {
       reliabilityPart: ratingEvents.reliabilityPart,
       proveItPart: ratingEvents.proveItPart,
       lowerBandPart: ratingEvents.lowerBandPart,
+      ceilingPart: ratingEvents.ceilingPart,
       reliabilityLossFactor: ratingEvents.reliabilityLossFactor,
       createdAt: ratingEvents.createdAt,
     })

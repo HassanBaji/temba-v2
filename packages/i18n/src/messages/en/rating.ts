@@ -417,6 +417,7 @@ export const rating = {
       lowerBandWin: "Pair a level below, so the win counted a quarter",
       lowerBandLoss:
         "Pair a level below, so the loss counted one and a half times",
+      heldAt: (band: string) => `Held at the top of ${band}`,
     },
     kingPlace: {
       title: "Level, King of the court",
@@ -913,6 +914,9 @@ export const rating = {
   proveIt: {
     line: (band: string) =>
       `You declared ${band} and lost to a pair at your level, so this loss counted one and a half times.`,
+  },
+  ceiling: {
+    held: (band: string) => `Held at the top of ${band}.`,
   },
   lowerBand: {
     win: (band: string) =>

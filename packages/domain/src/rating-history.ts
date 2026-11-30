@@ -14,7 +14,11 @@ import {
   levelFromMu,
   RATED_MATCHES_TO_CONFIRM,
 } from "./level";
-import type { AssignableDisplayLevelBand } from "./level-bands";
+import {
+  displayLabelFromStoredBand,
+  type AssignableDisplayLevelBand,
+  type LevelBand,
+} from "./level-bands";
 import { levelDisputeView, type LevelDisputeState } from "./level-dispute";
 import type { LevelOverrideReason } from "./level-slider";
 import { zonedParts } from "./product-timezone";
@@ -307,6 +311,11 @@ export type RatingHistoryItemData =
        * more (ADR-0117); null or left out when it changed nothing.
        */
       lowerBand?: "won" | "lost" | null;
+      /**
+       * The band whose top the Level ceiling held this padel Match at
+       * (ADR-0118); null or left out when it held nothing.
+       */
+      heldAt?: LevelBand | null;
       /** What fed a football move beyond the result; null on padel. */
       football: {
         /** Whether the player ratings counted; the rating itself stays internal. */
@@ -514,6 +523,12 @@ function levelMatchLine(
     detail = m.level.withParts(
       detail,
       item.lowerBand === "won" ? m.level.lowerBandWin : m.level.lowerBandLoss,
+    );
+  }
+  if (item.heldAt) {
+    detail = m.level.withParts(
+      detail,
+      m.level.heldAt(displayLabelFromStoredBand(item.heldAt)),
     );
   }
   return { title: m.level.title, detail };

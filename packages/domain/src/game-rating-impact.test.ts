@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "vitest";
 
 import {
+  heldAtLine,
   lowerBandImpact,
   lowerBandLine,
   lowerBandOutcome,
@@ -245,6 +246,33 @@ describe("lowerBandLine", () => {
         "en",
       ).lowerBandLine,
       "The other pair was a level below C+, so this loss counted one and a half times.",
+    );
+  });
+});
+
+describe("heldAtLine", () => {
+  it("names the band the Level ceiling held the Match at, in English and Arabic", () => {
+    assert.equal(heldAtLine("B3", "en"), "Held at the top of B-.");
+    assert.equal(heldAtLine("B2", "en"), "Held at the top of B.");
+    assert.equal(
+      heldAtLine("B3", "ar"),
+      `ثُبّت مستواك عند أعلى ${isolate("B-")}.`,
+    );
+    assert.equal(heldAtLine(null, "en"), null);
+  });
+
+  it("is on the played Game's view only when the ceiling held the Match", () => {
+    const base = {
+      muBefore: 2400,
+      muAfter: 2400,
+      newLevelBand: "B3" as const,
+      isProvisional: false,
+      ratedMatchesRemainingToConfirm: null,
+    };
+    assert.equal(ratingImpactView(base, "en").heldAtLine, null);
+    assert.equal(
+      ratingImpactView({ ...base, heldAt: "B3" }, "en").heldAtLine,
+      "Held at the top of B-.",
     );
   });
 });

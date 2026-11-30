@@ -239,6 +239,18 @@ export function lowerBandLine(
   return lowerBand.outcome === "won" ? m.win(band) : m.loss(band);
 }
 
+/** The played Game's line when the Level ceiling held the Match (ADR-0118). */
+export function heldAtLine(
+  heldAt: LevelBand | null | undefined,
+  locale: Locale,
+): string | null {
+  return heldAt
+    ? messagesFor(locale).rating.ceiling.held(
+        displayLabelFromStoredBand(heldAt),
+      )
+    : null;
+}
+
 /**
  * What a rated padel Match did to the viewer's Level, read as the padel
  * Level reads everywhere: two decimals, never below 1.00.
@@ -252,6 +264,7 @@ export function ratingImpactView(
     ratedMatchesRemainingToConfirm: number | null;
     proveIt?: ProveItImpact | null;
     lowerBand?: LowerBandImpact | null;
+    heldAt?: LevelBand | null;
   },
   locale: Locale,
 ) {
@@ -267,6 +280,7 @@ export function ratingImpactView(
     sentence: ratingImpactStandingSentence({ ...ratingImpact, locale }),
     proveItLine: proveItLine(ratingImpact.proveIt, locale),
     lowerBandLine: lowerBandLine(ratingImpact.lowerBand, locale),
+    heldAtLine: heldAtLine(ratingImpact.heldAt, locale),
     directionText:
       direction === "up"
         ? m.increasedBy(magnitude)

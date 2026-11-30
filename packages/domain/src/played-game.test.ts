@@ -109,6 +109,7 @@ describe("playedPadelModel", () => {
       ratingLine: "Counts for rating, C+ moves up",
       proveItLine: null,
       lowerBandLine: null,
+      heldAtLine: null,
       tag: "WON",
       won: true,
     });
@@ -160,6 +161,31 @@ describe("playedPadelModel", () => {
     assert.match(
       playedPadelModel(input, "ar").you?.lowerBandLine ?? "",
       /لذا حُسب هذا الفوز بربع قيمته\.$/,
+    );
+  });
+
+  it("adds the held line when the Level ceiling held the viewer's win, in English and Arabic", () => {
+    const input = {
+      ...place,
+      sides,
+      viewerUserId: VIEWER,
+      match,
+      groupName: null,
+      rated: true,
+      ratingImpact: {
+        levelChange: 0,
+        newLevelBand: "B3" as const,
+        heldAt: "B3" as const,
+      },
+      confirmation: { confirmedByOrganizer: false },
+    };
+    assert.equal(
+      playedPadelModel(input, "en").you?.heldAtLine,
+      "Held at the top of B-.",
+    );
+    assert.match(
+      playedPadelModel(input, "ar").you?.heldAtLine ?? "",
+      /^ثُبّت مستواك عند أعلى /,
     );
   });
 

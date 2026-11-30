@@ -995,6 +995,13 @@
       "when": 1796032832450,
       "tag": "0141_lower_band_part",
       "breakpoints": true
+    },
+    {
+      "idx": 142,
+      "version": "7",
+      "when": 1796041442072,
+      "tag": "0142_ceiling_band",
+      "breakpoints": true
     }
   ]
 }

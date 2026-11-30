@@ -53,6 +53,7 @@ export function GameRatingImpactBlock({
     directionText,
     proveItLine,
     lowerBandLine,
+    heldAtLine,
   } = ratingImpactView(ratingImpact, locale);
   const DirectionIcon = DIRECTION_ICON[direction];
 
@@ -100,6 +101,11 @@ export function GameRatingImpactBlock({
       {lowerBandLine ? (
         <p className="border-rule text-muted-foreground text-meta border-t px-[22px] py-4">
           {lowerBandLine}
+        </p>
+      ) : null}
+      {heldAtLine ? (
+        <p className="border-rule text-muted-foreground text-meta border-t px-[22px] py-4">
+          {heldAtLine}
         </p>
       ) : null}
     </section>

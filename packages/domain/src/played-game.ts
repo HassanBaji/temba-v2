@@ -25,6 +25,7 @@ import type { FriendlyGameHeroMatch } from "./friendly-game-hero";
 import { gameGenderTagLabel } from "./game-gender-tag";
 import { sideSizeLabel } from "./game-shape";
 import {
+  heldAtLine,
   lowerBandLine,
   proveItLine,
   ratingScopeOf,
@@ -103,6 +104,8 @@ export type PlayedYouLine = {
   proveItLine?: string | null;
   /** Why a win counted less or a loss more: the Lower-band rule's line (ADR-0117). */
   lowerBandLine?: string | null;
+  /** That the Level ceiling held the Match (ADR-0118). */
+  heldAtLine?: string | null;
   tag: "WON" | "LOST" | "DRAW";
   won: boolean;
 };
@@ -112,6 +115,7 @@ export type PlayedRatingImpact = {
   newLevelBand: LevelBand;
   proveIt?: ProveItImpact | null;
   lowerBand?: LowerBandImpact | null;
+  heldAt?: LevelBand | null;
 };
 
 /** A football Match's Rating move, read in OVR from the μ it left (ADR-0087). */
@@ -465,6 +469,7 @@ export function playedPadelModel(
             : playedRatingLine(input.rated, input.ratingImpact, locale),
         proveItLine: proveItLine(input.ratingImpact?.proveIt, locale),
         lowerBandLine: lowerBandLine(input.ratingImpact?.lowerBand, locale),
+        heldAtLine: heldAtLine(input.ratingImpact?.heldAt, locale),
         tag: youTag(youWord),
         won: aWon,
       }

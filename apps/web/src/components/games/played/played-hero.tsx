@@ -151,6 +151,9 @@ export function PlayedHero({
             {you.lowerBandLine ? (
               <p className="text-dim text-meta">{you.lowerBandLine}</p>
             ) : null}
+            {you.heldAtLine ? (
+              <p className="text-dim text-meta">{you.heldAtLine}</p>
+            ) : null}
           </div>
           <Pill label={playedTagLabel(you.tag, locale)} solid={you.won} />
         </div>

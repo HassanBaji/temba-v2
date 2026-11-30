@@ -481,6 +481,7 @@ export const rating = {
       mvp: "أفضل لاعب",
       lowerBandWin: "زوج أدنى بمستوى، لذا حُسب الفوز بربع قيمته",
       lowerBandLoss: "زوج أدنى بمستوى، لذا حُسبت الخسارة مرة ونصفًا",
+      heldAt: (band: string) => `ثُبّت عند أعلى ${isolate(band)}`,
     },
     kingPlace: {
       title: "المستوى، ملك الملعب",
@@ -1031,6 +1032,9 @@ export const rating = {
   proveIt: {
     line: (band: string) =>
       `حدّدت مستواك ${isolate(band)} وخسرت أمام زوج في مستواك، لذا حُسبت هذه الخسارة مرة ونصفًا.`,
+  },
+  ceiling: {
+    held: (band: string) => `ثُبّت مستواك عند أعلى ${isolate(band)}.`,
   },
   lowerBand: {
     win: (band: string) =>

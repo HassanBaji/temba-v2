@@ -95,6 +95,7 @@ export type FriendlyGameDetailsRatingImpact = {
   ratedMatchesRemainingToConfirm: number | null;
   proveIt?: ProveItImpact | null;
   lowerBand?: LowerBandImpact | null;
+  heldAt?: LevelBand | null;
 };
 
 export type FriendlyGameDetailsLevelRangeRequest = {

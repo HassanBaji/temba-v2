@@ -68,6 +68,11 @@ export const ratings = pgTable(
      * and for a Rating nobody declared.
      */
     declaredBand: ratingLevelBands("declared_band"),
+    /**
+     * The highest band this padel Rating may rise into (ADR-0118); its Level
+     * ceiling is the top of that band. Null is the default, B-.
+     */
+    ceilingBand: ratingLevelBands("ceiling_band"),
     selfDeclaredAt: timestamp("self_declared_at"),
     lastRatedAt: timestamp("last_rated_at"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
@@ -139,6 +144,11 @@ export const ratingEvents = pgTable(
      * changed nothing.
      */
     lowerBandPart: doublePrecision("lower_band_part"),
+    /**
+     * What the Level ceiling kept out of a padel Match's move (ADR-0118), in
+     * μ points, zero or below. Null when it kept nothing.
+     */
+    ceilingPart: doublePrecision("ceiling_part"),
     /**
      * The Reliability loss factor this Match read for the player
      * (ADR-0099), so the Match can be recomputed exactly. Null when it was 1.

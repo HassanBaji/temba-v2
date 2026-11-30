@@ -210,6 +210,11 @@ export function PlayedHero({
                     {you.lowerBandLine}
                   </Text>
                 ) : null}
+                {you.heldAtLine ? (
+                  <Text size="meta" tone="muted">
+                    {you.heldAtLine}
+                  </Text>
+                ) : null}
               </View>
               <Pill label={playedTagLabel(you.tag, locale)} solid={you.won} />
             </View>

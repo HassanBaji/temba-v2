@@ -386,6 +386,34 @@ describe("ratingHistoryLine", () => {
     );
   });
 
+  it("says when the Level ceiling held a padel Match, in English and Arabic", () => {
+    const held = (heldAt: "B3" | "B2" | null) =>
+      item({
+        kind: "level_match",
+        id: "held",
+        at: THU_12_NOV,
+        sport: "padel",
+        muBefore: muFromLevel(4.8),
+        muAfter: muFromLevel(4.8),
+        venueName: "Galali",
+        sets: [{ own: 6, opponent: 3 }],
+        heldAt,
+        football: null,
+      });
+    expect(ratingHistoryLine(held("B3"), VIEWER, "en").detail).toBe(
+      "Won 6–3, Galali. Held at the top of B-",
+    );
+    expect(ratingHistoryLine(held("B2"), VIEWER, "en").detail).toBe(
+      "Won 6–3, Galali. Held at the top of B",
+    );
+    expect(ratingHistoryLine(held("B3"), VIEWER, "ar").detail).toMatch(
+      /ثُبّت عند أعلى /,
+    );
+    expect(ratingHistoryLine(held(null), VIEWER, "en").detail).toBe(
+      "Won 6–3, Galali",
+    );
+  });
+
   it("reads a Level override as adjusted on performance, with no setter and a way to dispute it", () => {
     expect(ratingHistoryLine(CALIBRATION, VIEWER, "en")).toMatchObject({
       icon: { kind: "override" },
