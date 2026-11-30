@@ -251,6 +251,52 @@ describe("rateKingPlace under the Lower-band rule and the Level ceiling", () => 
     expect(ruled.ceilingPart).toBeCloseTo(ceilingMu - today.after.mu, 9);
   });
 
+  it("reads coverage once, from the band shown before the award", () => {
+    // At 4.30 hysteresis still shows C+, so a C+ field is not a band below;
+    // the first win shows B-, which does not cover the second.
+    const climbing = (rules: Pick<DoublesPlayerInput, "lowerBand"> = {}) => ({
+      ...at(4.3, "C1", rules),
+      state: { ...at(4.3, "C1").state, phi: 350 },
+    });
+    const [once] = place([climbing(), climbing()], cPlusField, 1);
+    expect(once.levelBand).toBe("B3");
+
+    const [today] = place([climbing(), climbing()], cPlusField, 2);
+    const [ruled] = place(
+      [climbing({ lowerBand: true }), climbing({ lowerBand: true })],
+      cPlusField,
+      2,
+    );
+    expect(ruled.after).toEqual(today.after);
+    expect(ruled.lowerBandPart).toBe(0);
+  });
+
+  it("keeps a player covered at the first win covered on every win", () => {
+    const [today] = place([at(4.55, "B3"), at(4.55, "B3")], cPlusField, 2);
+    const [ruled] = place(
+      [
+        at(4.55, "B3", { lowerBand: true }),
+        at(4.55, "B3", { lowerBand: true }),
+      ],
+      cPlusField,
+      2,
+    );
+    const steps = [0, 1].reduce(
+      (pair) => {
+        const [first] = place([pair, pair], cPlusField, 1);
+        return {
+          ...pair,
+          state: { ...first.after, levelBand: first.levelBand },
+        };
+      },
+      at(4.55, "B3", { lowerBand: true }),
+    );
+    expect(ruled.after.mu).toBeCloseTo(steps.state.mu, 9);
+    expect(ruled.after.mu - ruled.before.mu).toBeLessThan(
+      0.3 * (today.after.mu - today.before.mu),
+    );
+  });
+
   it("rates each player from their own rules", () => {
     const [ruled, partner] = place(
       [at(4.55, "B3", rules), at(4.55, "B3")],
