@@ -406,7 +406,7 @@ export function tournamentDetailRows(args: {
       args.locale,
     );
   }
-  // The Game length is optional (ADR-0116), so its row shows only when set.
+  // The Game length is optional (ADR-0117), so its row shows only when set.
   const rows: TournamentDetailRow[] = [
     ...head,
     ...(args.matchMinutes == null

@@ -75,7 +75,7 @@ export async function setAmericanoFixedPairs(
     }
     const seats = Math.max(locked.playersAllowed ?? 0, players.length);
     // A Round count nobody picked gives way to the pairs when the Rounds are
-    // made (ADR-0116), so only a picked one can refuse them here.
+    // made (ADR-0117), so only a picked one can refuse them here.
     const rounds =
       locked.roundCount == null
         ? AMERICANO_ROUND_MIN

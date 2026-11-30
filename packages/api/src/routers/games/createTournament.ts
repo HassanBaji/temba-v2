@@ -121,7 +121,7 @@ function sizeTournamentShape(
         },
       };
     }
-    // Not asked at create (ADR-0116): making the Rounds works the count out.
+    // Not asked at create (ADR-0117): making the Rounds works the count out.
     const roundMax = americanoRoundMax(players);
     if (
       value.roundCount != null &&
@@ -239,7 +239,7 @@ function sizeTournamentShape(
   };
 }
 
-/** The Game length is optional: it only runs the Live board's Round clock (ADR-0116). */
+/** The Game length is optional: it only runs the Live board's Round clock (ADR-0117). */
 function assertMatchMinutes(
   matchMinutes: number | null | undefined,
   locale: Locale = DEFAULT_LOCALE,
@@ -302,7 +302,7 @@ export const createTournamentInputSchema = z
     windowStart: z.coerce.date(),
     windowEnd: z.coerce.date(),
     venueId: z.string().uuid({ message: "Pick a Venue" }),
-    /** Naming Courts is optional, up to the Court count worked out from the size (ADR-0116). */
+    /** Naming Courts is optional, up to the Court count worked out from the size (ADR-0117). */
     courtIds: z.array(z.string().uuid()).optional(),
     pricePerPlayerFils: z
       .number()

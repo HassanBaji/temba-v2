@@ -75,7 +75,7 @@ function PairMark() {
 
 /**
  * The Rounds the fixed pairs must leave room for. Only a count the Organizer
- * picked holds them back: one worked out gives way to the pairs (ADR-0116).
+ * picked holds them back: one worked out gives way to the pairs (ADR-0117).
  */
 function fixedPairRoundLimit(rounds: number, roundsPicked: boolean) {
   return roundsPicked ? rounds : AMERICANO_ROUND_MIN;

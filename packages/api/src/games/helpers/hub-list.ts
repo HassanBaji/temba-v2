@@ -221,7 +221,7 @@ export const hubListWith = {
 
 /**
  * The Court a Match reads on the Games hub: its Court's own name, or "Court 3"
- * for a Social that names no Court (ADR-0116). The hub puts the Court in a
+ * for a Social that names no Court (ADR-0117). The hub puts the Court in a
  * sentence, so a Match waiting for a Court, or on one still to be set, reads
  * none here.
  */
@@ -282,7 +282,7 @@ export type HubQueryRow = {
   finalOrderPostedAt: Date | null;
   sideSize: number | null;
   challengeId: string | null;
-  /** A Social's Court count; absent or null on a row from before it was stored (ADR-0116). */
+  /** A Social's Court count; absent or null on a row from before it was stored (ADR-0117). */
   courtCount?: number | null;
   /** The Courts a Social names. */
   gameCourts?: readonly { courtId: string }[];
@@ -1071,7 +1071,7 @@ export function expandDrawnTournamentHubRows(
     row.windowStart != null &&
     row.windowEnd != null &&
     !isOneDayTournamentWindow(row.windowStart, row.windowEnd);
-  // A Social's Matches have no clock time (ADR-0116): they follow their Round.
+  // A Social's Matches have no clock time (ADR-0117): they follow their Round.
   return [...mine]
     .sort(
       (left, right) =>

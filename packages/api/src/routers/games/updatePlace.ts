@@ -96,7 +96,7 @@ async function updateFriendlyGamePlace(
 }
 
 /**
- * A Social's Venue and the Courts it names there, none included (ADR-0116).
+ * A Social's Venue and the Courts it names there, none included (ADR-0117).
  * The new Venue caps the Court count again. Until the draw is posted: after
  * that Matches hold Courts at the old Venue.
  */

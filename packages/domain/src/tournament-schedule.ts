@@ -21,7 +21,7 @@ const LAST_ROUND_MINUTES = 45;
 /**
  * The dates a Social spread over weeks plays its Rounds on. Only Socials from
  * before one-day windows have one; a one-day Social's Rounds follow each
- * other with no clock time (ADR-0116).
+ * other with no clock time (ADR-0117).
  */
 export function fewWeeksRoundStarts(
   windowStart: Date,

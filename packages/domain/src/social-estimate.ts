@@ -11,7 +11,7 @@ import {
 /**
  * How long a Social's Rounds take at its Game length: each Round turns the
  * Courts over once for every Court count of Matches in it. Null with no Game
- * length, since nothing then says how long a game is (ADR-0116).
+ * length, since nothing then says how long a game is (ADR-0117).
  */
 export function socialPlayMinutes(input: {
   roundMatches: readonly number[];
@@ -46,7 +46,7 @@ export function socialRoundsThatFit(input: {
 /**
  * The Rounds an Americano plays. The Organizer's own number wins; without
  * one it is the Rounds that fit the window at the Game length, or the default
- * when there is no Game length to fit them by (ADR-0116).
+ * when there is no Game length to fit them by (ADR-0117).
  */
 export function americanoPlannedRounds(input: {
   roundCount: number | null | undefined;

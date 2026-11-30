@@ -97,7 +97,7 @@ export function americanoFixedPairsFit(input: {
 /**
  * The Rounds made once the fixed pairs are set aside. A Round count the
  * Organizer picked stands, and the pairs must fit it; one nobody picked gives
- * way to them, down to one Round (ADR-0116).
+ * way to them, down to one Round (ADR-0117).
  */
 export function americanoRoundsWithFixedPairs(input: {
   rounds: number;

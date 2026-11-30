@@ -64,7 +64,7 @@ function matchSides(
   return sides;
 }
 
-// A Social's Match has no clock time (ADR-0116), so only its Court is the
+// A Social's Match has no clock time (ADR-0117), so only its Court is the
 // organizer's to move. Times stored on an older Social are kept as they are.
 function patchedPlace(match: MatchRow, input: MatchUpdateInput) {
   return {

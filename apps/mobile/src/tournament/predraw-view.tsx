@@ -571,7 +571,7 @@ function SeatsCard({
 
 /**
  * A Social's Rounds before the draw: how many there are and, with a Game
- * length, the one estimate. No Round has a clock time (ADR-0116).
+ * length, the one estimate. No Round has a clock time (ADR-0117).
  */
 function RoundsCard({
   game,

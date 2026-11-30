@@ -329,7 +329,7 @@ export type SocialBoardClock =
 
 /**
  * A board's Round clock. No Round of a Social has a clock time, so the
- * Organizer starts every Round (ADR-0116). It is a stopwatch: the time banked
+ * Organizer starts every Round (ADR-0117). It is a stopwatch: the time banked
  * before the last pause, plus the time since it was last set running.
  */
 export type LiveBoardRoundClock = {

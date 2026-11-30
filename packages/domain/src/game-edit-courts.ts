@@ -5,7 +5,7 @@ import { americanoTeamCountOfPlayers } from "./tournament-americano";
 /** What the Edit game sheet needs of a Social to cap the naming of its Courts. */
 export type GameEditSocial = {
   tournamentShape: string | null;
-  /** The Court count the Social holds now (ADR-0116). */
+  /** The Court count the Social holds now (ADR-0117). */
   courtCount: number;
   /**
    * False on a Social from before the Court count was stored. The Courts it

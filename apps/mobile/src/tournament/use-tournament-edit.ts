@@ -33,7 +33,7 @@ const EMPTY_EDIT_SOURCE: GameEditSource = {
  * The Edit game sheet on a Friendly tournament. The Round count keeps its own
  * sheet on the organizer card, so the edit sheet leaves it out. Naming Courts
  * is optional, up to the Social's Court count, and the Game length may be
- * cleared (ADR-0116).
+ * cleared (ADR-0117).
  */
 export function useTournamentEdit({
   gameId,

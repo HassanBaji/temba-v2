@@ -1,6 +1,6 @@
 # Social create, simplified
 
-Design: "Create flow, simplified" (sections 01 to 03 and 05). ADR-0116.
+Design: "Create flow, simplified" (sections 01 to 03 and 05). ADR-0117.
 
 A Social asked for its size in three places and its Courts in three. It now asks
 once for the size, works the number of Courts out, and gives no Round or Match a

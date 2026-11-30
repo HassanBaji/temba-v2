@@ -18,7 +18,7 @@ import {
 import { useLocale, useMessages } from "~/components/locale-provider";
 import { cn } from "~/lib/utils";
 
-/** `games.byId` carries a Social's Court count (ADR-0116); design fixtures may not. */
+/** `games.byId` carries a Social's Court count (ADR-0117); design fixtures may not. */
 export type WithSocialCourtCount = { courtCount?: number | null };
 
 type SocialShape = {
@@ -100,7 +100,7 @@ export function socialCourtCountOf(
 }
 
 /**
- * The one line about time a Social's own screen carries (ADR-0116): how long
+ * The one line about time a Social's own screen carries (ADR-0117): how long
  * the play takes at its Game length. Nothing without a Game length.
  */
 export function SocialEstimateLine({

@@ -53,7 +53,7 @@ function isSettledMatchRow(match: PostedMatchRow) {
 /**
  * The Round on court: the first Round with a posted Match that is not
  * settled. No Match of a Social has a clock time, so the Rounds follow each
- * other (ADR-0116). Null once every posted Match is settled.
+ * other (ADR-0117). Null once every posted Match is settled.
  */
 export function roundOnCourt(matches: readonly PostedMatchRow[]) {
   let first: number | null = null;

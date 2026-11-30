@@ -127,7 +127,7 @@ export type GameEditContext = {
     overrunLine: string | null;
     chosen: boolean;
   } | null;
-  /** A Social's shape and its Court count as stored (ADR-0116). */
+  /** A Social's shape and its Court count as stored (ADR-0117). */
   social?: GameEditSocial | null;
 };
 
@@ -711,7 +711,7 @@ function AmericanoPlayersSection({
   );
 }
 
-/** A Social's optional Game length: it may be cleared to "Not set" (ADR-0116). */
+/** A Social's optional Game length: it may be cleared to "Not set" (ADR-0117). */
 function MatchLengthSection({
   edit,
   error,
@@ -825,7 +825,7 @@ function TeamsSection({
   );
 }
 
-/** Naming a Social's Courts: optional, up to its Court count (ADR-0116). */
+/** Naming a Social's Courts: optional, up to its Court count (ADR-0117). */
 function CourtsSection({
   edit,
   social,

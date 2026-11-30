@@ -23,7 +23,7 @@ async function recordedCourtIdsForGame(database: DbClient, gameId: string) {
  * Venue. A Friendly game's recorded Court is its current one, not a pool,
  * so the Organizer can move it to any Court of the Venue. A Social that names
  * fewer Courts than its Court count plays the rest on Courts settled at the
- * Venue, so it is not held to the named ones either (ADR-0116).
+ * Venue, so it is not held to the named ones either (ADR-0117).
  */
 export async function recordedCourtPool(
   database: DbClient,

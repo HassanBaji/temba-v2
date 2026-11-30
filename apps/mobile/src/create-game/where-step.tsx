@@ -22,7 +22,7 @@ const COURT_CELL_HEIGHT = 44;
 /**
  * Step 2. A Friendly game picks its place and, optionally, one Court. A
  * Social picks its place and its day, start and finish: its Courts are worked
- * out from its size on the next step (ADR-0116).
+ * out from its size on the next step (ADR-0117).
  */
 export function WhereStep(
   props: StepProps & WhereData & { initialVenueSheetQuery?: string },

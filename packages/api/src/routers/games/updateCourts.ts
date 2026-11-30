@@ -19,7 +19,7 @@ import { assertCourtAtGameVenue } from "#src/games/assert-court-assignable";
 
 /**
  * The Courts a Social names, any number up to its Court count, none included
- * (ADR-0116). Allowed while the Social runs, so a Court can be named or
+ * (ADR-0117). Allowed while the Social runs, so a Court can be named or
  * un-named between Rounds: Matches already posted keep the Court they were
  * given. A Social from before the Court count still records at least one,
  * since the Courts it records are its count.

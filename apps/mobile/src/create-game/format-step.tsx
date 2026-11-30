@@ -25,7 +25,7 @@ import { HelperNote, StepSection } from "./step-section";
 
 /**
  * A Social's step 3: the format, then its size asked once in the unit the
- * format counts, with the Court count worked out under it (ADR-0116).
+ * format counts, with the Court count worked out under it (ADR-0117).
  */
 export function SocialFormatStep({
   state,

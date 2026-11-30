@@ -94,7 +94,7 @@ type RoundStateOptions = {
  * While the tournament runs, the latest open Round that has started is on
  * court, earlier open ones wait for a score, and the first open Round after
  * that is next. A Round has started once the Social has and every Round
- * before it is settled: no Round has a clock time (ADR-0116). Once the
+ * before it is settled: no Round has a clock time (ADR-0117). Once the
  * tournament is over, every open Round has no score.
  */
 function roundStates(

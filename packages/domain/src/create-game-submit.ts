@@ -78,7 +78,7 @@ type TournamentFields = Omit<
   tournamentShape: CreateTournamentShape;
   poolCount: number;
   qualifiersPerPool: number;
-  /** Empty is "Not set": the Game length is optional (ADR-0116). */
+  /** Empty is "Not set": the Game length is optional (ADR-0117). */
   matchMinutes: string;
   name: string;
   isPublic: boolean;
@@ -454,7 +454,7 @@ export function validateFriendlyTournamentSubmit(
         draft.organizerMakesTeams && draft.tournamentShape !== "americano",
       teamCount: draft.teamCount,
       tournamentShape: draft.tournamentShape,
-      // The Round count is not asked (ADR-0116): the server takes each shape's own.
+      // The Round count is not asked (ADR-0117): the server takes each shape's own.
       ...(draft.tournamentShape === "rounds"
         ? { poolCount: ROUNDS_SHAPE_POOL_COUNT }
         : createShapeChoosesPools(draft.tournamentShape)
@@ -488,7 +488,7 @@ export function validateFriendlyTournamentSubmit(
 
 /**
  * The Round count a new Social of a shape starts on. It is not asked at
- * create (ADR-0116): a Groups shape plays one Pass and the Rounds shape its
+ * create (ADR-0117): a Groups shape plays one Pass and the Rounds shape its
  * default, which the Organizer adds to after the draw.
  */
 export function createRoundCount(

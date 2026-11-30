@@ -44,7 +44,7 @@ function isMatchLive(
     return false;
   }
   if (match.startTime === null) {
-    // A Social's Matches have no clock time (ADR-0116): they are over with
+    // A Social's Matches have no clock time (ADR-0117): they are over with
     // its window. Only a Game with no window keeps one open.
     return windowEnd === null;
   }

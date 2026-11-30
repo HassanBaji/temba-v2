@@ -52,7 +52,7 @@ export type TournamentRoundMatch = {
   matchId: string | null;
   position: number;
   poolIndex: number | null;
-  /** The Court as its screens print it: a named Court, "Court 3", or one still to be set (ADR-0116). */
+  /** The Court as its screens print it: a named Court, "Court 3", or one still to be set (ADR-0117). */
   courtName: string | null;
   courtNumber: number | null;
   slot1GameTeamId: string;

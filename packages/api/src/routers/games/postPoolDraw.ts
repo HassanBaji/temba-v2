@@ -58,7 +58,7 @@ type DrawnMatch = DrawnSlots & {
 
 /**
  * Gives every Match of every Round its Court: one Match a Court from Court 1,
- * and the Matches past the Court count wait for one (ADR-0116).
+ * and the Matches past the Court count wait for one (ADR-0117).
  */
 function onCourts<T extends DrawnSlots>(
   rounds: readonly { roundNumber: number; items: readonly T[] }[],

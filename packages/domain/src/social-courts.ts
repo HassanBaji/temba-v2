@@ -3,7 +3,7 @@ import { messagesFor } from "@repo/i18n/messages";
 
 import { AMERICANO_PLAYERS_PER_COURT } from "./tournament-americano";
 
-/** A Social seats two Game teams on a Court (ADR-0116). */
+/** A Social seats two Game teams on a Court (ADR-0117). */
 export const SOCIAL_TEAMS_PER_COURT = 2;
 
 const AMERICANO_SHAPE = "americano";

@@ -49,7 +49,7 @@ function samePlayersOnce(
  * Rounds come from it, so a swap on the sheet moves the two players in every
  * Round. Every player on the Game plays, in fours, at least eight. Each
  * Match seats its four players directly, on the Social's Courts in Court
- * order, with no clock time (ADR-0116). The Round count was not asked at
+ * order, with no clock time (ADR-0117). The Round count was not asked at
  * create: it is the Rounds that fit the window at the Game length, or the
  * default, unless the Organizer set one. Only a count the Organizer picked
  * is stored, so undoing the Rounds leaves the count free to be worked out

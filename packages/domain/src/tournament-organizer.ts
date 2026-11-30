@@ -147,7 +147,7 @@ export type TournamentRoundsGame = {
   teamsAllowed: number | null;
   windowStart: Date | null;
   windowEnd: Date | null;
-  /** The Social's Court count (ADR-0116). */
+  /** The Social's Court count (ADR-0117). */
   courtCount: number;
   matchMinutes: number | null;
 };

@@ -77,7 +77,7 @@ export type GameEditDraft = {
   courtId: string | null;
   /** A Friendly tournament's Game team count. */
   teamCount: number | null;
-  /** A Social's named Courts, sorted: any number up to its Court count (ADR-0116). */
+  /** A Social's named Courts, sorted: any number up to its Court count (ADR-0117). */
   courtIds: string[];
   /** A Social's Game length, or null for "Not set". */
   matchMinutes: number | null;

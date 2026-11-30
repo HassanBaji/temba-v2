@@ -14,7 +14,7 @@ import {
 } from "@repo/domain/social-courts";
 
 /**
- * The Court count a Social's size works out to (ADR-0116), with the optional
+ * The Court count a Social's size works out to (ADR-0117), with the optional
  * naming of which Courts those are.
  */
 export function CourtCountCard({

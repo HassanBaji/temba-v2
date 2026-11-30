@@ -666,7 +666,7 @@ export async function gameById(
       court: { columns: { id: true, name: true } },
     },
   });
-  // A Social's Matches have a Court number and no clock time (ADR-0116).
+  // A Social's Matches have a Court number and no clock time (ADR-0117).
   const socialCourts =
     game.format === "friendly_tournament"
       ? socialCourtsOf(
@@ -1421,7 +1421,7 @@ export async function gameById(
     tournamentShape: game.tournamentShape,
     qualifiersPerPool: game.qualifiersPerPool,
     roundCount: game.roundCount,
-    /** A Social's Game length, or null when not set (ADR-0116). */
+    /** A Social's Game length, or null when not set (ADR-0117). */
     matchMinutes: game.matchMinutes,
     /** A Social's Court count, named or not; null on any other Game. */
     courtCount: socialCourts?.courtCount ?? null,

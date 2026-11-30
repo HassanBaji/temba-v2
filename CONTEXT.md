@@ -76,11 +76,11 @@ A physical facility: one addressable site with a name, location, and Courts. Not
 _Avoid_: club (product copy may say club; the entity is a Venue), Community (retired, ADR-0055), facility, location (when you mean this entity), Court (that is a playing surface inside a Venue)
 
 **Court**:
-A named playing surface that belongs to one Venue. A Match may point at one optional Court on the Game’s Venue. A Friendly tournament's Organizer may name some of its Courts, from none up to its **Court count**, at create and until its window ends; Matches already posted keep their Court (ADR-0116). A Court has one **Court sport**. A Match or Booking Court must have the Game’s or the Customer’s sport.
+A named playing surface that belongs to one Venue. A Match may point at one optional Court on the Game’s Venue. A Friendly tournament's Organizer may name some of its Courts, from none up to its **Court count**, at create and until its window ends; Matches already posted keep their Court (ADR-0117). A Court has one **Court sport**. A Match or Booking Court must have the Game’s or the Customer’s sport.
 _Avoid_: Venue, pitch (as the entity name; football product copy may say pitch), field, club (when you mean this entity)
 
 **Court count**:
-How many Courts a Friendly tournament plays on, worked out from its size and stored on the Game (ADR-0116): two Game teams a Court, rounded up, and no more than the Venue has on record. A Venue with none on record does not cap it, and King of the court is never capped. Worked out again when the size or the Venue changes before the draw. Naming Courts never changes it. A tournament from before it was stored reads the Courts it recorded.
+How many Courts a Friendly tournament plays on, worked out from its size and stored on the Game (ADR-0117): two Game teams a Court, rounded up, and no more than the Venue has on record. A Venue with none on record does not cap it, and King of the court is never capped. Worked out again when the size or the Venue changes before the draw. Naming Courts never changes it. A tournament from before it was stored reads the Courts it recorded.
 _Avoid_: recorded Courts (those are the named ones), courts in use, court limit
 
 **Court number**:
@@ -88,7 +88,7 @@ Which of a Friendly tournament's Courts a Match is on, counted from 1 and given 
 _Avoid_: slot, position (that is a seat on a Game team), court index
 
 **Game length**:
-How long one Match of a Friendly tournament is meant to take: 10 to 120 minutes in steps of 5, or not set (`games.match_minutes`). Optional, and it times no Match: it is the length the Live board's Round clock counts down from and the figure behind the estimate of when play is done (ADR-0116). King of the court has none.
+How long one Match of a Friendly tournament is meant to take: 10 to 120 minutes in steps of 5, or not set (`games.match_minutes`). Optional, and it times no Match: it is the length the Live board's Round clock counts down from and the figure behind the estimate of when play is done (ADR-0117). King of the court has none.
 _Avoid_: Match length, slot length, round length, duration (that is a Game's window)
 
 **Court sport**:
@@ -513,7 +513,7 @@ A 1080 by 1920 picture of a Draft line-up on ink, for both sides or one: names, 
 _Avoid_: story, Result card (that is a played Game's), teams sheet
 
 **Americano**:
-A Tournament shape (ADR-0094): players take a seat alone, eight to twenty-four in fours, and get a new partner every Round. The Round count is not asked at create: it is the Rounds that fit the window at the Game length, or seven with no Game length, unless the Organizer picks one before making the Rounds, at most one fewer than the players (ADR-0116). The Organizer makes the Rounds from a shuffled draw; nobody partners the same player twice. Until a score is in, the Organizer may undo the Rounds, which deletes their Matches, and make them again. Each Match seats its four players directly (**Americano seat**), and one table of players ranks the day on games won. Never rated. Older rows may carry `americano` as their Game format, which is no longer created.
+A Tournament shape (ADR-0094): players take a seat alone, eight to twenty-four in fours, and get a new partner every Round. The Round count is not asked at create: it is the Rounds that fit the window at the Game length, or seven with no Game length, unless the Organizer picks one before making the Rounds, at most one fewer than the players (ADR-0117). The Organizer makes the Rounds from a shuffled draw; nobody partners the same player twice. Until a score is in, the Organizer may undo the Rounds, which deletes their Matches, and make them again. Each Match seats its four players directly (**Americano seat**), and one table of players ranks the day on games won. Never rated. Older rows may carry `americano` as their Game format, which is no longer created.
 _Avoid_: Friendly game, team-only (illegal on this shape), mexicano (a different rotation)
 
 **Americano seat**:
@@ -593,7 +593,7 @@ The random assignment of a Friendly tournament's Game teams to its Pools. Drafte
 _Avoid_: draw (bare — that is a tied Match result), seeding (nobody is seeded), allocation, sorting
 
 **Round**:
-One slice of a Friendly tournament's play: the Matches played together, one after the Round before. Numbered from 1, Pool Rounds first, then one Round per Knockout round. A Round has no clock time: the Round on court is the first posted one with a Match that is not settled (ADR-0116). The Round count is the number of Pool Rounds only. After the Pool draw is posted the Organizer may add a Round after the last one, or cancel one (ADR-0090).
+One slice of a Friendly tournament's play: the Matches played together, one after the Round before. Numbered from 1, Pool Rounds first, then one Round per Knockout round. A Round has no clock time: the Round on court is the first posted one with a Match that is not settled (ADR-0117). The Round count is the number of Pool Rounds only. After the Pool draw is posted the Organizer may add a Round after the last one, or cancel one (ADR-0090).
 _Avoid_: Match, Set, leg, fixture, week, stage
 
 **Round draft**:
@@ -697,7 +697,7 @@ One browser showing a Live board, joined with the Board code. It has a name ("Cl
 _Avoid_: screen (that is a Board screen), device, display, client
 
 **Round clock**:
-The clock of the Round on court, shown on a Social's Live board. The Organizer starts each Round from the board control and can pause it, resume it and start it again; until then it waits (ADR-0104, ADR-0116). With a Game length it counts down from it, and without one it counts up. It belongs to the board: it moves no score, and no Game screen reads it.
+The clock of the Round on court, shown on a Social's Live board. The Organizer starts each Round from the board control and can pause it, resume it and start it again; until then it waits (ADR-0104, ADR-0117). With a Game length it counts down from it, and without one it counts up. It belongs to the board: it moves no score, and no Game screen reads it.
 _Avoid_: timer, stopwatch, match clock (a one-Match board shows match time, which nobody runs)
 
 **Game Level range**:

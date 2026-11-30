@@ -183,7 +183,7 @@ export function americanoMatchState(
 
 /**
  * Says of each Match whether its Round has started: the Social has, and every
- * Round before it is settled (ADR-0116).
+ * Round before it is settled (ADR-0117).
  */
 export function americanoStartedRounds(
   rows: readonly Pick<

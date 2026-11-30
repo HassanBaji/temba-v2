@@ -49,7 +49,7 @@ type DbClient = typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
 export type AmericanoBoardMatch = {
   matchId: string;
   position: number;
-  /** The Court as its screens print it: a named Court, "Court 3", or one still to be set (ADR-0116). */
+  /** The Court as its screens print it: a named Court, "Court 3", or one still to be set (ADR-0117). */
   courtName: string | null;
   courtNumber: number | null;
   /** The two Game players on each side: an Americano pair lives for one Match. */
@@ -199,7 +199,7 @@ export async function americanoBoard(
           players: seats,
           fixedPairs: fixedPairs.length,
         }),
-    /** False while the count is the one worked out, which gives way to the fixed pairs (ADR-0116). */
+    /** False while the count is the one worked out, which gives way to the fixed pairs (ADR-0117). */
     roundCountPicked: game.roundCount != null,
     /** The Game length, or null when not set. */
     matchMinutes: game.matchMinutes,

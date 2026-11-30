@@ -26,7 +26,7 @@ type DbClient =
   | RepoDbClient;
 
 export type SocialCourts = {
-  /** How many Courts the Social plays on, named or not (ADR-0116). */
+  /** How many Courts the Social plays on, named or not (ADR-0117). */
   courtCount: number;
   /** The named Courts in name order: they take Court numbers from 1. */
   named: { id: string; name: string }[];

@@ -29,7 +29,7 @@ export const matches = pgTable(
     courtId: uuid("court_id").references(() => courts.id, {
       onDelete: "set null",
     }),
-    /** A Social's Match: which of the Game's Courts it is on, from 1. Null while it waits for one (ADR-0116). */
+    /** A Social's Match: which of the Game's Courts it is on, from 1. Null while it waits for one (ADR-0117). */
     courtNumber: integer("court_number"),
     startTime: timestamp("start_time"),
     endTime: timestamp("end_time"),

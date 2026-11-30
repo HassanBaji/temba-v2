@@ -40,7 +40,7 @@ export type CreateGameDraft = {
   tournamentShape: CreateTournamentShape;
   poolCount: number;
   qualifiersPerPool: number;
-  /** A Social's Game length as typed; empty is "Not set" (ADR-0116). */
+  /** A Social's Game length as typed; empty is "Not set" (ADR-0117). */
   matchMinutes: string;
   name: string;
   nameTouched: boolean;
@@ -69,7 +69,7 @@ type DraftStorage = {
   removeItem(key: string): void;
 };
 
-// 2: a Social sets its day on step 2, and its Round count is no longer asked (ADR-0116).
+// 2: a Social sets its day on step 2, and its Round count is no longer asked (ADR-0117).
 const DRAFT_VERSION = 2;
 
 const CREATE_GAME_TYPES: readonly CreateGameTypeId[] = [

@@ -170,7 +170,7 @@ export type BoardControlDoors = {
 
 /**
  * The Round clock as the Organizer runs it: every Round waits for Start
- * (ADR-0116), then it may be paused and resumed.
+ * (ADR-0117), then it may be paused and resumed.
  */
 function RoundClockSection({
   board,

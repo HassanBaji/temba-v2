@@ -43,7 +43,7 @@ export type GroupFormMatch = MatchSlotOccupants & {
 
 /**
  * When a Match counts as played for form. A Social's Match has no clock time
- * (ADR-0116): a completed one was played when it was completed, and one still
+ * (ADR-0117): a completed one was played when it was completed, and one still
  * open is due by the end of its Social's window, so a draw posted days ahead
  * does not read as Matches nobody played.
  */

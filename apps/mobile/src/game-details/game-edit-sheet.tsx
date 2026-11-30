@@ -534,7 +534,7 @@ function TeamsSection({
 
 /**
  * Naming a Social's Courts: optional, never more than its Court count, and
- * it may be saved with none named (ADR-0116).
+ * it may be saved with none named (ADR-0117).
  */
 function CourtsSection({
   edit,

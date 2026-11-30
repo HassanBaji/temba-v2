@@ -22,7 +22,7 @@ const NUDGE_BUTTON = cn(
 );
 
 /**
- * A Social's optional Game length (ADR-0116): the usual lengths as chips,
+ * A Social's optional Game length (ADR-0117): the usual lengths as chips,
  * or any length typed or stepped in the field under them.
  */
 export function GameLengthField({

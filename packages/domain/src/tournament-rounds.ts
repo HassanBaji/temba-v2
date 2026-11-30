@@ -188,7 +188,7 @@ export type TournamentRoundScheduleEntry = {
 
 /**
  * The date of each Round of a Social spread over weeks. A one-day Social has
- * none: its Rounds follow each other with no clock time (ADR-0116).
+ * none: its Rounds follow each other with no clock time (ADR-0117).
  */
 export function tournamentRoundSchedule(args: {
   windowStart: Date | string;

@@ -256,7 +256,7 @@ export const CREATE_FLOW_MATCH_MINUTE_CHIPS = [20, 30, 45] as const;
 /** Where the Game length field starts when the minus or plus is pressed on "Not set". */
 export const CREATE_FLOW_MATCH_MINUTES_START = 30;
 
-/** A Social's Game length is optional (ADR-0116): the empty string is "Not set". */
+/** A Social's Game length is optional (ADR-0117): the empty string is "Not set". */
 export const MATCH_MINUTES_NOT_SET = "";
 
 export type CreateTournamentShape =

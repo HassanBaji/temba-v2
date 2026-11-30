@@ -46,7 +46,7 @@ export type TournamentRoundContext = {
   maxRoundCount: number;
   /** A Knockout Match has a Set, a result or a Walkover. */
   knockoutStarted: boolean;
-  /** The Court count and the named Courts: a posted Round takes its Courts from them (ADR-0116). */
+  /** The Court count and the named Courts: a posted Round takes its Courts from them (ADR-0117). */
   courts: SocialCourts;
   drafts: Map<number, RoundPairing[]>;
   posted: Map<number, PostedPoolMatch[]>;

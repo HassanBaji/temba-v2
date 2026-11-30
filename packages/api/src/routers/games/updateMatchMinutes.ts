@@ -16,7 +16,7 @@ import { assertGameOrganizer, requireGame } from "#src/games/access";
 
 /**
  * A Social's Game length: set, changed or cleared at any time before the
- * Social is over, since it only runs the Live board's Round clock (ADR-0116).
+ * Social is over, since it only runs the Live board's Round clock (ADR-0117).
  * King of the court has no Rounds to time, so it has none.
  */
 export async function updateGameMatchMinutes(
@@ -44,7 +44,7 @@ export async function updateGameMatchMinutes(
     throw new TRPCError({ code: "BAD_REQUEST", message: m.matchMinutesKing });
   }
   // Open until the Social's window ends, a played Round or not: it times
-  // nothing, so a confirmed score does not lock it (ADR-0116).
+  // nothing, so a confirmed score does not lock it (ADR-0117).
   if (game.cancelledAt) {
     throw new TRPCError({ code: "BAD_REQUEST", message: m.editCancelled });
   }

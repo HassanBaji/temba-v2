@@ -84,7 +84,7 @@ export async function updateGameRoundCount(
 }
 
 /**
- * An Americano's Round count is not asked at create (ADR-0116). The Organizer
+ * An Americano's Round count is not asked at create (ADR-0117). The Organizer
  * may pick one until the Rounds are made, or clear it back to the Rounds that
  * fit the window.
  */
