@@ -1,6 +1,14 @@
-import { INITIAL_MU } from "./level";
-import type { LevelBand } from "./level-bands";
+import { BAND_LOWER_HUNDREDTHS, clampLevel, INITIAL_MU } from "./level";
+import {
+  ASSIGNABLE_DISPLAY_LEVEL_BANDS,
+  displayLabelFromStoredBand,
+  LEVEL_BANDS,
+  nextDistinctDisplayRung,
+  type AssignableDisplayLevelBand,
+  type LevelBand,
+} from "./level-bands";
 import { LEVEL_BAND_MAX_TENTHS } from "./level-range";
+import type { Sport } from "./sport";
 
 /**
  * The Level ceiling (ADR-0118): no padel Level rises past the top of its
@@ -67,4 +75,83 @@ export function heldAtBand(args: {
   return args.muAfter <= ceilingMuOfBand(ceilingBand)
     ? (bandOfCeilingMu(args.muAfter) ?? ceilingBand)
     : ceilingBand;
+}
+
+/**
+ * What a Level read sends about its ceiling: the padel Rating's own ceiling
+ * band or the default, and whether its Level has reached it. Football has no
+ * ceiling.
+ */
+export function ratingCeiling(args: {
+  sport: Sport;
+  mu: number;
+  ceilingBand: LevelBand | null | undefined;
+}): { ceilingBand: LevelBand | null; atCeiling: boolean } {
+  if (args.sport !== "padel") {
+    return { ceilingBand: null, atCeiling: false };
+  }
+  return {
+    ceilingBand: padelCeilingBand(args.ceilingBand),
+    atCeiling: args.mu >= padelCeilingMu(args.ceilingBand),
+  };
+}
+
+export type LevelCeilingProgress = {
+  /** The band the player shows, whose top they can reach and no more. */
+  band: AssignableDisplayLevelBand;
+  /** The ceiling's Level, while the player shows their ceiling band. */
+  top: number | null;
+  /** The way from the bottom of the band shown to the ceiling. */
+  percent: number;
+  atCeiling: boolean;
+  /** The band that comes with official tournaments. */
+  next: AssignableDisplayLevelBand;
+};
+
+function displayIndex(band: LevelBand) {
+  return ASSIGNABLE_DISPLAY_LEVEL_BANDS.indexOf(
+    displayLabelFromStoredBand(band),
+  );
+}
+
+/**
+ * The Level card's way up for a player showing their ceiling band or one
+ * above it: the next band comes with official tournaments and the ring fills
+ * to the ceiling. Null for a player showing a band under their ceiling band,
+ * in the top band, or with no ceiling (football): they read the way to the
+ * next band as before.
+ */
+export function levelCeilingProgress(args: {
+  levelValue: number;
+  levelBand: LevelBand;
+  ceilingBand?: LevelBand | null;
+  atCeiling?: boolean | null;
+}): LevelCeilingProgress | null {
+  if (args.ceilingBand == null) {
+    return null;
+  }
+  const next = nextDistinctDisplayRung(args.levelBand);
+  if (
+    next == null ||
+    displayIndex(args.levelBand) < displayIndex(args.ceilingBand)
+  ) {
+    return null;
+  }
+  const band = displayLabelFromStoredBand(args.levelBand);
+  const atCeiling = args.atCeiling === true;
+  if (displayIndex(args.levelBand) > displayIndex(args.ceilingBand)) {
+    return { band, top: null, percent: 100, atCeiling, next };
+  }
+  const top = ceilingLevelOfBand(args.ceilingBand);
+  const lower = Math.min(
+    ...LEVEL_BANDS.filter(
+      (stored) => displayLabelFromStoredBand(stored) === band,
+    ).map((stored) => BAND_LOWER_HUNDREDTHS[stored]),
+  );
+  const width = Math.round(top * 100) - lower;
+  const level = Math.round(clampLevel(args.levelValue) * 100 + 1e-8);
+  const percent = atCeiling
+    ? 100
+    : Math.min(100, Math.max(0, Math.round(((level - lower) / width) * 100)));
+  return { band, top, percent, atCeiling, next };
 }

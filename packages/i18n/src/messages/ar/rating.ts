@@ -86,6 +86,7 @@ export const rating = {
       nextBand: "الفئة التالية",
       ofTheWay: (percent: number) => `، ${percent}% من الطريق`,
       topBand: "أعلى فئة",
+      ceilingReached: (band: string) => `أعلى ${isolate(band)}`,
       toConfirm: "حتى التأكيد",
       confirmCount: (done: number, total: number) =>
         plural("ar", total, {
@@ -1035,6 +1036,7 @@ export const rating = {
   },
   ceiling: {
     held: (band: string) => `ثُبّت مستواك عند أعلى ${isolate(band)}.`,
+    next: (band: string) => `الفئة ${isolate(band)} تأتي مع البطولات الرسمية.`,
   },
   lowerBand: {
     win: (band: string) =>

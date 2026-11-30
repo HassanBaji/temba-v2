@@ -48,6 +48,8 @@ export type HomeLevelView = {
   /** Football before a counting Match: where the number came from. */
   start: string | null;
   footer: RatingsLevelFooter;
+  /** "B comes with official tournaments.", in the padel ceiling band. */
+  ceilingNext: string | null;
   /** The card read as one. */
   spoken: string;
 };
@@ -84,6 +86,7 @@ export function homeLevelView(
       : null,
     start: view.start,
     footer: view.footer,
+    ceilingNext: view.ceilingNext,
     spoken: view.spoken,
   };
 }

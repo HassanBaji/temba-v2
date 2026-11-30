@@ -11,6 +11,7 @@ import {
   type LevelBand,
 } from "@repo/domain/level";
 import { displayLabelFromStoredBand } from "@repo/domain/level-bands";
+import { levelCeilingProgress } from "@repo/domain/level-ceiling";
 import { homeAreaLabel } from "@repo/domain/profile-details";
 import { zonedParts } from "@repo/domain/product-timezone";
 import {
@@ -166,17 +167,34 @@ export function heroView(profile: MyProfile, locale: Locale): HeroView {
     : m.confirmed(rated);
 
   const toward = matchesTowardConfirming(level.ratedMatchesRemaining);
+  const ceiling = levelCeilingProgress({
+    levelValue: level.rating,
+    levelBand: level.levelBand,
+    ceilingBand: level.ceilingBand,
+    atCeiling: level.atCeiling,
+  });
   const ring = level.provisional
     ? {
         percent: (toward / RATED_MATCHES_TO_CONFIRM) * 100,
         label: m.toConfirm(toward, RATED_MATCHES_TO_CONFIRM),
         provisional: true,
       }
-    : {
-        percent: level.progressPercent,
-        label: m.percentThrough(level.progressPercent),
-        provisional: false,
-      };
+    : ceiling
+      ? {
+          percent: ceiling.percent,
+          label:
+            ceiling.atCeiling || ceiling.top == null
+              ? messagesFor(locale).rating.screen.level.ceilingReached(
+                  ceiling.band,
+                )
+              : m.percentToTop(ceiling.percent),
+          provisional: false,
+        }
+      : {
+          percent: level.progressPercent,
+          label: m.percentThrough(level.progressPercent),
+          provisional: false,
+        };
 
   const movement =
     level.weekDelta == null ? null : m.thisWeek(arrowDelta(level.weekDelta));
@@ -186,6 +204,8 @@ export function heroView(profile: MyProfile, locale: Locale): HeroView {
   let outlook: string;
   if (level.provisional) {
     outlook = m.settles(level.ratedMatchesRemaining);
+  } else if (ceiling) {
+    outlook = messagesFor(locale).rating.ceiling.next(ceiling.next);
   } else if (!nextBand || !distance) {
     outlook = m.topBand;
   } else {

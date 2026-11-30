@@ -56,6 +56,7 @@ export const rating = {
       nextBand: "Next band",
       ofTheWay: (percent: number) => `, ${percent}% of the way`,
       topBand: "Top band",
+      ceilingReached: (band: string) => `Top of ${band}`,
       toConfirm: "To confirm",
       confirmCount: (done: number, total: number) =>
         plural("en", total, {
@@ -917,6 +918,7 @@ export const rating = {
   },
   ceiling: {
     held: (band: string) => `Held at the top of ${band}.`,
+    next: (band: string) => `${band} comes with official tournaments.`,
   },
   lowerBand: {
     win: (band: string) =>

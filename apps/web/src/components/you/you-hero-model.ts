@@ -5,6 +5,10 @@ import {
   matchesTowardConfirming,
   RATED_MATCHES_TO_CONFIRM,
 } from "@repo/domain/level";
+import {
+  levelCeilingProgress,
+  type LevelCeilingProgress,
+} from "@repo/domain/level-ceiling";
 import { zonedParts } from "@repo/domain/product-timezone";
 import { WIN_RATE_MIN_MATCHES } from "@repo/domain/win-rate";
 import type { Locale } from "@repo/i18n/locale";
@@ -12,7 +16,13 @@ import { messagesFor } from "@repo/i18n/messages";
 
 import type { RouterOutputs } from "~/trpc/react";
 
-import { arrowLevel, bandInText, displayBand, monthYear } from "./you-format";
+import {
+  arrowLevel,
+  bandInText,
+  displayBand,
+  displayLabel,
+  monthYear,
+} from "./you-format";
 
 export type MyProfile = RouterOutputs["users"]["myProfile"];
 export type ScopeLevel = NonNullable<MyProfile["level"]>;
@@ -32,7 +42,20 @@ export type HeroView = {
   spoken: string;
 };
 
-function ringFor(level: ScopeLevel, locale: Locale) {
+function ceilingOf(level: ScopeLevel) {
+  return levelCeilingProgress({
+    levelValue: level.rating,
+    levelBand: level.levelBand,
+    ceilingBand: level.ceilingBand,
+    atCeiling: level.atCeiling,
+  });
+}
+
+function ringFor(
+  level: ScopeLevel,
+  ceiling: LevelCeilingProgress | null,
+  locale: Locale,
+) {
   const m = messagesFor(locale).you.hero;
   if (level.provisional) {
     const toward = matchesTowardConfirming(level.ratedMatchesRemaining);
@@ -41,16 +64,34 @@ function ringFor(level: ScopeLevel, locale: Locale) {
       label: m.toConfirm(toward, RATED_MATCHES_TO_CONFIRM),
     };
   }
+  if (ceiling) {
+    return {
+      percent: ceiling.percent,
+      label:
+        ceiling.atCeiling || ceiling.top == null
+          ? messagesFor(locale).rating.screen.level.ceilingReached(
+              displayLabel(ceiling.band),
+            )
+          : m.percentToTop(ceiling.percent),
+    };
+  }
   return {
     percent: level.progressPercent,
     label: m.percentThrough(level.progressPercent),
   };
 }
 
-function generalOutlook(level: ScopeLevel, locale: Locale) {
+function generalOutlook(
+  level: ScopeLevel,
+  ceiling: LevelCeilingProgress | null,
+  locale: Locale,
+) {
   const m = messagesFor(locale).you.hero;
   if (level.provisional) {
     return m.settles(level.ratedMatchesRemaining);
+  }
+  if (ceiling) {
+    return messagesFor(locale).rating.ceiling.next(displayLabel(ceiling.next));
   }
   if (level.nextBand === null || level.distanceToNext === null) {
     return m.topBand;
@@ -81,14 +122,15 @@ export function heroView(
       ? m.thisWeek(arrowLevel(level.weekDelta))
       : null;
 
+  const ceiling = ceilingOf(level);
   return {
     label: m.generalLevel,
     status,
     band,
     rating,
-    ring: ringFor(level, locale),
+    ring: ringFor(level, ceiling, locale),
     move,
-    outlook: generalOutlook(level, locale),
+    outlook: generalOutlook(level, ceiling, locale),
     spoken: m.spoken(bandInText(band, locale), rating, status),
   };
 }

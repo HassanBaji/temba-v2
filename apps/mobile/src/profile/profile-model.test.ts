@@ -42,6 +42,8 @@ function profile(overrides: Partial<MyProfile> = {}): MyProfile {
         { level: 3.21, at: new Date("2026-11-02T10:00:00Z") },
       ],
       lastOverrideAt: null,
+      ceilingBand: "B3",
+      atCeiling: false,
     },
     ratedMatchCount: 24,
     stats: {
@@ -117,6 +119,49 @@ describe("heroView", () => {
       view.stats.map((stat) => stat.value),
       ["58%", "24", "W3"],
     );
+  });
+
+  it("names the ceiling to a confirmed B-, never the way to B", () => {
+    const base = profile();
+    const bMinus = (rating: number, atCeiling: boolean) =>
+      heroView(
+        profile({
+          level: {
+            ...base.level!,
+            rating,
+            levelBand: "B3",
+            nextBand: "B2",
+            atCeiling,
+          },
+        }),
+        "en",
+      );
+    const under = bMinus(4.5, false);
+    if (under.kind !== "rated") throw new Error("Expected a rated Level");
+    assert.deepEqual(under.ring, {
+      percent: 50,
+      label: "50% to the top",
+      provisional: false,
+    });
+    assert.equal(under.outlook, "B comes with official tournaments.");
+
+    const at = bMinus(4.8, true);
+    if (at.kind !== "rated") throw new Error("Expected a rated Level");
+    assert.equal(at.ring.percent, 100);
+    assert.equal(at.ring.label, "Top of B-");
+  });
+
+  it("names the ceiling in Arabic", () => {
+    const base = profile();
+    const view = heroView(
+      profile({
+        level: { ...base.level!, rating: 4.5, levelBand: "B3" },
+      }),
+      "ar",
+    );
+    if (view.kind !== "rated") throw new Error("Expected a rated Level");
+    assert.equal(view.ring.label, "50% نحو أعلى الفئة");
+    assert.equal(view.outlook, "الفئة \u2068B\u2069 تأتي مع البطولات الرسمية.");
   });
 
   it("reads a padel Level below 1.0 as 1.00", () => {

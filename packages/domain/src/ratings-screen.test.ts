@@ -364,6 +364,155 @@ describe("ratingsLevelView", () => {
   });
 });
 
+describe("ratingsLevelView at the Level ceiling", () => {
+  function ceilingLevel(
+    levelValue: number,
+    rating: Partial<NonNullable<RatingsLevelData["rating"]>> = {},
+  ): RatingsLevelData {
+    return padelLevel({
+      levelValue,
+      rating: {
+        levelBand: "B3",
+        provisional: false,
+        ratedMatchesRemaining: 0,
+        ceilingBand: "B3",
+        atCeiling: false,
+        ...rating,
+      },
+    });
+  }
+
+  it("never promises B to a confirmed B- under the default ceiling", () => {
+    const view = ratingsLevelView(ceilingLevel(4.5), "padel", "en");
+    expect(view).toMatchObject({
+      band: "B-",
+      ringPercent: 50,
+      footer: {
+        label: "Top of B-",
+        value: "4.80",
+        detail: ", 50% of the way",
+      },
+      ceilingNext: "B comes with official tournaments.",
+    });
+    expect(JSON.stringify(view)).not.toContain("Next band");
+    expect(JSON.stringify(view)).not.toContain("of the way to B");
+    if (view.kind !== "rated") throw new Error("Expected a rated Level");
+    expect(view.spoken).toContain("B comes with official tournaments.");
+  });
+
+  it("fills the ring from 4.20 to the ceiling at 4.80", () => {
+    const percent = (levelValue: number, atCeiling = false) => {
+      const view = ratingsLevelView(
+        ceilingLevel(levelValue, { atCeiling }),
+        "padel",
+        "en",
+      );
+      if (view.kind !== "rated") throw new Error("Expected a rated Level");
+      return view.ringPercent;
+    };
+    expect(percent(4.2)).toBe(0);
+    expect(percent(4.5)).toBe(50);
+    expect(percent(4.8, true)).toBe(100);
+  });
+
+  it("reads the top of B- with no way left once at the ceiling", () => {
+    const view = ratingsLevelView(
+      ceilingLevel(4.8, { atCeiling: true }),
+      "padel",
+      "en",
+    );
+    expect(view).toMatchObject({
+      ringPercent: 100,
+      footer: { label: "Top of B-", value: "4.80", detail: null },
+      ceilingNext: "B comes with official tournaments.",
+    });
+  });
+
+  it("says B+ comes with official tournaments to a player placed in B and showing B", () => {
+    const view = ratingsLevelView(
+      ceilingLevel(5.2, { levelBand: "B2", ceilingBand: "B2" }),
+      "padel",
+      "en",
+    );
+    expect(view).toMatchObject({
+      band: "B",
+      ringPercent: 50,
+      footer: { label: "Top of B", value: "5.50" },
+      ceilingNext: "B+ comes with official tournaments.",
+    });
+  });
+
+  it("reads Next band B to a player placed in B and showing B-", () => {
+    const view = ratingsLevelView(
+      ceilingLevel(4.5, { ceilingBand: "B2" }),
+      "padel",
+      "en",
+    );
+    expect(view).toMatchObject({
+      footer: { label: "Next band", value: "B" },
+      ceilingNext: null,
+    });
+  });
+
+  it("holds a B above the default ceiling at its band with a full ring", () => {
+    const view = ratingsLevelView(
+      ceilingLevel(5.2, { levelBand: "B2", atCeiling: true }),
+      "padel",
+      "en",
+    );
+    expect(view).toMatchObject({
+      ringPercent: 100,
+      footer: { label: "Top of B", value: null, detail: null },
+      ceilingNext: "B+ comes with official tournaments.",
+    });
+  });
+
+  it("leaves a C+ card unchanged", () => {
+    const withCeiling = ratingsLevelView(
+      ceilingLevel(3.8, { levelBand: "C1" }),
+      "padel",
+      "en",
+    );
+    const without = ratingsLevelView(
+      padelLevel({
+        levelValue: 3.8,
+        rating: {
+          levelBand: "C1",
+          provisional: false,
+          ratedMatchesRemaining: 0,
+        },
+      }),
+      "padel",
+      "en",
+    );
+    expect(withCeiling).toEqual(without);
+    expect(withCeiling).toMatchObject({
+      footer: { label: "Next band", value: "B-" },
+      ceilingNext: null,
+    });
+  });
+
+  it("still counts a Provisional B- to confirming", () => {
+    const view = ratingsLevelView(
+      ceilingLevel(4.5, { provisional: true, ratedMatchesRemaining: 3 }),
+      "padel",
+      "en",
+    );
+    expect(view).toMatchObject({
+      footer: { label: "To confirm", value: "2 of 5 matches" },
+      ceilingNext: null,
+    });
+  });
+
+  it("reads the ceiling in Arabic", () => {
+    const view = ratingsLevelView(ceilingLevel(4.5), "padel", "ar");
+    expect(view).toMatchObject({
+      footer: { label: `أعلى ${isolate("B-")}`, value: "4.80" },
+      ceilingNext: `الفئة ${isolate("B")} تأتي مع البطولات الرسمية.`,
+    });
+  });
+});
+
 describe("ratingsTierRows", () => {
   it("reads a fish, a place without fish, and a Provisional slot", () => {
     const rows = ratingsTierRows(

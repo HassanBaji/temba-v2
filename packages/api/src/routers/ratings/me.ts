@@ -33,6 +33,7 @@ import {
   type LevelBand,
 } from "@repo/domain/level";
 import type { LevelHistoryStep } from "@repo/domain/home-level-chart";
+import { ratingCeiling } from "@repo/domain/level-ceiling";
 import type { RatingsLastMatch } from "@repo/domain/ratings-screen";
 import type { Sport } from "@repo/domain/sport";
 import { sportSchema } from "@repo/validators/sport";
@@ -301,7 +302,10 @@ export async function loadRatingsMe(
     face,
     ovr: face === "ovr" ? wholeOvrFromMu(row.mu) : null,
     levelValue,
-    rating,
+    rating: {
+      ...rating,
+      ...ratingCeiling({ sport, mu: row.mu, ceilingBand: row.ceilingBand }),
+    },
     canSelfDeclare: false,
     progressPercent: progress.progressPercent,
     nextBand: progress.nextBand,

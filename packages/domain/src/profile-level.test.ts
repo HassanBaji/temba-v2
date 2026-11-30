@@ -203,3 +203,44 @@ describe("profileLevelView", () => {
     assert.equal(view.movement, null);
   });
 });
+
+describe("profileLevelView at the Level ceiling", () => {
+  const bMinus = {
+    band: "B3",
+    level: "4.5",
+    levelValue: 4.5,
+    provisional: false,
+    ratedMatchCount: 12,
+    ratedMatchesRemaining: 0,
+    progressPercent: 43,
+    history: ["4.4", "4.5"],
+    ceilingBand: "B3",
+    atCeiling: false,
+  } as const;
+
+  it("fills to the ceiling and never reads the way to B", () => {
+    const view = profileLevelView(bMinus, "en");
+    assert.equal(view.fillPercent, 50);
+    assert.equal(
+      view.caption,
+      "50% of the way to the top of B-. B comes with official tournaments.",
+    );
+    assert.equal(view.atTopBand, false);
+  });
+
+  it("reads the top of B- at the ceiling", () => {
+    const view = profileLevelView(
+      { ...bMinus, levelValue: 4.8, atCeiling: true },
+      "en",
+    );
+    assert.equal(view.fillPercent, 100);
+    assert.equal(view.caption, "Top of B-. B comes with official tournaments.");
+  });
+
+  it("reads the ceiling in Arabic", () => {
+    assert.equal(
+      profileLevelView(bMinus, "ar").caption,
+      `50% من الطريق إلى أعلى ${isolate("B-")}. الفئة ${isolate("B")} تأتي مع البطولات الرسمية.`,
+    );
+  });
+});

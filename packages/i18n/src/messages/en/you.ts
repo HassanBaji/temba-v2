@@ -36,6 +36,7 @@ export const you = {
       }),
     rating: "rating",
     percentThrough: (percent: number) => `${percent}% through`,
+    percentToTop: (percent: number) => `${percent}% to the top`,
     toConfirm: (done: number, total: number) =>
       `${done} of ${total} to confirm`,
     thisWeek: (delta: string) => `${delta} this week`,

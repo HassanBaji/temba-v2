@@ -12,6 +12,7 @@ import {
   nextDistinctDisplayRung,
   type LevelBand,
 } from "./level-bands";
+import { levelCeilingProgress } from "./level-ceiling";
 import type { Sport } from "./sport";
 
 export function confirmationFraction(ratedMatchesRemaining: number): number {
@@ -68,6 +69,9 @@ export type ProfileLevelInput = {
   ratedMatchesRemaining: number;
   progressPercent: number | null;
   history: readonly string[];
+  /** The padel Level ceiling's band (ADR-0118); null on football. */
+  ceilingBand?: LevelBand | null;
+  atCeiling?: boolean;
 };
 
 export type ProfileLevelView = {
@@ -108,13 +112,25 @@ export function profileLevelView(
     };
   }
   const displayNext = nextDistinctDisplayRung(input.band);
+  const ceiling =
+    input.sport === "football" || input.levelValue == null
+      ? null
+      : levelCeilingProgress({
+          levelValue: input.levelValue,
+          levelBand: input.band,
+          ceilingBand: input.ceilingBand,
+          atCeiling: input.atCeiling,
+        });
   const fillPercent = clampPercent(
     input.provisional
       ? confirmationFraction(input.ratedMatchesRemaining) * 100
-      : (input.progressPercent ?? 0),
+      : (ceiling?.percent ?? input.progressPercent ?? 0),
   );
-  const progressCaption =
-    displayNext == null
+  const progressCaption = ceiling
+    ? ceiling.atCeiling || ceiling.top == null
+      ? m.ceilingCaption(ceiling.band, ceiling.next)
+      : m.towardCeilingCaption(ceiling.percent, ceiling.band, ceiling.next)
+    : displayNext == null
       ? m.topBand
       : m.progressTo(Math.round(fillPercent), displayNext);
 

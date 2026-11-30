@@ -21,6 +21,7 @@ import {
   type AssignableDisplayLevelBand,
   type LevelBand,
 } from "./level-bands";
+import { levelCeilingProgress } from "./level-ceiling";
 import {
   confirmationFraction,
   confirmationProgressCaption,
@@ -36,6 +37,9 @@ export type PlayerLevelInput = {
   provisional: boolean;
   ratedMatchCount: number;
   ratedMatchesRemaining: number;
+  /** The padel Level ceiling's band (ADR-0118); null on football. */
+  ceilingBand?: LevelBand | null;
+  atCeiling?: boolean;
 };
 
 export type PlayerLevelCardView =
@@ -146,6 +150,29 @@ export function playerLevelCardView(
 
   const next = nextDistinctDisplayRung(input.levelBand);
   const confirmed = m.levelCard.confirmedRated(input.ratedMatchCount);
+  const ceiling = levelCeilingProgress(input);
+  if (ceiling) {
+    const lines = [
+      confirmed,
+      ceiling.atCeiling || ceiling.top == null
+        ? m.level.ceilingCaption(ceiling.band, ceiling.next)
+        : m.level.towardCeilingCaption(
+            ceiling.percent,
+            ceiling.band,
+            ceiling.next,
+          ),
+    ];
+    return {
+      ...base,
+      lines,
+      fillPercent: ceiling.percent,
+      accessibilityLabel: m.levelCard.spokenLevel(
+        displayBand,
+        level,
+        lines.join(". "),
+      ),
+    };
+  }
   if (next == null) {
     const lines = [confirmed, m.level.topBand];
     return {

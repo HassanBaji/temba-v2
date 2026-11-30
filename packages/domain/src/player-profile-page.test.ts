@@ -555,3 +555,60 @@ describe("profileTierView", () => {
     expect(ar?.rows[0]?.caption).toBe(`كنعد، ${isolate("#6 من 13")}`);
   });
 });
+
+describe("profileLevelView at the Level ceiling", () => {
+  const options = { sport: "padel" as const, hasSwitch: true, trend: null };
+  const bMinus = {
+    levelBand: "B3" as const,
+    levelValue: 4.5,
+    provisional: false,
+    ratedMatchCount: 31,
+    ratedMatchesRemaining: 0,
+    ceilingBand: "B3" as const,
+    atCeiling: false,
+  };
+
+  it("tells a confirmed B- that B comes with official tournaments, not the distance to B", () => {
+    expect(profileLevelView(bMinus, options, "en")).toMatchObject({
+      lead: "B comes with official tournaments.",
+      trail: "50% of the way to the top of B-",
+      percent: 50,
+    });
+  });
+
+  it("reads the top of B- with a full track at the ceiling", () => {
+    expect(
+      profileLevelView(
+        { ...bMinus, levelValue: 4.8, atCeiling: true },
+        options,
+        "en",
+      ),
+    ).toMatchObject({ trail: "Top of B-", percent: 100 });
+  });
+
+  it("reads the way to B to a player placed in B and showing B-", () => {
+    const view = profileLevelView(
+      { ...bMinus, ceilingBand: "B2" },
+      options,
+      "en",
+    );
+    expect(view.kind === "level" && view.lead).toMatch(/ to B$/);
+  });
+
+  it("still counts a Provisional B- to confirming", () => {
+    expect(
+      profileLevelView(
+        { ...bMinus, provisional: true, ratedMatchesRemaining: 3 },
+        options,
+        "en",
+      ),
+    ).toMatchObject({ lead: "2 of 5 matches to confirm", hatched: true });
+  });
+
+  it("reads the ceiling in Arabic", () => {
+    expect(profileLevelView(bMinus, options, "ar")).toMatchObject({
+      lead: `الفئة ${isolate("B")} تأتي مع البطولات الرسمية.`,
+      trail: `50% من الطريق إلى أعلى ${isolate("B-")}`,
+    });
+  });
+});
