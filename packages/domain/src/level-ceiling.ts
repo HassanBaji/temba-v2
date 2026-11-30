@@ -4,8 +4,10 @@ import {
   displayLabelFromStoredBand,
   LEVEL_BANDS,
   nextDistinctDisplayRung,
+  storedBandFromDisplayLabel,
   type AssignableDisplayLevelBand,
   type LevelBand,
+  type SelfDeclareChoice,
 } from "./level-bands";
 import { LEVEL_BAND_MAX_TENTHS } from "./level-range";
 import type { Sport } from "./sport";
@@ -16,6 +18,22 @@ import type { Sport } from "./sport";
  * (`ratings.ceiling_band`).
  */
 export const PADEL_LEVEL_CEILING_BAND: LevelBand = "B3";
+
+/**
+ * A padel declaration stops at the default ceiling band: only an Operator
+ * places a player above it.
+ */
+export function padelDeclarationAllowed(choice: SelfDeclareChoice): boolean {
+  return (
+    choice === "unknown" ||
+    LEVEL_BANDS.indexOf(choice) <= LEVEL_BANDS.indexOf(PADEL_LEVEL_CEILING_BAND)
+  );
+}
+
+export const PADEL_DECLARABLE_BANDS: readonly AssignableDisplayLevelBand[] =
+  ASSIGNABLE_DISPLAY_LEVEL_BANDS.filter((band) =>
+    padelDeclarationAllowed(storedBandFromDisplayLabel(band)),
+  );
 
 export function padelCeilingBand(
   ceilingBand: LevelBand | null | undefined,

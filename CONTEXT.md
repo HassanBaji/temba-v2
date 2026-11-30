@@ -829,7 +829,7 @@ The football face of a Level, 40 to 99, shown as a whole number: `40 + 59 × Lev
 _Avoid_: overall (in copy), football rating
 
 **Declared band**:
-The Level band a player picked for themselves, or an Organizer picked when adding them by phone, kept on the Rating (`ratings.declared_band`). Written once, when the Level is declared, and never changed by a Match or a Level override. "Not sure" is a declared D+; only "I don't know" has none. On padel it sets the starting φ: 150 for D and D+, 200 for C-, 250 for C and above (ADR-0098). A declared C or above is under the Prove-it rule until the Level is confirmed (ADR-0099).
+The Level band a player picked for themselves, or an Organizer picked when adding them by phone, kept on the Rating (`ratings.declared_band`). Written once, when the Level is declared, and never changed by a Match or a Level override. "Not sure" is a declared D+; only "I don't know" has none. On padel it sets the starting φ: 150 for D and D+, 200 for C-, 250 for C and above (ADR-0098). A declared C or above is under the Prove-it rule until the Level is confirmed (ADR-0099). A padel declaration offers D to B-, the default Level ceiling's band; one recorded above B- before that starts at the ceiling (ADR-0118).
 _Avoid_: self-rating, initial level, Level band (that one moves)
 
 **Level band**:
@@ -905,7 +905,7 @@ On a padel Rated Match or Place award (the field standing as the other pair), a 
 _Avoid_: penalty, handicap, lower-ranked (rank is reserved for Official Rank), favourite rule
 
 **Level ceiling**:
-The Level a padel Rating cannot rise past by Games: the top of B-, Level 4.80, unless the Rating carries its own ceiling band (`ratings.ceiling_band`), whose top is its ceiling (B 5.50, B+ 6.20, A 7.00); nothing writes one yet. The top of a band is the highest Level every reader calls that band, so a player at 4.80 shows B- and passes an "up to B-" Game Level range. A Rated Match, a Place award or a Level check that would pass it stops there, applied after every other factor; it never lowers a Level, so a Rating above it falls on a loss and does not rise on a win, and losses count in full. What it kept out is stored on the ledger row (`ceiling_part` on `rating_events`, `king_place_awards` and `level_check_results`), and the played Game and Rating history say "Held at the top of B-". Later an Official tournament will lift it. Football has none; OVR keeps its own 40 and 99 bounds (ADR-0118). Pure in `@repo/domain/level-ceiling`.
+The Level a padel Rating cannot rise past by Games: the top of B-, Level 4.80, unless the Rating carries its own ceiling band (`ratings.ceiling_band`), whose top is its ceiling (B 5.50, B+ 6.20, A 7.00); nothing writes one yet. The top of a band is the highest Level every reader calls that band, so a player at 4.80 shows B- and passes an "up to B-" Game Level range. A Rated Match, a Place award or a Level check that would pass it stops there, applied after every other factor; it never lowers a Level, so a Rating above it falls on a loss and does not rise on a win, and losses count in full. A padel declaration stops at B-. What it kept out is stored on the ledger row (`ceiling_part` on `rating_events`, `king_place_awards` and `level_check_results`), and the played Game and Rating history say "Held at the top of B-". Later an Official tournament will lift it. Football has none; OVR keeps its own 40 and 99 bounds (ADR-0118). Pure in `@repo/domain/level-ceiling`.
 _Avoid_: cap, max level, level lock, PRO (that is a display rung)
 
 **Level check**:

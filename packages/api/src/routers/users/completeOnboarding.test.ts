@@ -19,6 +19,7 @@ import {
   onboardingSubmission,
   PADEL_NOT_SURE_LEVEL,
 } from "@repo/domain/onboarding-answers";
+import { messagesFor } from "@repo/i18n/messages";
 
 async function insertUser(database: TestDatabase, clerkId: string) {
   const [row] = await database
@@ -299,6 +300,43 @@ describe("submitOnboarding", () => {
         declaredBand: "D1",
         phi: 150,
       });
+    } finally {
+      await close();
+    }
+  });
+
+  it("refuses a padel B, B+ or A and writes nothing, and accepts B-", async () => {
+    const { db, close } = await createPgliteDb();
+    try {
+      for (const choice of ["B2", "B1", "A"] as const) {
+        const appUser = await insertUser(db, `submit_above_ceiling_${choice}`);
+        const refusal = await submitOnboarding(db, {
+          userId: appUser.id,
+          locale: "ar",
+          answers: {
+            sports: ["padel"],
+            padel: { preferredPosition: "right", choice },
+          },
+        }).catch((error: unknown) => error);
+
+        expect(refusal).toBeInstanceOf(TRPCError);
+        expect(refusal).toMatchObject({
+          code: "BAD_REQUEST",
+          message: messagesFor("ar").level.errors.declareAboveCeiling("B-"),
+        });
+        expect(await ratingBands(db, appUser.id)).toEqual({});
+        expect(await completedAt(db, appUser.id)).toBeNull();
+      }
+
+      const accepted = await insertUser(db, "submit_at_ceiling");
+      await submitOnboarding(db, {
+        userId: accepted.id,
+        answers: {
+          sports: ["padel"],
+          padel: { preferredPosition: "right", choice: "B3" },
+        },
+      });
+      expect(await ratingBands(db, accepted.id)).toEqual({ padel: "B3" });
     } finally {
       await close();
     }

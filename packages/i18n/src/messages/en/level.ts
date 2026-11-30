@@ -52,6 +52,8 @@ export const level = {
     pickPadel: "Pick a padel Level",
     declareAfterRated: "You cannot declare a Level after a Rated Match",
     alreadyDeclared: "You have already declared a Level",
+    declareAboveCeiling: (band: string) =>
+      `Pick ${band} or below. Higher levels come with official tournaments.`,
     groupOrganizerSets: "Only an Organizer of this Group can set a Group Level",
     ownGroupLevel: "You cannot set your own Group Level",
     groupLevelRetired:

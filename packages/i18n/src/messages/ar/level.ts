@@ -55,6 +55,8 @@ export const level = {
     pickPadel: "اختر مستوى البادل",
     declareAfterRated: "لا يمكنك تحديد مستواك بعد مباراة مصنّفة",
     alreadyDeclared: "حدّدت مستواك من قبل",
+    declareAboveCeiling: (band: string) =>
+      `اختر ${isolate(band)} أو أقل. المستويات الأعلى تأتي مع البطولات الرسمية.`,
     groupOrganizerSets: "لا يحدد مستوى المجموعة إلا أحد منظّميها",
     ownGroupLevel: "لا يمكنك تحديد مستواك في المجموعة",
     groupLevelRetired:

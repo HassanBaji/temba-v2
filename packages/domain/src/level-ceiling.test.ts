@@ -10,6 +10,8 @@ import {
   levelCeilingProgress,
   padelCeilingBand,
   padelCeilingMu,
+  PADEL_DECLARABLE_BANDS,
+  padelDeclarationAllowed,
   PADEL_LEVEL_CEILING_BAND,
   ratingCeiling,
 } from "./level-ceiling";
@@ -191,5 +193,32 @@ describe("levelCeilingProgress", () => {
       atCeiling: true,
       next: "B+",
     });
+  });
+});
+
+describe("padelDeclarationAllowed", () => {
+  it("allows every band up to B- and I don't know", () => {
+    for (const choice of [
+      "D3",
+      "D2",
+      "D1",
+      "C3",
+      "C2",
+      "C1",
+      "B3",
+      "unknown",
+    ] as const) {
+      expect(padelDeclarationAllowed(choice)).toBe(true);
+    }
+  });
+
+  it("refuses B, B+ and A", () => {
+    for (const choice of ["B2", "B1", "A"] as const) {
+      expect(padelDeclarationAllowed(choice)).toBe(false);
+    }
+  });
+
+  it("offers the display bands D to B-", () => {
+    expect(PADEL_DECLARABLE_BANDS).toEqual(["D", "D+", "C-", "C", "C+", "B-"]);
   });
 });

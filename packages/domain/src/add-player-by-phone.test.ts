@@ -361,10 +361,10 @@ describe("sameJoinSeat", () => {
 });
 
 describe("addPlayerLevelChoices", () => {
-  it("starts with Not sure, then the Onboarding Level bands", () => {
+  it("starts with Not sure, then the Onboarding Level bands up to B-", () => {
     assert.deepEqual(
       addPlayerLevelChoices("en").map((choice) => choice.value),
-      ["not_sure", "D", "D+", "C-", "C", "C+", "B-", "B", "B+", "A"],
+      ["not_sure", "D", "D+", "C-", "C", "C+", "B-"],
     );
     assert.equal(addPlayerLevelChoices("en")[0]?.name, "Not sure");
     assert.equal(addPlayerLevelChoices("ar")[0]?.name, "غير متأكد");
