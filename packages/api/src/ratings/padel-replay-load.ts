@@ -108,6 +108,8 @@ function padelOverrides(tx: DbTx) {
       phiAfter: levelOverrides.phiAfter,
       sigmaAfter: levelOverrides.sigmaAfter,
       levelBandAfter: levelOverrides.levelBandAfter,
+      setByRole: levelOverrides.setByRole,
+      ceilingBand: levelOverrides.ceilingBand,
       createdAt: levelOverrides.createdAt,
     })
     .from(levelOverrides)

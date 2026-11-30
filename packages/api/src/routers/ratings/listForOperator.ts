@@ -27,6 +27,8 @@ export const OPERATOR_PLAYERS_PAGE_SIZE = 50;
 /**
  * Every User with their Level in one sport, for an Operator to correct. A
  * User with no Rating in that sport has no Level yet and is listed anyway.
+ * `ceilingBand` is a placed padel player's ceiling band (ADR-0118), null for
+ * the default and on football.
  */
 export async function listForOperator(
   database: DbClient,
@@ -107,6 +109,7 @@ export async function listForOperator(
       {
         ...levelView(row),
         ovr: sport === GroupSportEnum.FOOTBALL ? wholeOvrFromMu(row.mu) : null,
+        ceilingBand: row.ceilingBand,
       },
     ]),
   );
@@ -139,6 +142,7 @@ export async function listForOperator(
         ovr: rating?.ovr ?? null,
         levelProvisional: rating?.provisional ?? true,
         ratedMatchCount: ratedMatchCountByUserId.get(row.id) ?? 0,
+        ceilingBand: rating?.ceilingBand ?? null,
         levelOverride: override
           ? {
               setByName: override.setByName,

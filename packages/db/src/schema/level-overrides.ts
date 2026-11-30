@@ -73,6 +73,12 @@ export const levelOverrides = pgTable(
     phiAfter: doublePrecision("phi_after").notNull(),
     sigmaAfter: doublePrecision("sigma_after").notNull(),
     levelBandAfter: ratingLevelBands("level_band_after").notNull(),
+    /**
+     * On an Operator's padel override, the ceiling band it left on the Rating
+     * (ADR-0118): the band set for a Placement, null for the default. Null on
+     * every other door, which never changes a ceiling.
+     */
+    ceilingBand: ratingLevelBands("ceiling_band"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
   (table) => ({

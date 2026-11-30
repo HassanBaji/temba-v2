@@ -17,6 +17,7 @@ import { decideLevelDispute } from "#src/routers/ratings/decideLevelDispute";
 import { disputeLevel } from "#src/routers/ratings/disputeLevel";
 import { ratingHistory } from "#src/routers/ratings/history";
 import { listLevelDisputesForOperator } from "#src/routers/ratings/listLevelDisputesForOperator";
+import { applyLevelOverride } from "#src/ratings/apply-level-override";
 import { setLevelAsOperator } from "#src/routers/ratings/setLevelAsOperator";
 
 async function insertUser(
@@ -190,6 +191,114 @@ describe("decideLevelDispute", () => {
           operatorUserId: operator.id,
         }),
       ).rejects.toMatchObject({ code: "PRECONDITION_FAILED" });
+    } finally {
+      await close();
+    }
+  });
+});
+
+describe("decideLevelDispute and the Level ceiling", () => {
+  async function disputeAndUphold(
+    database: TestDatabase,
+    args: { operatorId: string; playerId: string; overrideId: string },
+  ) {
+    const { disputeId } = await disputeLevel(database, {
+      levelOverrideId: args.overrideId,
+      userId: args.playerId,
+      note: "Too low",
+    });
+    const result = await decideLevelDispute(database, {
+      disputeId,
+      upheld: true,
+      operatorUserId: args.operatorId,
+    });
+    const restored = await database.query.levelOverrides.findFirst({
+      where: eq(levelOverrides.id, result.restoredOverrideId ?? ""),
+    });
+    const rating = await database.query.ratings.findFirst({
+      where: and(
+        eq(ratings.userId, args.playerId),
+        eq(ratings.sport, GroupSportEnum.PADEL),
+      ),
+    });
+    return { restored, rating };
+  }
+
+  it("restores a default Rating at most to 4.80 and writes no ceiling", async () => {
+    const { db, close } = await createPgliteDb();
+    try {
+      const operator = await insertUser(db, "Operator Omar", true);
+      const setter = await insertUser(db, "Setter Sami");
+      const player = await insertUser(db, "Player Sara");
+      await db.insert(ratings).values({
+        userId: player.id,
+        sport: GroupSportEnum.PADEL,
+        mu: muFromLevel(5.5),
+        phi: 150,
+        sigma: 0.06,
+        levelBand: "B2",
+      });
+      const { overrideId } = await applyLevelOverride(db, {
+        sport: "padel",
+        setterUserId: setter.id,
+        setByRole: "level_setter",
+        targetUserId: player.id,
+        groupId: null,
+        level: 3,
+        reason: "plays_below_results",
+      });
+
+      const { restored, rating } = await disputeAndUphold(db, {
+        operatorId: operator.id,
+        playerId: player.id,
+        overrideId,
+      });
+
+      expect(rating?.mu).toBeCloseTo(muFromLevel(4.8), 9);
+      expect(rating?.ceilingBand).toBeNull();
+      expect(restored?.ceilingBand).toBeNull();
+      expect(restored?.muAfter).toBeCloseTo(muFromLevel(4.8), 9);
+    } finally {
+      await close();
+    }
+  });
+
+  it("restores a placed Rating at most to its ceiling, which it keeps", async () => {
+    const { db, close } = await createPgliteDb();
+    try {
+      const operator = await insertUser(db, "Operator Omar", true);
+      const setter = await insertUser(db, "Setter Sami");
+      const player = await insertUser(db, "Player Sara");
+      await setLevelAsOperator(db, {
+        operatorUserId: operator.id,
+        targetUserId: player.id,
+        sport: "padel",
+        levelTenths: 54,
+        reason: "plays_above_results",
+      });
+      const { overrideId } = await applyLevelOverride(db, {
+        sport: "padel",
+        setterUserId: setter.id,
+        setByRole: "level_setter",
+        targetUserId: player.id,
+        groupId: null,
+        level: 3.4,
+        reason: "plays_below_results",
+      });
+      await db
+        .update(ratings)
+        .set({ mu: muFromLevel(3.6) })
+        .where(eq(ratings.userId, player.id));
+
+      const { restored, rating } = await disputeAndUphold(db, {
+        operatorId: operator.id,
+        playerId: player.id,
+        overrideId,
+      });
+
+      expect(rating?.mu).toBeCloseTo(muFromLevel(5.5), 9);
+      expect(rating?.ceilingBand).toBe("B2");
+      expect(restored?.ceilingBand).toBe("B2");
     } finally {
       await close();
     }

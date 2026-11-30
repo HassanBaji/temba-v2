@@ -1,5 +1,6 @@
 import type { webDashboard as source } from "../en/web-dashboard";
 import { plural } from "../../plural";
+import { isolate } from "../../bidi";
 
 export const webDashboard = {
   backToHome: "العودة إلى الرئيسية",
@@ -315,6 +316,7 @@ export const webDashboard = {
       playerFallback: "اللاعب",
       setToast: (name: string, level: string) =>
         `تم تحديد مستوى ${name} إلى ${level}`,
+      placed: (band: string) => `موضوع في ${isolate(band)}`,
       searchLabel: "البحث عن لاعبين",
       searchPlaceholder: "الاسم أو الهاتف أو البريد الإلكتروني",
       errorTitle: "تعذّر تحميل اللاعبين",

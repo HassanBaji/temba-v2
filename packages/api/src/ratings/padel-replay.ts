@@ -89,6 +89,10 @@ export type ReplayOverride = LedgerValues & {
   sport: string;
   levelBandBefore: LevelBand;
   levelBandAfter: LevelBand;
+  /** The door it was set through; an Operator's sets the Level ceiling. */
+  setByRole?: string;
+  /** On an Operator's override, the ceiling band it left (ADR-0118). */
+  ceilingBand?: LevelBand | null;
   createdAt: Date;
 };
 
@@ -528,6 +532,7 @@ type Walk = {
   kingGameById: Map<string, ReplayKingGame>;
   guestIds: Set<string>;
   states: Map<string, State>;
+  ceilings: Map<string, LevelBand | null>;
   confirmations: Map<string, PadelConfirmation>;
   events: Map<string, ReplayedEvent>;
   overrides: Map<string, ReplayedOverride>;
@@ -553,12 +558,38 @@ function newWalk(
         .map((player) => player.id),
     ),
     states: new Map(),
+    ceilings: startCeilings(ledger),
     confirmations: new Map(),
     events: new Map(),
     overrides: new Map(),
     awards: new Map(),
     anomalies,
   };
+}
+
+function setsCeiling(override: ReplayOverride) {
+  return override.setByRole === "operator";
+}
+
+/**
+ * Each player's Level ceiling band before the walk: the default, B-. Only an
+ * Operator's override changes it, in walk order; a Rating that no Operator
+ * override set keeps its stored ceiling band throughout.
+ */
+function startCeilings(ledger: PadelLedger): Map<string, LevelBand | null> {
+  const setByOperator = new Set(
+    ledger.overrides.filter(setsCeiling).map((override) => override.userId),
+  );
+  return new Map(
+    ledger.ratings
+      .filter((row) => !setByOperator.has(row.userId))
+      .map((row) => [row.userId, row.ceilingBand]),
+  );
+}
+
+/** The replayed Rating's Level ceiling μ at this point of the walk (ADR-0118). */
+function ceilingMuOf(walk: Walk, userId: string): number {
+  return padelCeilingMu(walk.ceilings.get(userId) ?? null);
 }
 
 function confirmationOf(walk: Walk, userId: string): PadelConfirmation {
@@ -684,9 +715,7 @@ function seatInputs(
         lossFactor: event ? replayLossFactor(event) : 1,
         lowerBand: event?.lowerBandPart != null,
         ceilingMu:
-          event?.ceilingPart != null
-            ? padelCeilingMu(walk.ratingByUser.get(userId)?.ceilingBand)
-            : null,
+          event?.ceilingPart != null ? ceilingMuOf(walk, userId) : null,
         proveIt:
           walk.rules === "declared-band" &&
           proveItApplies(
@@ -788,6 +817,9 @@ function replayOverride(walk: Walk, override: ReplayOverride) {
     levelBand: override.levelBandAfter,
     lastRatedAt: state.lastRatedAt,
   });
+  if (setsCeiling(override)) {
+    walk.ceilings.set(override.userId, override.ceilingBand ?? null);
+  }
   walk.confirmations.set(override.userId, {
     ...confirmationOf(walk, override.userId),
     overridden: true,
@@ -822,9 +854,7 @@ function placeKingGame(walk: Walk, unit: AwardsUnit): Map<string, KingPlacing> {
           return {
             lowerBand: award?.lowerBandPart != null,
             ceilingMu:
-              award?.ceilingPart != null
-                ? padelCeilingMu(walk.ratingByUser.get(userId)?.ceilingBand)
-                : null,
+              award?.ceilingPart != null ? ceilingMuOf(walk, userId) : null,
           };
         },
         now: at,

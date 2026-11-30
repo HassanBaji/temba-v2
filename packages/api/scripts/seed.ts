@@ -74,6 +74,7 @@ import { setOrganizer } from "#src/routers/groups/setOrganizer";
 import { updateRatingSettings } from "#src/routers/groups/updateRatingSettings";
 import { settleRatingWindow } from "#src/ratings/settle-rating-window";
 import { selfDeclareRating } from "#src/routers/ratings/selfDeclare";
+import { setLevelAsOperator } from "#src/routers/ratings/setLevelAsOperator";
 import { confirmProposal } from "#src/routers/challenges/confirmProposal";
 import { nameChallengeSquad } from "#src/routers/games/nameChallengeSquad";
 import { postChallenge } from "#src/routers/challenges/post";
@@ -2765,6 +2766,16 @@ async function main() {
   await step("challenges", () => seedChallenges(u, v, t));
   await step("bookings", () => seedBookings(u, v));
   await step("group links", () => seedGroupLinks(u, v, g));
+  // Marco declared B before declarations stopped at B-; the Operator places him at B (ADR-0118).
+  await step("placement", () =>
+    setLevelAsOperator(db, {
+      operatorUserId: u.me!.id,
+      targetUserId: u.marco!.id,
+      sport: "padel",
+      levelTenths: 52,
+      reason: "plays_above_results",
+    }),
+  );
 
   const counts = await db.execute<{ table: string; rows: number }>(sql`
     select 'users' as table, count(*)::int as rows from ${user}

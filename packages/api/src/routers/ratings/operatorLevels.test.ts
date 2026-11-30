@@ -488,3 +488,138 @@ describe("listForOperator", () => {
     }
   });
 });
+
+describe("setLevelAsOperator and Placement", () => {
+  async function overridesFor(database: TestDatabase, userId: string) {
+    return database.query.levelOverrides.findMany({
+      where: eq(levelOverrides.userId, userId),
+      orderBy: (table, { asc }) => [asc(table.createdAt)],
+    });
+  }
+
+  it("places a player set above B- in that band, and tells them as any override", async () => {
+    const { db, close } = await createPgliteDb();
+    try {
+      const operator = await insertUser(db, "Operator");
+      const player = await insertUser(db, "Player");
+
+      const result = await setLevelAsOperator(db, {
+        operatorUserId: operator.id,
+        targetUserId: player.id,
+        sport: "padel",
+        levelTenths: 53,
+        reason: "plays_above_results",
+      });
+
+      expect(result.ceilingBand).toBe("B2");
+      const rating = await ratingFor(db, player.id, GroupSportEnum.PADEL);
+      expect(rating).toMatchObject({ levelBand: "B2", ceilingBand: "B2" });
+      expect(rating?.mu).toBeCloseTo(muFromLevel(5.3), 9);
+      const [override] = await overridesFor(db, player.id);
+      expect(override?.ceilingBand).toBe("B2");
+
+      const rows = await db.query.notifications.findMany({
+        where: eq(notifications.recipientUserId, player.id),
+      });
+      expect(rows).toEqual([
+        expect.objectContaining({
+          type: "level_set",
+          levelOverrideId: result.overrideId,
+        }),
+      ]);
+
+      const { items } = await listForOperator(db, {
+        sport: "padel",
+        operatorUserId: operator.id,
+      });
+      expect(items.find((row) => row.userId === player.id)?.ceilingBand).toBe(
+        "B2",
+      );
+      expect(
+        items.find((row) => row.userId === operator.id)?.ceilingBand,
+      ).toBeNull();
+    } finally {
+      await close();
+    }
+  });
+
+  it("puts the default ceiling back when it sets a placed player at or under B-", async () => {
+    const { db, close } = await createPgliteDb();
+    try {
+      const operator = await insertUser(db, "Operator");
+      const player = await insertUser(db, "Player");
+      const args = {
+        operatorUserId: operator.id,
+        targetUserId: player.id,
+        sport: "padel" as const,
+        reason: "correcting_a_mistake" as const,
+      };
+      await setLevelAsOperator(db, { ...args, levelTenths: 66 });
+      expect(
+        (await ratingFor(db, player.id, GroupSportEnum.PADEL))?.ceilingBand,
+      ).toBe("A");
+
+      const result = await setLevelAsOperator(db, { ...args, levelTenths: 45 });
+
+      expect(result.ceilingBand).toBeNull();
+      const rating = await ratingFor(db, player.id, GroupSportEnum.PADEL);
+      expect(rating?.ceilingBand).toBeNull();
+      expect(rating?.mu).toBeCloseTo(muFromLevel(4.5), 9);
+      const overrides = await overridesFor(db, player.id);
+      expect(overrides.map((row) => row.ceilingBand)).toEqual(["A", null]);
+      const { items } = await listForOperator(db, {
+        sport: "padel",
+        operatorUserId: operator.id,
+      });
+      expect(
+        items.find((row) => row.userId === player.id)?.ceilingBand,
+      ).toBeNull();
+    } finally {
+      await close();
+    }
+  });
+
+  it("leaves 4.8 a default ceiling, not a Placement", async () => {
+    const { db, close } = await createPgliteDb();
+    try {
+      const operator = await insertUser(db, "Operator");
+      const player = await insertUser(db, "Player");
+      const result = await setLevelAsOperator(db, {
+        operatorUserId: operator.id,
+        targetUserId: player.id,
+        sport: "padel",
+        levelTenths: 48,
+        reason: "new_to_group",
+      });
+      expect(result.ceilingBand).toBeNull();
+      expect(
+        (await ratingFor(db, player.id, GroupSportEnum.PADEL))?.ceilingBand,
+      ).toBeNull();
+    } finally {
+      await close();
+    }
+  });
+
+  it("leaves football with no ceiling, however high it sets", async () => {
+    const { db, close } = await createPgliteDb();
+    try {
+      const operator = await insertUser(db, "Operator");
+      const player = await insertUser(db, "Player");
+      const result = await setLevelAsOperator(db, {
+        operatorUserId: operator.id,
+        targetUserId: player.id,
+        sport: "football",
+        levelTenths: 66,
+        reason: "new_to_group",
+      });
+      expect(result.ceilingBand).toBeNull();
+      const rating = await ratingFor(db, player.id, GroupSportEnum.FOOTBALL);
+      expect(rating?.ceilingBand).toBeNull();
+      expect(rating?.mu).toBeCloseTo(muFromLevel(6.6), 9);
+      const [override] = await overridesFor(db, player.id);
+      expect(override?.ceilingBand).toBeNull();
+    } finally {
+      await close();
+    }
+  });
+});

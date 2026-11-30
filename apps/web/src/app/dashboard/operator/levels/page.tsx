@@ -33,6 +33,7 @@ import { invalidateRatingReads } from "~/trpc/invalidate-rating-reads";
 import { api } from "~/trpc/react";
 import { OWN_ERROR_UI } from "~/trpc/query-client";
 import { levelFaceFor } from "@repo/domain/football-ovr";
+import { displayLabelFromStoredBand } from "@repo/domain/level-bands";
 import {
   levelSliderLabel,
   ovrSliderValueText,
@@ -175,6 +176,13 @@ export default function OperatorLevelsPage() {
                       provisional={player.levelProvisional}
                       className="w-16 shrink-0"
                     />
+                    {player.ceilingBand ? (
+                      <Badge variant="outline">
+                        {o.placed(
+                          displayLabelFromStoredBand(player.ceilingBand),
+                        )}
+                      </Badge>
+                    ) : null}
                     {player.isViewer ? (
                       <Badge variant="secondary">{m.common.you}</Badge>
                     ) : null}
@@ -227,6 +235,7 @@ export default function OperatorLevelsPage() {
                 key={`${target.userId}:${sport}`}
                 member={target}
                 face={levelFaceFor(sport)}
+                door="operator"
                 pending={setLevel.isPending}
                 error={setLevel.error}
                 onSubmit={({ value, reason, note }) =>

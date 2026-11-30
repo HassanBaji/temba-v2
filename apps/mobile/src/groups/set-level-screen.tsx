@@ -1,18 +1,21 @@
 import { sizes } from "@repo/design-tokens";
 import { OVR_MAX, OVR_MIN, type LevelFace } from "@repo/domain/football-ovr";
 import {
-  clampLevelTenths,
+  clampLevelTenthsForDoor,
   clampOvrInput,
   LEVEL_OVERRIDE_NOTE_MAX,
   LEVEL_OVERRIDE_REASONS,
   LEVEL_SLIDER_TICKS,
+  levelOverrideMaxTenths,
   levelOverrideReasonLabel,
   levelSliderLabel,
+  levelSliderPlacement,
   levelSliderReadout,
   OVR_SLIDER_TICKS,
   ovrSliderLabel,
   ovrSliderReadout,
   ovrSliderValueText,
+  type LevelOverrideDoor,
   type LevelOverrideReason,
 } from "@repo/domain/level-slider";
 import type { Locale } from "@repo/i18n/locale";
@@ -49,12 +52,17 @@ import {
   type SetLevelView,
 } from "./set-level-model";
 
-/** How each face of the picker reads, steps and marks (ADR-0069). */
+/**
+ * How each face of the picker reads, steps and marks (ADR-0069). `max` is the
+ * scale's end; `bound` the highest value a door may pick (ADR-0118).
+ */
 const FACES = {
   level: {
     min: LEVEL_TENTHS_MIN,
     max: LEVEL_TENTHS_MAX,
-    clamp: clampLevelTenths,
+    bound: (door: LevelOverrideDoor) => levelOverrideMaxTenths(door),
+    clamp: (value: number, door: LevelOverrideDoor) =>
+      clampLevelTenthsForDoor(value, door),
     label: (value: number) => levelSliderLabel(value),
     valueText: (value: number) => levelSliderLabel(value),
     ticks: {
@@ -70,7 +78,8 @@ const FACES = {
   ovr: {
     min: OVR_MIN,
     max: OVR_MAX,
-    clamp: clampOvrInput,
+    bound: () => OVR_MAX,
+    clamp: (value: number) => clampOvrInput(value),
     label: (value: number) => ovrSliderLabel(value),
     valueText: (value: number, locale: Locale) =>
       ovrSliderValueText(value, locale),
@@ -89,9 +98,11 @@ const FACES = {
 function LevelReadout({
   value,
   currentValue,
+  door,
 }: {
   value: number;
   currentValue: number;
+  door: LevelOverrideDoor;
 }) {
   const m = useMessages();
   const locale = useLocale();
@@ -101,6 +112,7 @@ function LevelReadout({
     currentTenths: currentValue,
     locale,
   });
+  const placement = levelSliderPlacement({ tenths: value, door, locale });
   return (
     <>
       <View
@@ -136,6 +148,11 @@ function LevelReadout({
         lowerLabel={readout.rung.lowerLabel}
         upperLabel={readout.rung.upperLabel}
       />
+      {placement ? (
+        <Text size="meta" accessibilityLiveRegion="polite">
+          {placement}
+        </Text>
+      ) : null}
     </>
   );
 }
@@ -211,13 +228,15 @@ function ReadoutBar({
 /**
  * The readout, slider and stepper of a Level override, shared by the Level
  * setter and a Verifier's calibration. `face` "ovr" picks a football Level in
- * whole OVR; `value` is in the face's unit.
+ * whole OVR; `value` is in the face's unit. `door` bounds a padel Level at
+ * the door's Level ceiling (ADR-0118).
  */
 export function LevelPicker({
   face = "level",
   value,
   onValue,
   currentValue,
+  door,
   wasLabel,
   markerLabel,
   disabled = false,
@@ -226,6 +245,7 @@ export function LevelPicker({
   value: number;
   onValue: (value: number) => void;
   currentValue: number;
+  door: LevelOverrideDoor;
   wasLabel: string;
   /** Names the slider marker at `currentValue`; null draws none. */
   markerLabel?: string | null;
@@ -236,6 +256,9 @@ export function LevelPicker({
   const colors = useColors();
   const copy = m.mobileGroup.setLevel;
   const scale = FACES[face];
+  const bound = scale.bound(door);
+  const clamp = (next: number) => scale.clamp(next, door);
+  const startValue = clamp(currentValue);
   const stepperLabel =
     face === "ovr"
       ? ovrSliderLabel(value)
@@ -246,7 +269,7 @@ export function LevelPicker({
         }).levelLabel;
 
   function step(delta: number) {
-    onValue(scale.clamp(value + delta));
+    onValue(clamp(value + delta));
   }
 
   return (
@@ -263,7 +286,7 @@ export function LevelPicker({
         {face === "ovr" ? (
           <OvrReadout value={value} currentValue={currentValue} />
         ) : (
-          <LevelReadout value={value} currentValue={currentValue} />
+          <LevelReadout value={value} currentValue={currentValue} door={door} />
         )}
       </Surface>
 
@@ -271,7 +294,7 @@ export function LevelPicker({
         min={scale.min}
         max={scale.max}
         value={value}
-        onValueChange={(next) => onValue(scale.clamp(next))}
+        onValueChange={(next) => onValue(clamp(next))}
         label={m.common.level}
         valueText={scale.label(value)}
         startLabel={scale.ticks.startLabel}
@@ -319,14 +342,14 @@ export function LevelPicker({
           variant="outline"
           size="icon"
           icon={<Plus size={sizes.iconAction} color={colors.ink} />}
-          disabled={value >= scale.max}
+          disabled={value >= bound}
           onPress={() => step(1)}
         />
         <Button
           label={copy.reset}
           variant="outline"
-          disabled={value === currentValue}
-          onPress={() => onValue(currentValue)}
+          disabled={value === startValue}
+          onPress={() => onValue(startValue)}
         />
       </View>
     </>
@@ -390,7 +413,7 @@ function SetLevelForm({
   const copy = m.mobileGroup.setLevel;
   const router = useRouter();
   const utils = api.useUtils();
-  const [tenths, setTenths] = useState(view.currentTenths);
+  const [tenths, setTenths] = useState(view.startTenths);
   const [reason, setReason] = useState<LevelOverrideReason | null>(null);
   const [note, setNote] = useState("");
   const unchanged = setLevelUnchanged(view, tenths);
@@ -451,6 +474,7 @@ function SetLevelForm({
         value={tenths}
         onValue={setTenths}
         currentValue={view.currentTenths}
+        door="level_setter"
         wasLabel={view.wasLabel}
         disabled={setLevel.isPending}
       />
