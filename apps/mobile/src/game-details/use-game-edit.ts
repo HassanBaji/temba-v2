@@ -19,7 +19,10 @@ import { useEffect, useMemo, useState } from "react";
 import { useLocale, useMessages } from "../i18n/locale-provider";
 import { useToast } from "../primitives/toast";
 import { api } from "../trpc/react";
-import { gameEditCourtCount, type GameEditSocial } from "./game-edit-courts";
+import {
+  gameEditCourtCount,
+  type GameEditSocial,
+} from "@repo/domain/game-edit-courts";
 import { gameEditMvp, gameEditMvpChanged } from "./game-edit-mvp";
 import { slotOf } from "../lib/slot-of";
 import { useErrorMessage } from "../lib/use-error-message";
