@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 import {
-  ROUND_CLOCK_ON_SCHEDULE,
+  ROUND_CLOCK_IDLE,
   type LiveBoardRoundClock,
 } from "@repo/domain/live-board";
 
@@ -37,14 +37,7 @@ function board(
   status: LiveBoardControlState["status"] = {
     phase: "live",
     screens: ["on_court", "table", "next_up"],
-    round: {
-      roundNumber: 4,
-      lengthSeconds: 30 * 60,
-      schedule: {
-        startsAt: null,
-        endsAt: new Date(ROUND_START.getTime() + 30 * 60_000),
-      },
-    },
+    round: { roundNumber: 4, lengthSeconds: 30 * 60 },
   },
 ): LiveBoardControlState {
   return {
@@ -86,21 +79,29 @@ function render(state: LiveBoardControlState) {
 }
 
 describe("the board control's Round clock", () => {
-  it("follows the schedule until the Organizer takes it, offering Pause and a fresh start", () => {
-    const html = render(board(ROUND_CLOCK_ON_SCHEDULE));
+  const started = new Date(ROUND_START.getTime() + 7 * 60_000);
+  const running: LiveBoardRoundClock = {
+    roundNumber: 4,
+    startedAt: started,
+    runningSince: started,
+    elapsedMs: 0,
+  };
+
+  it("waits for the Organizer to start every Round, with no schedule to follow", () => {
+    const html = render(board(ROUND_CLOCK_IDLE));
     expect(html).toContain("Round clock");
-    expect(html).toContain("On schedule");
-    expect(html).toContain("18:00");
-    expect(html).toContain("left in the round");
-    expect(html).toContain("Pause");
+    expect(html).toContain("Not started");
+    expect(html).toContain("30:00");
+    expect(html).toContain("round 4 not started");
     expect(html).toContain("Start round 4");
-    expect(html).not.toContain("Resume");
+    expect(html).not.toContain("Pause");
+    expect(html).not.toContain("Start again");
+    expect(html).not.toContain("Follow the schedule");
+    expect(html).not.toContain("On schedule");
   });
 
-  it("offers Start alone for a Round the Organizer has yet to start", () => {
-    const html = render(
-      board({ ...ROUND_CLOCK_ON_SCHEDULE, byHand: true, roundNumber: 3 }),
-    );
+  it("offers Start alone when the clock was last started for an earlier Round", () => {
+    const html = render(board({ ...running, roundNumber: 3 }));
     expect(html).toContain("Not started");
     expect(html).toContain("30:00");
     expect(html).toContain("Start round 4");
@@ -108,42 +109,55 @@ describe("the board control's Round clock", () => {
     expect(html).not.toContain("Start again");
   });
 
-  it("offers Pause while the Organizer's clock runs and Resume once paused", () => {
-    const started = new Date(ROUND_START.getTime() + 7 * 60_000);
-    const running = render(
-      board({
-        byHand: true,
-        roundNumber: 4,
-        startedAt: started,
-        runningSince: started,
-        elapsedMs: 0,
-      }),
-    );
-    expect(running).toContain("Running");
-    expect(running).toContain("25:00");
-    expect(running).toContain("Pause");
-    expect(running).toContain("Start again");
+  it("counts down from the Game length, offering Pause, then Resume once paused", () => {
+    const counting = render(board(running));
+    expect(counting).toContain("Running");
+    expect(counting).toContain("25:00");
+    expect(counting).toContain("left in the round");
+    expect(counting).toContain("Pause");
+    expect(counting).toContain("Start again");
+    expect(counting).not.toContain("Resume");
 
     const paused = render(
-      board({
-        byHand: true,
-        roundNumber: 4,
-        startedAt: started,
-        runningSince: null,
-        elapsedMs: 3 * 60_000,
-      }),
+      board({ ...running, runningSince: null, elapsedMs: 3 * 60_000 }),
     );
     expect(paused).toContain("Paused");
     expect(paused).toContain("27:00");
     expect(paused).toContain("left, clock paused");
     expect(paused).toContain("Resume");
+    expect(paused).toContain("Start again");
     expect(paused).not.toContain(">Pause<");
+  });
+
+  it("counts up from Start when the Social has no Game length", () => {
+    const live = {
+      phase: "live" as const,
+      screens: ["on_court" as const, "table" as const, "next_up" as const],
+      round: { roundNumber: 4, lengthSeconds: null },
+    };
+    const waiting = render(board(ROUND_CLOCK_IDLE, live));
+    expect(waiting).toContain("Not started");
+    expect(waiting).toContain("0:00");
+    expect(waiting).toContain("Start round 4");
+
+    const counting = render(board(running, live));
+    expect(counting).toContain("Running");
+    expect(counting).toContain("5:00");
+    expect(counting).toContain("into the round");
+    expect(counting).toContain("Pause");
+
+    const paused = render(
+      board({ ...running, runningSince: null, elapsedMs: 3 * 60_000 }, live),
+    );
+    expect(paused).toContain("3:00");
+    expect(paused).toContain("played, clock paused");
+    expect(paused).toContain("Resume");
   });
 
   it("has no Round clock while the Social waits for its Rounds or is over", () => {
     for (const phase of ["waiting", "final"] as const) {
       const html = render(
-        board(ROUND_CLOCK_ON_SCHEDULE, { phase, screens: [], round: null }),
+        board(ROUND_CLOCK_IDLE, { phase, screens: [], round: null }),
       );
       expect(html).not.toContain("Round clock");
     }

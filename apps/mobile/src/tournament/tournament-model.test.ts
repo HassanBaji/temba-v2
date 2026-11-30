@@ -1,3 +1,4 @@
+import { bahrainDate } from "@repo/domain/bahrain-date.test-support";
 import {
   createKnockoutTournamentFixtures,
   createTournamentFixtures,
@@ -6,7 +7,10 @@ import { describe, expect, it } from "vitest";
 
 import {
   matchHeading,
+  plannedRoundMatches,
   scorableMatches,
+  socialCourtCountOf,
+  socialPlayLine,
   tournamentPlayer,
 } from "./tournament-model";
 
@@ -215,5 +219,101 @@ describe("tournamentPlayer", () => {
 
   it("returns null for someone not on the Tournament", () => {
     expect(tournamentPlayer(pool.postedMid, "nobody")).toBeNull();
+  });
+});
+
+describe("a Social before its draw", () => {
+  const groupsOnly = {
+    format: "friendly_tournament",
+    tournamentShape: "groups_only",
+    teamsAllowed: 12,
+    poolCount: 2,
+    roundCount: null,
+    qualifiersPerPool: null,
+  };
+  const social = {
+    ...groupsOnly,
+    courtCount: 6,
+    recordedCourts: [],
+    matchMinutes: 30,
+    windowStart: bahrainDate(2026, 9, 9, 15, 30, 0),
+    windowEnd: bahrainDate(2026, 9, 9, 19, 0, 0),
+  };
+
+  it("counts the Matches of every planned Round", () => {
+    expect(plannedRoundMatches(groupsOnly)).toEqual([6, 6, 6, 6, 6]);
+    expect(
+      plannedRoundMatches({
+        ...groupsOnly,
+        tournamentShape: "knockout_only",
+        poolCount: null,
+      }),
+    ).toEqual([4, 4, 2, 1]);
+    expect(
+      plannedRoundMatches({
+        ...groupsOnly,
+        tournamentShape: "groups_then_knockout",
+        poolCount: 3,
+        qualifiersPerPool: 2,
+      }),
+    ).toEqual([6, 6, 6, 2, 2, 1]);
+  });
+
+  it("follows the Round count the Organizer picked", () => {
+    expect(plannedRoundMatches({ ...groupsOnly, roundCount: 2 })).toEqual([
+      6, 6,
+    ]);
+  });
+
+  it("has no Round to count without a size", () => {
+    expect(plannedRoundMatches({ ...groupsOnly, teamsAllowed: null })).toEqual(
+      [],
+    );
+  });
+
+  it("reads the stored Court count, not the Courts it names", () => {
+    expect(
+      socialCourtCountOf({
+        courtCount: 6,
+        teamsAllowed: 12,
+        recordedCourts: [{ id: "court-1", name: "Court 1" }],
+      }),
+    ).toBe(6);
+  });
+
+  it("falls back to the recorded Courts, then to what the size needs, on a Social from before the count", () => {
+    expect(
+      socialCourtCountOf({
+        courtCount: null,
+        teamsAllowed: 12,
+        recordedCourts: [
+          { id: "court-1", name: "Court 1" },
+          { id: "court-2", name: "Court 2" },
+        ],
+      }),
+    ).toBe(2);
+    expect(
+      socialCourtCountOf({
+        courtCount: null,
+        teamsAllowed: 12,
+        recordedCourts: [],
+      }),
+    ).toBe(6);
+  });
+
+  it("says the one estimate and that no Round has a clock time", () => {
+    expect(socialPlayLine(social, "en")).toBe(
+      "About 2 h 30 of play at 30 min a game, done around 6:00 PM. Rounds follow each other, with no clock times.",
+    );
+  });
+
+  it("estimates on the Court count, so fewer Courts take longer", () => {
+    expect(socialPlayLine({ ...social, courtCount: 3 }, "en")).toBe(
+      "About 5 h of play at 30 min a game, done around 8:30 PM. Rounds follow each other, with no clock times.",
+    );
+  });
+
+  it("says nothing about time without a Game length", () => {
+    expect(socialPlayLine({ ...social, matchMinutes: null }, "en")).toBeNull();
   });
 });

@@ -147,7 +147,7 @@ export const mobileGameDetails = {
       teams: "Teams",
       courts: "Courts",
       players: "Players",
-      matchLength: "Match length",
+      matchLength: "Game length",
     },
     movedToWaitlist: (n: number) =>
       plural("en", n, {

@@ -161,7 +161,6 @@ describe("draftPoolsFromGameTeams", () => {
       storedRoundCount: null,
       windowStart: start,
       windowEnd: end,
-      matchMinutes: null,
       courtNames: ["Court 1", "Court 2"],
       locale: "en",
     });
@@ -210,7 +209,6 @@ describe("draftPoolsFromGameTeams", () => {
         storedRoundCount,
         windowStart: start,
         windowEnd: end,
-        matchMinutes: null,
         courtNames: [],
         locale: "en",
       })[0]?.dateLines;
@@ -250,7 +248,6 @@ describe("draftPoolsFromGameTeams", () => {
         storedRoundCount: null,
         windowStart: new Date(),
         windowEnd: new Date(),
-        matchMinutes: null,
         courtNames: ["Court 1"],
         locale: "en",
       }),

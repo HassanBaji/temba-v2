@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "vitest";
 
-import { schedulePoolMatches } from "./tournament-schedule";
+import { poolRounds } from "./tournament-schedule";
 import { sizeFriendlyTournament } from "./tournament-sizing";
 import {
   viewerTournamentMatchCount,
@@ -52,21 +52,17 @@ describe("viewerTournamentMatchCount", () => {
     id,
     members: id === "t1" ? [{ id: viewerUserId }, { id: "partner" }] : [],
   }));
-  const windowStart = new Date(2026, 9, 3, 10, 0);
-  const windowEnd = new Date(2026, 9, 3, 22, 0);
 
-  function postedMatches(roundCount: number) {
-    return schedulePoolMatches({
+  function postedMatches(
+    roundCount: number,
+  ): { slot1GameTeamId: string; slot2GameTeamId: string; status?: string }[] {
+    return poolRounds({
       pools: [
         { poolIndex: 0, gameTeamIds: teamIds.slice(0, 4) },
         { poolIndex: 1, gameTeamIds: teamIds.slice(4) },
       ],
       roundCount,
-      courtIds: ["c1", "c2"],
-      windowStart,
-      windowEnd,
-      matchMinutes: null,
-    });
+    }).flatMap((round) => round.items);
   }
 
   function posted(matches: ReturnType<typeof postedMatches>) {

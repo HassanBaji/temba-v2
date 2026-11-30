@@ -11,12 +11,15 @@ import type { Sport } from "@repo/domain/sport";
 
 export function RatingField({
   idPrefix,
+  labelledBy,
   groupVerified,
   sport,
   rated,
   onRated,
 }: {
   idPrefix: string;
+  /** Set inside an entry row, whose own label names the field. */
+  labelledBy?: string;
   groupVerified: boolean;
   sport?: Sport;
   rated: boolean;
@@ -35,10 +38,12 @@ export function RatingField({
   const choice = createRatingChoice({ groupVerified, rated, locale, sport });
   return (
     <section className="flex flex-col gap-3">
-      <SectionHeading id={`${idPrefix}-rating-label`} title={choice.title} />
+      {labelledBy ? null : (
+        <SectionHeading id={`${idPrefix}-rating-label`} title={choice.title} />
+      )}
       <RovingRadioGroup
         id={`${idPrefix}-rating`}
-        aria-labelledby={`${idPrefix}-rating-label`}
+        aria-labelledby={labelledBy ?? `${idPrefix}-rating-label`}
         aria-describedby={`${idPrefix}-rating-note`}
         tabIndex={-1}
         className="border-rule rounded-card flex flex-col overflow-hidden border outline-none"

@@ -12,7 +12,6 @@ import {
 
 import {
   americanoSeats,
-  gameCourts,
   gamePlayers,
   gameTeams,
   gameWaitlist,
@@ -144,46 +143,47 @@ describe("createTournament, americano", () => {
   });
 });
 
-describe("createTournament, americano Courts and window", () => {
-  const draft = {
-    name: "Sunday Social",
-    groupId: crypto.randomUUID(),
-    isPublic: false,
-    tournamentShape: "americano" as const,
-    teamCount: 8,
-    roundCount: 7,
-    venueId: crypto.randomUUID(),
-    matchMinutes: 30,
-    windowStart: START,
-  };
-
-  it("needs a recorded Court", async () => {
+describe("createTournament, americano with nothing but its players", () => {
+  it("needs no Round count, no Game length and no named Court, and stores a Court for every four players", async () => {
     const database = await testDatabase();
     const organizer = await insertAmericanoUser(database, "Hassan Haji");
-    await expectRefused(
-      () =>
-        createTournament(asDb(database), {
-          ...draft,
-          createdBy: organizer.id,
-          windowEnd: END,
-        }),
-      /at least one Court/,
-    );
+    const gameId = await insertAmericano(database, {
+      createdBy: organizer.id,
+      players: 16,
+      matchMinutes: null,
+      courtCount: 0,
+      windowStart: START,
+      windowEnd: END,
+    });
+    const game = await database.query.games.findFirst({
+      where: eq(games.id, gameId),
+      with: { gameCourts: true },
+    });
+    expect(game).toMatchObject({
+      tournamentShape: "americano",
+      playersAllowed: 16,
+      roundCount: null,
+      matchMinutes: null,
+      courtCount: 4,
+      gameCourts: [],
+    });
   });
 
-  it("needs a window long enough for the Rounds on the recorded Courts", async () => {
+  it("takes a picked Round count the window is too short for", async () => {
     const database = await testDatabase();
     const organizer = await insertAmericanoUser(database, "Hassan Haji");
-    await expectRefused(
-      () =>
-        createTournament(asDb(database), {
-          ...draft,
-          createdBy: organizer.id,
-          courtIds: [crypto.randomUUID(), crypto.randomUUID()],
-          windowEnd: END,
-        }),
-      /need until \d{1,2}:\d{2}/,
-    );
+    const gameId = await insertAmericano(database, {
+      createdBy: organizer.id,
+      players: 16,
+      rounds: 7,
+      courtCount: 2,
+      windowStart: START,
+      windowEnd: new Date(START.getTime() + 30 * 60 * 1000),
+    });
+    const game = await database.query.games.findFirst({
+      where: eq(games.id, gameId),
+    });
+    expect(game).toMatchObject({ roundCount: 7, courtCount: 2 });
   });
 });
 
@@ -276,13 +276,22 @@ describe("postAmericanoRounds", () => {
     });
     expect(repeatedPartners(pairings)).toEqual([]);
 
-    const firstRound = rows.filter((row) => row.roundNumber === 1);
-    expect(
-      new Set(firstRound.map((row) => row.startTime?.toISOString())).size,
-    ).toBe(1);
-    expect(new Set(firstRound.map((row) => row.courtId)).size).toBe(4);
-    const lastRound = rows.filter((row) => row.roundNumber === 7);
-    expect(lastRound[0]?.startTime).toEqual(new Date("2026-09-25T12:00:00"));
+    for (let roundNumber = 1; roundNumber <= 7; roundNumber += 1) {
+      const inRound = rows.filter((row) => row.roundNumber === roundNumber);
+      expect(
+        inRound
+          .map((row) => row.courtNumber)
+          .sort((left, right) => left! - right!),
+      ).toEqual([1, 2, 3, 4]);
+      expect(new Set(inRound.map((row) => row.courtId)).size).toBe(4);
+    }
+    for (const row of rows) {
+      expect(row).toMatchObject({
+        startTime: null,
+        endTime: null,
+        durationInMinutes: null,
+      });
+    }
 
     const game = await database.query.games.findFirst({
       where: eq(games.id, gameId),
@@ -376,28 +385,21 @@ describe("postAmericanoRounds", () => {
     );
   });
 
-  it("refuses Rounds that would run past the end of the Social", async () => {
+  it("makes a picked Round count even when it runs past the end of the Social", async () => {
     const { database, organizer, gameId, gamePlayerIds } = await fullAmericano(
       8,
       3,
     );
-    const recorded = await database.query.gameCourts.findMany({
-      where: eq(gameCourts.gameId, gameId),
-    });
-    await database.delete(gameCourts).where(eq(gameCourts.id, recorded[0]!.id));
     await database
       .update(games)
-      .set({ windowEnd: new Date("2026-09-25T10:30:00") })
+      .set({ windowEnd: new Date("2026-09-25T09:30:00") })
       .where(eq(games.id, gameId));
-    await expectRefused(
-      () =>
-        postAmericanoRounds(asDb(database), {
-          gameId,
-          organizerUserId: organizer.id,
-          gamePlayerIds,
-        }),
-      /run past the end/,
-    );
+    const result = await postAmericanoRounds(asDb(database), {
+      gameId,
+      organizerUserId: organizer.id,
+      gamePlayerIds,
+    });
+    expect(result).toEqual({ ok: true, roundCount: 3, matchCount: 6 });
   });
 
   it("lets an Organizer add a player alone before the Rounds, never after", async () => {
@@ -677,5 +679,210 @@ describe("postAmericanoRounds", () => {
       ).not.toThrow();
       expect(() => kickableTournamentOccupants(details)).not.toThrow();
     }
+  });
+});
+
+describe("postAmericanoRounds, Courts and the Round count nobody picked", () => {
+  async function openAmericano(
+    args: Partial<Parameters<typeof insertAmericano>[1]> & { players: number },
+  ) {
+    const database = await testDatabase();
+    const organizer = await insertAmericanoUser(database, "Hassan Haji");
+    const gameId = await insertAmericano(database, {
+      createdBy: organizer.id,
+      windowStart: START,
+      windowEnd: END,
+      ...args,
+    });
+    const people = await insertAmericanoPlayers(database, args.players);
+    const gamePlayerIds = await registerAmericanoPlayers(
+      database,
+      gameId,
+      people,
+    );
+    const make = () =>
+      postAmericanoRounds(asDb(database), {
+        gameId,
+        organizerUserId: organizer.id,
+        gamePlayerIds,
+      });
+    const courtsOfRound = async (roundNumber: number) =>
+      (
+        await database.query.matches.findMany({
+          where: eq(matches.gameId, gameId),
+          with: { court: { columns: { name: true } } },
+        })
+      )
+        .filter((row) => row.roundNumber === roundNumber)
+        .sort(
+          (left, right) =>
+            (left.courtNumber ?? Number.MAX_SAFE_INTEGER) -
+            (right.courtNumber ?? Number.MAX_SAFE_INTEGER),
+        )
+        .map((row) => ({
+          courtNumber: row.courtNumber,
+          court: row.court?.name ?? null,
+        }));
+    return { database, organizer, gameId, gamePlayerIds, make, courtsOfRound };
+  }
+
+  it("needs no named Court: the Courts are numbered from 1", async () => {
+    const { database, gameId, make, courtsOfRound } = await openAmericano({
+      players: 8,
+      rounds: 3,
+      courtCount: 0,
+    });
+    await expect(make()).resolves.toEqual({
+      ok: true,
+      roundCount: 3,
+      matchCount: 6,
+    });
+    for (const roundNumber of [1, 2, 3]) {
+      expect(await courtsOfRound(roundNumber)).toEqual([
+        { courtNumber: 1, court: null },
+        { courtNumber: 2, court: null },
+      ]);
+    }
+    const rows = await database.query.matches.findMany({
+      where: eq(matches.gameId, gameId),
+    });
+    expect(
+      rows.every(
+        (row) =>
+          row.startTime == null &&
+          row.endTime == null &&
+          row.durationInMinutes == null,
+      ),
+    ).toBe(true);
+  });
+
+  it("puts the named Courts first in name order, and the Matches past the Court count wait", async () => {
+    const { make, courtsOfRound } = await openAmericano({
+      players: 16,
+      rounds: 2,
+      courtCount: 3,
+      namedCourts: 2,
+    });
+    await make();
+    for (const roundNumber of [1, 2]) {
+      expect(await courtsOfRound(roundNumber)).toEqual([
+        { courtNumber: 1, court: "Court 1" },
+        { courtNumber: 2, court: "Court 2" },
+        { courtNumber: 3, court: null },
+        { courtNumber: null, court: null },
+      ]);
+    }
+  });
+
+  it("makes the Rounds that fit the window at the Game length", async () => {
+    const { database, gameId, make } = await openAmericano({
+      players: 8,
+      matchMinutes: 30,
+      windowEnd: new Date("2026-09-25T11:00:00"),
+    });
+    await expect(make()).resolves.toMatchObject({
+      roundCount: 4,
+      matchCount: 8,
+    });
+  });
+
+  it("stores no Round count nobody picked, so undoing the Rounds leaves it free", async () => {
+    const { database, organizer, gameId, gamePlayerIds, make } =
+      await openAmericano({ players: 8 });
+    await expect(make()).resolves.toMatchObject({ roundCount: 7 });
+    const made = await database.query.games.findFirst({
+      where: eq(games.id, gameId),
+    });
+    expect(made?.roundCount).toBeNull();
+
+    await undoPoolDraw(asDb(database), {
+      gameId,
+      organizerUserId: organizer.id,
+    });
+    await setAmericanoFixedPairs(asDb(database), {
+      gameId,
+      organizerUserId: organizer.id,
+      pairs: [
+        {
+          firstGamePlayerId: gamePlayerIds[0]!,
+          secondGamePlayerId: gamePlayerIds[1]!,
+        },
+      ],
+    });
+    await expect(make()).resolves.toMatchObject({ roundCount: 5 });
+  });
+
+  it("counts a Round as two turns of the Courts when half the Matches wait", async () => {
+    const { make } = await openAmericano({
+      players: 16,
+      matchMinutes: 30,
+      courtCount: 2,
+    });
+    await expect(make()).resolves.toMatchObject({
+      roundCount: 3,
+      matchCount: 12,
+    });
+  });
+
+  it("stops at everyone with everyone when more Rounds would fit", async () => {
+    const { make } = await openAmericano({
+      players: 8,
+      matchMinutes: 10,
+    });
+    await expect(make()).resolves.toMatchObject({ roundCount: 7 });
+  });
+
+  it("makes seven Rounds with no Game length", async () => {
+    const { make } = await openAmericano({
+      players: 16,
+      matchMinutes: null,
+    });
+    await expect(make()).resolves.toMatchObject({
+      roundCount: 7,
+      matchCount: 28,
+    });
+  });
+
+  it("makes the picked Round count whatever fits the window", async () => {
+    const { make } = await openAmericano({
+      players: 8,
+      rounds: 5,
+      matchMinutes: 30,
+      windowEnd: new Date("2026-09-25T11:00:00"),
+    });
+    await expect(make()).resolves.toMatchObject({ roundCount: 5 });
+  });
+
+  it("gives way to the fixed pairs instead of refusing them", async () => {
+    const { database, organizer, gameId, gamePlayerIds, make } =
+      await openAmericano({ players: 8, matchMinutes: null });
+    await setAmericanoFixedPairs(asDb(database), {
+      gameId,
+      organizerUserId: organizer.id,
+      pairs: [
+        {
+          firstGamePlayerId: gamePlayerIds[0]!,
+          secondGamePlayerId: gamePlayerIds[1]!,
+        },
+      ],
+    });
+    await expect(make()).resolves.toMatchObject({
+      roundCount: 5,
+      matchCount: 10,
+    });
+    const pairings = americanoMatchesOf(
+      await database.query.matches.findMany({
+        where: eq(matches.gameId, gameId),
+        with: { americanoSeats: true },
+      }),
+    );
+    const repeats = repeatedPartners(pairings);
+    expect(repeats).toHaveLength(1);
+    expect(
+      isAmericanoFixedPair(
+        [[gamePlayerIds[0]!, gamePlayerIds[1]!]],
+        repeats[0]!,
+      ),
+    ).toBe(true);
   });
 });

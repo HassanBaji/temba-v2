@@ -389,7 +389,6 @@ function TournamentTakeASeat({
   roundCount,
   windowStart,
   windowEnd,
-  matchMinutes,
   onClose,
   onBackToTeams,
   focusedSideIndex,
@@ -411,7 +410,6 @@ function TournamentTakeASeat({
   roundCount: number | null;
   windowStart?: Date | string | null;
   windowEnd?: Date | string | null;
-  matchMinutes: number | null;
   onClose: () => void;
   onBackToTeams?: () => void;
   focusedSideIndex: number | null;
@@ -453,7 +451,6 @@ function TournamentTakeASeat({
           windowStart,
           windowEnd,
           roundCount,
-          matchMinutes,
         })
       : [];
   const roundDates = schedule.map((entry) =>
@@ -755,7 +752,6 @@ export function FriendlyGameJoinSheet({
   teamsAllowed,
   storedRoundCount,
   windowEnd,
-  matchMinutes = null,
   allowSoloRegister = true,
   organizerMakesTeams = false,
 }: {
@@ -787,7 +783,6 @@ export function FriendlyGameJoinSheet({
   teamsAllowed?: number | null;
   storedRoundCount?: number | null;
   windowEnd?: Date | string | null;
-  matchMinutes?: number | null;
   allowSoloRegister?: boolean;
   /** Alone only: every seat is one player, so nobody joins with a partner (ADR-0096). */
   organizerMakesTeams?: boolean;
@@ -1093,7 +1088,6 @@ export function FriendlyGameJoinSheet({
             roundCount={roundCount}
             windowStart={windowStart}
             windowEnd={windowEnd}
-            matchMinutes={matchMinutes ?? null}
             onClose={() => onOpenChange(false)}
             onBackToTeams={
               focusedSideIndex != null &&

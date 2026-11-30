@@ -233,17 +233,20 @@ export function RoundBars({
   );
 }
 
-/** What a Round clock's digits count, the same on the board and its control. */
+/**
+ * What a Round clock's digits count, the same on the board and its control.
+ * A Round with no Game length counts up, so its held time is time played.
+ */
 export function useClockLabel() {
   const b = useMessages().liveBoard.board;
-  return (clock: SocialBoardClock, roundNumber: number) => {
+  return (clock: SocialBoardClock, roundNumber: number, countsUp: boolean) => {
     switch (clock.kind) {
       case "left":
         return b.clockLeft;
-      case "starts":
-        return b.clockStarts(roundNumber);
+      case "elapsed":
+        return b.clockElapsed;
       case "paused":
-        return b.clockPaused;
+        return countsUp ? b.clockPausedElapsed : b.clockPaused;
       case "ready":
         return b.clockReady(roundNumber);
     }

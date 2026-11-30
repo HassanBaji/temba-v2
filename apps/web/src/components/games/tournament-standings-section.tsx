@@ -155,6 +155,7 @@ export function TournamentStandingsHeader({
   heading,
   lead,
   championLine = null,
+  estimate,
   actions,
 }: {
   name: string;
@@ -164,6 +165,8 @@ export function TournamentStandingsHeader({
   heading?: string;
   lead?: string;
   championLine?: string | null;
+  /** The one line about time: the estimate at the Social's Game length. */
+  estimate?: React.ReactNode;
   actions?: React.ReactNode;
 }) {
   const m = useMessages();
@@ -189,6 +192,7 @@ export function TournamentStandingsHeader({
       <p className="text-muted-foreground text-meta mt-1 leading-relaxed">
         {lead ?? m.tournament.home.endsCopy}
       </p>
+      {finished ? null : estimate}
       {finished ? (
         <p className="text-muted-foreground text-meta mt-1 leading-relaxed">
           {m.tournament.poolTable.finished}

@@ -216,10 +216,10 @@ export function useGameEdit({
   const canSave =
     (changed.length > 0 || mvpChanged) && seasonFix == null && !pending;
 
-  function update(patch: Partial<GameEditDraft>) {
+  const update = React.useCallback((patch: Partial<GameEditDraft>) => {
     setDraft((current) => ({ ...current, ...patch }));
     setError(null);
-  }
+  }, []);
 
   function pickMvpMode(mode: MvpMode) {
     setMvpPick(mode);

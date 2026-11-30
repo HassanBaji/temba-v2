@@ -3,8 +3,6 @@ import { knockoutPlaceSideTags } from "@repo/domain/tournament-details";
 import { cancelMatchAction } from "@repo/domain/game-copy";
 import {
   canCancelKnockoutPlace,
-  knockoutPlaceMetaLine,
-  knockoutRoundDayLine,
   knockoutSideLabel,
   type KnockoutMatchPlace,
   type KnockoutViewPlace,
@@ -121,10 +119,7 @@ function PlaceCard({
   const locale = useLocale();
   const messages = useMessages();
   const knockoutView = messages.tournament.knockoutView;
-  const meta =
-    place.kind === "match"
-      ? knockoutPlaceMetaLine(place.startTime, place.courtName, locale)
-      : null;
+  const court = place.kind === "match" ? place.courtName : null;
   return (
     <Surface style={{ gap: 4 }}>
       <View
@@ -138,9 +133,9 @@ function PlaceCard({
         <Text size="eyebrow" weight="semibold" uppercase>
           {place.label}
         </Text>
-        {meta ? (
+        {court ? (
           <Text size="meta" tone="muted">
-            {meta}
+            {court}
           </Text>
         ) : null}
       </View>
@@ -225,20 +220,11 @@ function Round({
   onCancelMatch?: CancelMatch;
   links?: GameTeamLinks;
 }) {
-  const locale = useLocale();
-  const day = knockoutRoundDayLine(round, locale);
   return (
     <View style={{ gap: 10 }}>
-      <View style={{ flexDirection: "row", alignItems: "baseline", gap: 10 }}>
-        <Text size="title" weight="semibold" accessibilityRole="header">
-          {round.name}
-        </Text>
-        {day ? (
-          <Text size="meta" tone="muted">
-            {day}
-          </Text>
-        ) : null}
-      </View>
+      <Text size="title" weight="semibold" accessibilityRole="header">
+        {round.name}
+      </Text>
       {round.places.map((place) => (
         <PlaceCard
           key={`${place.kind}-${place.position}`}

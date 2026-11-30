@@ -2,7 +2,10 @@
 
 import * as React from "react";
 
+import { CourtCountCard } from "~/app/dashboard/games/new/_parts/court-count-card";
 import { DayField } from "~/app/dashboard/games/new/_parts/day-field";
+import { DisclosureRow } from "~/app/dashboard/games/new/_parts/disclosure-row";
+import { GameLengthField } from "~/app/dashboard/games/new/_parts/game-length-field";
 import { GenderTagField } from "~/app/dashboard/games/new/_parts/gender-tag-field";
 import {
   GroupField,
@@ -20,6 +23,7 @@ import {
   type CreateSeriesChoice,
 } from "~/app/dashboard/games/new/_parts/series-section";
 import { SectionHeading } from "~/app/dashboard/games/new/_parts/section-heading";
+import { socialWhenValue } from "~/app/dashboard/games/new/_parts/social-when";
 import {
   VenueField,
   type CreateVenue,
@@ -27,30 +31,35 @@ import {
 import { useLocale, useMessages } from "~/components/locale-provider";
 import { ChoiceChip } from "~/components/temba/choice-chip";
 import { PricePerPlayerAmountInput } from "~/components/games/price-per-player-amount-input";
-import { RoundCountField } from "~/components/games/round-count-field";
 import { StepperField } from "~/components/games/stepper-field";
 import { FieldDescription, FieldError } from "~/components/ui/field";
 import { Input } from "~/components/ui/input";
 import { RovingRadioGroup } from "~/components/ui/roving-radio-group";
 import { SelectCard } from "~/components/ui/select-card";
 import {
-  CREATE_FLOW_MATCH_MINUTE_CHIPS,
   createFlowPriceChips,
+  createRatingChoice,
+  createRatingChoiceShown,
+  createShapeChoosesPools,
+  createSizeBounds,
+  createSizeValue,
   tournamentShapeOptions,
   applyLevelBoundChange,
-  friendlyTournamentCourtsLabel,
-  friendlyTournamentFormatLabel,
   friendlyTournamentGroupsLine,
   gameTeamOfTwoCopy,
   parseCreateMatchMinutes,
   previewStartSlots,
   priceChipIsSelected,
-  createRatingChoice,
   reconcileWindowForDay,
   selectStartSlot,
   type CreateTournamentShape,
 } from "@repo/domain/create-game-flow";
-import { formatGameClock } from "@repo/domain/format-game-start";
+import {
+  createSocialReviewPlay,
+  createSocialSummary,
+  type CreateSocialWindow,
+} from "@repo/domain/create-social-summary";
+import { friendlyTournamentPlan } from "@repo/domain/create-game-submit";
 import {
   formatTimeSlotLabel,
   upcomingGameWindowFinishSlots,
@@ -60,56 +69,41 @@ import {
   gameGenderTagLabel,
   type GameGenderTag,
 } from "@repo/domain/game-gender-tag";
-import { type LevelBandSelectValue } from "@repo/domain/level-range";
 import {
-  groupsThenKnockoutReviewValue,
-  knockoutOnlyReviewValue,
+  LEVEL_BAND_SELECT_NONE,
+  type LevelBandSelectValue,
+} from "@repo/domain/level-range";
+import {
+  formatPricePerPlayerFils,
+  parseOptionalPricePerPlayerFils,
+} from "@repo/domain/price-per-player";
+import {
+  reviewCourtsValue,
+  socialCourtsCard,
+} from "@repo/domain/social-courts";
+import {
+  socialDurationLabel,
+  windowMinutesBetween,
+} from "@repo/domain/social-estimate";
+import {
   qualifierUnit,
   qualifiersConsequenceLine,
   throughFromEachGroupLabel,
 } from "@repo/domain/tournament-knockout";
-import {
-  friendlyTournamentPlan,
-  friendlyTournamentScheduleFor,
-} from "@repo/domain/create-game-submit";
-import {
-  playersInPairsLine,
-  poolCountOptions,
-  reviewRoundsValue,
-  roundCountLabel,
-  TOURNAMENT_TEAM_MAX,
-  TOURNAMENT_TEAM_MIN,
-  TOURNAMENT_TEAM_STEP,
-} from "@repo/domain/tournament-sizing";
-import {
-  clampKingCourts,
-  KING_COURT_CHIPS,
-  KING_COURT_MAX,
-  KING_COURT_MIN,
-  KING_PLAY_MINUTE_CHIPS,
-  kingCourtCount,
-  kingFinishSlot,
-  kingPlayMinutesLabel,
-  kingSlotPlayMinutes,
-  kingTeamCount,
-} from "@repo/domain/tournament-king";
-import {
-  AMERICANO_PLAYER_MAX,
-  AMERICANO_PLAYER_MIN,
-  AMERICANO_PLAYER_STEP,
-  AMERICANO_ROUND_MIN,
-  americanoCourtCount,
-  americanoFinishSlot,
-  americanoPlayersOfTeamCount,
-  americanoRoundMax,
-  americanoSlotsPerRound,
-  americanoTeamCountOfPlayers,
-  clampAmericanoPlayers,
-  clampAmericanoRounds,
-} from "@repo/domain/tournament-americano";
+import { poolCountOptions } from "@repo/domain/tournament-sizing";
 import { cn } from "~/lib/utils";
 
 const STEPPER_LABEL = "text-foreground font-expanded text-title font-normal";
+
+type EntryRowId =
+  | "level"
+  | "price"
+  | "payments"
+  | "gender"
+  | "seat"
+  | "join"
+  | "rating"
+  | "series";
 
 export function FriendlyTournamentSteps({
   step,
@@ -131,15 +125,12 @@ export function FriendlyTournamentSteps({
   onToggleCourt,
   teamCount,
   teamCountError,
-  onTeamCount,
+  onSize,
   tournamentShape,
   onTournamentShape,
   poolCount,
   poolCountError,
   onPoolCount,
-  roundCount,
-  roundCountError,
-  onRoundCount,
   qualifiersPerPool,
   qualifiersPerPoolError,
   onQualifiersPerPool,
@@ -152,6 +143,7 @@ export function FriendlyTournamentSteps({
   finishTime,
   finishError,
   onFinishTime,
+  socialWindow,
   matchMinutes,
   matchMinutesError,
   onMatchMinutes,
@@ -204,15 +196,13 @@ export function FriendlyTournamentSteps({
   onToggleCourt: (courtId: string) => void;
   teamCount: number;
   teamCountError?: string;
-  onTeamCount: (teamCount: number) => void;
+  /** The size as the stepper counts it: players for an Americano, Game teams otherwise. */
+  onSize: (size: number) => void;
   tournamentShape: CreateTournamentShape;
   onTournamentShape: (tournamentShape: CreateTournamentShape) => void;
   poolCount: number;
   poolCountError?: string;
   onPoolCount: (poolCount: number) => void;
-  roundCount: number | null;
-  roundCountError?: string;
-  onRoundCount: (roundCount: number | null) => void;
   qualifiersPerPool: number;
   qualifiersPerPoolError?: string;
   onQualifiersPerPool: (qualifiersPerPool: number) => void;
@@ -225,6 +215,8 @@ export function FriendlyTournamentSteps({
   finishTime: string;
   finishError?: string;
   onFinishTime: (finishTime: string) => void;
+  /** Null until the day, start and finish make a valid window. */
+  socialWindow: CreateSocialWindow | null;
   matchMinutes: string;
   matchMinutesError?: string;
   onMatchMinutes: (minutes: string) => void;
@@ -265,10 +257,15 @@ export function FriendlyTournamentSteps({
   const m = useMessages();
   const locale = useLocale();
   const c = m.webDashboard.createGame;
+  const s = m.socialCreate;
   const sizingCopy = m.tournament.sizing;
+  const am = m.tournamentAmericano;
   const ratingChoice = createRatingChoice({ groupVerified, rated, locale });
   const [startExpanded, setStartExpanded] = React.useState(false);
   const [finishExpanded, setFinishExpanded] = React.useState(false);
+  const [openEntryRow, setOpenEntryRow] = React.useState<EntryRowId | null>(
+    null,
+  );
 
   const startSlots = upcomingGameWindowTimeSlots(day, now);
   const visibleStarts = previewStartSlots(startSlots, startTime, startExpanded);
@@ -285,75 +282,83 @@ export function FriendlyTournamentSteps({
   const plan = friendlyTournamentPlan({
     teamCount,
     poolCount,
-    roundCount,
     qualifiersPerPool,
     tournamentShape,
   });
   const {
-    knockoutOnly,
     kingOfTheCourt,
     americano,
-    roundsShape,
-    knockoutTree,
     sizing,
-    rounds,
     qualifiersRange,
     poolKnockoutTree,
   } = plan;
+  const americanoShape = americano != null;
+  const aloneOnly = organizerMakesTeams && !americanoShape;
   const poolOptions = poolCountOptions(teamCount);
   const poolMin = poolOptions[0] ?? 1;
   const poolMax = poolOptions[poolOptions.length - 1] ?? poolMin;
-  const parsedMinutes = parseCreateMatchMinutes(matchMinutes, locale);
-  const schedule = friendlyTournamentScheduleFor({
-    plan,
-    day,
-    startTime,
-    finishTime,
-    matchMinutes,
-    courtCount: courtIds.length,
-    now,
-    clock: (date) => formatGameClock(date, locale),
+  const sizeBounds = createSizeBounds(tournamentShape);
+  const size = createSizeValue(tournamentShape, teamCount);
+  const countsPlayers = sizeBounds.unit === "players";
+  const courtsCard = socialCourtsCard(
+    { tournamentShape, teamCount, venueCourtCount: courts.length },
     locale,
-  });
-  const selectedCourtNames = courts
-    .filter((court) => courtIds.includes(court.id))
-    .map((court) => court.name);
+  );
+  const parsedMinutes = parseCreateMatchMinutes(matchMinutes, locale);
+  const summaryInput = {
+    plan,
+    tournamentShape,
+    teamCount,
+    venueCourtCount: courts.length,
+    matchMinutes: parsedMinutes.ok ? parsedMinutes.minutes : null,
+    window: socialWindow,
+  };
+  const summary = createSocialSummary(summaryInput, locale);
+  const reviewPlay = createSocialReviewPlay(summaryInput, locale);
+  const shapeTitle =
+    tournamentShapeOptions(locale).find(
+      (option) => option.id === tournamentShape,
+    )?.title ?? "";
   const teamPrice = gameTeamOfTwoCopy(price, locale);
   const paymentReview = paymentReviewValue(
     { price, football: false, trackPayments, keepersPlayFree: false },
     m,
     locale,
   );
-  const k = m.tournamentKing;
-  const am = m.tournamentAmericano;
-  const americanoPlayers = americano?.players ?? 0;
-  const americanoRounds = americano?.rounds ?? 0;
-  const americanoCourts = americanoCourtCount(americanoPlayers);
-  const americanoShape = americano != null;
-  const aloneOnly = organizerMakesTeams && !americanoShape;
-  const americanoFinish =
-    americano && startTime && parsedMinutes.ok
-      ? americanoFinishSlot(startTime, {
-          players: americanoPlayers,
-          rounds: americanoRounds,
-          matchMinutes: parsedMinutes.minutes,
-          recordedCourts: courtIds.length,
-        })
-      : null;
+  const parsedPrice = parseOptionalPricePerPlayerFils(price, locale);
+  const priceValue = !parsedPrice.ok
+    ? price.trim()
+    : (formatPricePerPlayerFils(parsedPrice.fils, locale) ?? s.entry.notSet);
+  const minBand = levelMin === LEVEL_BAND_SELECT_NONE ? null : levelMin;
+  const maxBand = levelMax === LEVEL_BAND_SELECT_NONE ? null : levelMax;
+  const levelValue =
+    minBand && maxBand
+      ? minBand === maxBand
+        ? minBand
+        : s.entry.levelRange(minBand, maxBand)
+      : minBand
+        ? s.entry.levelFrom(minBand)
+        : maxBand
+          ? s.entry.levelUpTo(maxBand)
+          : s.entry.anyone;
+  const joinValue = !allowSoloRegister
+    ? sizingCopy.withPartnerOnly
+    : organizerMakesTeams
+      ? m.aloneTeams.create.choice
+      : sizingCopy.aloneOrWithPartner;
+  const ratingOffered =
+    !americanoShape &&
+    createRatingChoiceShown({ sport: "padel", hasGroup: true, groupVerified });
 
-  // An Americano's finish follows its Rounds, back to back from the start.
-  React.useEffect(() => {
-    if (!americanoShape || !startTime) {
-      return;
-    }
-    const next = americanoFinish ?? "";
-    if (next !== finishTime) {
-      onFinishTime(next);
-    }
-  }, [americanoShape, americanoFinish, startTime, finishTime, onFinishTime]);
-  const kingCourts = kingCourtCount(teamCount);
-  const kingPlayMinutes =
-    startTime && finishTime ? kingSlotPlayMinutes(startTime, finishTime) : null;
+  function entryRow(id: EntryRowId, invalid = false) {
+    return {
+      id: `tournament-entry-${id}`,
+      open: openEntryRow === id || invalid,
+      onOpenChange: (open: boolean) => {
+        setOpenEntryRow(open ? id : null);
+      },
+    };
+  }
 
   function selectDay(next: string) {
     onDay(next);
@@ -396,272 +401,6 @@ export function FriendlyTournamentSteps({
             emptyCatalog={emptyCatalog}
           />
 
-          <section className="flex flex-col gap-3">
-            <SectionHeading
-              id="game-court-label"
-              title={c.courts}
-              meta={m.common.optional}
-            />
-            <div
-              id="game-court"
-              aria-labelledby="game-court-label"
-              aria-describedby={courtError ? "game-court-error" : undefined}
-              tabIndex={-1}
-              className="flex flex-wrap gap-1.5 outline-none"
-            >
-              {courts.length === 0 ? (
-                <p className="text-muted-foreground text-body">
-                  {selectedVenue ? c.noCourtsToRecord : c.pickVenueForCourts}
-                </p>
-              ) : (
-                courts.map((court) => {
-                  const selected = courtIds.includes(court.id);
-                  return (
-                    <ChoiceChip
-                      key={court.id}
-                      selected={selected}
-                      aria-pressed={selected}
-                      onClick={() => {
-                        onToggleCourt(court.id);
-                      }}
-                    >
-                      {court.name}
-                    </ChoiceChip>
-                  );
-                })
-              )}
-            </div>
-            <FieldError id="game-court-error">{courtError}</FieldError>
-          </section>
-
-          {kingOfTheCourt || americano ? null : (
-            <StepperField
-              id="tournament-team-count"
-              label={c.gameTeams}
-              labelClassName={STEPPER_LABEL}
-              value={teamCount}
-              unit={c.gameTeams}
-              min={TOURNAMENT_TEAM_MIN}
-              max={TOURNAMENT_TEAM_MAX}
-              step={TOURNAMENT_TEAM_STEP}
-              onChange={onTeamCount}
-              decreaseLabel={c.fewerGameTeams}
-              increaseLabel={c.moreGameTeams}
-              error={teamCountError}
-              description={
-                <p className="text-muted-foreground text-meta">
-                  {aloneOnly
-                    ? m.aloneTeams.create.sizeHint(teamCount)
-                    : playersInPairsLine(teamCount, locale)}
-                </p>
-              }
-            />
-          )}
-        </>
-      ) : null}
-
-      {step === 3 ? (
-        <>
-          <section className="flex flex-col gap-3">
-            <SectionHeading
-              id="tournament-shape-label"
-              title={m.createGame.tournamentFormat}
-            />
-            <RovingRadioGroup
-              id="tournament-shape"
-              aria-labelledby="tournament-shape-label"
-              tabIndex={-1}
-              className="border-rule rounded-card flex flex-col overflow-hidden border outline-none"
-            >
-              {tournamentShapeOptions(locale).map((option) => (
-                <SelectCard
-                  key={option.id}
-                  role="radio"
-                  layout="row"
-                  selected={tournamentShape === option.id}
-                  title={option.title}
-                  description={option.description}
-                  trailing="check"
-                  onClick={() => {
-                    onTournamentShape(option.id);
-                    if (option.id === "king_of_the_court") {
-                      onTeamCount(
-                        kingTeamCount(clampKingCourts(teamCount / 2)),
-                      );
-                    }
-                    if (option.id === "americano") {
-                      const players = clampAmericanoPlayers(
-                        americanoPlayersOfTeamCount(teamCount),
-                      );
-                      onTeamCount(americanoTeamCountOfPlayers(players));
-                      onRoundCount(clampAmericanoRounds(null, players));
-                    }
-                  }}
-                />
-              ))}
-            </RovingRadioGroup>
-          </section>
-
-          {kingOfTheCourt ? (
-            <section className="flex flex-col gap-3">
-              <StepperField
-                id="tournament-court-count"
-                label={k.create.courts}
-                labelClassName={STEPPER_LABEL}
-                meta={k.create.courtsMax(KING_COURT_MAX)}
-                value={kingCourts}
-                unit={k.create.courtsUnit(kingCourts)}
-                min={KING_COURT_MIN}
-                max={KING_COURT_MAX}
-                step={1}
-                onChange={(courts) => {
-                  onTeamCount(kingTeamCount(courts));
-                }}
-                decreaseLabel={k.create.fewerCourts}
-                increaseLabel={k.create.moreCourts}
-                error={teamCountError}
-                description={
-                  <p className="text-muted-foreground text-meta leading-relaxed">
-                    {k.create.courtsHelp(kingCourts, teamCount)}
-                  </p>
-                }
-              />
-              <RovingRadioGroup
-                aria-label={k.create.courts}
-                className="grid grid-cols-4 gap-1.5"
-              >
-                {KING_COURT_CHIPS.map((courts) => (
-                  <ChoiceChip
-                    key={courts}
-                    role="radio"
-                    selected={kingCourts === courts}
-                    onClick={() => {
-                      onTeamCount(kingTeamCount(courts));
-                    }}
-                  >
-                    {courts}
-                  </ChoiceChip>
-                ))}
-              </RovingRadioGroup>
-            </section>
-          ) : null}
-
-          {americano ? (
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <StepperField
-                id="tournament-player-count"
-                label={am.create.players}
-                labelClassName={STEPPER_LABEL}
-                value={americanoPlayers}
-                unit={am.create.playersUnit(americanoPlayers)}
-                min={AMERICANO_PLAYER_MIN}
-                max={AMERICANO_PLAYER_MAX}
-                step={AMERICANO_PLAYER_STEP}
-                onChange={(players) => {
-                  onTeamCount(americanoTeamCountOfPlayers(players));
-                  onRoundCount(clampAmericanoRounds(americanoRounds, players));
-                }}
-                decreaseLabel={am.create.fewerPlayers}
-                increaseLabel={am.create.morePlayers}
-                error={teamCountError}
-                description={
-                  <p className="text-muted-foreground text-meta leading-relaxed">
-                    {am.create.playersHelp(americanoCourts)}
-                  </p>
-                }
-              />
-              <StepperField
-                id="tournament-round-count"
-                label={am.create.rounds}
-                labelClassName={STEPPER_LABEL}
-                value={americanoRounds}
-                unit={am.create.roundsUnit(americanoRounds)}
-                min={AMERICANO_ROUND_MIN}
-                max={americanoRoundMax(americanoPlayers)}
-                step={1}
-                onChange={onRoundCount}
-                decreaseLabel={am.create.fewerRounds}
-                increaseLabel={am.create.moreRounds}
-                error={roundCountError}
-                description={
-                  <p className="text-muted-foreground text-meta leading-relaxed">
-                    {am.create.roundsHelp(
-                      americanoRounds,
-                      americanoRoundMax(americanoPlayers),
-                    )}
-                  </p>
-                }
-              />
-            </div>
-          ) : null}
-
-          {knockoutOnly || kingOfTheCourt || americano || roundsShape ? null : (
-            <StepperField
-              id="tournament-pool-count"
-              label={c.groups}
-              labelClassName={STEPPER_LABEL}
-              value={poolCount}
-              unit={c.groupUnit(poolCount)}
-              min={poolMin}
-              max={poolMax}
-              step={1}
-              onChange={onPoolCount}
-              decreaseLabel={c.fewerGroups}
-              increaseLabel={c.moreGroups}
-              error={poolCountError}
-              description={
-                sizing ? (
-                  <div className="flex flex-col gap-1">
-                    <p className="text-muted-foreground text-meta">
-                      {friendlyTournamentGroupsLine(sizing, locale)}
-                    </p>
-                    {sizing.uneven ? (
-                      <p className="text-muted-foreground text-meta">
-                        {m.createGame.unevenGroups}
-                      </p>
-                    ) : null}
-                  </div>
-                ) : null
-              }
-            />
-          )}
-
-          {sizing ? (
-            <RoundCountField
-              id="tournament-round-count"
-              labelClassName={STEPPER_LABEL}
-              poolSizes={sizing.poolSizes}
-              roundCount={roundCount}
-              onRoundCount={onRoundCount}
-              error={roundCountError}
-              chosen={roundsShape}
-            />
-          ) : null}
-
-          {qualifiersRange ? (
-            <StepperField
-              id="tournament-qualifiers-per-pool"
-              label={throughFromEachGroupLabel(locale)}
-              labelClassName={STEPPER_LABEL}
-              value={qualifiersPerPool}
-              unit={qualifierUnit(qualifiersPerPool, locale)}
-              min={qualifiersRange.min}
-              max={qualifiersRange.max}
-              step={1}
-              onChange={onQualifiersPerPool}
-              decreaseLabel={c.fewerTeamsThrough}
-              increaseLabel={c.moreTeamsThrough}
-              error={qualifiersPerPoolError}
-              description={
-                poolKnockoutTree ? (
-                  <p className="text-muted-foreground text-meta">
-                    {qualifiersConsequenceLine(poolKnockoutTree, locale)}
-                  </p>
-                ) : null
-              }
-            />
-          ) : null}
-
           <DayField
             now={now}
             day={day}
@@ -670,11 +409,7 @@ export function FriendlyTournamentSteps({
           />
 
           <section className="flex flex-col gap-3">
-            <SectionHeading
-              id="game-window-start-label"
-              title={c.startTime}
-              meta={c.halfHourSteps}
-            />
+            <SectionHeading id="game-window-start-label" title={c.startTime} />
             <div id="game-window-start" tabIndex={-1} className="outline-none">
               <div className="grid grid-cols-4 gap-1.5">
                 <RovingRadioGroup
@@ -727,73 +462,20 @@ export function FriendlyTournamentSteps({
             <FieldError id="game-window-start-error">{startError}</FieldError>
           </section>
 
-          {kingOfTheCourt ? (
-            <section className="flex flex-col gap-3">
-              <SectionHeading
-                id="king-play-time-label"
-                title={k.create.playTime}
-                meta={
-                  finishTime
-                    ? formatTimeSlotLabel(finishTime, locale)
-                    : undefined
-                }
-              />
-              <RovingRadioGroup
-                aria-labelledby="king-play-time-label"
-                className="grid grid-cols-4 gap-1.5"
-              >
-                {KING_PLAY_MINUTE_CHIPS.map((minutes) => {
-                  const finish = startTime
-                    ? kingFinishSlot(startTime, minutes)
-                    : null;
-                  return (
-                    <ChoiceChip
-                      key={minutes}
-                      role="radio"
-                      selected={!finishExpanded && kingPlayMinutes === minutes}
-                      disabled={!finish}
-                      onClick={() => {
-                        if (finish) {
-                          setFinishExpanded(false);
-                          onFinishTime(finish);
-                        }
-                      }}
-                    >
-                      {kingPlayMinutesLabel(minutes, locale)}
-                    </ChoiceChip>
-                  );
-                })}
-                <ChoiceChip
-                  dashed={!finishExpanded}
-                  disabled={!startTime}
-                  onClick={() => {
-                    setFinishExpanded((open) => !open);
-                  }}
-                >
-                  {finishExpanded ? m.common.less : k.create.setPlayTime}
-                </ChoiceChip>
-              </RovingRadioGroup>
-              {!startTime ? (
-                <p className="text-muted-foreground text-body">
-                  {c.pickStartFirst}
-                </p>
-              ) : null}
-            </section>
-          ) : null}
-
-          <section
-            className={cn(
-              "flex flex-col gap-3",
-              ((kingOfTheCourt && !finishExpanded) ||
-                (americano && americanoFinish)) &&
-                "hidden",
-            )}
-          >
+          <section className="flex flex-col gap-3">
             <SectionHeading
               id="game-window-finish-label"
               title={c.finish}
               meta={
-                finishTime ? formatTimeSlotLabel(finishTime, locale) : undefined
+                socialWindow
+                  ? socialDurationLabel(
+                      windowMinutesBetween(
+                        socialWindow.windowStart,
+                        socialWindow.windowEnd,
+                      ),
+                      locale,
+                    )
+                  : undefined
               }
             />
             <div id="game-window-finish" tabIndex={-1} className="outline-none">
@@ -802,7 +484,9 @@ export function FriendlyTournamentSteps({
                   aria-labelledby="game-window-finish-label"
                   aria-invalid={finishError ? true : undefined}
                   aria-describedby={
-                    finishError ? "game-window-finish-error" : undefined
+                    finishError
+                      ? "game-window-finish-error"
+                      : "game-window-finish-copy"
                   }
                   className="contents"
                 >
@@ -839,142 +523,158 @@ export function FriendlyTournamentSteps({
                 {c.pickStartFirst}
               </p>
             ) : null}
+            <FieldDescription id="game-window-finish-copy">
+              {s.where.finishHint}
+            </FieldDescription>
             <FieldError id="game-window-finish-error">{finishError}</FieldError>
           </section>
+        </>
+      ) : null}
 
-          <section
-            className={cn("flex flex-col gap-3", kingOfTheCourt && "hidden")}
-          >
+      {step === 3 ? (
+        <>
+          <section className="flex flex-col gap-3">
             <SectionHeading
-              id="tournament-match-minutes-label"
-              title={c.gameLength}
-              meta={
-                americano && americanoFinish
-                  ? formatTimeSlotLabel(americanoFinish, locale)
-                  : m.common.required
-              }
+              id="tournament-shape-label"
+              title={m.createGame.tournamentFormat}
             />
             <RovingRadioGroup
-              aria-labelledby="tournament-match-minutes-label"
-              className="grid grid-cols-3 gap-1.5"
+              id="tournament-shape"
+              aria-labelledby="tournament-shape-label"
+              tabIndex={-1}
+              className="border-rule rounded-card flex flex-col overflow-hidden border outline-none"
             >
-              {CREATE_FLOW_MATCH_MINUTE_CHIPS.map((minutes) => {
-                const selected =
-                  parsedMinutes.ok && parsedMinutes.minutes === minutes;
-                return (
-                  <ChoiceChip
-                    key={minutes}
-                    role="radio"
-                    selected={selected}
-                    onClick={() => {
-                      onMatchMinutes(String(minutes));
-                    }}
-                  >
-                    {c.minutes(minutes)}
-                  </ChoiceChip>
-                );
-              })}
+              {tournamentShapeOptions(locale).map((option) => (
+                <SelectCard
+                  key={option.id}
+                  role="radio"
+                  layout="row"
+                  selected={tournamentShape === option.id}
+                  title={option.title}
+                  description={option.description}
+                  trailing="check"
+                  onClick={() => {
+                    onTournamentShape(option.id);
+                  }}
+                />
+              ))}
             </RovingRadioGroup>
-            <Input
-              id="tournament-match-minutes"
-              type="number"
-              inputMode="numeric"
-              min={10}
-              max={120}
-              step={5}
-              value={matchMinutes}
-              aria-label={c.customMinutes}
-              aria-invalid={matchMinutesError ? true : undefined}
-              aria-describedby={
-                matchMinutesError
-                  ? "tournament-match-minutes-error"
-                  : "tournament-match-minutes-copy"
-              }
-              onChange={(event) => {
-                onMatchMinutes(event.target.value);
-              }}
-            />
-            <FieldDescription id="tournament-match-minutes-copy">
-              {c.matchMinutesCopy}
-            </FieldDescription>
-            <FieldError id="tournament-match-minutes-error">
-              {matchMinutesError}
-            </FieldError>
           </section>
 
-          {kingOfTheCourt && startTime && finishTime && kingPlayMinutes ? (
-            <div className="border-ink rounded-card border px-[18px] py-4">
-              <p className="font-expanded text-lead leading-snug tracking-[-0.03em]">
-                {k.create.summaryTitle(
-                  teamCount,
-                  formatTimeSlotLabel(startTime, locale),
-                  formatTimeSlotLabel(finishTime, locale),
-                )}
-              </p>
-              <p className="text-muted-foreground text-meta mt-2 leading-relaxed">
-                {k.create.summaryCopy(
-                  kingCourts,
-                  kingPlayMinutesLabel(kingPlayMinutes, locale),
-                )}
-              </p>
-            </div>
-          ) : null}
+          <section className="flex flex-col gap-2">
+            <StepperField
+              id="tournament-team-count"
+              label={countsPlayers ? s.size.playersTitle : s.size.teamsTitle}
+              labelClassName={STEPPER_LABEL}
+              value={size}
+              unit={
+                countsPlayers
+                  ? s.size.playersUnit(size)
+                  : s.size.teamsUnit(size)
+              }
+              min={sizeBounds.min}
+              max={sizeBounds.max}
+              step={sizeBounds.step}
+              onChange={onSize}
+              decreaseLabel={
+                countsPlayers ? s.size.fewerPlayers : s.size.fewerTeams
+              }
+              increaseLabel={
+                countsPlayers ? s.size.morePlayers : s.size.moreTeams
+              }
+              error={teamCountError}
+            />
+            <CourtCountCard
+              card={courtsCard}
+              courts={courts}
+              courtIds={courtIds}
+              courtError={courtError}
+              onToggleCourt={onToggleCourt}
+            />
+          </section>
 
-          {americano && courtIds.length === 0 ? (
-            <p role="note" className="text-muted-foreground text-meta">
-              {am.create.noCourts}
-            </p>
-          ) : null}
-
-          {americano && startTime && parsedMinutes.ok ? (
-            <div className="border-ink rounded-card border px-[18px] py-4">
-              {americanoFinish ? (
-                <>
-                  <p className="font-expanded text-lead leading-snug tracking-[-0.03em]">
-                    {am.create.summaryTitle(
-                      americano.matchCount,
-                      formatTimeSlotLabel(startTime, locale),
-                      formatTimeSlotLabel(americanoFinish, locale),
-                    )}
-                  </p>
-                  <p className="text-muted-foreground text-meta mt-2 leading-relaxed">
-                    {am.create.summaryCopy(
-                      americanoRounds,
-                      americanoCourts,
-                      parsedMinutes.minutes,
-                    )}
-                  </p>
-                  {americanoSlotsPerRound(americanoPlayers, courtIds.length) >
-                  1 ? (
-                    <p className="text-muted-foreground text-meta mt-2 leading-relaxed">
-                      {am.create.waitsForCourts(
-                        courtIds.length,
-                        americanoCourts,
-                      )}
+          {createShapeChoosesPools(tournamentShape) ? (
+            <StepperField
+              id="tournament-pool-count"
+              label={c.groups}
+              labelClassName={STEPPER_LABEL}
+              value={poolCount}
+              unit={c.groupUnit(poolCount)}
+              min={poolMin}
+              max={poolMax}
+              step={1}
+              onChange={onPoolCount}
+              decreaseLabel={c.fewerGroups}
+              increaseLabel={c.moreGroups}
+              error={poolCountError}
+              description={
+                sizing ? (
+                  <div className="flex flex-col gap-1">
+                    <p className="text-muted-foreground text-meta">
+                      {friendlyTournamentGroupsLine(sizing, locale)}
                     </p>
-                  ) : null}
-                </>
-              ) : (
-                <p className="text-muted-foreground text-meta leading-relaxed">
-                  {am.create.finishTooLate}
-                </p>
-              )}
-            </div>
+                    {sizing.uneven ? (
+                      <p className="text-muted-foreground text-meta">
+                        {m.createGame.unevenGroups}
+                      </p>
+                    ) : null}
+                  </div>
+                ) : null
+              }
+            />
           ) : null}
 
-          {schedule && !kingOfTheCourt && !americano ? (
-            <div className="border-ink rounded-card border px-[18px] py-4">
-              {schedule.line ? (
-                <p className="text-lead leading-snug">{schedule.line}</p>
-              ) : null}
-              {schedule.overruns ? (
+          {qualifiersRange ? (
+            <StepperField
+              id="tournament-qualifiers-per-pool"
+              label={throughFromEachGroupLabel(locale)}
+              labelClassName={STEPPER_LABEL}
+              value={qualifiersPerPool}
+              unit={qualifierUnit(qualifiersPerPool, locale)}
+              min={qualifiersRange.min}
+              max={qualifiersRange.max}
+              step={1}
+              onChange={onQualifiersPerPool}
+              decreaseLabel={c.fewerTeamsThrough}
+              increaseLabel={c.moreTeamsThrough}
+              error={qualifiersPerPoolError}
+              description={
+                poolKnockoutTree ? (
+                  <p className="text-muted-foreground text-meta">
+                    {qualifiersConsequenceLine(poolKnockoutTree, locale)}
+                  </p>
+                ) : null
+              }
+            />
+          ) : null}
+
+          {kingOfTheCourt ? null : (
+            <GameLengthField
+              value={matchMinutes}
+              error={matchMinutesError}
+              onChange={onMatchMinutes}
+            />
+          )}
+
+          {summary ? (
+            <div
+              role="note"
+              className="border-rule bg-wash rounded-card border px-[18px] py-4"
+            >
+              <p className="font-expanded text-title leading-snug">
+                {summary.title}
+              </p>
+              <p className="text-muted-foreground text-meta mt-1.5 leading-relaxed">
+                {summary.line}
+              </p>
+              {summary.estimate ? (
                 <p
                   className={cn(
-                    "text-muted-foreground text-meta leading-relaxed",
-                    schedule.line && "mt-2",
+                    "border-dimrule text-meta mt-3 border-t pt-3 leading-relaxed",
+                    summary.runsPast && "font-semibold",
                   )}
                 >
-                  {sizingCopy.oneDayOverrun}
+                  {summary.estimate}
                 </p>
               ) : null}
             </div>
@@ -984,10 +684,6 @@ export function FriendlyTournamentSteps({
 
       {step === 4 ? (
         <>
-          {series ? (
-            <SeriesSection idPrefix="tournament" choice={series} />
-          ) : null}
-
           <section className="flex flex-col gap-3">
             <SectionHeading
               id="tournament-name-label"
@@ -1010,363 +706,394 @@ export function FriendlyTournamentSteps({
           <section className="flex flex-col gap-3">
             <SectionHeading
               id="tournament-entry-label"
-              title={c.whoCanEnter}
-              meta={m.common.optional}
+              title={s.entry.title}
+              meta={s.entry.allOptional}
             />
-            <RovingRadioGroup
+            <div
+              role="group"
               aria-labelledby="tournament-entry-label"
-              className="grid grid-cols-2 gap-1.5"
+              aria-describedby="tournament-entry-hint"
+              className="border-rule rounded-card overflow-hidden border"
             >
-              <ChoiceChip
-                role="radio"
-                selected={!showLevelRange}
-                onClick={() => {
-                  onEntryMode("anyone");
-                }}
+              <DisclosureRow
+                {...entryRow(
+                  "level",
+                  Boolean(levelMinError) || Boolean(levelMaxError),
+                )}
+                label={s.entry.whoCanEnter}
+                value={levelValue}
               >
-                {c.anyone}
-              </ChoiceChip>
-              <ChoiceChip
-                role="radio"
-                selected={showLevelRange}
-                onClick={() => {
-                  onEntryMode("range");
-                }}
-              >
-                {c.setLevelRange}
-              </ChoiceChip>
-            </RovingRadioGroup>
-            {americano && !showLevelRange ? (
-              <FieldDescription>{am.create.levelCopy}</FieldDescription>
-            ) : null}
-            {showLevelRange ? (
-              <>
-                <LevelBandRow
-                  id="game-level-min"
-                  label={c.minimumLevel}
-                  bound="min"
-                  value={levelMin}
-                  other={levelMax}
-                  invalid={Boolean(levelMinError)}
-                  describedBy={
-                    levelMinError
-                      ? "game-level-min-error"
-                      : "game-level-range-copy"
-                  }
-                  onSelect={(band) => {
-                    onLevelRange(
-                      applyLevelBoundChange(
-                        { min: levelMin, max: levelMax },
-                        "min",
-                        band,
-                      ),
-                    );
-                  }}
-                />
-                <FieldError id="game-level-min-error">
-                  {levelMinError}
-                </FieldError>
-                <LevelBandRow
-                  id="game-level-max"
-                  label={c.maximumLevel}
-                  bound="max"
-                  value={levelMax}
-                  other={levelMin}
-                  invalid={Boolean(levelMaxError)}
-                  describedBy={
-                    levelMaxError
-                      ? "game-level-max-error"
-                      : "game-level-range-copy"
-                  }
-                  onSelect={(band) => {
-                    onLevelRange(
-                      applyLevelBoundChange(
-                        { min: levelMin, max: levelMax },
-                        "max",
-                        band,
-                      ),
-                    );
-                  }}
-                />
-                <FieldDescription id="game-level-range-copy">
-                  {americano
-                    ? am.create.levelCopy
-                    : m.level.rangeFieldDescription}
-                </FieldDescription>
-                <FieldError id="game-level-max-error">
-                  {levelMaxError}
-                </FieldError>
-              </>
-            ) : null}
-          </section>
-
-          <section className="flex flex-col gap-3">
-            <SectionHeading
-              id="game-price-label"
-              title={c.pricePerPlayer}
-              meta={m.common.optional}
-            />
-            <PricePerPlayerAmountInput
-              id="game-price-per-player"
-              aria-labelledby="game-price-label"
-              inputMode="decimal"
-              value={price}
-              onChange={(event) => {
-                onPrice(event.target.value);
-              }}
-              aria-invalid={priceError ? true : undefined}
-              aria-describedby={
-                priceError
-                  ? "game-price-per-player-error"
-                  : "game-price-per-player-copy"
-              }
-            />
-            <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-4">
-              {createFlowPriceChips(locale).map((chip) => {
-                const selected = priceChipIsSelected(chip.value, price);
-                return (
+                <RovingRadioGroup
+                  aria-labelledby="tournament-entry-level-label"
+                  className="grid grid-cols-2 gap-1.5"
+                >
                   <ChoiceChip
-                    key={chip.label}
-                    selected={selected}
-                    aria-pressed={selected}
+                    role="radio"
+                    selected={!showLevelRange}
                     onClick={() => {
-                      onPrice(chip.value);
+                      onEntryMode("anyone");
                     }}
                   >
-                    {chip.label}
+                    {c.anyone}
                   </ChoiceChip>
-                );
-              })}
-            </div>
-            <FieldDescription id="game-price-per-player-copy">
-              {aloneOnly ? (
-                m.aloneTeams.create.feeNote
-              ) : (
-                <>
-                  {m.createGame.price.fieldDescription}
-                  {americano
-                    ? price.trim()
-                      ? ` ${am.create.pricePerPlayer(price.trim())}`
-                      : ""
-                    : teamPrice
-                      ? ` ${teamPrice}`
-                      : ""}
-                </>
+                  <ChoiceChip
+                    role="radio"
+                    selected={showLevelRange}
+                    onClick={() => {
+                      onEntryMode("range");
+                    }}
+                  >
+                    {c.setLevelRange}
+                  </ChoiceChip>
+                </RovingRadioGroup>
+                {americanoShape && !showLevelRange ? (
+                  <FieldDescription>{am.create.levelCopy}</FieldDescription>
+                ) : null}
+                {showLevelRange ? (
+                  <>
+                    <LevelBandRow
+                      id="game-level-min"
+                      label={c.minimumLevel}
+                      bound="min"
+                      value={levelMin}
+                      other={levelMax}
+                      invalid={Boolean(levelMinError)}
+                      describedBy={
+                        levelMinError
+                          ? "game-level-min-error"
+                          : "game-level-range-copy"
+                      }
+                      onSelect={(band) => {
+                        onLevelRange(
+                          applyLevelBoundChange(
+                            { min: levelMin, max: levelMax },
+                            "min",
+                            band,
+                          ),
+                        );
+                      }}
+                    />
+                    <FieldError id="game-level-min-error">
+                      {levelMinError}
+                    </FieldError>
+                    <LevelBandRow
+                      id="game-level-max"
+                      label={c.maximumLevel}
+                      bound="max"
+                      value={levelMax}
+                      other={levelMin}
+                      invalid={Boolean(levelMaxError)}
+                      describedBy={
+                        levelMaxError
+                          ? "game-level-max-error"
+                          : "game-level-range-copy"
+                      }
+                      onSelect={(band) => {
+                        onLevelRange(
+                          applyLevelBoundChange(
+                            { min: levelMin, max: levelMax },
+                            "max",
+                            band,
+                          ),
+                        );
+                      }}
+                    />
+                    <FieldDescription id="game-level-range-copy">
+                      {americanoShape
+                        ? am.create.levelCopy
+                        : m.level.rangeFieldDescription}
+                    </FieldDescription>
+                    <FieldError id="game-level-max-error">
+                      {levelMaxError}
+                    </FieldError>
+                  </>
+                ) : null}
+              </DisclosureRow>
+
+              <DisclosureRow
+                {...entryRow("price", Boolean(priceError))}
+                label={s.entry.price}
+                value={priceValue}
+              >
+                <PricePerPlayerAmountInput
+                  id="game-price-per-player"
+                  aria-labelledby="tournament-entry-price-label"
+                  inputMode="decimal"
+                  value={price}
+                  onChange={(event) => {
+                    onPrice(event.target.value);
+                  }}
+                  aria-invalid={priceError ? true : undefined}
+                  aria-describedby={
+                    priceError
+                      ? "game-price-per-player-error"
+                      : "game-price-per-player-copy"
+                  }
+                />
+                <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-4">
+                  {createFlowPriceChips(locale).map((chip) => {
+                    const selected = priceChipIsSelected(chip.value, price);
+                    return (
+                      <ChoiceChip
+                        key={chip.label}
+                        selected={selected}
+                        aria-pressed={selected}
+                        onClick={() => {
+                          onPrice(chip.value);
+                        }}
+                      >
+                        {chip.label}
+                      </ChoiceChip>
+                    );
+                  })}
+                </div>
+                <FieldDescription id="game-price-per-player-copy">
+                  {aloneOnly ? (
+                    m.aloneTeams.create.feeNote
+                  ) : (
+                    <>
+                      {m.createGame.price.fieldDescription}
+                      {americanoShape
+                        ? price.trim()
+                          ? ` ${am.create.pricePerPlayer(price.trim())}`
+                          : ""
+                        : teamPrice
+                          ? ` ${teamPrice}`
+                          : ""}
+                    </>
+                  )}
+                </FieldDescription>
+                <FieldError id="game-price-per-player-error">
+                  {priceError}
+                </FieldError>
+              </DisclosureRow>
+
+              <DisclosureRow
+                {...entryRow("payments")}
+                label={s.entry.payments}
+                value={
+                  paymentReview && trackPayments
+                    ? s.entry.tracked
+                    : s.entry.notTracked
+                }
+              >
+                {paymentReview ? (
+                  <PaymentTrackingField
+                    idPrefix="tournament"
+                    labelledBy="tournament-entry-payments-label"
+                    price={price}
+                    football={false}
+                    playersAllowed={teamCount * 2}
+                    trackPayments={trackPayments}
+                    onTrackPayments={onTrackPayments}
+                    keepersPlayFree={false}
+                    onKeepersPlayFree={() => undefined}
+                  />
+                ) : (
+                  <p className="text-muted-foreground text-meta">
+                    {s.entry.paymentsNeedPrice}
+                  </p>
+                )}
+              </DisclosureRow>
+
+              <DisclosureRow
+                {...entryRow("gender")}
+                label={s.entry.whoItsFor}
+                value={
+                  (genderTag ? gameGenderTagLabel(genderTag, locale) : null) ??
+                  s.entry.anyone
+                }
+              >
+                <GenderTagField
+                  idPrefix="tournament"
+                  labelledBy="tournament-entry-gender-label"
+                  genderTag={genderTag}
+                  onGenderTag={onGenderTag}
+                />
+              </DisclosureRow>
+
+              <DisclosureRow
+                {...entryRow("seat")}
+                label={s.entry.whoCanTakeASeat}
+                value={
+                  isPublic && groupVerified ? s.entry.anyoneWithLink : groupName
+                }
+              >
+                <RovingRadioGroup
+                  aria-labelledby="tournament-entry-seat-label"
+                  className="flex flex-wrap gap-1.5"
+                >
+                  <ChoiceChip
+                    role="radio"
+                    selected={!isPublic}
+                    onClick={() => {
+                      onIsPublic(false);
+                    }}
+                  >
+                    {groupName}
+                  </ChoiceChip>
+                  {groupVerified ? (
+                    <ChoiceChip
+                      role="radio"
+                      selected={isPublic}
+                      onClick={() => {
+                        onIsPublic(true);
+                      }}
+                    >
+                      {sizingCopy.anyoneWithTheLink}
+                    </ChoiceChip>
+                  ) : null}
+                </RovingRadioGroup>
+              </DisclosureRow>
+
+              {americanoShape ? null : (
+                <DisclosureRow
+                  {...entryRow("join")}
+                  label={s.entry.howPeopleJoin}
+                  value={joinValue}
+                >
+                  <RovingRadioGroup
+                    aria-labelledby="tournament-entry-join-label"
+                    className="flex flex-wrap gap-1.5"
+                  >
+                    <ChoiceChip
+                      role="radio"
+                      selected={allowSoloRegister && !organizerMakesTeams}
+                      onClick={() => {
+                        onAllowSoloRegister(true);
+                        onOrganizerMakesTeams(false);
+                      }}
+                    >
+                      {sizingCopy.aloneOrWithPartner}
+                    </ChoiceChip>
+                    <ChoiceChip
+                      role="radio"
+                      selected={!allowSoloRegister}
+                      onClick={() => {
+                        onAllowSoloRegister(false);
+                        onOrganizerMakesTeams(false);
+                      }}
+                    >
+                      {sizingCopy.withPartnerOnly}
+                    </ChoiceChip>
+                    <ChoiceChip
+                      role="radio"
+                      selected={allowSoloRegister && organizerMakesTeams}
+                      onClick={() => {
+                        onAllowSoloRegister(true);
+                        onOrganizerMakesTeams(true);
+                      }}
+                    >
+                      {m.aloneTeams.create.choice}
+                    </ChoiceChip>
+                  </RovingRadioGroup>
+                  {aloneOnly ? (
+                    <p className="text-muted-foreground text-meta">
+                      {m.aloneTeams.create.choiceHint}
+                    </p>
+                  ) : null}
+                </DisclosureRow>
               )}
+
+              {ratingOffered ? (
+                <DisclosureRow
+                  {...entryRow("rating")}
+                  label={s.entry.rating}
+                  value={ratingChoice.scopeLabel}
+                >
+                  <RatingField
+                    idPrefix="tournament"
+                    labelledBy="tournament-entry-rating-label"
+                    groupVerified={groupVerified}
+                    rated={rated}
+                    onRated={onRated}
+                  />
+                </DisclosureRow>
+              ) : null}
+
+              {series ? (
+                <DisclosureRow
+                  {...entryRow("series")}
+                  label={s.entry.series}
+                  value={seriesReview ?? s.entry.noSeries}
+                >
+                  <SeriesSection
+                    idPrefix="tournament"
+                    labelledBy="tournament-entry-series-label"
+                    choice={series}
+                  />
+                </DisclosureRow>
+              ) : null}
+            </div>
+            <FieldDescription id="tournament-entry-hint">
+              {s.entry.hint}
             </FieldDescription>
-            <FieldError id="game-price-per-player-error">
-              {priceError}
-            </FieldError>
           </section>
-
-          <PaymentTrackingField
-            idPrefix="tournament"
-            price={price}
-            football={false}
-            playersAllowed={teamCount * 2}
-            trackPayments={trackPayments}
-            onTrackPayments={onTrackPayments}
-            keepersPlayFree={false}
-            onKeepersPlayFree={() => undefined}
-          />
-
-          <GenderTagField
-            idPrefix="tournament"
-            genderTag={genderTag}
-            onGenderTag={onGenderTag}
-          />
 
           <section className="flex flex-col gap-3">
             <SectionHeading
-              id="tournament-public-label"
-              title={sizingCopy.whoCanTakeASeat}
+              id="tournament-review-label"
+              title={s.review.title}
             />
-            <RovingRadioGroup
-              aria-labelledby="tournament-public-label"
-              className="flex flex-wrap gap-1.5"
+            <div
+              role="group"
+              aria-labelledby="tournament-review-label"
+              className="border-rule rounded-card overflow-hidden border"
             >
-              <ChoiceChip
-                role="radio"
-                selected={!isPublic}
-                onClick={() => {
-                  onIsPublic(false);
-                }}
-              >
-                {groupName}
-              </ChoiceChip>
-              {groupVerified ? (
-                <ChoiceChip
-                  role="radio"
-                  selected={isPublic}
-                  onClick={() => {
-                    onIsPublic(true);
-                  }}
-                >
-                  {sizingCopy.anyoneWithTheLink}
-                </ChoiceChip>
+              <ReviewRow label={s.review.group} value={groupName} />
+              <ReviewRow
+                label={s.review.venue}
+                value={selectedVenue?.name ?? m.webDashboard.venue.title}
+              />
+              {socialWindow ? (
+                <ReviewRow
+                  label={s.review.when}
+                  value={socialWhenValue({ day, ...socialWindow }, m, locale)}
+                />
               ) : null}
-            </RovingRadioGroup>
-          </section>
-
-          {americano ? null : (
-            <RatingField
-              idPrefix="tournament"
-              groupVerified={groupVerified}
-              rated={rated}
-              onRated={onRated}
-            />
-          )}
-
-          <section className={cn("flex flex-col gap-3", americano && "hidden")}>
-            <SectionHeading
-              id="tournament-join-label"
-              title={sizingCopy.howPeopleJoin}
-            />
-            <RovingRadioGroup
-              aria-labelledby="tournament-join-label"
-              className="flex flex-wrap gap-1.5"
-            >
-              <ChoiceChip
-                role="radio"
-                selected={allowSoloRegister && !organizerMakesTeams}
-                onClick={() => {
-                  onAllowSoloRegister(true);
-                  onOrganizerMakesTeams(false);
-                }}
-              >
-                {sizingCopy.aloneOrWithPartner}
-              </ChoiceChip>
-              <ChoiceChip
-                role="radio"
-                selected={!allowSoloRegister}
-                onClick={() => {
-                  onAllowSoloRegister(false);
-                  onOrganizerMakesTeams(false);
-                }}
-              >
-                {sizingCopy.withPartnerOnly}
-              </ChoiceChip>
-              <ChoiceChip
-                role="radio"
-                selected={allowSoloRegister && organizerMakesTeams}
-                onClick={() => {
-                  onAllowSoloRegister(true);
-                  onOrganizerMakesTeams(true);
-                }}
-              >
-                {m.aloneTeams.create.choice}
-              </ChoiceChip>
-            </RovingRadioGroup>
-            {aloneOnly ? (
-              <p className="text-muted-foreground text-meta">
-                {m.aloneTeams.create.choiceHint}
-              </p>
-            ) : null}
-          </section>
-
-          <div className="border-rule rounded-card overflow-hidden border">
-            <ReviewRow label={m.invite.kind.group} value={groupName} />
-            <ReviewRow
-              label={m.webDashboard.venue.title}
-              value={selectedVenue?.name ?? m.webDashboard.venue.title}
-            />
-            <ReviewRow
-              label={m.createGame.tournamentFormat}
-              value={
-                kingOfTheCourt
-                  ? k.create.reviewFormat(kingCourts)
-                  : americano
-                    ? am.create.reviewFormat(americanoRounds)
-                    : knockoutOnly
-                      ? m.createGame.knockoutOnly
-                      : roundsShape
-                        ? m.createGame.shapes.rounds.title
-                        : friendlyTournamentFormatLabel(
-                            sizing?.poolCount ?? poolCount,
-                            locale,
-                            poolKnockoutTree != null,
-                          )
-              }
-            />
-            {aloneOnly ? (
               <ReviewRow
-                label={m.aloneTeams.detail.signUp}
-                value={m.aloneTeams.create.review}
+                label={s.review.format}
+                value={
+                  sizing && createShapeChoosesPools(tournamentShape)
+                    ? s.review.groupsValue(shapeTitle, sizing.poolCount)
+                    : shapeTitle
+                }
               />
-            ) : null}
-            {knockoutTree ? (
               <ReviewRow
-                label={m.createGame.knockout}
-                value={knockoutOnlyReviewValue(knockoutTree, locale)}
+                label={countsPlayers ? s.review.players : s.review.teams}
+                value={
+                  countsPlayers || aloneOnly
+                    ? s.review.alone(size)
+                    : s.review.inPairs(size)
+                }
               />
-            ) : null}
-            {poolKnockoutTree && sizing ? (
               <ReviewRow
-                label={m.createGame.knockout}
-                value={groupsThenKnockoutReviewValue({
-                  tree: poolKnockoutTree,
-                  poolCount: sizing.poolCount,
-                  qualifiersPerPool,
+                label={s.review.courts}
+                value={reviewCourtsValue(
+                  courtsCard.courtCount,
+                  courtIds.length,
                   locale,
-                })}
+                )}
               />
-            ) : null}
-            {sizing && rounds ? (
-              <ReviewRow
-                label={sizingCopy.roundsLabel}
-                value={
-                  roundsShape
-                    ? roundCountLabel(rounds.roundCount, locale)
-                    : reviewRoundsValue(
-                        rounds.roundCount,
-                        sizing.roundCount,
-                        locale,
-                      )
-                }
-              />
-            ) : null}
-            <ReviewRow
-              label={c.courts}
-              value={friendlyTournamentCourtsLabel(selectedCourtNames, locale)}
-            />
-            {kingOfTheCourt ? null : (
-              <ReviewRow
-                label={c.gameLength}
-                value={
-                  parsedMinutes.ok
-                    ? c.minutes(parsedMinutes.minutes)
-                    : c.gameLength
-                }
-              />
-            )}
-            {americano ? (
-              <ReviewRow
-                label={am.create.players}
-                value={am.create.reviewPlayers(americanoPlayers)}
-              />
-            ) : null}
-            {seriesReview ? (
-              <ReviewRow label={m.series.attach.title} value={seriesReview} />
-            ) : null}
-            <ReviewRow
-              label={americano ? am.create.rating : ratingChoice.title}
-              value={
-                americano ? am.create.ratingValue : ratingChoice.scopeLabel
-              }
-            />
-            {paymentReview ? (
-              <ReviewRow
-                label={m.gamePayments.create.reviewLabel}
-                value={paymentReview}
-              />
-            ) : null}
-            {genderTag ? (
-              <ReviewRow
-                label={m.createGame.genderTag.title}
-                value={gameGenderTagLabel(genderTag, locale) ?? ""}
-              />
-            ) : null}
-          </div>
+              {reviewPlay.gameLength ? (
+                <ReviewRow
+                  label={s.review.gameLength}
+                  value={reviewPlay.gameLength}
+                />
+              ) : null}
+              <ReviewRow label={s.review.play} value={reviewPlay.play} />
+              {ratingOffered ? null : (
+                <ReviewRow
+                  label={americanoShape ? am.create.rating : ratingChoice.title}
+                  value={
+                    americanoShape
+                      ? am.create.ratingValue
+                      : ratingChoice.scopeLabel
+                  }
+                />
+              )}
+            </div>
+          </section>
         </>
       ) : null}
     </>

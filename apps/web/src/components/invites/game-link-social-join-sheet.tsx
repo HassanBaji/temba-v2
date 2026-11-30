@@ -81,7 +81,6 @@ export function GameLinkSocialJoinSheet({
       teamsAllowed={data.teamsAllowed}
       storedRoundCount={data.roundCount}
       windowEnd={data.windowEnd}
-      matchMinutes={data.matchMinutes}
       allowSoloRegister={data.allowSoloRegister}
       organizerMakesTeams={data.organizerMakesTeams}
       onPickSeat={onPickSeat}

@@ -5,7 +5,6 @@ import { formatGameDay } from "./format-game-start";
 import { filsToMajorInput } from "./price-per-player";
 import type { ResultMarkVariant } from "./result-mark";
 import {
-  americanoSlotsPerRound,
   americanoOutcome,
   americanoWinners,
   type AmericanoOutcome,
@@ -20,7 +19,6 @@ import type { TournamentMatchState } from "./tournament-round-state";
 export type AmericanoViewMatch = {
   roundNumber: number;
   courtName: string | null;
-  startTime: Date | string | null;
   state: TournamentMatchState;
   slot1PlayerIds: readonly string[];
   slot2PlayerIds: readonly string[];
@@ -110,7 +108,8 @@ export type AmericanoPlayedSummary = {
   place: number | null;
   playerCount: number;
   roundCount: number;
-  matchMinutes: number;
+  /** The Game length, or null when the Social has none. */
+  matchMinutes: number | null;
   gamesWon: number;
   partnerCount: number;
   /** The viewer's Matches in Round order: an outcome once confirmed, else null. */
@@ -133,7 +132,7 @@ export function americanoPlayedSummary(input: {
   table: readonly AmericanoTableRow[];
   viewerGamePlayerId: string;
   roundCount: number;
-  matchMinutes: number;
+  matchMinutes: number | null;
   finished: boolean;
 }): AmericanoPlayedSummary | null {
   const nameOf = (gamePlayerId: string) =>
@@ -193,7 +192,7 @@ export function americanoHeroStats(
     { value: String(game.playersAllowed ?? 0), label: m.players },
     {
       value: String(game.roundCount ?? 0),
-      label: m.rounds(game.matchMinutes ?? 0),
+      label: m.rounds(game.matchMinutes),
     },
   ];
   const fils = game.pricePerPlayerFils;
@@ -208,29 +207,6 @@ export function americanoHeroStats(
     );
   }
   return stats;
-}
-
-/** When each Round starts before they are made: back to back from the start. */
-export function americanoRoundStarts(input: {
-  windowStart: Date | string | null;
-  roundCount: number;
-  matchMinutes: number | null;
-  players: number;
-  recordedCourts: number;
-}): { roundNumber: number; start: Date }[] {
-  if (!input.windowStart || !input.matchMinutes || input.roundCount < 1) {
-    return [];
-  }
-  const start = new Date(input.windowStart).getTime();
-  const step =
-    input.matchMinutes *
-    americanoSlotsPerRound(input.players, input.recordedCourts) *
-    60 *
-    1000;
-  return Array.from({ length: input.roundCount }, (_, index) => ({
-    roundNumber: index + 1,
-    start: new Date(start + index * step),
-  }));
 }
 
 /** 4b: the one Played card for the whole day. */

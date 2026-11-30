@@ -24,6 +24,7 @@ import { updateGameCaps } from "#src/routers/games/updateCaps";
 import { updateGameCourts } from "#src/routers/games/updateCourts";
 
 const errors = messagesFor("en").game.errors;
+const social = messagesFor("en").socialCreate;
 
 async function insertUser(database: TestDatabase, name: string) {
   const [row] = await database
@@ -46,10 +47,14 @@ async function insertMember(
   return member;
 }
 
-async function insertCourt(database: TestDatabase, venueId: string) {
+async function insertCourt(
+  database: TestDatabase,
+  venueId: string,
+  name = `Court ${crypto.randomUUID().slice(0, 4)}`,
+) {
   const [row] = await database
     .insert(courts)
-    .values({ venueId, name: `Court ${crypto.randomUUID().slice(0, 4)}` })
+    .values({ venueId, name })
     .returning({ id: courts.id });
   if (!row) {
     throw new Error("Failed to insert Court");
@@ -57,6 +62,10 @@ async function insertCourt(database: TestDatabase, venueId: string) {
   return row.id;
 }
 
+/**
+ * A Social of eight Game teams at a Venue with four Courts on record, so its
+ * Court count is four. It names Court 1.
+ */
 async function setUp(
   database: TestDatabase,
   options: { allowSoloRegister?: boolean } = {},
@@ -77,7 +86,14 @@ async function setUp(
   if (!venue || !group) {
     throw new Error("Failed to insert Venue or Group");
   }
-  const firstCourt = await insertCourt(database, venue.id);
+  const venueCourts = [];
+  for (const name of ["Court 1", "Court 2", "Court 3", "Court 4"]) {
+    venueCourts.push(await insertCourt(database, venue.id, name));
+  }
+  const [firstCourt] = venueCourts;
+  if (!firstCourt) {
+    throw new Error("Failed to insert Court");
+  }
   const windowStart = new Date(Date.now() + 24 * 60 * 60 * 1000);
   const { id: gameId } = await createTournament(database, {
     createdBy: owner.id,
@@ -93,7 +109,29 @@ async function setUp(
     windowStart,
     windowEnd: new Date(windowStart.getTime() + 4 * 60 * 60 * 1000),
   });
-  return { owner, groupId: group.id, venueId: venue.id, firstCourt, gameId };
+  return {
+    owner,
+    groupId: group.id,
+    venueId: venue.id,
+    firstCourt,
+    venueCourts,
+    gameId,
+  };
+}
+
+async function namedCourtIds(database: TestDatabase, gameId: string) {
+  const rows = await database.query.gameCourts.findMany({
+    where: eq(gameCourts.gameId, gameId),
+  });
+  return rows.map((row) => row.courtId).sort();
+}
+
+async function storedCourtCount(database: TestDatabase, gameId: string) {
+  const row = await database.query.games.findFirst({
+    where: eq(games.id, gameId),
+    columns: { courtCount: true },
+  });
+  return row?.courtCount;
 }
 
 /** Seats a full Game team on each side in turn, the first side joining first. */
@@ -289,34 +327,122 @@ describe("updateGameCaps on a Friendly tournament", () => {
       await close();
     }
   });
-});
-
-describe("updateGameCourts", () => {
-  it("replaces the recorded Courts with Courts of the Game's Venue", async () => {
+  it("works the Court count out again for the new size and drops the Courts named past it", async () => {
     const { db, close } = await createPgliteDb();
     try {
-      const { owner, venueId, gameId } = await setUp(db);
-      const second = await insertCourt(db, venueId);
-      const third = await insertCourt(db, venueId);
-
+      const { owner, gameId, venueCourts } = await setUp(db);
       await updateGameCourts(db, {
         gameId,
         userId: owner.id,
-        courtIds: [second, third],
+        courtIds: venueCourts,
       });
+      expect(await storedCourtCount(db, gameId)).toBe(4);
 
-      const recorded = await db.query.gameCourts.findMany({
-        where: eq(gameCourts.gameId, gameId),
-      });
-      expect(recorded.map((row) => row.courtId).sort()).toEqual(
-        [second, third].sort(),
+      await updateGameCaps(db, { gameId, userId: owner.id, teamsAllowed: 6 });
+      expect(await storedCourtCount(db, gameId)).toBe(3);
+      expect(await namedCourtIds(db, gameId)).toEqual(
+        venueCourts.slice(0, 3).sort(),
+      );
+
+      await updateGameCaps(db, { gameId, userId: owner.id, teamsAllowed: 12 });
+      expect(await storedCourtCount(db, gameId)).toBe(4);
+      expect(await namedCourtIds(db, gameId)).toEqual(
+        venueCourts.slice(0, 3).sort(),
       );
     } finally {
       await close();
     }
   });
+});
 
-  it("refuses a Court of another Venue and an empty list", async () => {
+describe("updateGameCourts", () => {
+  it("replaces the named Courts with Courts of the Game's Venue", async () => {
+    const { db, close } = await createPgliteDb();
+    try {
+      const { owner, gameId, venueCourts } = await setUp(db);
+      const [, second, third] = venueCourts;
+
+      await updateGameCourts(db, {
+        gameId,
+        userId: owner.id,
+        courtIds: [second!, third!],
+      });
+
+      expect(await namedCourtIds(db, gameId)).toEqual([second, third].sort());
+      expect(await storedCourtCount(db, gameId)).toBe(4);
+    } finally {
+      await close();
+    }
+  });
+
+  it("saves an empty list: the Social names no Court", async () => {
+    const { db, close } = await createPgliteDb();
+    try {
+      const { owner, gameId } = await setUp(db);
+      await expect(
+        updateGameCourts(db, { gameId, userId: owner.id, courtIds: [] }),
+      ).resolves.toEqual({ ok: true });
+      expect(await namedCourtIds(db, gameId)).toEqual([]);
+      expect(await storedCourtCount(db, gameId)).toBe(4);
+    } finally {
+      await close();
+    }
+  });
+
+  it("refuses more Courts than the Court count", async () => {
+    const { db, close } = await createPgliteDb();
+    try {
+      const { owner, venueId, gameId, venueCourts, firstCourt } =
+        await setUp(db);
+      const fifth = await insertCourt(db, venueId, "Court 5");
+      await expect(
+        updateGameCourts(db, {
+          gameId,
+          userId: owner.id,
+          courtIds: [...venueCourts, fifth],
+        }),
+      ).rejects.toThrow(social.courts.tooMany(4));
+      expect(await namedCourtIds(db, gameId)).toEqual([firstCourt]);
+
+      await updateGameCourts(db, {
+        gameId,
+        userId: owner.id,
+        courtIds: [fifth, ...venueCourts.slice(0, 3)],
+      });
+      expect(await namedCourtIds(db, gameId)).toHaveLength(4);
+    } finally {
+      await close();
+    }
+  });
+
+  it("still needs at least one Court on a Social from before the Court count", async () => {
+    const { db, close } = await createPgliteDb();
+    try {
+      const { owner, venueId, gameId, venueCourts, firstCourt } =
+        await setUp(db);
+      await db
+        .update(games)
+        .set({ courtCount: null })
+        .where(eq(games.id, gameId));
+      await expect(
+        updateGameCourts(db, { gameId, userId: owner.id, courtIds: [] }),
+      ).rejects.toThrow(errors.courtsAtLeastOne);
+      expect(await namedCourtIds(db, gameId)).toEqual([firstCourt]);
+
+      const fifth = await insertCourt(db, venueId, "Court 5");
+      await updateGameCourts(db, {
+        gameId,
+        userId: owner.id,
+        courtIds: [...venueCourts, fifth],
+      });
+      expect(await namedCourtIds(db, gameId)).toHaveLength(5);
+      expect(await storedCourtCount(db, gameId)).toBeNull();
+    } finally {
+      await close();
+    }
+  });
+
+  it("refuses a Court of another Venue", async () => {
     const { db, close } = await createPgliteDb();
     try {
       const { owner, gameId } = await setUp(db);
@@ -333,9 +459,6 @@ describe("updateGameCourts", () => {
           courtIds: [foreignCourt],
         }),
       ).rejects.toThrow(errors.courtNotGameVenue);
-      await expect(
-        updateGameCourts(db, { gameId, userId: owner.id, courtIds: [] }),
-      ).rejects.toThrow(errors.courtsAtLeastOne);
     } finally {
       await close();
     }

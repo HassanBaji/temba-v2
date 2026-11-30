@@ -189,7 +189,7 @@ async function roundMatches(
       eq(matches.roundNumber, roundNumber),
       isNull(matches.knockoutRound),
     ),
-    orderBy: [asc(matches.startTime), asc(matches.id)],
+    orderBy: [asc(matches.courtNumber), asc(matches.id)],
   });
 }
 
@@ -342,7 +342,7 @@ describe("adding a Round", () => {
     });
   });
 
-  it("pairs and posts the new Round at once when asked, on the next slots", async () => {
+  it("pairs and posts the new Round at once when asked, on the Courts from Court 1", async () => {
     await withDb(async (database) => {
       const seeded = await seedPostedDraw(database, {
         teamCount: 8,
@@ -356,10 +356,13 @@ describe("adding a Round", () => {
       expect(added).toMatchObject({ roundCount: 4, posted: true });
       const fourth = await roundMatches(database, seeded.gameId, 4);
       expect(fourth).toHaveLength(4);
-      // Three Rounds of four Matches on two Courts fill six 30-minute slots.
-      expect(fourth[0]?.startTime?.toISOString()).toBe(
-        "2026-11-08T10:00:00.000Z",
-      );
+      expect(fourth.map((match) => match.courtNumber)).toEqual([
+        1,
+        2,
+        null,
+        null,
+      ]);
+      expect(fourth.every((match) => match.startTime == null)).toBe(true);
       const earlier = new Set<string>();
       for (const roundNumber of [1, 2, 3]) {
         for (const match of await roundMatches(
@@ -565,9 +568,10 @@ describe("cancelling a Round", () => {
           where: (table, { inArray }) => inArray(table.matchId, matchIds),
         }),
       ).toHaveLength(0);
+      // The Round after a cancelled one is the Round on court.
       expect(await roundStates(database, seeded)).toEqual([
         "cancelled",
-        "scheduled",
+        "on_court",
         "scheduled",
       ]);
       const tables = await listPoolTables(database, {
@@ -724,39 +728,45 @@ describe("cancelling a Round", () => {
 describe("Rounds on a Groups then knockout tournament", () => {
   recordJobs();
 
-  it("moves the Knockout after an added Round and back when it is removed", async () => {
+  it("moves the Knockout after an added Round and back when it is removed, on the Court the draw gave it", async () => {
     await withDb(async (database) => {
       const seeded = await seedPostedDraw(database, {
         tournamentShape: "groups_then_knockout",
         teamCount: 4,
       });
+      const placeOf = (rows: Awaited<ReturnType<typeof knockoutMatches>>) =>
+        rows.map((match) => ({
+          roundNumber: match.roundNumber,
+          courtNumber: match.courtNumber,
+          courtId: match.courtId,
+          startTime: match.startTime,
+        }));
       const before = await knockoutMatches(database, seeded.gameId);
-      expect(before.map((match) => match.roundNumber)).toEqual([4]);
-      // Three Rounds of two Matches on two Courts take three 30-minute slots.
-      expect(before[0]?.startTime?.toISOString()).toBe(
-        "2026-11-08T08:30:00.000Z",
-      );
+      expect(before).toHaveLength(1);
+      const drawn = {
+        courtNumber: 1,
+        courtId: before[0]?.courtId,
+        startTime: null,
+      };
+      expect(drawn.courtId).not.toBeNull();
+      expect(placeOf(before)).toEqual([{ ...drawn, roundNumber: 4 }]);
 
       await addRound(database, {
         gameId: seeded.gameId,
         organizerUserId: seeded.owner.id,
       });
-      const moved = await knockoutMatches(database, seeded.gameId);
-      expect(moved.map((match) => match.roundNumber)).toEqual([5]);
-      expect(moved[0]?.startTime?.toISOString()).toBe(
-        "2026-11-08T09:00:00.000Z",
-      );
+      expect(placeOf(await knockoutMatches(database, seeded.gameId))).toEqual([
+        { ...drawn, roundNumber: 5 },
+      ]);
 
       await cancelRound(database, {
         gameId: seeded.gameId,
         organizerUserId: seeded.owner.id,
         roundNumber: 4,
       });
-      const back = await knockoutMatches(database, seeded.gameId);
-      expect(back.map((match) => match.roundNumber)).toEqual([4]);
-      expect(back[0]?.startTime?.toISOString()).toBe(
-        "2026-11-08T08:30:00.000Z",
-      );
+      expect(placeOf(await knockoutMatches(database, seeded.gameId))).toEqual([
+        { ...drawn, roundNumber: 4 },
+      ]);
     });
   });
 

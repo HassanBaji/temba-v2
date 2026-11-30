@@ -37,10 +37,11 @@ import { matchOutcome } from "@repo/domain/match-outcome";
 import { computePoolTables } from "@repo/domain/pool-table";
 import { americanoTable, isAmericano } from "@repo/domain/tournament-americano";
 import {
+  roundOnCourt,
+  socialMatchStarted,
   tournamentMatchState,
   tournamentRoundState,
 } from "@repo/domain/tournament-round-state";
-import { tournamentMatchMinutes } from "@repo/domain/tournament-sizing";
 import { type Locale } from "@repo/i18n/locale";
 
 import { type db } from "#src/db";
@@ -49,6 +50,7 @@ import {
   americanoDayFinished,
   americanoMatchState,
   americanoResults,
+  americanoStartedRounds,
   loadAmericanoFixedPairs,
   loadAmericanoMatches,
   loadAmericanoPlayers,
@@ -60,6 +62,7 @@ import {
   footballSides,
 } from "#src/games/football-lineup";
 import { listGameSides } from "#src/games/seats";
+import { loadSocialCourts, socialCourtNamer } from "#src/games/social-courts";
 import {
   loadTournamentRoundContext,
   type PostedPoolMatch,
@@ -82,7 +85,7 @@ function emptySocial(
     kind: "social",
     ranks,
     roundCount: game.roundCount ?? 0,
-    matchMinutes: tournamentMatchMinutes(game.matchMinutes),
+    matchMinutes: game.matchMinutes,
     rounds: [],
     tables: [],
     finished: false,
@@ -106,7 +109,6 @@ function roundMark(
 function boardRound(
   roundNumber: number,
   roundMatches: LiveBoardMatch[],
-  startTime: Date | null,
 ): LiveBoardRound {
   return {
     roundNumber,
@@ -114,7 +116,6 @@ function boardRound(
       draftCount: 0,
       matchStates: roundMatches.map((match) => match.state),
     }),
-    startTime,
     matches: roundMatches,
   };
 }
@@ -184,18 +185,26 @@ async function poolSocialContent(
           where: inArray(courts.id, courtIds),
           columns: { id: true, name: true },
         });
-  const courtName = new Map(courtRows.map((court) => [court.id, court.name]));
+  const namedCourt = new Map(courtRows.map((court) => [court.id, court.name]));
+  const courtNameOf = socialCourtNamer(context.courts, locale);
+  const onCourt = roundOnCourt(posted);
 
   const boardMatch = (match: PostedPoolMatch): LiveBoardMatch => ({
     id: match.id,
-    courtName: match.courtId ? (courtName.get(match.courtId) ?? null) : null,
-    startTime: match.startTime,
+    courtName: courtNameOf({
+      courtName: match.courtId ? (namedCourt.get(match.courtId) ?? null) : null,
+      courtNumber: match.courtNumber,
+    }),
     state: tournamentMatchState({
       status: match.status,
       notFinishedAt: match.notFinishedAt,
       hasResult: matchOutcome(match.sets).result !== "none",
-      startTime: match.startTime,
-      now,
+      started: socialMatchStarted({
+        windowStart: game.windowStart,
+        now,
+        roundNumber: match.roundNumber,
+        roundOnCourt: onCourt,
+      }),
     }),
     side1: side(match.slot1GameTeamId),
     side2: side(match.slot2GameTeamId),
@@ -210,15 +219,7 @@ async function poolSocialContent(
     roundNumber += 1
   ) {
     const inRound = context.posted.get(roundNumber) ?? [];
-    rounds.push(
-      boardRound(
-        roundNumber,
-        inRound.map(boardMatch),
-        context.slots.get(roundNumber)?.[0]?.startTime ??
-          inRound[0]?.startTime ??
-          null,
-      ),
-    );
+    rounds.push(boardRound(roundNumber, inRound.map(boardMatch)));
   }
 
   // The table counts finished Rounds only (`boardTableRound`).
@@ -294,7 +295,7 @@ async function poolSocialContent(
     kind: "social",
     ranks: "teams",
     roundCount: context.roundCount,
-    matchMinutes: tournamentMatchMinutes(game.matchMinutes),
+    matchMinutes: game.matchMinutes,
     rounds,
     tables,
     finished,
@@ -306,12 +307,16 @@ async function americanoSocialContent(
   database: DbClient,
   game: GameRow,
   now: Date,
+  locale: Locale,
 ): Promise<SocialBoardContent> {
-  const [players, rows, fixedPairs] = await Promise.all([
+  const [players, rows, fixedPairs, courts] = await Promise.all([
     loadAmericanoPlayers(database, game.id),
     loadAmericanoMatches(database, game.id),
     loadAmericanoFixedPairs(database, game.id),
+    loadSocialCourts(database, game),
   ]);
+  const courtNameOf = socialCourtNamer(courts, locale);
+  const startedOf = americanoStartedRounds(rows, game, now);
   if (game.drawPostedAt == null || rows.length === 0) {
     return emptySocial(game, "players");
   }
@@ -332,15 +337,16 @@ async function americanoSocialContent(
       roundNumber,
       inRound.map((row) => ({
         id: row.id,
-        courtName: row.court?.name ?? null,
-        startTime: row.startTime,
-        state: americanoMatchState(row, now),
+        courtName: courtNameOf({
+          courtName: row.court?.name ?? null,
+          courtNumber: row.courtNumber,
+        }),
+        state: americanoMatchState(row, startedOf(row)),
         side1: side(row.slot1),
         side2: side(row.slot2),
         score1: row.sets[0]?.slot1GamesWon ?? null,
         score2: row.sets[0]?.slot2GamesWon ?? null,
       })),
-      inRound[0]?.startTime ?? null,
     );
   });
   const tableRound = boardTableRound(rounds);
@@ -368,8 +374,8 @@ async function americanoSocialContent(
   return {
     kind: "social",
     ranks: "players",
-    roundCount: game.roundCount ?? rounds.length,
-    matchMinutes: tournamentMatchMinutes(game.matchMinutes),
+    roundCount: rounds.length,
+    matchMinutes: game.matchMinutes,
     rounds,
     tables: [
       {
@@ -591,7 +597,7 @@ export async function liveBoardContent(
   }
   if (kind === "social") {
     return isAmericano(game.format, game.tournamentShape)
-      ? americanoSocialContent(database, game, now)
+      ? americanoSocialContent(database, game, now, locale)
       : poolSocialContent(database, game, now, locale);
   }
   return null;

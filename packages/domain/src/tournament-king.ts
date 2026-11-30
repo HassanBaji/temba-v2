@@ -2,11 +2,6 @@ import { messagesFor } from "@repo/i18n/messages";
 import type { Locale } from "@repo/i18n/locale";
 
 import { firstName } from "./game-card";
-import {
-  GAME_WINDOW_FINISH_SLOTS,
-  timeSlotFromMinutes,
-  timeSlotMinutes,
-} from "./game-window";
 import { shortPlayerName } from "./player-name";
 
 export const KING_OF_THE_COURT_SHAPE = "king_of_the_court";
@@ -14,9 +9,7 @@ export const KING_OF_THE_COURT_SHAPE = "king_of_the_court";
 export const KING_TEAMS_PER_COURT = 2;
 export const KING_COURT_MIN = 2;
 export const KING_COURT_MAX = 6;
-export const KING_COURT_CHIPS = [3, 4, 5, 6] as const;
 export const KING_DEFAULT_COURTS = 4;
-export const KING_PLAY_MINUTE_CHIPS = [90, 120, 180] as const;
 /** Post unlocks once the top three are placed. */
 export const KING_FINAL_ORDER_MIN = 3;
 export const KING_FINAL_ORDER_CHANGE_MS = 24 * 60 * 60 * 1000;
@@ -211,13 +204,6 @@ export function kingPairName(
   );
 }
 
-export function kingPlayMinutesLabel(minutes: number, locale: Locale) {
-  return messagesFor(locale).tournamentKing.create.hoursMinutes(
-    Math.floor(minutes / 60),
-    minutes % 60,
-  );
-}
-
 /** The shuffle the draw sheet starts from, before the Organizer swaps anything. */
 export function shuffledOrder<T>(
   items: readonly T[],
@@ -235,22 +221,4 @@ export function shuffledOrder<T>(
     result[swap] = current;
   }
   return result;
-}
-
-/** The finish slot a play time gives from a start slot, or null past the last finish. */
-export function kingFinishSlot(startTime: string, playMinutes: number) {
-  const start = timeSlotMinutes(startTime);
-  if (start == null) {
-    return null;
-  }
-  const slot = timeSlotFromMinutes(start + playMinutes);
-  return GAME_WINDOW_FINISH_SLOTS.includes(slot) ? slot : null;
-}
-
-export function kingSlotPlayMinutes(startTime: string, finishTime: string) {
-  const start = timeSlotMinutes(startTime);
-  const finish = timeSlotMinutes(finishTime);
-  return start == null || finish == null || finish <= start
-    ? null
-    : finish - start;
 }

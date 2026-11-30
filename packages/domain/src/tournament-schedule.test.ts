@@ -7,10 +7,9 @@ import {
   fewWeeksRoundStarts,
   isOneDayTournamentWindow,
   poolRoundPairings,
-  schedulePoolMatches,
+  poolRounds,
   sizeTournamentRounds,
 } from "./tournament-schedule";
-import { oneDayFit, tournamentMatchMinutes } from "./tournament-sizing";
 
 describe("circleMethodPairings", () => {
   it("pairs an even Pool so every Game team meets every other once", () => {
@@ -63,266 +62,54 @@ describe("isOneDayTournamentWindow", () => {
 });
 
 describe("fewWeeksRoundStarts", () => {
-  it("places the last Round one Game length before the finish", () => {
-    const windowStart = new Date("2026-09-20T18:00:00+03:00");
-    const windowEnd = new Date("2026-10-04T18:45:00+03:00");
-    for (const minutes of [20, 30, 45] as const) {
-      const starts = fewWeeksRoundStarts(windowStart, windowEnd, 3, minutes);
-      assert.equal(starts[0]?.getTime(), windowStart.getTime());
-      assert.equal(
-        starts[2]?.getTime(),
-        windowEnd.getTime() - minutes * 60 * 1000,
-      );
-    }
-    const fallback = fewWeeksRoundStarts(windowStart, windowEnd, 3, null);
-    assert.equal(
-      fallback[2]?.getTime(),
-      windowEnd.getTime() - tournamentMatchMinutes(null) * 60 * 1000,
-    );
+  const windowStart = new Date("2026-09-20T18:00:00+03:00");
+  const windowEnd = new Date("2026-10-04T18:45:00+03:00");
+
+  it("places the last Round 45 minutes before the finish", () => {
+    const starts = fewWeeksRoundStarts(windowStart, windowEnd, 3);
+    assert.equal(starts[0]?.getTime(), windowStart.getTime());
+    assert.equal(starts[2]?.getTime(), windowEnd.getTime() - 45 * 60 * 1000);
   });
 
   it("anchors the first and last Rounds to the Game window", () => {
-    const starts = fewWeeksRoundStarts(
-      new Date("2026-09-20T18:00:00+03:00"),
-      new Date("2026-10-04T18:45:00+03:00"),
-      3,
-      null,
-    );
-    assert.deepEqual(starts, [
+    assert.deepEqual(fewWeeksRoundStarts(windowStart, windowEnd, 3), [
       new Date("2026-09-20T18:00:00+03:00"),
       new Date("2026-09-27T18:00:00+03:00"),
       new Date("2026-10-04T18:00:00+03:00"),
     ]);
   });
-});
 
-describe("schedulePoolMatches", () => {
-  const court1 = "court-1";
-  const court2 = "court-2";
-  const teams = ["A", "B", "C", "D"] as const;
-
-  it("lays a one-day even Pool across Courts in 45-minute slots from the start time", () => {
-    const scheduled = schedulePoolMatches({
-      pools: [{ poolIndex: 1, gameTeamIds: teams }],
-      roundCount: 3,
-      courtIds: [court1, court2],
-      windowStart: new Date("2026-09-20T10:00:00+03:00"),
-      windowEnd: new Date("2026-09-20T16:00:00+03:00"),
-      matchMinutes: null,
-    });
+  it("spreads a chosen Round count evenly across the weeks", () => {
     assert.deepEqual(
-      scheduled.map((match) => ({
-        roundNumber: match.roundNumber,
-        startTime: match.startTime,
-        courtId: match.courtId,
-        slot1GameTeamId: match.slot1GameTeamId,
-        slot2GameTeamId: match.slot2GameTeamId,
-      })),
+      fewWeeksRoundStarts(
+        new Date("2026-09-20T18:00:00+03:00"),
+        new Date("2026-10-10T18:45:00+03:00"),
+        6,
+      ),
       [
-        {
-          roundNumber: 1,
-          startTime: new Date("2026-09-20T10:00:00+03:00"),
-          courtId: court1,
-          slot1GameTeamId: "A",
-          slot2GameTeamId: "D",
-        },
-        {
-          roundNumber: 1,
-          startTime: new Date("2026-09-20T10:00:00+03:00"),
-          courtId: court2,
-          slot1GameTeamId: "B",
-          slot2GameTeamId: "C",
-        },
-        {
-          roundNumber: 2,
-          startTime: new Date("2026-09-20T10:45:00+03:00"),
-          courtId: court1,
-          slot1GameTeamId: "A",
-          slot2GameTeamId: "C",
-        },
-        {
-          roundNumber: 2,
-          startTime: new Date("2026-09-20T10:45:00+03:00"),
-          courtId: court2,
-          slot1GameTeamId: "D",
-          slot2GameTeamId: "B",
-        },
-        {
-          roundNumber: 3,
-          startTime: new Date("2026-09-20T11:30:00+03:00"),
-          courtId: court1,
-          slot1GameTeamId: "A",
-          slot2GameTeamId: "B",
-        },
-        {
-          roundNumber: 3,
-          startTime: new Date("2026-09-20T11:30:00+03:00"),
-          courtId: court2,
-          slot1GameTeamId: "C",
-          slot2GameTeamId: "D",
-        },
-      ],
-    );
-    assert.equal(
-      scheduled[0]?.endTime.getTime() - scheduled[0].startTime.getTime(),
-      tournamentMatchMinutes(null) * 60 * 1000,
-    );
-  });
-
-  it("steps one-day slots by 20, 30, or 45 minutes", () => {
-    const windowStart = new Date("2026-09-20T10:00:00+03:00");
-    for (const minutes of [20, 30, 45, null] as const) {
-      const scheduled = schedulePoolMatches({
-        pools: [{ poolIndex: 1, gameTeamIds: teams }],
-        roundCount: 3,
-        courtIds: [court1, court2],
-        windowStart,
-        windowEnd: new Date("2026-09-20T16:00:00+03:00"),
-        matchMinutes: minutes,
-      });
-      const expected = tournamentMatchMinutes(minutes);
-      const roundTwo = scheduled.find((match) => match.roundNumber === 2);
-      assert.ok(roundTwo);
-      assert.equal(
-        roundTwo.startTime.getTime(),
-        windowStart.getTime() + expected * 60 * 1000,
-      );
-      assert.equal(
-        scheduled[0]?.endTime.getTime() - scheduled[0].startTime.getTime(),
-        expected * 60 * 1000,
-      );
-    }
-  });
-
-  it("anchors a few-weeks even Pool to each Round's own date and start time", () => {
-    const scheduled = schedulePoolMatches({
-      pools: [{ poolIndex: 1, gameTeamIds: teams }],
-      roundCount: 3,
-      courtIds: [court1, court2],
-      windowStart: new Date("2026-09-20T18:00:00+03:00"),
-      windowEnd: new Date("2026-10-04T18:45:00+03:00"),
-      matchMinutes: null,
-    });
-    assert.deepEqual(
-      scheduled.map((match) => ({
-        roundNumber: match.roundNumber,
-        startTime: match.startTime,
-        courtId: match.courtId,
-        slot1GameTeamId: match.slot1GameTeamId,
-        slot2GameTeamId: match.slot2GameTeamId,
-      })),
-      [
-        {
-          roundNumber: 1,
-          startTime: new Date("2026-09-20T18:00:00+03:00"),
-          courtId: court1,
-          slot1GameTeamId: "A",
-          slot2GameTeamId: "D",
-        },
-        {
-          roundNumber: 1,
-          startTime: new Date("2026-09-20T18:00:00+03:00"),
-          courtId: court2,
-          slot1GameTeamId: "B",
-          slot2GameTeamId: "C",
-        },
-        {
-          roundNumber: 2,
-          startTime: new Date("2026-09-27T18:00:00+03:00"),
-          courtId: court1,
-          slot1GameTeamId: "A",
-          slot2GameTeamId: "C",
-        },
-        {
-          roundNumber: 2,
-          startTime: new Date("2026-09-27T18:00:00+03:00"),
-          courtId: court2,
-          slot1GameTeamId: "D",
-          slot2GameTeamId: "B",
-        },
-        {
-          roundNumber: 3,
-          startTime: new Date("2026-10-04T18:00:00+03:00"),
-          courtId: court1,
-          slot1GameTeamId: "A",
-          slot2GameTeamId: "B",
-        },
-        {
-          roundNumber: 3,
-          startTime: new Date("2026-10-04T18:00:00+03:00"),
-          courtId: court2,
-          slot1GameTeamId: "C",
-          slot2GameTeamId: "D",
-        },
+        new Date("2026-09-20T18:00:00+03:00"),
+        new Date("2026-09-24T18:00:00+03:00"),
+        new Date("2026-09-28T18:00:00+03:00"),
+        new Date("2026-10-02T18:00:00+03:00"),
+        new Date("2026-10-06T18:00:00+03:00"),
+        new Date("2026-10-10T18:00:00+03:00"),
       ],
     );
   });
 
-  it("schedules odd Pools with byes across Courts in 45-minute Round slots", () => {
-    const scheduled = schedulePoolMatches({
-      pools: [
-        { poolIndex: 1, gameTeamIds: ["A", "B", "C"] },
-        { poolIndex: 2, gameTeamIds: ["D", "E", "F"] },
-      ],
-      roundCount: 3,
-      courtIds: [court1, court2],
-      windowStart: new Date("2026-09-20T10:00:00+03:00"),
-      windowEnd: new Date("2026-09-20T16:00:00+03:00"),
-      matchMinutes: null,
-    });
-    assert.deepEqual(
-      scheduled.map((match) => ({
-        roundNumber: match.roundNumber,
-        startTime: match.startTime,
-        courtId: match.courtId,
-        slot1GameTeamId: match.slot1GameTeamId,
-        slot2GameTeamId: match.slot2GameTeamId,
-      })),
-      [
-        {
-          roundNumber: 1,
-          startTime: new Date("2026-09-20T10:00:00+03:00"),
-          courtId: court1,
-          slot1GameTeamId: "B",
-          slot2GameTeamId: "C",
-        },
-        {
-          roundNumber: 1,
-          startTime: new Date("2026-09-20T10:00:00+03:00"),
-          courtId: court2,
-          slot1GameTeamId: "E",
-          slot2GameTeamId: "F",
-        },
-        {
-          roundNumber: 2,
-          startTime: new Date("2026-09-20T10:45:00+03:00"),
-          courtId: court1,
-          slot1GameTeamId: "A",
-          slot2GameTeamId: "C",
-        },
-        {
-          roundNumber: 2,
-          startTime: new Date("2026-09-20T10:45:00+03:00"),
-          courtId: court2,
-          slot1GameTeamId: "D",
-          slot2GameTeamId: "F",
-        },
-        {
-          roundNumber: 3,
-          startTime: new Date("2026-09-20T11:30:00+03:00"),
-          courtId: court1,
-          slot1GameTeamId: "A",
-          slot2GameTeamId: "B",
-        },
-        {
-          roundNumber: 3,
-          startTime: new Date("2026-09-20T11:30:00+03:00"),
-          courtId: court2,
-          slot1GameTeamId: "D",
-          slot2GameTeamId: "E",
-        },
-      ],
-    );
+  it("plays a single Round at the start, and gives no date to no Rounds", () => {
+    assert.deepEqual(fewWeeksRoundStarts(windowStart, windowEnd, 1), [
+      windowStart,
+    ]);
+    assert.deepEqual(fewWeeksRoundStarts(windowStart, windowEnd, 0), []);
+  });
+
+  it("never dates a Round before the start", () => {
+    const shortEnd = new Date(windowStart.getTime() + 30 * 60 * 1000);
+    assert.deepEqual(fewWeeksRoundStarts(windowStart, shortEnd, 2), [
+      windowStart,
+      windowStart,
+    ]);
   });
 });
 
@@ -460,118 +247,86 @@ describe("sizeTournamentRounds", () => {
   });
 });
 
-describe("oneDayFit against schedulePoolMatches", () => {
-  const windowStart = new Date("2026-09-20T09:00:00+03:00");
-  const windowEnd = new Date("2026-09-20T23:00:00+03:00");
-  const courts = ["court-1", "court-2", "court-3", "court-4"];
-
-  function poolsOf(sizes: readonly number[]) {
-    return sizes.map((size, poolIndex) => ({
-      poolIndex,
-      gameTeamIds: Array.from(
-        { length: size },
-        (_, index) => `${poolIndex}-${index}`,
-      ),
-    }));
-  }
-
-  it("estimates the same last Match finish the draw schedules", () => {
-    const cases = [
-      { poolSizes: [4, 4, 4], roundCount: 3 },
-      { poolSizes: [4, 4, 4], roundCount: 1 },
-      { poolSizes: [4, 4, 4], roundCount: 6 },
-      { poolSizes: [5, 5, 4], roundCount: 3 },
-      { poolSizes: [5, 5, 4], roundCount: 8 },
-      { poolSizes: [4, 3, 3], roundCount: 3 },
-      { poolSizes: [6], roundCount: 4 },
-    ];
-    for (const { poolSizes, roundCount } of cases) {
-      for (let courtCount = 1; courtCount <= courts.length; courtCount += 1) {
-        for (const matchMinutes of [20, 45]) {
-          const scheduled = schedulePoolMatches({
-            pools: poolsOf(poolSizes),
-            roundCount,
-            courtIds: courts.slice(0, courtCount),
-            windowStart,
-            windowEnd,
-            matchMinutes,
-          });
-          const lastEnd = Math.max(
-            ...scheduled.map((match) => match.endTime.getTime()),
-          );
-          const fit = oneDayFit({
-            start: windowStart,
-            finish: windowEnd,
-            roundMatches: sizeTournamentRounds(poolSizes, roundCount)
-              .roundMatches,
-            courtCount,
-            matchMinutes,
-          });
-          assert.equal(
-            fit.lastFinish?.getTime(),
-            lastEnd,
-            `${poolSizes.join("/")} × ${roundCount} Rounds on ${courtCount} Courts`,
-          );
-        }
-      }
-    }
-  });
-});
-
-describe("schedulePoolMatches with a chosen Round count", () => {
-  const court1 = "court-1";
-  const court2 = "court-2";
-  const oneDay = {
-    courtIds: [court1, court2],
-    windowStart: new Date("2026-09-20T10:00:00+03:00"),
-    windowEnd: new Date("2026-09-20T20:00:00+03:00"),
-    matchMinutes: null,
-  };
+describe("poolRounds", () => {
   const pools = [
     { poolIndex: 1, gameTeamIds: ["A", "B", "C", "D", "E"] },
     { poolIndex: 2, gameTeamIds: ["F", "G", "H", "I"] },
   ];
 
-  function pairs(scheduled: ReturnType<typeof schedulePoolMatches>) {
-    return scheduled.map((match) => ({
-      roundNumber: match.roundNumber,
-      slot1: match.slot1GameTeamId,
-      slot2: match.slot2GameTeamId,
-    }));
+  function pairs(rounds: ReturnType<typeof poolRounds>) {
+    return rounds.flatMap((round) =>
+      round.items.map((item) => ({
+        roundNumber: round.roundNumber,
+        slot1: item.slot1GameTeamId,
+        slot2: item.slot2GameTeamId,
+      })),
+    );
   }
 
+  it("lists each Round's Matches in Pool order, with no Court and no time", () => {
+    assert.deepEqual(
+      poolRounds({
+        pools: [
+          { poolIndex: 2, gameTeamIds: ["D", "E", "F"] },
+          { poolIndex: 1, gameTeamIds: ["A", "B", "C"] },
+        ],
+        roundCount: 3,
+      }),
+      [
+        {
+          roundNumber: 1,
+          items: [
+            { slot1GameTeamId: "B", slot2GameTeamId: "C" },
+            { slot1GameTeamId: "E", slot2GameTeamId: "F" },
+          ],
+        },
+        {
+          roundNumber: 2,
+          items: [
+            { slot1GameTeamId: "A", slot2GameTeamId: "C" },
+            { slot1GameTeamId: "D", slot2GameTeamId: "F" },
+          ],
+        },
+        {
+          roundNumber: 3,
+          items: [
+            { slot1GameTeamId: "A", slot2GameTeamId: "B" },
+            { slot1GameTeamId: "D", slot2GameTeamId: "E" },
+          ],
+        },
+      ],
+    );
+  });
+
   it("generates exactly the first R Rounds of the full schedule", () => {
-    const full = schedulePoolMatches({ ...oneDay, pools, roundCount: 5 });
-    const partial = schedulePoolMatches({ ...oneDay, pools, roundCount: 2 });
+    const full = poolRounds({ pools, roundCount: 5 });
+    const partial = poolRounds({ pools, roundCount: 2 });
     assert.deepEqual(
       partial,
-      full.filter((match) => match.roundNumber <= 2),
+      full.filter((round) => round.roundNumber <= 2),
     );
     assert.deepEqual(
-      [...new Set(partial.map((match) => match.roundNumber))],
+      partial.map((round) => round.roundNumber),
       [1, 2],
     );
   });
 
   it("leaves the smaller Pool without Matches in the Rounds it sits out", () => {
-    const scheduled = schedulePoolMatches({ ...oneDay, pools, roundCount: 5 });
+    const matches = pairs(poolRounds({ pools, roundCount: 5 }));
     const smaller = new Set(["F", "G", "H", "I"]);
-    for (const match of scheduled) {
+    for (const match of matches) {
       if (match.roundNumber > 3) {
-        assert.equal(smaller.has(match.slot1GameTeamId), false);
-        assert.equal(smaller.has(match.slot2GameTeamId), false);
+        assert.equal(smaller.has(match.slot1), false);
+        assert.equal(smaller.has(match.slot2), false);
       }
     }
-    assert.equal(
-      scheduled.filter((match) => smaller.has(match.slot1GameTeamId)).length,
-      6,
-    );
+    assert.equal(matches.filter((match) => smaller.has(match.slot1)).length, 6);
   });
 
   it("starts both Pools' second Pass together with swapped slots", () => {
-    const scheduled = schedulePoolMatches({ ...oneDay, pools, roundCount: 10 });
-    const first = pairs(scheduled).filter((match) => match.roundNumber <= 5);
-    const second = pairs(scheduled).filter((match) => match.roundNumber > 5);
+    const matches = pairs(poolRounds({ pools, roundCount: 10 }));
+    const first = matches.filter((match) => match.roundNumber <= 5);
+    const second = matches.filter((match) => match.roundNumber > 5);
     assert.deepEqual(
       second,
       first.map((match) => ({
@@ -580,28 +335,31 @@ describe("schedulePoolMatches with a chosen Round count", () => {
         slot2: match.slot1,
       })),
     );
-    assert.equal(scheduled.length, 32);
+    assert.equal(matches.length, 32);
   });
 
-  it("spreads a few-weeks window across the chosen Round count", () => {
-    const scheduled = schedulePoolMatches({
-      pools: [{ poolIndex: 1, gameTeamIds: ["A", "B", "C", "D"] }],
-      roundCount: 6,
-      courtIds: [court1, court2],
-      windowStart: new Date("2026-09-20T18:00:00+03:00"),
-      windowEnd: new Date("2026-10-10T18:45:00+03:00"),
-      matchMinutes: null,
-    });
-    const starts = [
-      ...new Set(scheduled.map((match) => match.startTime.getTime())),
-    ].map((time) => new Date(time));
-    assert.deepEqual(starts, [
-      new Date("2026-09-20T18:00:00+03:00"),
-      new Date("2026-09-24T18:00:00+03:00"),
-      new Date("2026-09-28T18:00:00+03:00"),
-      new Date("2026-10-02T18:00:00+03:00"),
-      new Date("2026-10-06T18:00:00+03:00"),
-      new Date("2026-10-10T18:00:00+03:00"),
-    ]);
+  it("has as many Matches in each Round as the Rounds are sized for", () => {
+    for (const { poolSizes, roundCount } of [
+      { poolSizes: [4, 4, 4], roundCount: 3 },
+      { poolSizes: [5, 5, 4], roundCount: 8 },
+      { poolSizes: [6, 6], roundCount: 5 },
+      { poolSizes: [12], roundCount: 4 },
+    ]) {
+      const rounds = poolRounds({
+        pools: poolSizes.map((size, poolIndex) => ({
+          poolIndex,
+          gameTeamIds: Array.from(
+            { length: size },
+            (_, index) => `${poolIndex}-${index}`,
+          ),
+        })),
+        roundCount,
+      });
+      assert.deepEqual(
+        rounds.map((round) => round.items.length),
+        sizeTournamentRounds(poolSizes, roundCount).roundMatches,
+        `${poolSizes.join("/")} × ${roundCount} Rounds`,
+      );
+    }
   });
 });

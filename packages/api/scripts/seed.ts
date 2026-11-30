@@ -1685,7 +1685,8 @@ async function seedGames(u: Users, g: Groups, v: Venues) {
   }
 
   // --- Friendly tournaments ---
-  // Open for registration, before the draw.
+  // Open for registration, before the draw. Nothing but its size: the Court
+  // count is worked out, no Court is named and it has no Game length.
   const openTournament = await createTournament(db, {
     createdBy: u.me!.id,
     name: "Club Championship",
@@ -1693,11 +1694,9 @@ async function seedGames(u: Users, g: Groups, v: Venues) {
     isPublic: false,
     teamCount: 8,
     poolCount: 2,
-    matchMinutes: 20,
     windowStart: at(12, 9),
     windowEnd: at(12, 17),
     venueId: central.id,
-    courtIds: central.courtIds,
     pricePerPlayerFils: 20000,
   });
   const openPairs: [string, string][] = [
@@ -1730,6 +1729,7 @@ async function seedGames(u: Users, g: Groups, v: Venues) {
   }
 
   // Full field with a drafted (not yet posted) draw: re-roll / post flow.
+  // It has a Game length and names no Court.
   const draftTournament = await createTournament(db, {
     createdBy: u.me!.id,
     name: "Autumn Cup",
@@ -1741,7 +1741,6 @@ async function seedGames(u: Users, g: Groups, v: Venues) {
     windowStart: at(10, 18),
     windowEnd: at(10, 21),
     venueId: riverside.id,
-    courtIds: riverside.courtIds,
   });
   const draftPairs: [string, string][] = [
     ["tom", "ben"],
@@ -1764,7 +1763,8 @@ async function seedGames(u: Users, g: Groups, v: Venues) {
     drawPools(db, { gameId: draftTournament.id, organizerUserId: u.me!.id }),
   );
 
-  // Drawn and under way today: pools posted, some Matches scored.
+  // Drawn and under way today: pools posted, some Matches scored. It names
+  // both its Courts and has a Game length for the Live board's Round clock.
   const liveTournament = await createTournament(db, {
     createdBy: u.me!.id,
     name: "Friday Cup",
@@ -1804,7 +1804,7 @@ async function seedGames(u: Users, g: Groups, v: Venues) {
   await moveIntoPast(liveTournament.id, new Date(Date.now() - 2 * HOUR));
   const liveMatches = await db.query.matches.findMany({
     where: eq(matches.gameId, liveTournament.id),
-    orderBy: (m, { asc }) => [asc(m.startTime)],
+    orderBy: (m, { asc }) => [asc(m.roundNumber), asc(m.courtNumber)],
   });
   // Round 1 is completed (pool table has standings); in round 2 one Match
   // has a score waiting on the other players, one is not scored yet.

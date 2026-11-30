@@ -18,6 +18,7 @@ import { shortPlayerName } from "./player-name";
 import type { MatchOutcome } from "./result-mark";
 import { sportLabel } from "./sport";
 import { tournamentMatchupName } from "./tournament-card";
+import { socialMatchStarted } from "./tournament-round-state";
 
 /**
  * One Games list card per Groups only tournament (ADR-0074). The rounds are
@@ -63,9 +64,7 @@ function byRoundOrder(left: MyTournamentRound, right: MyTournamentRound) {
   if (leftRound !== rightRound) {
     return leftRound - rightRound;
   }
-  const leftTime = left.startTime?.getTime() ?? 0;
-  const rightTime = right.startTime?.getTime() ?? 0;
-  return leftTime - rightTime || left.matchId.localeCompare(right.matchId);
+  return left.matchId.localeCompare(right.matchId);
 }
 
 function isOpen(round: MyTournamentRound) {
@@ -84,25 +83,37 @@ function settledState(
   return null;
 }
 
+type RoundStateOptions = {
+  now: Date;
+  over: boolean;
+  windowStart: Date | null;
+  roundOnCourt: number | null;
+};
+
 /**
  * While the tournament runs, the latest open Round that has started is on
  * court, earlier open ones wait for a score, and the first open Round after
- * that is next. Once it is over, every open Round has no score.
+ * that is next. A Round has started once the Social has and every Round
+ * before it is settled: no Round has a clock time (ADR-0117). Once the
+ * tournament is over, every open Round has no score.
  */
 function roundStates(
   rounds: readonly MyTournamentRound[],
-  options: { now: Date; over: boolean },
+  options: RoundStateOptions,
 ): TournamentRoundCellState[] {
   if (options.over) {
     return rounds.map((round) => settledState(round) ?? "no_score");
   }
-  const now = options.now.getTime();
   let onCourtIndex = -1;
   rounds.forEach((round, index) => {
     if (
       isOpen(round) &&
-      round.startTime != null &&
-      round.startTime.getTime() <= now
+      socialMatchStarted({
+        windowStart: options.windowStart,
+        now: options.now,
+        roundNumber: round.roundNumber,
+        roundOnCourt: options.roundOnCourt,
+      })
     ) {
       onCourtIndex = index;
     }
@@ -210,10 +221,13 @@ type CellRound = { round: MyTournamentRound; state: TournamentRoundCellState };
 
 function cellRounds(
   tournament: MyTournament,
-  options: { now: Date; over: boolean },
+  options: { now: Date; over: boolean; windowStart: Date | null },
 ): CellRound[] {
   const rounds = [...tournament.rounds].sort(byRoundOrder);
-  const states = roundStates(rounds, options);
+  const states = roundStates(rounds, {
+    ...options,
+    roundOnCourt: tournament.roundOnCourt,
+  });
   return rounds.map((round, index) => ({ round, state: states[index]! }));
 }
 
@@ -396,7 +410,11 @@ export function tournamentGamesCardModel(
 ) {
   const m = messagesFor(locale).tournament.gamesCard;
   const tournament = game.myTournament;
-  const rounds = cellRounds(tournament, { now, over: false });
+  const rounds = cellRounds(tournament, {
+    now,
+    over: false,
+    windowStart: game.windowStart,
+  });
   const start = game.windowStart ?? game.startTime;
   const kickoff = formatHomeKickoff(start, locale);
   const relativeDay = formatRelativeDay(start, locale);
@@ -468,7 +486,11 @@ export function tournamentPlayedCardModel(
   const messages = messagesFor(locale);
   const m = messages.tournament.gamesCard;
   const tournament = game.myTournament;
-  const rounds = cellRounds(tournament, { now: new Date(0), over: true });
+  const rounds = cellRounds(tournament, {
+    now: new Date(0),
+    over: true,
+    windowStart: null,
+  });
   const missing = rounds.filter((item) => item.state === "no_score");
   const won = rounds.filter((item) => item.state === "won").length;
   const lost = rounds.filter((item) => item.state === "lost").length;
