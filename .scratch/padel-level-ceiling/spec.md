@@ -609,9 +609,9 @@ The existing "Coming with official tournaments" (`rating.ts:96`) stays the Offic
 - **R16 The lock and the short life of a restore**, as for the first run (ADR-0100).
 - **R17 Vocabulary.** "Lower-band rule", "Level ceiling", "Placement" and "Official tournament" are not in the glossary until section 4 lands with the first ticket of each.
 
-## 20. Tickets (drafts, not in Linear)
+## 20. Tickets
 
-Vertical slices. Only LC-7 and LC-8 rest on the open question; the others can be published once the owner has seen the spec.
+Vertical slices, published to Linear on 2026-11-30: LC-1 to LC-6 are TEM-506 to TEM-511, LC-7 is TEM-512, LC-8 is TEM-514 and LC-9 is TEM-513. Only LC-7 and LC-8 rest on the open question.
 
 | # | Title | Rests on | Blocked by |
 | --- | --- | --- | --- |
