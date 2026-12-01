@@ -102,6 +102,7 @@ export type PadelReplayReport = {
     events: number;
     overrides: number;
     awards: number;
+    levelChecks: number;
   };
   starts: Record<ReplayStartKind, Record<ReplayStartSource, number>>;
   rows: PadelReplayPlayerRow[];
@@ -464,6 +465,7 @@ export function buildPadelReplayReport(args: {
       events: ledger.events.length,
       overrides: ledger.overrides.length,
       awards: ledger.awards.length,
+      levelChecks: ledger.levelChecks?.length ?? 0,
     },
     starts: startCounts(rows),
     rows,
@@ -535,7 +537,7 @@ function moveLines(report: PadelReplayReport): string[] {
   const { differences } = report;
   return [
     `Players whose Level moves by 0.01 or more: ${report.moved} of ${report.counts.players}.`,
-    `Rows that would change: ratings ${differences.ratings}, rating_events ${differences.rating_events}, king_place_awards ${differences.king_place_awards}, level_overrides ${differences.level_overrides}.`,
+    `Rows that would change: ratings ${differences.ratings}, rating_events ${differences.rating_events}, king_place_awards ${differences.king_place_awards}, level_overrides ${differences.level_overrides}, level_check_results ${differences.level_check_results}.`,
     "",
     `Largest moves up (${report.largestUp.length}):`,
     ...report.largestUp.map(moveLine),
@@ -640,7 +642,7 @@ export function formatPadelReplayReport(
     "",
     ...storedLedgerLines(report),
     "",
-    `Players ${counts.players}, Rated Matches ${counts.matches}, rating events ${counts.events}, Level overrides ${counts.overrides}, Place awards ${counts.awards}.`,
+    `Players ${counts.players}, Rated Matches ${counts.matches}, rating events ${counts.events}, Level overrides ${counts.overrides}, Place awards ${counts.awards}, Level checks ${counts.levelChecks}.`,
     "",
     ...startLines(report),
     "",

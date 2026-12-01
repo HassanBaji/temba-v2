@@ -18,6 +18,8 @@ import {
   games,
   GroupSportEnum,
   kingPlaceAwards,
+  levelCheckBallots,
+  levelCheckResults,
   levelDisputes,
   levelOverrides,
   matches,
@@ -26,11 +28,16 @@ import {
   user,
   type DbTx,
 } from "@repo/db";
+import {
+  displayLabelFromStoredBand,
+  type AssignableDisplayLevelBand,
+} from "@repo/domain/level-bands";
 import { LEVEL_BAND_MIN_TENTHS } from "@repo/domain/level-range";
 
 import type {
   PadelLedger,
   ReplayKingGame,
+  ReplayLevelCheck,
   ReplayMatch,
 } from "#src/ratings/padel-replay";
 import { isUnclaimed } from "#src/unclaimed-players/is-unclaimed";
@@ -159,6 +166,48 @@ function padelAwards(tx: DbTx) {
     })
     .from(kingPlaceAwards)
     .where(eq(kingPlaceAwards.sport, PADEL));
+}
+
+function padelLevelCheckMatchIds(tx: DbTx) {
+  return tx
+    .selectDistinct({ id: levelCheckResults.matchId })
+    .from(levelCheckResults)
+    .where(eq(levelCheckResults.sport, PADEL));
+}
+
+function padelLevelChecks(tx: DbTx) {
+  return tx
+    .select({
+      id: levelCheckResults.id,
+      userId: levelCheckResults.userId,
+      sport: levelCheckResults.sport,
+      matchId: levelCheckResults.matchId,
+      verdictLevelHundredths: levelCheckResults.verdictLevelHundredths,
+      agreed: levelCheckResults.agreed,
+      ballotsCounted: levelCheckResults.ballotsCounted,
+      weight: levelCheckResults.weight,
+      muBefore: levelCheckResults.muBefore,
+      phiBefore: levelCheckResults.phiBefore,
+      muAfter: levelCheckResults.muAfter,
+      phiAfter: levelCheckResults.phiAfter,
+      ceilingPart: levelCheckResults.ceilingPart,
+      levelBandBefore: levelCheckResults.levelBandBefore,
+      createdAt: levelCheckResults.createdAt,
+    })
+    .from(levelCheckResults)
+    .where(eq(levelCheckResults.sport, PADEL));
+}
+
+function levelCheckAnswers(tx: DbTx, matchIds: SQLWrapper) {
+  return tx
+    .select({
+      matchId: levelCheckBallots.matchId,
+      raterUserId: levelCheckBallots.raterUserId,
+      rateeUserId: levelCheckBallots.rateeUserId,
+      band: levelCheckBallots.band,
+    })
+    .from(levelCheckBallots)
+    .where(inArray(levelCheckBallots.matchId, matchIds));
 }
 
 function ratedMatches(tx: DbTx, matchIds: SQLWrapper) {
@@ -299,10 +348,49 @@ function replayKingGames(
   return [...teamsByGame].map(([id, gameTeams]) => ({ id, teams: gameTeams }));
 }
 
+function answerKey(matchId: string, userId: string) {
+  return `${matchId}:${userId}`;
+}
+
 /**
- * Reads the padel ledger: every padel Rating, rating event, Level override
- * and Place award, each event's Match with its Game teams, each Place award's
- * Game teams, and the players they seat. Never reads a football row.
+ * Each settled Level check with the bands of the answers that count, read as
+ * `countedLevelCheckAnswers` reads them: from a player seated on the Match
+ * about another seated player.
+ */
+function replayLevelChecks(
+  rows: Awaited<ReturnType<typeof padelLevelChecks>>,
+  answers: Awaited<ReturnType<typeof levelCheckAnswers>>,
+  sides: readonly ReplayMatch[],
+): ReplayLevelCheck[] {
+  const seatedByMatch = new Map(
+    sides.map((match) => [
+      match.id,
+      new Set([...(match.slot1 ?? []), ...(match.slot2 ?? [])]),
+    ]),
+  );
+  const bandsByPlayer = new Map<string, AssignableDisplayLevelBand[]>();
+  for (const answer of answers) {
+    const seated = seatedByMatch.get(answer.matchId);
+    if (!seated?.has(answer.raterUserId) || !seated.has(answer.rateeUserId)) {
+      continue;
+    }
+    const key = answerKey(answer.matchId, answer.rateeUserId);
+    bandsByPlayer.set(key, [
+      ...(bandsByPlayer.get(key) ?? []),
+      displayLabelFromStoredBand(answer.band),
+    ]);
+  }
+  return rows.map((row) => ({
+    ...row,
+    answers: bandsByPlayer.get(answerKey(row.matchId, row.userId)) ?? [],
+  }));
+}
+
+/**
+ * Reads the padel ledger: every padel Rating, rating event, Level override,
+ * Place award and settled Level check, each event's Match with its Game
+ * teams, each Place award's Game teams, the players they seat, and the
+ * answers each Level check counted. Never reads a football row.
  */
 export async function loadPadelLedger(tx: DbTx): Promise<PadelLedger> {
   const matchIds = padelMatchIds(tx);
@@ -314,6 +402,11 @@ export async function loadPadelLedger(tx: DbTx): Promise<PadelLedger> {
     .selectDistinct({ id: kingPlaceAwards.gameId })
     .from(kingPlaceAwards)
     .where(eq(kingPlaceAwards.sport, PADEL));
+  const levelCheckMatchIds = padelLevelCheckMatchIds(tx);
+  const levelCheckGameIds = tx
+    .selectDistinct({ id: matches.gameId })
+    .from(matches)
+    .where(inArray(matches.id, levelCheckMatchIds));
 
   const [
     ratingRows,
@@ -324,6 +417,10 @@ export async function loadPadelLedger(tx: DbTx): Promise<PadelLedger> {
     slotLinks,
     kingTeams,
     playerRows,
+    levelCheckRows,
+    levelCheckAnswerRows,
+    levelCheckMatchRows,
+    levelCheckSlotLinks,
   ] = await Promise.all([
     padelRatings(tx),
     padelEvents(tx),
@@ -333,6 +430,10 @@ export async function loadPadelLedger(tx: DbTx): Promise<PadelLedger> {
     matchTeamPlayers(tx, matchGameIds),
     kingGameTeams(tx, kingGameIds),
     seatedPlayers(tx, matchGameIds, kingGameIds),
+    padelLevelChecks(tx),
+    levelCheckAnswers(tx, levelCheckMatchIds),
+    ratedMatches(tx, levelCheckMatchIds),
+    matchTeamPlayers(tx, levelCheckGameIds),
   ]);
 
   return {
@@ -340,6 +441,11 @@ export async function loadPadelLedger(tx: DbTx): Promise<PadelLedger> {
     events: eventRows,
     overrides: overrideRows,
     awards: awardRows,
+    levelChecks: replayLevelChecks(
+      levelCheckRows,
+      levelCheckAnswerRows,
+      replayMatches(levelCheckMatchRows, levelCheckSlotLinks),
+    ),
     matches: replayMatches(matchRows, slotLinks),
     kingGames: replayKingGames(kingTeams),
     players: playerRows.map((row) => ({

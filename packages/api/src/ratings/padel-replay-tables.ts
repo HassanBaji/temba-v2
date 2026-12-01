@@ -4,9 +4,9 @@ import type { DbTx, RatingReplayTable } from "@repo/db";
 
 import type { PadelReplay } from "#src/ratings/padel-replay";
 
-type ColumnType = "float8" | "timestamp" | "rating_level_band";
+type ColumnType = "float8" | "boolean" | "timestamp" | "rating_level_band";
 
-export type WriteValue = string | number | Date | null;
+export type WriteValue = string | number | boolean | Date | null;
 
 export type WriteRow = Record<string, WriteValue>;
 
@@ -30,7 +30,7 @@ function replayTable<Columns extends string>(
   return table;
 }
 
-/** The four tables a Level recalculation writes, each with what it writes. */
+/** The five tables a Level recalculation writes, each with what it writes. */
 export const REPLAY_TABLES: Record<RatingReplayTable, ReplayTable<string>> = {
   ratings: replayTable({
     key: "user_id",
@@ -154,6 +154,33 @@ export const REPLAY_TABLES: Record<RatingReplayTable, ReplayTable<string>> = {
           level_band_before: override.levelBandBefore,
           phi_after: override.phiAfter,
           sigma_after: override.sigmaAfter,
+        }
+      );
+    },
+  }),
+  level_check_results: replayTable({
+    key: "id",
+    columns: {
+      agreed: "boolean",
+      mu_before: "float8",
+      phi_before: "float8",
+      mu_after: "float8",
+      phi_after: "float8",
+      ceiling_part: "float8",
+      level_band_before: "rating_level_band",
+    },
+    stampsUpdatedAt: false,
+    replayed: (replay, id) => {
+      const check = replay.levelChecks.get(id);
+      return (
+        check && {
+          agreed: check.agreed,
+          mu_before: check.muBefore,
+          phi_before: check.phiBefore,
+          mu_after: check.muAfter,
+          phi_after: check.phiAfter,
+          ceiling_part: check.ceilingPart,
+          level_band_before: check.levelBandBefore,
         }
       );
     },

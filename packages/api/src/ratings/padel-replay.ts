@@ -5,6 +5,14 @@ import type {
 import type { ClassicGlicko } from "@repo/domain/glicko2";
 import { applyIdleInflation } from "@repo/domain/idle";
 import {
+  LEVEL_CHECK_BAND_LEVELS,
+  LEVEL_CHECK_BANDS,
+  levelCheckStep,
+  levelCheckVerdictHundredths,
+  type LevelCheckStep,
+  levelCheckVerdictLevel,
+} from "@repo/domain/level-check";
+import {
   bandFromLevel,
   bandWithHysteresis,
   confirmedPhiForOverride,
@@ -21,6 +29,7 @@ import {
   type PadelConfirmation,
   type RatingGlickoState,
 } from "@repo/domain/level";
+import type { AssignableDisplayLevelBand } from "@repo/domain/level-bands";
 import {
   holdAtCeiling,
   padelCeilingBand,
@@ -126,6 +135,30 @@ export type ReplayAward = LedgerValues & {
   createdAt: Date;
 };
 
+/**
+ * A settled Level check on one player of one Match (ADR-0101). `answers`:
+ * the bands of the answers about the player that count, from a player seated
+ * on the Match about another, as its Game teams hold them now.
+ */
+export type ReplayLevelCheck = {
+  id: string;
+  userId: string;
+  sport: string;
+  matchId: string;
+  verdictLevelHundredths: number;
+  agreed: boolean;
+  ballotsCounted: number;
+  weight: number;
+  muBefore: number;
+  phiBefore: number;
+  muAfter: number;
+  phiAfter: number;
+  ceilingPart: number | null;
+  levelBandBefore: LevelBand;
+  answers: AssignableDisplayLevelBand[];
+  createdAt: Date;
+};
+
 /** A Rated Match's two sides as its Game teams hold them now, and whether its Game is on a Group. */
 export type ReplayMatch = {
   id: string;
@@ -154,6 +187,8 @@ export type PadelLedger = {
   events: ReplayEvent[];
   overrides: ReplayOverride[];
   awards: ReplayAward[];
+  /** Left out, the ledger holds no settled Level check. */
+  levelChecks?: ReplayLevelCheck[];
   matches: ReplayMatch[];
   kingGames: ReplayKingGame[];
   players: ReplayPlayer[];
@@ -188,6 +223,17 @@ export type ReplayedAward = LedgerValues & {
   ceilingPart: number | null;
   levelBandBefore: LevelBand;
   lastRatedAtBefore: Date | null;
+};
+
+/** The verdict, its answers and the weight are kept as stored. */
+export type ReplayedLevelCheck = {
+  agreed: boolean;
+  muBefore: number;
+  phiBefore: number;
+  muAfter: number;
+  phiAfter: number;
+  ceilingPart: number | null;
+  levelBandBefore: LevelBand;
 };
 
 export type ReplayedRating = {
@@ -277,6 +323,7 @@ export type PadelReplay = {
   events: Map<string, ReplayedEvent>;
   overrides: Map<string, ReplayedOverride>;
   awards: Map<string, ReplayedAward>;
+  levelChecks: Map<string, ReplayedLevelCheck>;
   starts: Map<string, ReplayStart>;
   confirmations: Map<string, PadelConfirmation>;
   startsAboveCeiling: ReplayStartAboveCeiling[];
@@ -299,12 +346,19 @@ type AwardsUnit = {
   at: Date;
   awards: ReplayAward[];
 };
-type Unit = MatchUnit | OverrideUnit | AwardsUnit;
+type LevelCheckUnit = {
+  kind: "level-check";
+  id: string;
+  at: Date;
+  checks: ReplayLevelCheck[];
+};
+type Unit = MatchUnit | OverrideUnit | AwardsUnit | LevelCheckUnit;
 
 const UNIT_ORDER: Record<Unit["kind"], number> = {
   match: 0,
   override: 1,
   awards: 2,
+  "level-check": 3,
 };
 
 const UNKNOWN_START = initialRatingFromChoice("unknown", "padel");
@@ -343,7 +397,10 @@ function groupBy<T>(rows: readonly T[], key: (row: T) => string) {
   return grouped;
 }
 
-/** One time line: a Match, a Level override, a Game's Place awards; by instant, then kind, then id. */
+/**
+ * One time line: a Match, a Level override, a Game's Place awards, a Match's
+ * Level check as its Rating window settled it; by instant, then kind, then id.
+ */
 function timeLine(ledger: PadelLedger): Unit[] {
   const units: Unit[] = [
     ...[...groupBy(ledger.events, (row) => row.matchId)].map(
@@ -370,6 +427,14 @@ function timeLine(ledger: PadelLedger): Unit[] {
         awards,
       }),
     ),
+    ...[...groupBy(ledger.levelChecks ?? [], (row) => row.matchId)].map(
+      ([id, checks]): Unit => ({
+        kind: "level-check",
+        id,
+        at: earliest(checks),
+        checks,
+      }),
+    ),
   ];
   return units.sort(compareUnits);
 }
@@ -382,13 +447,17 @@ function unitRows(unit: Unit): { userId: string; muBefore: number }[] {
       return [unit.override];
     case "awards":
       return unit.awards;
+    case "level-check":
+      return unit.checks;
   }
 }
 
+/** A Level check is read on its Match, so a history it opens starts at a first Match. */
 const SOURCE_OF_UNIT: Record<Unit["kind"], ReplayStartSource> = {
   match: "first-match",
   override: "first-override",
   awards: "first-award",
+  "level-check": "first-match",
 };
 
 function bandAtMidpoint(mu: number): LevelBand | undefined {
@@ -601,6 +670,7 @@ type Walk = {
   events: Map<string, ReplayedEvent>;
   overrides: Map<string, ReplayedOverride>;
   awards: Map<string, ReplayedAward>;
+  levelChecks: Map<string, ReplayedLevelCheck>;
   overridesAboveCeiling: ReplayOverrideAboveCeiling[];
   anomalies: ReplayAnomaly[];
 };
@@ -631,6 +701,7 @@ function newWalk(
     events: new Map(),
     overrides: new Map(),
     awards: new Map(),
+    levelChecks: new Map(),
     overridesAboveCeiling: [],
     anomalies,
   };
@@ -1054,6 +1125,112 @@ function replayAwards(walk: Walk, unit: AwardsUnit) {
   }
 }
 
+function verdictLevel(bands: readonly AssignableDisplayLevelBand[]) {
+  return (
+    bands.reduce((sum, band) => sum + LEVEL_CHECK_BAND_LEVELS[band], 0) /
+    bands.length
+  );
+}
+
+/**
+ * The bands a stored verdict fell on, read back from the answers: the
+ * weighted median falls on one picked band, or splits evenly across two
+ * picked bands with none picked between them. Each of those has its own
+ * Level, so the stored Level names exactly one; null when none fits.
+ */
+export function levelCheckVerdictBands(
+  check: Pick<ReplayLevelCheck, "answers" | "verdictLevelHundredths">,
+): AssignableDisplayLevelBand[] | null {
+  const picked = LEVEL_CHECK_BANDS.filter((band) =>
+    check.answers.includes(band),
+  );
+  const candidates = [
+    ...picked.map((band) => [band]),
+    ...picked.slice(1).flatMap((high, index) => {
+      const low = picked[index];
+      return low ? [[low, high]] : [];
+    }),
+  ];
+  return (
+    candidates.find(
+      (bands) =>
+        levelCheckVerdictHundredths(verdictLevel(bands)) ===
+        check.verdictLevelHundredths,
+    ) ?? null
+  );
+}
+
+/**
+ * One player's Level check as the live writer settles it, on the replayed
+ * Rating: no idle inflation, σ and the last rated time stay. The verdict is
+ * the stored one; under "lower-band-ceiling" the step is held at the ceiling,
+ * and under the other rule sets where the stored row kept a share of it. A
+ * verdict whose bands cannot be read back is carried over by its stored move.
+ */
+function replayLevelCheck(walk: Walk, check: ReplayLevelCheck, at: Date) {
+  const state = stateAt(walk, check.userId, at);
+  const bands = levelCheckVerdictBands(check);
+  if (!bands) {
+    walk.anomalies.push({
+      rule: "carried-over",
+      userIds: [check.userId],
+      detail: `Level check ${check.id} on Match ${check.matchId}: its answers no longer give the stored verdict; carried over by its stored move`,
+    });
+  }
+  const step = bands
+    ? levelCheckStep(
+        state,
+        { level: levelCheckVerdictLevel(check.verdictLevelHundredths), bands },
+        check.weight,
+        heldByRules(walk) || check.ceilingPart != null
+          ? ceilingMuOf(walk, check.userId)
+          : null,
+      )
+    : carriedLevelCheck(walk, check, state);
+  walk.levelChecks.set(check.id, {
+    agreed: step.agreed,
+    muBefore: state.mu,
+    phiBefore: state.phi,
+    muAfter: step.mu,
+    phiAfter: step.phi,
+    ceilingPart: nullWhenZero(step.ceilingPart),
+    levelBandBefore: state.levelBand,
+  });
+  walk.states.set(check.userId, {
+    ...state,
+    mu: step.mu,
+    phi: step.phi,
+    levelBand: step.levelBand,
+  });
+}
+
+function carriedLevelCheck(
+  walk: Walk,
+  check: ReplayLevelCheck,
+  state: State,
+): LevelCheckStep {
+  const after = carriedAfter(walk, check.userId, state, {
+    ...check,
+    sigmaBefore: state.sigma,
+    sigmaAfter: state.sigma,
+  });
+  return {
+    agreed: check.agreed,
+    mu: after.mu,
+    phi: after.phi,
+    levelBand: check.agreed
+      ? state.levelBand
+      : bandWithHysteresis(levelFromMu(after.mu), state.levelBand),
+    ceilingPart: check.ceilingPart ?? 0,
+  };
+}
+
+function replayLevelChecks(walk: Walk, unit: LevelCheckUnit) {
+  for (const check of unit.checks) {
+    replayLevelCheck(walk, check, unit.at);
+  }
+}
+
 function replayUnit(walk: Walk, unit: Unit) {
   switch (unit.kind) {
     case "match":
@@ -1065,6 +1242,9 @@ function replayUnit(walk: Walk, unit: Unit) {
     case "awards":
       replayAwards(walk, unit);
       break;
+    case "level-check":
+      replayLevelChecks(walk, unit);
+      break;
   }
 }
 
@@ -1074,6 +1254,7 @@ function refuseFootball(ledger: PadelLedger) {
     ...ledger.events,
     ...ledger.overrides,
     ...ledger.awards,
+    ...(ledger.levelChecks ?? []),
   ]) {
     if (row.sport !== "padel") {
       throw new Error(`The padel replay refuses a ${row.sport} row`);
@@ -1169,9 +1350,10 @@ function withoutRatingAnomalies(walk: Walk): ReplayAnomaly[] {
 
 /**
  * Replays the padel ledger under one rule set (ADR-0100): one walk over
- * every Rated Match, Level override and Game's Place awards, in order,
- * through the same functions the live writers call, so a history the live
- * writers wrote under these rules replays to exactly what they stored. Pure:
+ * every Rated Match, Level override, Game's Place awards and Match's Level
+ * check, in order, through the same functions the live writers call, so a
+ * history the live writers wrote under these rules replays to exactly what
+ * they stored. Pure:
  * reads only `ledger`, and refuses a football row.
  */
 export function replayPadelLedger(
@@ -1204,6 +1386,7 @@ export function replayPadelLedger(
     events: walk.events,
     overrides: walk.overrides,
     awards: walk.awards,
+    levelChecks: walk.levelChecks,
     starts: walk.starts,
     confirmations: walk.confirmations,
     startsAboveCeiling: startsAboveCeiling(walk),
@@ -1234,6 +1417,8 @@ function unitParticipants(
         ...(kingGameById.get(unit.id)?.teams.flatMap((team) => team.userIds) ??
           []),
       ];
+    case "level-check":
+      return unit.checks.map((row) => row.userId);
   }
 }
 
@@ -1329,6 +1514,14 @@ export function padelReplayDifferences(
       override.id,
       override,
       replay.overrides.get(override.id),
+    );
+  }
+  for (const levelCheck of ledger.levelChecks ?? []) {
+    check(
+      "level_check_results",
+      levelCheck.id,
+      levelCheck,
+      replay.levelChecks.get(levelCheck.id),
     );
   }
   return differences;

@@ -25,9 +25,9 @@ export const PADEL_REPLAY_COMMAND_RULES: PadelReplayRules =
   "lower-band-ceiling";
 
 /**
- * Loads the padel ledger in `tx`, replays it under `rules` and the baseline,
- * and under the Declared band rules too when `rules` is another rule set,
- * and builds the report.
+ * Loads the padel ledger in `tx`, its settled Level checks included, replays
+ * it under `rules` and the baseline, and under the Declared band rules too
+ * when `rules` is another rule set, and builds the report.
  */
 export async function replayAndReport(
   tx: DbTx,
@@ -72,12 +72,18 @@ export async function replayAndReport(
 }
 
 /**
- * Why the Level recalculation can no longer run, or null. It does not replay
- * a Level check, so once any Level check has settled it refuses.
+ * Why a Level recalculation under `rules` can no longer run, or null. Settled
+ * Level checks are part of the "lower-band-ceiling" recalculation; a command
+ * under an earlier rule set, or one naming none, was built for a ledger
+ * without them and refuses once any Level check has settled.
  */
 export async function levelCheckRefusal(
   database: DbClient | DbTx,
+  rules?: string,
 ): Promise<string | null> {
+  if (rules === "lower-band-ceiling") {
+    return null;
+  }
   return (await database.$count(levelCheckResults)) > 0
     ? "a Level check has settled, and the recalculation does not replay one"
     : null;

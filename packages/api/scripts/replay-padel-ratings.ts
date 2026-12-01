@@ -22,8 +22,9 @@
  * override or Place award was written after the run, or anything else wrote
  * over the values the run wrote.
  *
- * Every command refuses once a Level check has settled: the recalculation
- * does not replay one, so it runs only before the Level check deploys.
+ * The dry run replays each settled Level check in its place, from its stored
+ * verdict, on the replayed Rating. The apply and the restore of a run under
+ * an earlier rule set refuse once a Level check has settled.
  *
  * Needs DATABASE_URL (read from .env if present).
  *
@@ -38,7 +39,6 @@ import { db } from "#src/db";
 import { applyPadelReplay } from "#src/ratings/padel-replay-apply";
 import {
   dryRunPadelReplay,
-  levelCheckRefusal,
   PADEL_REPLAY_COMMAND_RULES,
 } from "#src/ratings/padel-replay-dry-run";
 import {
@@ -113,11 +113,6 @@ async function writeReport(report: PadelReplayReport, path: string | null) {
 async function main() {
   const command = parseCommand(process.argv.slice(2));
   const host = databaseHost();
-  const refusal = await levelCheckRefusal(db);
-  if (refusal) {
-    console.error(`Refused against ${host}: ${refusal}. Nothing was written.`);
-    return 1;
-  }
 
   if (command.kind === "restore") {
     const result = await restorePadelReplay(db, { runId: command.runId });
@@ -127,7 +122,7 @@ async function main() {
     }
     const { restored } = result;
     console.log(
-      `Restored run ${command.runId} against ${host}: ratings ${restored.ratings}, rating_events ${restored.rating_events}, king_place_awards ${restored.king_place_awards}, level_overrides ${restored.level_overrides}. The run and its backup are removed.`,
+      `Restored run ${command.runId} against ${host}: ratings ${restored.ratings}, rating_events ${restored.rating_events}, king_place_awards ${restored.king_place_awards}, level_overrides ${restored.level_overrides}, level_check_results ${restored.level_check_results}. The run and its backup are removed.`,
     );
     return 0;
   }
@@ -161,7 +156,7 @@ async function main() {
     case "applied": {
       const { changed } = result.summary;
       console.log(
-        `Applied run ${result.runId}: ratings ${changed.ratings}, rating_events ${changed.rating_events}, king_place_awards ${changed.king_place_awards}, level_overrides ${changed.level_overrides} rows written, each backed up. ${result.report.told.length} players told their Level was recalculated, in the app only.`,
+        `Applied run ${result.runId}: ratings ${changed.ratings}, rating_events ${changed.rating_events}, king_place_awards ${changed.king_place_awards}, level_overrides ${changed.level_overrides}, level_check_results ${changed.level_check_results} rows written, each backed up. ${result.report.told.length} players told their Level was recalculated, in the app only.`,
       );
       console.log(
         `To undo before anything rates on top: pnpm --filter @repo/api db:replay-padel-ratings -- --restore ${result.runId}`,

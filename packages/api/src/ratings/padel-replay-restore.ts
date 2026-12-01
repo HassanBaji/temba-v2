@@ -3,6 +3,7 @@ import { and, count, eq, gt, sql } from "drizzle-orm";
 import {
   GroupSportEnum,
   kingPlaceAwards,
+  levelCheckResults,
   levelOverrides,
   ratingEvents,
   ratingReplayBackups,
@@ -12,7 +13,10 @@ import {
   type RatingReplayTable,
 } from "@repo/db";
 
-import type { DbClient } from "#src/ratings/padel-replay-dry-run";
+import {
+  levelCheckRefusal,
+  type DbClient,
+} from "#src/ratings/padel-replay-dry-run";
 import {
   lockRatings,
   perReplayTable,
@@ -27,7 +31,12 @@ export type PadelReplayRestore =
   | { kind: "restored"; restored: Record<RatingReplayTable, number> }
   | { kind: "refused"; reason: string };
 
-type Run = { id: string; appliedAt: Date; summary: RatingReplaySummary };
+type Run = {
+  id: string;
+  appliedAt: Date;
+  rules: string;
+  summary: RatingReplaySummary;
+};
 
 async function laterRunExists(tx: DbTx, run: Run): Promise<boolean> {
   return (
@@ -38,10 +47,15 @@ async function laterRunExists(tx: DbTx, run: Run): Promise<boolean> {
   );
 }
 
-/** Whether a padel Rated Match, Level override or Place award was written or removed after the run. */
+/** Whether a padel Rated Match, Level override, Place award or Level check was written or removed after the run. */
 async function ledgerMovedSince(tx: DbTx, run: Run): Promise<boolean> {
-  const ledgerTables = [ratingEvents, levelOverrides, kingPlaceAwards];
-  const [events, overrides, awards, ...newer] = await Promise.all([
+  const ledgerTables = [
+    ratingEvents,
+    levelOverrides,
+    kingPlaceAwards,
+    levelCheckResults,
+  ];
+  const [events, overrides, awards, levelChecks, ...newer] = await Promise.all([
     ...ledgerTables.map((table) => tx.$count(table, eq(table.sport, PADEL))),
     ...ledgerTables.map((table) =>
       tx.$count(
@@ -55,7 +69,8 @@ async function ledgerMovedSince(tx: DbTx, run: Run): Promise<boolean> {
     newer.some((rows) => rows > 0) ||
     events !== ledger.events ||
     overrides !== ledger.overrides ||
-    awards !== ledger.awards
+    awards !== ledger.awards ||
+    levelChecks !== (ledger.levelChecks ?? 0)
   );
 }
 
@@ -85,16 +100,22 @@ async function overwrittenSince(
 
 /**
  * Why a run can no longer be written back, or null. After a later run, or
- * the next padel Rated Match, Level override or Place award, the fix is
- * forward, not back; so it is once anything else wrote over the values the
- * run wrote. A column the run did not write, such as Reliability, may move.
+ * the next padel Rated Match, Level override, Place award or Level check, the
+ * fix is forward, not back; so it is once anything else wrote over the values
+ * the run wrote. A column the run did not write, such as Reliability, may
+ * move. A run under an earlier rule set is not written back once a Level
+ * check has settled.
  */
 async function restoreRefusal(tx: DbTx, run: Run): Promise<string | null> {
+  const levelChecks = await levelCheckRefusal(tx, run.rules);
+  if (levelChecks) {
+    return levelChecks;
+  }
   if (await laterRunExists(tx, run)) {
     return "a later Level recalculation run exists";
   }
   if (await ledgerMovedSince(tx, run)) {
-    return "a padel Rated Match, Level override or Place award was written or removed after the run";
+    return "a padel Rated Match, Level override, Place award or Level check was written or removed after the run";
   }
   for (const table of REPLAY_TABLE_NAMES) {
     const overwritten = await overwrittenSince(tx, run.id, table);

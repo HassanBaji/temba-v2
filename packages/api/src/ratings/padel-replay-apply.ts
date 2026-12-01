@@ -97,6 +97,7 @@ function runSummary(
       events: ledger.events.length,
       overrides: ledger.overrides.length,
       awards: ledger.awards.length,
+      levelChecks: ledger.levelChecks?.length ?? 0,
     },
     carriedUnplaced,
   };
@@ -193,7 +194,8 @@ async function recordRun(
  * nothing is not recorded. Each account holder whose shown Level or band
  * letter changes gets one `level_recalculated` Notification, written already
  * emailed. Refuses while the recalculation would change who is confirmed,
- * and while a row cannot be recomputed unless `carryUnplaced`. Under the
+ * while a row cannot be recomputed unless `carryUnplaced`, and under an
+ * earlier rule set once a Level check has settled. Under the
  * "lower-band-ceiling" rules, whose lowered overrides it cannot yet write, it
  * refuses before taking a lock or reading anything.
  */
@@ -225,7 +227,7 @@ export async function applyPadelReplay(
       });
       const carriedUnplaced = carriedOverRows(replay);
       const refusal =
-        (await levelCheckRefusal(tx)) ??
+        (await levelCheckRefusal(tx, rules)) ??
         replayRefusal(report, carriedUnplaced, args.carryUnplaced);
       if (refusal) {
         return { kind: "refused", reason: refusal, report };
