@@ -77,6 +77,7 @@ import {
   type MatchSlot,
 } from "#src/games/match-result-confirmations";
 import { listGameSeatHolds } from "#src/games/seat-holds";
+import { socialCourtNamer, socialCourtsOf } from "#src/games/social-courts";
 import {
   gameReach,
   isVerifierOfVenue,
@@ -668,6 +669,27 @@ export async function gameById(
       court: { columns: { id: true, name: true } },
     },
   });
+  // A Social's Matches have a Court number and no clock time (ADR-0117).
+  const socialCourts =
+    game.format === "friendly_tournament"
+      ? socialCourtsOf(
+          game,
+          recordedCourtRows.flatMap((row) => (row.court ? [row.court] : [])),
+        )
+      : null;
+  const socialCourtName = socialCourts
+    ? socialCourtNamer(socialCourts, locale)
+    : null;
+  const matchCourtName = (match: {
+    court?: { name: string } | null;
+    courtNumber: number | null;
+  }) =>
+    socialCourtName
+      ? socialCourtName({
+          courtName: match.court?.name ?? null,
+          courtNumber: match.courtNumber,
+        })
+      : (match.court?.name ?? null);
 
   const teamRows = await database.query.gameTeams.findMany({
     where: eq(gameTeams.gameId, game.id),
@@ -1089,7 +1111,7 @@ export async function gameById(
     proveIt: ProveItImpact | null;
     /**
      * What the Lower-band rule took from the viewer's padel Match, in μ
-     * points, and the band they showed before it (ADR-0117). Null when it
+     * points, and the band they showed before it (ADR-0120). Null when it
      * changed nothing.
      */
     lowerBand: LowerBandImpact | null;
@@ -1439,7 +1461,12 @@ export async function gameById(
     tournamentShape: game.tournamentShape,
     qualifiersPerPool: game.qualifiersPerPool,
     roundCount: game.roundCount,
+    /** A Social's Game length, or null when not set (ADR-0117). */
     matchMinutes: game.matchMinutes,
+    /** A Social's Court count, named or not; null on any other Game. */
+    courtCount: socialCourts?.courtCount ?? null,
+    /** False on a Social from before the count was stored: the Courts it records are its count. */
+    courtCountStored: socialCourts?.numbersCourts ?? false,
     drawPostedAt: game.drawPostedAt,
     finalOrderPostedAt: game.finalOrderPostedAt,
     /** The viewer's Place award on a King of the court Game; null without one. */
@@ -1502,9 +1529,9 @@ export async function gameById(
         const outcome = matchOutcome(match.sets);
         return {
           id: match.id,
-          startTime: match.startTime,
-          endTime: match.endTime,
-          durationInMinutes: match.durationInMinutes,
+          startTime: socialCourts ? null : match.startTime,
+          endTime: socialCourts ? null : match.endTime,
+          durationInMinutes: socialCourts ? null : match.durationInMinutes,
           roundNumber: match.roundNumber,
           knockoutRound: match.knockoutRound,
           knockoutPosition: match.knockoutPosition,
@@ -1515,7 +1542,8 @@ export async function gameById(
           openDispute: openDisputeOf(match.id),
           canDispute: await viewerMayDispute(match),
           courtId: match.courtId,
-          courtName: match.court?.name ?? null,
+          courtName: matchCourtName(match),
+          courtNumber: match.courtNumber,
           slot1GameTeamId: match.slot1GameTeamId,
           slot2GameTeamId: match.slot2GameTeamId,
           walkoverGameTeamId: match.walkoverGameTeamId,
@@ -1662,8 +1690,8 @@ export async function gameById(
         id: match.id,
         knockoutRound: match.knockoutRound,
         knockoutPosition: match.knockoutPosition,
-        startTime: match.startTime,
-        courtName: match.court?.name ?? null,
+        startTime: null,
+        courtName: matchCourtName(match),
         slot1GameTeamId: match.slot1GameTeamId,
         slot2GameTeamId: match.slot2GameTeamId,
         status: match.status,

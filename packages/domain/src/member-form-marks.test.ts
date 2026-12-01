@@ -3,7 +3,11 @@ import { describe, it } from "vitest";
 
 import { MATCH_STATUS } from "./match-status";
 
-import { groupFormMarks, type GroupFormMatch } from "./member-form-marks";
+import {
+  formMatchTime,
+  groupFormMarks,
+  type GroupFormMatch,
+} from "./member-form-marks";
 
 const NOW = new Date("2026-09-15T12:00:00.000Z");
 const ALICE = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -159,5 +163,62 @@ describe("groupFormMarks", () => {
   it("returns no marks for a member with no results", () => {
     assert.deepEqual(groupFormMarks([match()], CARLA, NOW), []);
     assert.deepEqual(groupFormMarks([], ALICE, NOW), []);
+  });
+});
+
+describe("formMatchTime", () => {
+  const window = { windowStart: daysBefore(-3), windowEnd: daysBefore(-4) };
+
+  it("is the start time of a Match that has one", () => {
+    assert.deepEqual(
+      formMatchTime(
+        { startTime: daysBefore(1), status: MATCH_STATUS.PENDING },
+        window,
+      ),
+      daysBefore(1),
+    );
+  });
+
+  it("is when a Match with no clock time was completed", () => {
+    assert.deepEqual(
+      formMatchTime(
+        {
+          startTime: null,
+          completedAt: daysBefore(2),
+          status: MATCH_STATUS.COMPLETED,
+        },
+        window,
+      ),
+      daysBefore(2),
+    );
+  });
+
+  it("is the end of the Social's window for a Match still open", () => {
+    assert.deepEqual(
+      formMatchTime({ startTime: null, status: MATCH_STATUS.PENDING }, window),
+      window.windowEnd,
+    );
+  });
+
+  it("keeps a draw posted days ahead out of form until the Social is over", () => {
+    const posted = (now: Date) =>
+      groupFormMarks(
+        [
+          match({
+            status: MATCH_STATUS.PENDING,
+            sets: [],
+            createdAt: daysBefore(1),
+            startTime: formMatchTime(
+              { startTime: null, status: MATCH_STATUS.PENDING },
+              window,
+            ),
+          }),
+        ],
+        ALICE,
+        now,
+      );
+
+    assert.deepEqual(posted(NOW), []);
+    assert.deepEqual(posted(daysBefore(-5)), ["not-played"]);
   });
 });

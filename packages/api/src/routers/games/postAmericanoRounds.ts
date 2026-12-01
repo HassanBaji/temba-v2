@@ -2,13 +2,7 @@ import { TRPCError } from "@trpc/server";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 
-import {
-  americanoSeats,
-  gameCourts,
-  gameWaitlist,
-  games,
-  matches,
-} from "@repo/db";
+import { americanoSeats, gameWaitlist, games, matches } from "@repo/db";
 
 import {
   AMERICANO_PLAYER_MIN,
@@ -17,10 +11,10 @@ import {
   americanoRotatingPlayers,
   americanoRoundOf,
   americanoRounds,
-  clampAmericanoRounds,
+  americanoRoundsWithFixedPairs,
   isAmericano,
 } from "@repo/domain/tournament-americano";
-import { scheduleRoundSlots } from "@repo/domain/tournament-schedule";
+import { americanoPlannedRounds } from "@repo/domain/social-estimate";
 import { messagesFor } from "@repo/i18n/messages";
 import { DEFAULT_LOCALE, type Locale } from "@repo/i18n/locale";
 
@@ -33,6 +27,7 @@ import {
   loadAmericanoPlayers,
 } from "#src/games/americano-matches";
 import { lockGame } from "#src/games/lock-rows";
+import { loadSocialCourts, roundCourtPlaces } from "#src/games/social-courts";
 
 type DbClient = typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
 
@@ -53,10 +48,13 @@ function samePlayersOnce(
  * (ADR-0094). The order is the draw sheet as the Organizer left it; the
  * Rounds come from it, so a swap on the sheet moves the two players in every
  * Round. Every player on the Game plays, in fours, at least eight. Each
- * Match seats its four players directly, on the recorded Courts and times
- * laid out as a posted Pool draw lays them out. Its fixed pairs (ADR-0113)
- * partner in every Round. Making the Rounds closes the seats and empties the
- * Waitlist.
+ * Match seats its four players directly, on the Social's Courts in Court
+ * order, with no clock time (ADR-0117). The Round count was not asked at
+ * create: it is the Rounds that fit the window at the Game length, or the
+ * default, unless the Organizer set one. Only a count the Organizer picked
+ * is stored, so undoing the Rounds leaves the count free to be worked out
+ * again. Its fixed pairs (ADR-0113) partner in
+ * every Round. Making the Rounds closes the seats and empties the Waitlist.
  */
 export async function postAmericanoRounds(
   database: DbClient,
@@ -86,13 +84,6 @@ export async function postAmericanoRounds(
     if (locked.drawPostedAt) {
       throw new TRPCError({ code: "FORBIDDEN", message: m.roundsMade });
     }
-    if (!locked.windowStart || !locked.windowEnd) {
-      throw new TRPCError({
-        code: "BAD_REQUEST",
-        message: messagesFor(locale).tournament.errors.postDrawWindow,
-      });
-    }
-
     const players = await loadAmericanoPlayers(tx, game.id);
     if (players.length < AMERICANO_PLAYER_MIN) {
       throw new TRPCError({
@@ -115,24 +106,22 @@ export async function postAmericanoRounds(
       throw new TRPCError({ code: "BAD_REQUEST", message: m.wrongPlayers });
     }
 
-    const recorded = await tx.query.gameCourts.findMany({
-      where: eq(gameCourts.gameId, game.id),
-      with: { court: { columns: { id: true, name: true } } },
-    });
-    const courtIds = recorded
-      .flatMap((row) => (row.court ? [row.court] : []))
-      .sort(
-        (left, right) =>
-          left.name.localeCompare(right.name) ||
-          left.id.localeCompare(right.id),
-      )
-      .map((court) => court.id);
-    if (courtIds.length < 1) {
-      throw new TRPCError({ code: "BAD_REQUEST", message: m.recordCourts });
-    }
-
-    const roundCount = clampAmericanoRounds(locked.roundCount, players.length);
+    const courts = await loadSocialCourts(tx, locked);
     const fixedPairs = await loadAmericanoFixedPairs(tx, game.id);
+    const planned = americanoPlannedRounds({
+      roundCount: locked.roundCount,
+      players: players.length,
+      courtCount: courts.courtCount,
+      matchMinutes: locked.matchMinutes,
+      windowStart: locked.windowStart,
+      windowEnd: locked.windowEnd,
+    });
+    const roundCount = americanoRoundsWithFixedPairs({
+      rounds: planned,
+      picked: locked.roundCount != null,
+      players: players.length,
+      fixedPairs: fixedPairs.length,
+    });
     if (
       !americanoFixedPairsFit({
         players: players.length,
@@ -153,23 +142,16 @@ export async function postAmericanoRounds(
       roundCount,
       fixedPairs,
     );
-    const scheduled = scheduleRoundSlots({
-      rounds: Array.from({ length: roundCount }, (_, index) => ({
+    const scheduled = Array.from({ length: roundCount }, (_, index) => {
+      const items = americanoRoundOf(pairings, index + 1);
+      const places = roundCourtPlaces(courts, items.length);
+      return items.map((item, position) => ({
+        item,
         roundNumber: index + 1,
-        items: americanoRoundOf(pairings, index + 1),
-      })),
-      courtIds,
-      windowStart: locked.windowStart,
-      windowEnd: locked.windowEnd,
-      matchMinutes: locked.matchMinutes,
-    });
-
-    const lastEnd = Math.max(
-      ...scheduled.map((slot) => slot.endTime.getTime()),
-    );
-    if (lastEnd > locked.windowEnd.getTime()) {
-      throw new TRPCError({ code: "BAD_REQUEST", message: m.roundsOverrun });
-    }
+        courtNumber: places[position]?.courtNumber ?? null,
+        courtId: places[position]?.courtId ?? null,
+      }));
+    }).flat();
 
     for (const slot of scheduled) {
       const [match] = await tx
@@ -177,12 +159,8 @@ export async function postAmericanoRounds(
         .values({
           gameId: game.id,
           roundNumber: slot.roundNumber,
+          courtNumber: slot.courtNumber,
           courtId: slot.courtId,
-          startTime: slot.startTime,
-          endTime: slot.endTime,
-          durationInMinutes: Math.round(
-            (slot.endTime.getTime() - slot.startTime.getTime()) / 60000,
-          ),
         })
         .returning({ id: matches.id });
       if (!match) {
@@ -210,7 +188,6 @@ export async function postAmericanoRounds(
       .set({
         drawPostedAt: now,
         registrationClosedAt: locked.registrationClosedAt ?? now,
-        roundCount,
         updatedAt: now,
       })
       .where(eq(games.id, game.id));

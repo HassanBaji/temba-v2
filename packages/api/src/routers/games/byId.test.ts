@@ -4,6 +4,8 @@ import { describe, expect, it } from "vitest";
 import {
   GamePositionEnum,
   MatchStatusEnum,
+  courts,
+  gameCourts,
   gamePlayers,
   gameTeamPlayers,
   gameTeams,
@@ -22,6 +24,9 @@ import { completeMatch } from "#src/routers/games/completeMatch";
 import { confirmMatchResult } from "#src/routers/games/confirmMatchResult";
 import { createGame } from "#src/routers/games/create";
 import { createTournament } from "#src/routers/games/createTournament";
+import { drawPools } from "#src/routers/games/drawPools";
+import { postPoolDraw } from "#src/routers/games/postPoolDraw";
+import { registerSeat } from "#src/routers/games/registerSeat";
 import { scoreSet } from "#src/routers/games/scoreSet";
 import { createFriendlyGame } from "#src/games/create-friendly";
 import { INITIAL_SIGMA, muFromLevel } from "@repo/domain/level";
@@ -334,6 +339,274 @@ describe("gameById roundCount", () => {
       }
 
       expect(stored).toEqual([null, 5]);
+    } finally {
+      await close();
+    }
+  });
+});
+
+describe("gameById on a Social's Courts", () => {
+  const WINDOW_START = new Date(Date.now() + 24 * 60 * 60 * 1000);
+  const WINDOW_END = new Date(WINDOW_START.getTime() + 4 * 60 * 60 * 1000);
+
+  async function insertSocial(
+    database: TestDatabase,
+    args: {
+      teamCount: number;
+      venueCourts: readonly string[];
+      namedCourts: readonly string[];
+      matchMinutes?: number;
+    },
+  ) {
+    const owner = await insertUser(database, `${crypto.randomUUID()}@a.com`);
+    const venue = await insertVenue(database);
+    const courtRows =
+      args.venueCourts.length === 0
+        ? []
+        : await database
+            .insert(courts)
+            .values(
+              args.venueCourts.map((name) => ({ venueId: venue.id, name })),
+            )
+            .returning({ id: courts.id, name: courts.name });
+    const group = await insertGroup(database, owner.id);
+    await database
+      .update(groups)
+      .set({ verifiedAt: new Date() })
+      .where(eq(groups.id, group.id));
+    const created = await createTournament(database, {
+      createdBy: owner.id,
+      name: "Sunday Social",
+      groupId: group.id,
+      isPublic: true,
+      teamCount: args.teamCount,
+      poolCount: 1,
+      venueId: venue.id,
+      courtIds: courtRows
+        .filter((court) => args.namedCourts.includes(court.name))
+        .map((court) => court.id),
+      matchMinutes: args.matchMinutes,
+      windowStart: WINDOW_START,
+      windowEnd: WINDOW_END,
+    });
+    return { owner, venue, gameId: created.id };
+  }
+
+  async function postDraw(
+    database: TestDatabase,
+    seeded: { gameId: string; owner: { id: string } },
+    teamCount: number,
+  ) {
+    for (let team = 0; team < teamCount; team += 1) {
+      for (const position of ["left", "right"] as const) {
+        const player = await insertUser(
+          database,
+          `${crypto.randomUUID()}@a.com`,
+        );
+        await registerSeat(database, {
+          gameId: seeded.gameId,
+          userId: player.id,
+          sideIndex: team + 1,
+          position,
+        });
+      }
+    }
+    await drawPools(database, {
+      gameId: seeded.gameId,
+      organizerUserId: seeded.owner.id,
+      shuffle: (items) => [...items],
+    });
+    await postPoolDraw(database, {
+      gameId: seeded.gameId,
+      organizerUserId: seeded.owner.id,
+    });
+  }
+
+  it("reads the Court count, the named Courts in name order and a Game length that is not set", async () => {
+    const { db, close } = await createPgliteDb();
+    try {
+      const seeded = await insertSocial(db, {
+        teamCount: 8,
+        venueCourts: ["Centre", "East", "West"],
+        namedCourts: ["West", "Centre"],
+      });
+      const detail = await gameById(db, {
+        gameId: seeded.gameId,
+        userId: seeded.owner.id,
+      });
+      expect(detail.courtCount).toBe(3);
+      expect(detail.matchMinutes).toBeNull();
+      expect(detail.recordedCourts.map((court) => court.name)).toEqual([
+        "Centre",
+        "West",
+      ]);
+
+      const friendly = await insertFriendlyGame(db, {
+        createdBy: seeded.owner.id,
+        venueId: seeded.venue.id,
+      });
+      const friendlyDetail = await gameById(db, {
+        gameId: friendly.id,
+        userId: seeded.owner.id,
+      });
+      expect(friendlyDetail.courtCount).toBeNull();
+    } finally {
+      await close();
+    }
+  });
+
+  it("reads a Social from before the Court count by the Courts it recorded, or by its size when it recorded none", async () => {
+    const { db, close } = await createPgliteDb();
+    try {
+      const seeded = await insertSocial(db, {
+        teamCount: 8,
+        venueCourts: ["Centre", "East", "West"],
+        namedCourts: ["Centre", "East"],
+      });
+      await db
+        .update(games)
+        .set({ courtCount: null })
+        .where(eq(games.id, seeded.gameId));
+      const read = async () =>
+        (await gameById(db, { gameId: seeded.gameId, userId: seeded.owner.id }))
+          .courtCount;
+      expect(await read()).toBe(2);
+
+      await db.delete(gameCourts).where(eq(gameCourts.gameId, seeded.gameId));
+      expect(await read()).toBe(4);
+    } finally {
+      await close();
+    }
+  });
+
+  it("gives a Social's Matches a Court label and no clock time, even with a Game length", async () => {
+    const { db, close } = await createPgliteDb();
+    try {
+      const seeded = await insertSocial(db, {
+        teamCount: 4,
+        venueCourts: [],
+        namedCourts: [],
+        matchMinutes: 30,
+      });
+      await postDraw(db, seeded, 4);
+      const detail = await gameById(db, {
+        gameId: seeded.gameId,
+        userId: seeded.owner.id,
+      });
+      expect(detail.courtCount).toBe(2);
+      expect(detail.matches).toHaveLength(6);
+      const byRound = (roundNumber: number) =>
+        detail.matches
+          .filter((match) => match.roundNumber === roundNumber)
+          .map((match) => ({
+            courtNumber: match.courtNumber,
+            courtName: match.courtName,
+            courtId: match.courtId,
+            startTime: match.startTime,
+            endTime: match.endTime,
+            durationInMinutes: match.durationInMinutes,
+          }))
+          .sort((left, right) => left.courtNumber! - right.courtNumber!);
+      const noTimes = {
+        courtId: null,
+        startTime: null,
+        endTime: null,
+        durationInMinutes: null,
+      };
+      for (const roundNumber of [1, 2, 3]) {
+        expect(byRound(roundNumber)).toEqual([
+          { ...noTimes, courtNumber: 1, courtName: "Court 1" },
+          { ...noTimes, courtNumber: 2, courtName: "Court 2" },
+        ]);
+      }
+    } finally {
+      await close();
+    }
+  });
+
+  it("reads the named Court's name, set on the day for a number without one, and next free for a Match that waits", async () => {
+    const { db, close } = await createPgliteDb();
+    try {
+      const seeded = await insertSocial(db, {
+        teamCount: 8,
+        venueCourts: ["Centre", "East", "West"],
+        namedCourts: ["Centre"],
+      });
+      await postDraw(db, seeded, 8);
+      const detail = await gameById(db, {
+        gameId: seeded.gameId,
+        userId: seeded.owner.id,
+      });
+      const labels = detail.matches
+        .filter((match) => match.roundNumber === 1)
+        .sort(
+          (left, right) =>
+            (left.courtNumber ?? Number.MAX_SAFE_INTEGER) -
+            (right.courtNumber ?? Number.MAX_SAFE_INTEGER),
+        )
+        .map((match) => [match.courtNumber, match.courtName]);
+      expect(labels).toEqual([
+        [1, "Centre"],
+        [2, "Court set on the day"],
+        [3, "Court set on the day"],
+        [null, "Next free court"],
+      ]);
+    } finally {
+      await close();
+    }
+  });
+
+  it("does not read the clock times an older Social stored, and labels no Court it never numbered", async () => {
+    const { db, close } = await createPgliteDb();
+    try {
+      const seeded = await insertSocial(db, {
+        teamCount: 4,
+        venueCourts: ["Court 1", "Court 2"],
+        namedCourts: ["Court 1", "Court 2"],
+      });
+      await postDraw(db, seeded, 4);
+      const unplaced = (
+        await db.query.matches.findMany({
+          where: eq(matches.gameId, seeded.gameId),
+          columns: { id: true, courtNumber: true },
+        })
+      ).find((match) => match.courtNumber === 1);
+      await db
+        .update(games)
+        .set({ courtCount: null })
+        .where(eq(games.id, seeded.gameId));
+      await db
+        .update(matches)
+        .set({
+          courtNumber: null,
+          startTime: WINDOW_START,
+          endTime: new Date(WINDOW_START.getTime() + 45 * 60 * 1000),
+          durationInMinutes: 45,
+        })
+        .where(eq(matches.gameId, seeded.gameId));
+      await db
+        .update(matches)
+        .set({ courtId: null })
+        .where(eq(matches.id, unplaced!.id));
+
+      const detail = await gameById(db, {
+        gameId: seeded.gameId,
+        userId: seeded.owner.id,
+      });
+      expect(detail.courtCount).toBe(2);
+      expect(
+        detail.matches.every(
+          (match) =>
+            match.startTime === null &&
+            match.endTime === null &&
+            match.durationInMinutes === null,
+        ),
+      ).toBe(true);
+      expect(
+        detail.matches
+          .map((match) => match.courtName)
+          .sort((left, right) => (left ?? "").localeCompare(right ?? "")),
+      ).toEqual([null, "Court 1", "Court 1", "Court 2", "Court 2", "Court 2"]);
     } finally {
       await close();
     }

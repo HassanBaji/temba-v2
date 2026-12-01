@@ -84,6 +84,7 @@ export function TournamentHero({
   sizeLine,
   statusLine,
   stats = [],
+  estimate,
   series,
   viewerUserId,
   left,
@@ -104,6 +105,8 @@ export function TournamentHero({
   statusLine: string;
   /** Number tiles under the title, such as teams, courts and the price. */
   stats?: readonly { value: string; label: string }[];
+  /** The one line about time: the estimate at the Social's Game length. */
+  estimate?: ReactNode;
   series?: SeriesHeroLineSeries | null;
   viewerUserId: string;
   left: TournamentHeroSeat;
@@ -177,6 +180,7 @@ export function TournamentHero({
           ))}
         </dl>
       ) : null}
+      {estimate}
 
       <div className="bg-dimrule my-[22px] h-px" />
 

@@ -38,7 +38,7 @@ export type DoublesPlayerInput = {
    */
   proveIt?: boolean;
   /**
-   * Whether the Lower-band rule applies to this player (ADR-0117). Left out,
+   * Whether the Lower-band rule applies to this player (ADR-0120). Left out,
    * the step is today's.
    */
   lowerBand?: boolean;
@@ -63,7 +63,7 @@ export type DoublesPlayerResult = {
    */
   proveItPart: number;
   /**
-   * The share of the μ move the Lower-band rule took (ADR-0117); 0 or below.
+   * The share of the μ move the Lower-band rule took (ADR-0120); 0 or below.
    * On a win, the gain it removed; on a loss, what it added beyond the larger
    * of Reliability and the Prove-it rule.
    */
@@ -75,7 +75,7 @@ export type DoublesPlayerResult = {
 type Pair<T> = [T, T];
 
 /**
- * The Lower-band rule (ADR-0117): from C+, a win over a pair whose average
+ * The Lower-band rule (ADR-0120): from C+, a win over a pair whose average
  * Level reads a whole band letter below counts a quarter, and a loss to one
  * counts one and a half times. The same for every band from C+.
  */
@@ -253,7 +253,7 @@ function ratePlayer(args: {
  * when the Prove-it rule covers them and that is larger (ADR-0099). A
  * player the Lower-band rule covers gains a quarter of a win and loses
  * `LOWER_BAND_LOSS_FACTOR` times, the largest loss factor applying, never
- * the product (ADR-0117). Last, a player with a `ceilingMu` is held there:
+ * the product (ADR-0120). Last, a player with a `ceilingMu` is held there:
  * a win never lifts them past it and nothing is lowered (ADR-0118).
  */
 export function rateDoublesMatch(

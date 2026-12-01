@@ -845,7 +845,6 @@ export const game = {
     courtsTournamentOnly: "تغيير الملاعب من هنا للسوشيال فقط",
     courtsAtLeastOne: "اختر ملعبًا واحدًا على الأقل",
     venueAfterDraw: "نُشرت القرعة، لذا لا يمكن تغيير النادي",
-    matchMinutesAfterDraw: "نُشرت القرعة، لذا لا يمكن تغيير مدة المباراة",
     matchMinutesTournamentOnly: "تغيير مدة المباراة للسوشيال فقط",
     matchMinutesKing: "لا مدة مباراة في ملك الملعب",
     playersAtLeastFour: "يجب ألا يقل عدد اللاعبين المسموح به عن 4",

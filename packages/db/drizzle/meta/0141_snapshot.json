@@ -1,5 +1,5 @@
 {
-  "id": "969610af-6eb0-49a8-a891-03a7471129fd",
+  "id": "064ec0f1-44fc-4415-b9f9-9b0bb796a575",
   "prevId": "0a8cbfdd-725b-49fc-a5ff-ae5db4ba0895",
   "version": "7",
   "dialect": "postgresql",
@@ -727,12 +727,6 @@
         },
         "prove_it_part": {
           "name": "prove_it_part",
-          "type": "double precision",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "lower_band_part": {
-          "name": "lower_band_part",
           "type": "double precision",
           "primaryKey": false,
           "notNull": false
@@ -5166,6 +5160,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "court_count": {
+          "name": "court_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
         "round_count": {
           "name": "round_count",
           "type": "integer",
@@ -5656,6 +5656,12 @@
         "court_id": {
           "name": "court_id",
           "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "court_number": {
+          "name": "court_number",
+          "type": "integer",
           "primaryKey": false,
           "notNull": false
         },

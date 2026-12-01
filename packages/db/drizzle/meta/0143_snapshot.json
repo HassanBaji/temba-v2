@@ -1,6 +1,6 @@
 {
-  "id": "275d31b9-f7b3-4b0d-8b34-5f542359972c",
-  "prevId": "b6b56057-5292-4f4a-84e5-3cc846a46d76",
+  "id": "b6b56057-5292-4f4a-84e5-3cc846a46d76",
+  "prevId": "969610af-6eb0-49a8-a891-03a7471129fd",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1256,18 +1256,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "lower_band_part": {
-          "name": "lower_band_part",
-          "type": "double precision",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "ceiling_part": {
-          "name": "ceiling_part",
-          "type": "double precision",
-          "primaryKey": false,
-          "notNull": false
-        },
         "level_band_before": {
           "name": "level_band_before",
           "type": "rating_level_band",
@@ -1571,12 +1559,6 @@
           "type": "double precision",
           "primaryKey": false,
           "notNull": true
-        },
-        "ceiling_part": {
-          "name": "ceiling_part",
-          "type": "double precision",
-          "primaryKey": false,
-          "notNull": false
         },
         "level_band_before": {
           "name": "level_band_before",
@@ -5197,6 +5179,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "court_count": {
+          "name": "court_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
         "round_count": {
           "name": "round_count",
           "type": "integer",
@@ -5687,6 +5675,12 @@
         "court_id": {
           "name": "court_id",
           "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "court_number": {
+          "name": "court_number",
+          "type": "integer",
           "primaryKey": false,
           "notNull": false
         },

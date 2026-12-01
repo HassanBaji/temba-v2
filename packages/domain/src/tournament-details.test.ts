@@ -107,7 +107,7 @@ describe("tournamentDetailRows", () => {
     const rows = tournamentDetailRows({
       organizerName: null,
       groupName: "  ",
-      matchMinutes: null,
+      matchMinutes: 45,
       pricePerPlayerFils: null,
       ratingScope: "temba",
       seated: false,
@@ -123,6 +123,27 @@ describe("tournamentDetailRows", () => {
         ["Counts for rating", "Yes"],
       ],
     );
+  });
+
+  it("shows the Each Match row only when the Social has a Game length", () => {
+    const labels = (matchMinutes: number | null) =>
+      tournamentDetailRows({
+        organizerName: "Jonas B",
+        groupName: "Bromma",
+        matchMinutes,
+        pricePerPlayerFils: null,
+        ratingScope: "temba",
+        seated: false,
+        totalFils: null,
+        locale: "en",
+      }).map((row) => row.label);
+    assert.deepEqual(labels(null), ["Organizer", "Group", "Counts for rating"]);
+    assert.deepEqual(labels(20), [
+      "Organizer",
+      "Group",
+      "Each Match",
+      "Counts for rating",
+    ]);
   });
 
   it("reads the rating scope into the Counts for rating row and its note", () => {
@@ -384,7 +405,7 @@ describe("Arabic copy", () => {
     const rows = tournamentDetailRows({
       organizerName: null,
       groupName: null,
-      matchMinutes: null,
+      matchMinutes: 45,
       pricePerPlayerFils: null,
       ratingScope: "temba",
       seated: false,

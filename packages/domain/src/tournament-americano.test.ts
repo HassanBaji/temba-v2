@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  americanoFinishSlot,
   americanoFixedPairNumber,
   americanoFixedPairsFit,
   americanoFixedPairsLeft,
   americanoFixedPartner,
   americanoRoundOf,
   americanoRounds,
+  americanoRoundsWithFixedPairs,
   americanoTable,
   americanoWinners,
   clampAmericanoPlayers,
@@ -322,26 +322,45 @@ describe("americanoTable", () => {
   });
 });
 
-describe("americanoFinishSlot", () => {
-  it("runs the Rounds back to back from the start", () => {
+describe("americanoRoundsWithFixedPairs", () => {
+  it("keeps the Rounds when there is no fixed pair", () => {
     expect(
-      americanoFinishSlot("09:00", {
-        players: 16,
-        rounds: 7,
-        matchMinutes: 30,
-        recordedCourts: 4,
+      americanoRoundsWithFixedPairs({
+        rounds: 10,
+        picked: false,
+        players: 12,
+        fixedPairs: 0,
       }),
-    ).toBe("12:30");
+    ).toBe(10);
   });
 
-  it("waits for Courts when fewer are recorded, and rounds up to the half hour", () => {
+  it("keeps a picked count, which the pairs must then fit", () => {
     expect(
-      americanoFinishSlot("09:00", {
-        players: 16,
-        rounds: 3,
-        matchMinutes: 20,
-        recordedCourts: 2,
+      americanoRoundsWithFixedPairs({
+        rounds: 10,
+        picked: true,
+        players: 12,
+        fixedPairs: 2,
       }),
-    ).toBe("11:00");
+    ).toBe(10);
+  });
+
+  it("lowers a count nobody picked to what the rotating players allow", () => {
+    expect(
+      americanoRoundsWithFixedPairs({
+        rounds: 10,
+        picked: false,
+        players: 12,
+        fixedPairs: 2,
+      }),
+    ).toBe(7);
+    expect(
+      americanoRoundsWithFixedPairs({
+        rounds: 5,
+        picked: false,
+        players: 12,
+        fixedPairs: 2,
+      }),
+    ).toBe(5);
   });
 });

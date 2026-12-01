@@ -1,6 +1,6 @@
 {
-  "id": "af9bb306-e44e-4f22-b47e-d1334ee2ab62",
-  "prevId": "275d31b9-f7b3-4b0d-8b34-5f542359972c",
+  "id": "275d31b9-f7b3-4b0d-8b34-5f542359972c",
+  "prevId": "b6b56057-5292-4f4a-84e5-3cc846a46d76",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1062,13 +1062,6 @@
           "typeSchema": "public",
           "primaryKey": false,
           "notNull": true
-        },
-        "ceiling_band": {
-          "name": "ceiling_band",
-          "type": "rating_level_band",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": false
         },
         "created_at": {
           "name": "created_at",
@@ -5204,6 +5197,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "court_count": {
+          "name": "court_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
         "round_count": {
           "name": "round_count",
           "type": "integer",
@@ -5694,6 +5693,12 @@
         "court_id": {
           "name": "court_id",
           "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "court_number": {
+          "name": "court_number",
+          "type": "integer",
           "primaryKey": false,
           "notNull": false
         },

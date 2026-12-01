@@ -13,7 +13,6 @@ import {
   courtCountValue,
   formatMatchesPerTeam,
   formatPoolSizeLine,
-  lastMatchFinishCopy,
   playersInPairsLine,
   sizeFriendlyTournament,
 } from "./tournament-sizing";
@@ -52,7 +51,6 @@ function allCopy() {
     formatMatchesPerTeam(uneven.sizing, "en"),
     playersInPairsLine(12, "en"),
     courtCountValue(2, "en"),
-    lastMatchFinishCopy("7:45 PM", "en"),
     tournamentStatusLine({
       seated: false,
       seatsLeft: 5,

@@ -19,10 +19,7 @@ import {
   tournamentRoundSummary,
 } from "./tournament-rounds";
 import { fewWeeksRoundStarts } from "./tournament-schedule";
-import {
-  resolvePlannedRoundCount,
-  tournamentMatchMinutes,
-} from "./tournament-sizing";
+import { resolvePlannedRoundCount } from "./tournament-sizing";
 
 describe("hasPools", () => {
   it("is true only when Friendly tournament has a Pool count", () => {
@@ -321,7 +318,6 @@ describe("tournamentRoundSummary", () => {
         roundCount: resolvePlannedRoundCount(12, 3, null),
         windowStart: start,
         windowEnd: end,
-        matchMinutes: null,
         locale: "en",
       }),
       {
@@ -342,7 +338,6 @@ describe("tournamentRoundSummary", () => {
         roundCount: resolvePlannedRoundCount(12, 3, 5),
         windowStart: start,
         windowEnd: end,
-        matchMinutes: null,
         locale: "en",
       }),
       {
@@ -363,7 +358,6 @@ describe("tournamentRoundSummary", () => {
         roundCount: resolvePlannedRoundCount(12, 3, 1),
         windowStart: start,
         windowEnd: end,
-        matchMinutes: null,
         locale: "en",
       }),
       {
@@ -381,7 +375,6 @@ describe("tournamentRoundSummary", () => {
         roundCount: resolvePlannedRoundCount(12, 3, null),
         windowStart: start,
         windowEnd: end,
-        matchMinutes: null,
         locale: "en",
       }),
       {
@@ -397,7 +390,6 @@ describe("tournamentRoundSummary", () => {
         roundCount: resolvePlannedRoundCount(12, null, null),
         windowStart: new Date(),
         windowEnd: new Date(),
-        matchMinutes: null,
         locale: "en",
       }),
       null,
@@ -406,96 +398,55 @@ describe("tournamentRoundSummary", () => {
 });
 
 describe("tournamentRoundSchedule", () => {
-  it("steps a one-day window by the Match slot and stays monotonic", () => {
+  it("gives no Round of a one-day Social a clock time", () => {
     const windowStart = bahrainDate(2026, 8, 20, 10, 0, 0);
     const windowEnd = bahrainDate(2026, 8, 20, 16, 0, 0);
-    const schedule = tournamentRoundSchedule({
-      windowStart,
-      windowEnd,
-      roundCount: 3,
-      matchMinutes: null,
-    });
-    const slotMs = tournamentMatchMinutes(null) * 60 * 1000;
-    assert.equal(schedule.length, 3);
-    assert.deepEqual(
-      schedule.map((round) => round.start.getTime()),
-      [
-        windowStart.getTime(),
-        windowStart.getTime() + slotMs,
-        windowStart.getTime() + 2 * slotMs,
-      ],
-    );
-    assert.deepEqual(
-      schedule.map((round) => round.roundNumber),
-      [1, 2, 3],
-    );
-    for (let index = 1; index < schedule.length; index += 1) {
-      const previous = schedule[index - 1];
-      const current = schedule[index];
-      assert.ok(previous && current);
-      assert.ok(current.start.getTime() > previous.start.getTime());
-    }
-  });
-
-  it("steps a one-day window by 20, 30, or 45 minutes", () => {
-    const windowStart = bahrainDate(2026, 8, 20, 10, 0, 0);
-    const windowEnd = bahrainDate(2026, 8, 20, 16, 0, 0);
-    for (const minutes of [20, 30, 45, null] as const) {
-      const schedule = tournamentRoundSchedule({
-        windowStart,
-        windowEnd,
-        roundCount: 3,
-        matchMinutes: minutes,
-      });
-      const slotMs = tournamentMatchMinutes(minutes) * 60 * 1000;
+    for (const roundCount of [1, 3, 5]) {
       assert.deepEqual(
-        schedule.map((round) => round.start.getTime()),
-        [
-          windowStart.getTime(),
-          windowStart.getTime() + slotMs,
-          windowStart.getTime() + 2 * slotMs,
-        ],
+        tournamentRoundSchedule({ windowStart, windowEnd, roundCount }),
+        [],
       );
     }
   });
 
-  it("dates every Round of an explicit count on both window kinds", () => {
+  it("gives no clock time to a one-day Social that runs past midnight", () => {
+    assert.deepEqual(
+      tournamentRoundSchedule({
+        windowStart: bahrainDate(2026, 8, 20, 21, 0, 0),
+        windowEnd: bahrainDate(2026, 8, 21, 1, 0, 0),
+        roundCount: 3,
+      }),
+      [],
+    );
+  });
+
+  it("dates every Round of an explicit count across a multi-week window", () => {
     const roundCount = resolvePlannedRoundCount(12, 3, 5);
     assert.equal(roundCount, 5);
     if (roundCount == null) {
       return;
     }
-    const oneDayStart = bahrainDate(2026, 8, 20, 10, 0, 0);
-    const oneDay = tournamentRoundSchedule({
-      windowStart: oneDayStart,
-      windowEnd: bahrainDate(2026, 8, 20, 16, 0, 0),
-      roundCount,
-      matchMinutes: 30,
-    });
-    assert.deepEqual(
-      oneDay.map((round) => round.roundNumber),
-      [1, 2, 3, 4, 5],
-    );
-    assert.equal(
-      oneDay[4]?.start.getTime(),
-      oneDayStart.getTime() + 4 * 30 * 60 * 1000,
-    );
-
     const windowStart = new Date("2026-09-20T18:00:00+03:00");
     const windowEnd = new Date("2026-10-18T18:45:00+03:00");
     const fewWeeks = tournamentRoundSchedule({
       windowStart,
       windowEnd,
       roundCount,
-      matchMinutes: null,
     });
     assert.deepEqual(
+      fewWeeks.map((round) => round.roundNumber),
+      [1, 2, 3, 4, 5],
+    );
+    assert.deepEqual(
       fewWeeks.map((round) => round.start.getTime()),
-      fewWeeksRoundStarts(windowStart, windowEnd, 5, null).map((start) =>
+      fewWeeksRoundStarts(windowStart, windowEnd, 5).map((start) =>
         start.getTime(),
       ),
     );
-    assert.equal(fewWeeks.length, 5);
+    assert.equal(
+      tournamentRoundSchedule({ windowStart, windowEnd, roundCount: 0 }).length,
+      0,
+    );
   });
 
   it("spreads a multi-week window with fewWeeksRoundStarts and stays monotonic", () => {
@@ -505,9 +456,8 @@ describe("tournamentRoundSchedule", () => {
       windowStart,
       windowEnd,
       roundCount: 3,
-      matchMinutes: null,
     });
-    const expected = fewWeeksRoundStarts(windowStart, windowEnd, 3, null);
+    const expected = fewWeeksRoundStarts(windowStart, windowEnd, 3);
     assert.equal(schedule.length, 3);
     assert.equal(schedule.length, expected.length);
     assert.deepEqual(

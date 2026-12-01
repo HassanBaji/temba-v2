@@ -31,7 +31,7 @@ export type FormMark = "won" | "lost" | "not-played";
 
 export type GroupFormMatch = MatchSlotOccupants & {
   status: string | null;
-  /** When the Match is played; null when it was never scheduled. */
+  /** When the Match is played (`formMatchTime`); null when nothing says. */
   startTime: Date | null;
   /** Falls in for a Match with no start time, and breaks ties. */
   createdAt: Date;
@@ -40,6 +40,29 @@ export type GroupFormMatch = MatchSlotOccupants & {
     slot2GamesWon: number | null;
   }[];
 };
+
+/**
+ * When a Match counts as played for form. A Social's Match has no clock time
+ * (ADR-0117): a completed one was played when it was completed, and one still
+ * open is due by the end of its Social's window, so a draw posted days ahead
+ * does not read as Matches nobody played.
+ */
+export function formMatchTime(
+  match: {
+    startTime: Date | null;
+    completedAt?: Date | null;
+    status: string | null;
+  },
+  game: { windowStart: Date | null; windowEnd: Date | null },
+): Date | null {
+  if (match.startTime) {
+    return match.startTime;
+  }
+  if (match.status === MATCH_STATUS.COMPLETED) {
+    return match.completedAt ?? game.windowStart;
+  }
+  return game.windowEnd ?? game.windowStart;
+}
 
 function playedAt(match: GroupFormMatch): Date {
   return match.startTime ?? match.createdAt;

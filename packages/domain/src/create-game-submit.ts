@@ -4,8 +4,8 @@ import { messagesFor } from "@repo/i18n/messages";
 import {
   CREATE_FLOW_FIELD_IDS,
   createShapeChoosesPools,
-  createShapeHasPools,
-  friendlyTournamentSchedule,
+  createSizeBounds,
+  createSizeValue,
   isPublicGameDraft,
   parseCreateMatchMinutes,
   validateFriendlyGameWhen,
@@ -18,7 +18,7 @@ import {
 import { normalizeGameCustomName } from "./game-custom-name";
 import type { GameGenderTag } from "./game-gender-tag";
 import { footballPlayersAllowedBounds, isFootballSideSize } from "./game-shape";
-import { formatGameWindowName, parseRequiredGameWindow } from "./game-window";
+import { formatGameWindowName } from "./game-window";
 import {
   LEVEL_BAND_SELECT_NONE,
   levelRangeInvertedMessage,
@@ -32,9 +32,9 @@ import {
 } from "./tournament-knockout";
 import { sizeTournamentRounds } from "./tournament-schedule";
 import {
-  americanoMatchCount,
+  americanoCourtCount,
   americanoPlayersOfTeamCount,
-  clampAmericanoRounds,
+  americanoRoundMax,
 } from "./tournament-americano";
 import {
   clampQualifiersPerPool,
@@ -43,7 +43,6 @@ import {
   poolCountOptions,
   qualifiersPerPoolRange,
   resolveRoundCount,
-  roundCountRange,
   ROUNDS_SHAPE_POOL_COUNT,
   sizeFriendlyTournament,
 } from "./tournament-sizing";
@@ -78,8 +77,8 @@ type TournamentFields = Omit<
   teamCount: number;
   tournamentShape: CreateTournamentShape;
   poolCount: number;
-  roundCount: number | null;
   qualifiersPerPool: number;
+  /** Empty is "Not set": the Game length is optional (ADR-0117). */
   matchMinutes: string;
   name: string;
   isPublic: boolean;
@@ -131,6 +130,7 @@ function validateWhereAndWhen(
   now: Date,
   locale: Locale,
   publicGame = false,
+  whenStep: CreateFlowStep = 3,
 ) {
   const where = validateFriendlyGameWhere(
     draft.groupId,
@@ -149,7 +149,7 @@ function validateWhereAndWhen(
     now,
   );
   if (!when.ok) {
-    return { failed: true as const, issue: issueAtStep(when, 3) };
+    return { failed: true as const, issue: issueAtStep(when, whenStep) };
   }
   return { failed: false as const, when };
 }
@@ -338,39 +338,57 @@ export function validateFootballGameSubmit(
   };
 }
 
-export function validateTournamentStepThree(
+/** A Social's step 2: the place, then the day and its start and finish. */
+export function validateTournamentStepTwo(
   draft: Pick<
     TournamentFields,
-    | "day"
-    | "startTime"
-    | "finishTime"
-    | "matchMinutes"
-    | "tournamentShape"
-    | "teamCount"
-    | "poolCount"
+    "groupId" | "venueId" | "day" | "startTime" | "finishTime"
   >,
   now: Date,
   locale: Locale,
 ): CreateSubmitIssue | null {
-  const when = validateFriendlyGameWhen(
-    draft.day,
-    draft.startTime,
-    draft.finishTime,
-    locale,
-    now,
-  );
-  if (!when.ok) {
-    return issueAtStep(when, 3);
+  const placed = validateWhereAndWhen(draft, now, locale, false, 2);
+  return placed.failed ? placed.issue : null;
+}
+
+function sizeIssue(
+  draft: Pick<TournamentFields, "tournamentShape" | "teamCount">,
+  locale: Locale,
+): CreateSubmitIssue | null {
+  const bounds = createSizeBounds(draft.tournamentShape);
+  const size = createSizeValue(draft.tournamentShape, draft.teamCount);
+  if (
+    Number.isInteger(size) &&
+    size >= bounds.min &&
+    size <= bounds.max &&
+    (size - bounds.min) % bounds.step === 0
+  ) {
+    return null;
   }
-  const minutes = parseCreateMatchMinutes(draft.matchMinutes, locale);
-  if (!minutes.ok) {
-    return {
-      ok: false as const,
-      field: "matchMinutes",
-      message: minutes.message,
-      elementId: "tournament-match-minutes",
-      step: 3 as const,
-    };
+  const m = messagesFor(locale).createGame.validation;
+  return {
+    ok: false as const,
+    field: "teamCount",
+    message:
+      bounds.unit === "players"
+        ? m.playersBetween(bounds.min, bounds.max)
+        : m.teamsBetween(bounds.min, bounds.max),
+    elementId: CREATE_FLOW_FIELD_IDS.teamCount ?? "",
+    step: 3 as const,
+  };
+}
+
+/** A Social's step 3: the size its format allows, its groups, and a Game length that is unset or valid. */
+export function validateTournamentStepThree(
+  draft: Pick<
+    TournamentFields,
+    "matchMinutes" | "tournamentShape" | "teamCount" | "poolCount"
+  >,
+  locale: Locale,
+): CreateSubmitIssue | null {
+  const size = sizeIssue(draft, locale);
+  if (size) {
+    return size;
   }
   if (
     createShapeChoosesPools(draft.tournamentShape) &&
@@ -384,6 +402,21 @@ export function validateTournamentStepThree(
       step: 3 as const,
     };
   }
+  // King of the court has no Game length, so whatever was typed for another
+  // format is neither shown nor sent.
+  const minutes =
+    draft.tournamentShape === "king_of_the_court"
+      ? null
+      : parseCreateMatchMinutes(draft.matchMinutes, locale);
+  if (minutes && !minutes.ok) {
+    return {
+      ok: false as const,
+      field: "matchMinutes",
+      message: minutes.message,
+      elementId: "tournament-match-minutes",
+      step: 3 as const,
+    };
+  }
   return null;
 }
 
@@ -393,29 +426,15 @@ export function validateFriendlyTournamentSubmit(
   groupVerified: boolean,
   locale: Locale,
 ) {
-  const placed = validateWhereAndWhen(draft, now, locale);
+  const placed = validateWhereAndWhen(draft, now, locale, false, 2);
   if (placed.failed) {
     return placed.issue;
   }
+  const shaped = validateTournamentStepThree(draft, locale);
+  if (shaped) {
+    return shaped;
+  }
   const minutes = parseCreateMatchMinutes(draft.matchMinutes, locale);
-  if (!minutes.ok) {
-    return {
-      ok: false as const,
-      field: "matchMinutes",
-      message: minutes.message,
-      elementId: "tournament-match-minutes",
-      step: 3 as const,
-    };
-  }
-  if (draft.tournamentShape === "americano" && draft.courtIds.length === 0) {
-    return {
-      ok: false as const,
-      field: "courtIds",
-      message: messagesFor(locale).tournamentAmericano.errors.courtsRequired,
-      elementId: "game-court",
-      step: 2 as const,
-    };
-  }
   const named = validateTournamentName(draft.name, locale);
   if (!named.ok) {
     return issueAtStep(named, 4);
@@ -435,25 +454,20 @@ export function validateFriendlyTournamentSubmit(
         draft.organizerMakesTeams && draft.tournamentShape !== "americano",
       teamCount: draft.teamCount,
       tournamentShape: draft.tournamentShape,
-      ...(draft.tournamentShape === "americano"
-        ? { roundCount: americanoCreateSize(draft).rounds }
-        : draft.tournamentShape === "rounds"
-          ? {
-              poolCount: ROUNDS_SHAPE_POOL_COUNT,
-              ...roundsShapeRoundCountInput(draft),
-            }
-          : createShapeHasPools(draft.tournamentShape)
-            ? {
-                poolCount: draft.poolCount,
-                ...(draft.roundCount !== null
-                  ? { roundCount: draft.roundCount }
-                  : {}),
-              }
-            : {}),
+      // The Round count is not asked (ADR-0117): the server takes each shape's own.
+      ...(draft.tournamentShape === "rounds"
+        ? { poolCount: ROUNDS_SHAPE_POOL_COUNT }
+        : createShapeChoosesPools(draft.tournamentShape)
+          ? { poolCount: draft.poolCount }
+          : {}),
       ...(draft.tournamentShape === "groups_then_knockout"
         ? { qualifiersPerPool: draft.qualifiersPerPool }
         : {}),
-      matchMinutes: minutes.minutes,
+      ...(minutes.ok &&
+      minutes.minutes != null &&
+      draft.tournamentShape !== "king_of_the_court"
+        ? { matchMinutes: minutes.minutes }
+        : {}),
       windowStart: placed.when.windowStart,
       windowEnd: placed.when.windowEnd,
       venueId: draft.venueId,
@@ -472,44 +486,21 @@ export function validateFriendlyTournamentSubmit(
   };
 }
 
-function roundsShapeRoundCountInput(
-  draft: Pick<TournamentFields, "teamCount" | "roundCount">,
-) {
-  const sized = sizeFriendlyTournament(
-    draft.teamCount,
-    ROUNDS_SHAPE_POOL_COUNT,
-  );
-  if (!sized.ok) {
-    return {};
-  }
-  const roundCount = resolveCreateRoundCount(
-    "rounds",
-    sized.sizing.poolSizes,
-    draft.roundCount,
-  );
-  return roundCount == null ? {} : { roundCount };
-}
-
 /**
- * The Round count a create draft stands for. A Groups shape with nothing
- * picked follows the suggestion; the Rounds shape starts on its own default
- * and always sends a number.
+ * The Round count a new Social of a shape starts on. It is not asked at
+ * create (ADR-0117): a Groups shape plays one Pass and the Rounds shape its
+ * default, which the Organizer adds to after the draw.
  */
-export function resolveCreateRoundCount(
+export function createRoundCount(
   tournamentShape: CreateTournamentShape,
   poolSizes: readonly number[],
-  roundCount: number | null,
 ): number | null {
-  if (tournamentShape !== "rounds") {
-    return resolveRoundCount(poolSizes, roundCount);
-  }
   if (poolSizes.length === 0) {
     return null;
   }
-  return Math.min(
-    roundCount ?? defaultRoundsShapeRoundCount(poolSizes),
-    roundCountRange(poolSizes).max,
-  );
+  return tournamentShape === "rounds"
+    ? defaultRoundsShapeRoundCount(poolSizes)
+    : resolveRoundCount(poolSizes, null);
 }
 
 export function reclampQualifiersPerPool(
@@ -539,7 +530,6 @@ export function applyTeamCountChange(
       poolCount,
       current.qualifiersPerPool,
     ),
-    roundCount: null,
   };
 }
 
@@ -548,17 +538,19 @@ export function applyTeamCountChange(
  * for every shape: the players are twice it.
  */
 export function americanoCreateSize(
-  draft: Pick<TournamentFields, "teamCount" | "roundCount">,
+  draft: Pick<TournamentFields, "teamCount">,
 ) {
   const players = americanoPlayersOfTeamCount(draft.teamCount);
-  const rounds = clampAmericanoRounds(draft.roundCount, players);
-  return { players, rounds, matchCount: americanoMatchCount(players, rounds) };
+  return {
+    players,
+    matchesPerRound: americanoCourtCount(players),
+    roundMax: americanoRoundMax(players),
+  };
 }
 
 export function friendlyTournamentPlan(input: {
   teamCount: number;
   poolCount: number;
-  roundCount: number | null;
   qualifiersPerPool: number;
   tournamentShape: CreateTournamentShape;
 }) {
@@ -578,16 +570,12 @@ export function friendlyTournamentPlan(input: {
     !knockoutOnly && !kingOfTheCourt && !americano && sized.ok
       ? sized.sizing
       : null;
-  const resolvedRoundCount = sizing
-    ? resolveCreateRoundCount(
-        input.tournamentShape,
-        sizing.poolSizes,
-        input.roundCount,
-      )
+  const roundCount = sizing
+    ? createRoundCount(input.tournamentShape, sizing.poolSizes)
     : null;
   const rounds =
-    sizing && resolvedRoundCount != null
-      ? sizeTournamentRounds(sizing.poolSizes, resolvedRoundCount)
+    sizing && roundCount != null
+      ? sizeTournamentRounds(sizing.poolSizes, roundCount)
       : null;
   const qualifiersRange =
     groupsThenKnockout && sizing
@@ -615,47 +603,3 @@ export function friendlyTournamentPlan(input: {
 }
 
 export type FriendlyTournamentPlan = ReturnType<typeof friendlyTournamentPlan>;
-
-export function friendlyTournamentScheduleFor(input: {
-  plan: FriendlyTournamentPlan;
-  day: string;
-  startTime: string;
-  finishTime: string;
-  matchMinutes: string;
-  courtCount: number;
-  now: Date;
-  clock: (date: Date) => string;
-  locale: Locale;
-}) {
-  const { plan } = input;
-  const minutes = parseCreateMatchMinutes(input.matchMinutes, input.locale);
-  const window = parseRequiredGameWindow(
-    input.day,
-    input.startTime,
-    input.finishTime,
-  );
-  const whenOk = validateFriendlyGameWhen(
-    input.day,
-    input.startTime,
-    input.finishTime,
-    input.locale,
-    input.now,
-  ).ok;
-  const roundMatches = plan.knockoutTree
-    ? plan.knockoutTree.matchesPerRound
-    : plan.rounds?.roundMatches;
-  if (!whenOk || !minutes.ok || !window || !roundMatches) {
-    return null;
-  }
-  return friendlyTournamentSchedule({
-    start: window.windowStart,
-    finish: window.windowEnd,
-    roundMatches,
-    courtCount: input.courtCount,
-    matchMinutes: minutes.minutes,
-    clock: input.clock,
-    locale: input.locale,
-    knockoutOnly: plan.knockoutOnly,
-    knockoutRoundMatches: plan.poolKnockoutTree?.matchesPerRound,
-  });
-}

@@ -56,7 +56,7 @@ import {
  * the rules before them, every start at φ 350 and no Prove-it rule, to tell
  * what today's formula does to old Matches from what the new rules do.
  * "lower-band-ceiling": the Declared band rules with the Lower-band rule and
- * the Level ceiling on every Match and Place award (ADR-0117, ADR-0118); a
+ * the Level ceiling on every Match and Place award (ADR-0120, ADR-0118); a
  * start or an override above the ceiling is read as the ceiling unless a
  * Placement set it.
  */
@@ -865,7 +865,7 @@ function matchSeats(
 
 /**
  * Each seat's input as the live writer builds it: the stored loss factor, the
- * Prove-it rule, a Guest player at the mean. The Lower-band rule (ADR-0117)
+ * Prove-it rule, a Guest player at the mean. The Lower-band rule (ADR-0120)
  * and the Level ceiling (ADR-0118) are each passed exactly where the stored
  * event kept a share of them: where the live writer applied one and it
  * changed nothing, leaving it out gives the same move. Under
@@ -1038,7 +1038,7 @@ function replayOverride(walk: Walk, override: ReplayOverride) {
 
 /**
  * Each placed player of a Game, rated by the live writer's own pairing from
- * the Ratings before the Game's awards. The Lower-band rule (ADR-0117) and
+ * the Ratings before the Game's awards. The Lower-band rule (ADR-0120) and
  * the Level ceiling (ADR-0118) are each passed exactly where the stored
  * award kept a share of them, as for a Match's seats, and to every placed
  * player under "lower-band-ceiling".

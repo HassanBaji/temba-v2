@@ -1,5 +1,4 @@
 import {
-  ROUND_CLOCK_ON_SCHEDULE,
   type FootballScoreboard,
   type LiveBoardMatch,
   type LiveBoardRound,
@@ -13,7 +12,7 @@ import type { LiveBoardSnapshot } from "./board-kit";
 
 const MINUTE = 60_000;
 
-/** Round 4 of the Sunday Social starts here, at 12:00 in the product timezone. */
+/** The Organizer started Round 4 of the Sunday Social here. */
 export const PREVIEW_ROUND_START = new Date("2026-11-09T09:00:00.000Z");
 
 /** 18 minutes 22 seconds into the Round: 11:38 left on the clock. */
@@ -36,27 +35,18 @@ function side(id: string) {
   return { id, players: [...(TEAMS[id] ?? [id, id])] };
 }
 
-function roundStart(roundNumber: number) {
-  return new Date(
-    PREVIEW_ROUND_START.getTime() + (roundNumber - 4) * 40 * MINUTE,
-  );
-}
-
 function round(
   roundNumber: number,
   state: LiveBoardRound["state"],
   pairs: [string, string, number | null, number | null][],
   matchState?: LiveBoardMatch["state"][],
 ): LiveBoardRound {
-  const startTime = roundStart(roundNumber);
   return {
     roundNumber,
     state,
-    startTime,
     matches: pairs.map(([first, second, score1, score2], index) => ({
       id: `r${roundNumber}-${index}`,
       courtName: `Court ${index + 1}`,
-      startTime,
       state:
         matchState?.[index] ??
         (state === "played"
@@ -141,7 +131,7 @@ const LIVE_ROUNDS: LiveBoardRound[] = [
     ["sm", "da", null, null],
     ["ry", "kh", null, null],
   ]),
-  { roundNumber: 7, state: "not_made", startTime: roundStart(7), matches: [] },
+  { roundNumber: 7, state: "not_made", matches: [] },
 ];
 
 const LIVE_ROWS = [
@@ -331,7 +321,12 @@ const SETTINGS: Settings = {
   rotationStartedAt: PREVIEW_NOW,
   colorScheme: "dark",
   showQr: true,
-  roundClock: ROUND_CLOCK_ON_SCHEDULE,
+  roundClock: {
+    roundNumber: 4,
+    startedAt: PREVIEW_ROUND_START,
+    runningSince: PREVIEW_ROUND_START,
+    elapsedMs: 0,
+  },
   message: null,
 };
 
@@ -348,8 +343,8 @@ function snapshot(
       groupName: "Tuesday Night Padel",
       venueName: "World Padel Academy Bahrain",
       sport: "padel",
-      windowStart: roundStart(1),
-      windowEnd: new Date(roundStart(7).getTime() + 30 * MINUTE),
+      windowStart: new Date(PREVIEW_ROUND_START.getTime() - 120 * MINUTE),
+      windowEnd: new Date(PREVIEW_ROUND_START.getTime() + 150 * MINUTE),
       followUrl: "https://temba.app/dashboard/games/preview",
       ...game,
     },

@@ -57,6 +57,7 @@ import { gamePayments } from "./game-payments";
 import { liveBoard } from "./live-board";
 import { aloneTeams } from "./alone-teams";
 import { series } from "./series";
+import { socialCreate } from "./social-create";
 
 export const en = {
   common,
@@ -84,6 +85,7 @@ export const en = {
   tournamentRounds,
   tournamentKing,
   tournamentAmericano,
+  socialCreate,
   webDashboard,
   webGroup,
   webUi,

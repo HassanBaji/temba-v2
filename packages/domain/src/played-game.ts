@@ -102,7 +102,7 @@ export type PlayedYouLine = {
   ratingLine: string;
   /** Why a loss cost more: the Prove-it rule's line (ADR-0099). */
   proveItLine?: string | null;
-  /** Why a win counted less or a loss more: the Lower-band rule's line (ADR-0117). */
+  /** Why a win counted less or a loss more: the Lower-band rule's line (ADR-0120). */
   lowerBandLine?: string | null;
   /** That the Level ceiling held the Match (ADR-0118). */
   heldAtLine?: string | null;

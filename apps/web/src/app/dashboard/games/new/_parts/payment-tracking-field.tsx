@@ -69,6 +69,7 @@ function SwitchRow({
  */
 export function PaymentTrackingField({
   idPrefix,
+  labelledBy,
   price,
   football,
   playersAllowed,
@@ -78,6 +79,8 @@ export function PaymentTrackingField({
   onKeepersPlayFree,
 }: {
   idPrefix: string;
+  /** Set inside an entry row, whose own label names the field. */
+  labelledBy?: string;
   price: string;
   football: boolean;
   /** Seats that pay when the Game is full, before any keepers are left out. */
@@ -105,8 +108,13 @@ export function PaymentTrackingField({
   );
 
   return (
-    <section className="flex flex-col gap-3">
-      <SectionHeading id={`${idPrefix}-payments-label`} title={copy.whoPays} />
+    <section aria-labelledby={labelledBy} className="flex flex-col gap-3">
+      {labelledBy ? null : (
+        <SectionHeading
+          id={`${idPrefix}-payments-label`}
+          title={copy.whoPays}
+        />
+      )}
       <div className="border-rule bg-paper rounded-card overflow-hidden border">
         <SwitchRow
           id={`${idPrefix}-track-payments`}

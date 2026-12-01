@@ -756,8 +756,6 @@ export const game = {
     courtsTournamentOnly: "Only a Social changes its Courts here",
     courtsAtLeastOne: "Pick at least one Court",
     venueAfterDraw: "The draw is posted, so the Venue can't change",
-    matchMinutesAfterDraw:
-      "The draw is posted, so the match length can't change",
     matchMinutesTournamentOnly: "Only a Social has a match length to change",
     matchMinutesKing: "King of the court has no match length",
     playersAtLeastFour: "Players allowed must be at least 4",

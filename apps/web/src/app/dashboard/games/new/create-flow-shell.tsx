@@ -29,12 +29,13 @@ export function CreateFlowShell({
   onCancel: (event: MouseEvent<HTMLAnchorElement>) => void;
   onBack: () => void;
   preview: ReactNode;
+  /** Null on a step that goes on without a button, such as the Type step. */
   footer: ReactNode;
   children: ReactNode;
 }) {
   const m = useMessages();
   return (
-    <div className="flex flex-col gap-6 pb-28 lg:pb-0">
+    <div className={cn("flex flex-col gap-6", footer ? "pb-28 lg:pb-0" : null)}>
       <Surface as="header" tone="ink" className={cn("py-[22px]", BLEED)}>
         <div className="flex items-center justify-between">
           {step === firstStep ? (
@@ -69,14 +70,16 @@ export function CreateFlowShell({
 
       <div className="flex flex-col gap-[26px]">{children}</div>
 
-      <div
-        className={cn(
-          "bg-paper border-rule fixed inset-x-0 bottom-0 z-40 border-t pb-[max(0.875rem,env(safe-area-inset-bottom))] pt-3.5 lg:static lg:inset-auto lg:z-auto lg:border-0 lg:px-0 lg:pb-0 lg:pt-0",
-          pageGutterX,
-        )}
-      >
-        {footer}
-      </div>
+      {footer ? (
+        <div
+          className={cn(
+            "bg-paper border-rule fixed inset-x-0 bottom-0 z-40 border-t pb-[max(0.875rem,env(safe-area-inset-bottom))] pt-3.5 lg:static lg:inset-auto lg:z-auto lg:border-0 lg:px-0 lg:pb-0 lg:pt-0",
+            pageGutterX,
+          )}
+        >
+          {footer}
+        </div>
+      ) : null}
     </div>
   );
 }

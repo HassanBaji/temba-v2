@@ -118,7 +118,6 @@ describe("product timezone", () => {
         roundCount: 2,
         windowStart: beforeMidnight,
         windowEnd: new Date("2026-10-03T21:30:00.000Z"),
-        matchMinutes: 20,
       })?.dateLines,
     ]);
     assert.deepEqual(result, [true, ["Saturday 3 October"]]);
@@ -134,7 +133,6 @@ describe("product timezone", () => {
         roundCount: 2,
         windowStart: new Date("2026-10-03T17:00:00.000Z"),
         windowEnd: new Date("2026-10-04T17:00:00.000Z"),
-        matchMinutes: 20,
       })?.dateLines,
     ]);
     assert.deepEqual(result, [

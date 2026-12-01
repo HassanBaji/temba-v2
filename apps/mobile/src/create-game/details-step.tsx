@@ -5,15 +5,12 @@ import {
   createRatingChoice,
   createLevelRangeShown,
   createRatingChoiceShown,
-  friendlyTournamentCourtsLabel,
-  friendlyTournamentFormatLabel,
   gameTeamOfTwoCopy,
   isPublicGameDraft,
-  parseCreateMatchMinutes,
   priceChipIsSelected,
 } from "@repo/domain/create-game-flow";
 import type { CreateVenuePicker } from "@repo/domain/create-game-flow";
-import { friendlyTournamentPlan } from "@repo/domain/create-game-submit";
+import { gameGenderTagLabel } from "@repo/domain/game-gender-tag";
 import { PADEL_FRIENDLY_GAME_PLAYERS } from "@repo/domain/game-payments";
 import { unratedLabel } from "@repo/domain/game-rating-impact";
 import { gameRatingScopeLabel } from "@repo/domain/game-rating-scope";
@@ -21,26 +18,30 @@ import { LEVEL_BAND_SELECT_NONE } from "@repo/domain/level-range";
 import { mvpModeCopy, type MvpMode } from "@repo/domain/marks";
 import type { Sport } from "@repo/domain/sport";
 import { GAME_CUSTOM_NAME_MAX_LENGTH } from "@repo/domain/game-custom-name";
-import {
-  groupsThenKnockoutReviewValue,
-  knockoutOnlyReviewValue,
-} from "@repo/domain/tournament-knockout";
-import {
-  reviewRoundsValue,
-  roundCountLabel,
-} from "@repo/domain/tournament-sizing";
 import type { Locale } from "@repo/i18n/locale";
 import { messagesFor } from "@repo/i18n/messages";
+import { useState } from "react";
 import { View } from "react-native";
 
 import { useLocale, useMessages } from "../i18n/locale-provider";
+import { SheetMenu } from "../primitives/sheet-menu";
+import { Text } from "../primitives/text";
 import { TextField } from "../primitives/text-field";
 import type { SeriesAttachOption } from "../series/series-attach";
 import { SeriesField } from "../series/series-field";
 import { ChipGrid } from "./chips";
 import { howPeopleJoin, type HowPeopleJoin } from "./create-model";
+import {
+  levelRangeEntryValue,
+  priceEntryValue,
+  socialReviewRows,
+} from "./create-summary";
 import { FootballSizeFields } from "./football-size-fields";
-import { GenderTagField, genderTagReviewRows } from "./gender-tag-field";
+import {
+  GenderTagChoices,
+  GenderTagField,
+  genderTagReviewRows,
+} from "./gender-tag-field";
 import {
   LevelRangeField,
   LevelRangeHelper,
@@ -48,11 +49,14 @@ import {
 } from "./level-range-field";
 import { MoneyField } from "./money-field";
 import { MvpModeField } from "./mvp-mode-field";
+import { OptionRow } from "./option-row";
 import {
+  PaymentTrackingControls,
   PaymentTrackingField,
   paymentReviewValue,
+  paymentTrackingOffered,
 } from "./payment-tracking-field";
-import { RatingField } from "./rating-field";
+import { RatingChoices, RatingField } from "./rating-field";
 import { ReviewCard, type ReviewRow } from "./review-card";
 import type { StepProps } from "./step-props";
 import { HelperNote, StepSection } from "./step-section";
@@ -103,7 +107,19 @@ function seriesReviewRows(series: CreateSeries, locale: Locale): ReviewRow[] {
   ];
 }
 
-function PriceField({
+function PriceField(props: StepProps & { teamPrice?: boolean }) {
+  const m = useMessages();
+  return (
+    <StepSection
+      title={m.mobileCreateGame.price.title}
+      note={m.common.optional}
+    >
+      <PriceControls {...props} />
+    </StepSection>
+  );
+}
+
+function PriceControls({
   state,
   errors,
   dispatch,
@@ -117,7 +133,7 @@ function PriceField({
     ? gameTeamOfTwoCopy(draft.pricePerPlayer, locale)
     : null;
   return (
-    <StepSection title={copy.title} note={m.common.optional}>
+    <>
       <MoneyField
         value={draft.pricePerPlayer}
         onChangeText={(price) => dispatch({ kind: "setPrice", price })}
@@ -142,7 +158,7 @@ function PriceField({
             ? copy.teamFreeNote(teamPriceCopy)
             : copy.freeNote}
       </HelperNote>
-    </StepSection>
+    </>
   );
 }
 
@@ -366,17 +382,21 @@ export function GameDetailsStep(props: DetailsProps) {
   );
 }
 
-function WhoCanEnter(props: StepProps) {
-  const { state, dispatch } = props;
-  const { draft } = state;
-  const showRange =
+function levelRangeShown(draft: StepProps["state"]["draft"]) {
+  return (
     draft.preferLevelRange ||
     draft.levelMin !== LEVEL_BAND_SELECT_NONE ||
-    draft.levelMax !== LEVEL_BAND_SELECT_NONE;
-  const m = useMessages();
-  const copy = m.mobileCreateGame.whoCanEnter;
+    draft.levelMax !== LEVEL_BAND_SELECT_NONE
+  );
+}
+
+function WhoCanEnterControls(props: StepProps) {
+  const { state, dispatch } = props;
+  const { draft } = state;
+  const showRange = levelRangeShown(draft);
+  const copy = useMessages().mobileCreateGame.whoCanEnter;
   return (
-    <StepSection title={copy.title} note={m.common.optional}>
+    <>
       <ChipGrid
         label={copy.title}
         columns={SEGMENT_COLUMNS}
@@ -395,112 +415,37 @@ function WhoCanEnter(props: StepProps) {
       />
       {showRange ? <LevelRangeRows {...props} openLink={false} /> : null}
       <LevelRangeHelper />
-    </StepSection>
+    </>
   );
 }
 
-function tournamentReviewRows(
-  props: DetailsProps,
+function howPeopleJoinChips(
+  aloneShown: boolean,
   locale: Locale,
-): ReviewRow[] {
-  const { state, groupName, picker } = props;
-  const { draft } = state;
+): { value: HowPeopleJoin; label: string }[] {
   const m = messagesFor(locale);
-  const review = m.mobileCreateGame.review;
-  const {
-    sizing,
-    rounds,
-    knockoutTree,
-    poolKnockoutTree,
-    knockoutOnly,
-    roundsShape,
-  } = friendlyTournamentPlan(draft);
-  const venue = picker?.venues.find((item) => item.id === draft.venueId);
-  const courtNames =
-    venue?.courts
-      .filter((item) => draft.courtIds.includes(item.id))
-      .map((item) => item.name) ?? [];
-  const minutes = parseCreateMatchMinutes(draft.matchMinutes, locale);
-  const knockout = knockoutTree
-    ? knockoutOnlyReviewValue(knockoutTree, locale)
-    : poolKnockoutTree && sizing
-      ? groupsThenKnockoutReviewValue({
-          tree: poolKnockoutTree,
-          poolCount: sizing.poolCount,
-          qualifiersPerPool: draft.qualifiersPerPool,
-          locale,
-        })
-      : null;
-
   return [
-    { label: review.group, value: groupName ?? review.group },
-    { label: review.venue, value: venue?.name ?? review.venue },
-    {
-      label: m.createGame.tournamentFormat,
-      value: knockoutOnly
-        ? m.createGame.knockoutOnly
-        : roundsShape
-          ? m.createGame.shapes.rounds.title
-          : friendlyTournamentFormatLabel(
-              sizing?.poolCount ?? draft.poolCount,
-              locale,
-              poolKnockoutTree != null,
-            ),
-    },
-    ...(knockout ? [{ label: m.createGame.knockout, value: knockout }] : []),
-    ...(sizing && rounds
-      ? [
-          {
-            label: m.tournament.sizing.roundsLabel,
-            value: roundsShape
-              ? roundCountLabel(rounds.roundCount, locale)
-              : reviewRoundsValue(rounds.roundCount, sizing.roundCount, locale),
-          },
-        ]
-      : []),
-    {
-      label: review.courts,
-      value: friendlyTournamentCourtsLabel(courtNames, locale),
-    },
-    {
-      label: review.gameLength,
-      value: minutes.ok ? m.dates.minutes(minutes.minutes) : review.gameLength,
-    },
-    ...seriesReviewRows(props.series, locale),
-    ratingReviewRow(props, locale),
-    ...(draft.organizerMakesTeams
-      ? [
-          {
-            label: m.aloneTeams.detail.signUp,
-            value: m.aloneTeams.create.review,
-          },
-        ]
-      : []),
-    ...optionalRow(paymentReviewValue(draft, false, m, locale)),
-    ...genderTagReviewRows(draft.genderTag, locale),
-  ];
-}
-
-function HowPeopleJoinField({ state, dispatch }: StepProps) {
-  const { draft } = state;
-  const m = useMessages();
-  const sizingCopy = m.tournament.sizing;
-  // An Americano already has everyone sign up alone.
-  const aloneShown = draft.tournamentShape !== "americano";
-  const chips: { value: HowPeopleJoin; label: string }[] = [
-    { value: "solo", label: sizingCopy.aloneOrWithPartner },
-    { value: "pair", label: sizingCopy.withPartnerOnly },
+    { value: "solo", label: m.tournament.sizing.aloneOrWithPartner },
+    { value: "pair", label: m.tournament.sizing.withPartnerOnly },
     ...(aloneShown
       ? [{ value: "alone" as const, label: m.aloneTeams.create.choice }]
       : []),
   ];
+}
+
+function HowPeopleJoinControls({ state, dispatch }: StepProps) {
+  const { draft } = state;
+  const locale = useLocale();
+  const m = useMessages();
+  // An Americano already has everyone sign up alone.
+  const aloneShown = draft.tournamentShape !== "americano";
   const mode = howPeopleJoin(draft);
   return (
-    <StepSection title={sizingCopy.howPeopleJoin}>
+    <>
       <ChipGrid
-        label={sizingCopy.howPeopleJoin}
+        label={m.socialCreate.entry.howPeopleJoin}
         columns={aloneShown ? 1 : SEGMENT_COLUMNS}
-        chips={chips}
+        chips={howPeopleJoinChips(aloneShown, locale)}
         isSelected={(value) => value === mode}
         onSelect={(value) =>
           dispatch({ kind: "setHowPeopleJoin", mode: value })
@@ -509,54 +454,225 @@ function HowPeopleJoinField({ state, dispatch }: StepProps) {
       {mode === "alone" ? (
         <HelperNote>{m.aloneTeams.create.sizeHint(draft.teamCount)}</HelperNote>
       ) : null}
-    </StepSection>
+    </>
+  );
+}
+
+type EntryKey =
+  | "level"
+  | "price"
+  | "payments"
+  | "genderTag"
+  | "seat"
+  | "join"
+  | "rating"
+  | "series";
+
+/**
+ * A Social's entry options, each a row showing its current value that opens
+ * in place. One row is open at a time; a row whose value was refused opens
+ * itself so the message is seen.
+ */
+function EntryRows(props: DetailsProps) {
+  const { state, errors, dispatch, groupName, groupVerified, series } = props;
+  const { draft } = state;
+  const locale = useLocale();
+  const m = useMessages();
+  const copy = m.socialCreate.entry;
+  const [open, setOpen] = useState<EntryKey | null>(null);
+  const refused: EntryKey | null =
+    errors.levelMinTenths || errors.levelMaxTenths
+      ? "level"
+      : errors.pricePerPlayerFils
+        ? "price"
+        : null;
+  const row = (key: EntryKey) => ({
+    expanded: open === key || refused === key,
+    onToggle: () => setOpen((current) => (current === key ? null : key)),
+  });
+  const group = groupName ?? m.mobileCreateGame.review.group;
+  const tracking = paymentTrackingOffered(draft.pricePerPlayer, locale);
+  const ratingShown = createRatingChoiceShown({
+    sport: "padel",
+    hasGroup: true,
+    groupVerified,
+  });
+  const joinMode = howPeopleJoin(draft);
+  const joinLabel = howPeopleJoinChips(true, locale).find(
+    (chip) => chip.value === joinMode,
+  )?.label;
+
+  return (
+    <SheetMenu>
+      {[
+        <OptionRow
+          key="level"
+          label={copy.whoCanEnter}
+          value={levelRangeEntryValue(draft.levelMin, draft.levelMax, locale)}
+          {...row("level")}
+        >
+          <WhoCanEnterControls {...props} />
+        </OptionRow>,
+        <OptionRow
+          key="price"
+          label={copy.price}
+          value={priceEntryValue(draft.pricePerPlayer, locale)}
+          {...row("price")}
+        >
+          <PriceControls {...props} teamPrice={!draft.organizerMakesTeams} />
+        </OptionRow>,
+        <OptionRow
+          key="payments"
+          label={copy.payments}
+          value={
+            tracking && draft.trackPayments ? copy.tracked : copy.notTracked
+          }
+          {...row("payments")}
+        >
+          {tracking ? (
+            <PaymentTrackingControls
+              {...props}
+              playersAllowed={draft.teamCount * 2}
+            />
+          ) : (
+            <HelperNote>
+              {m.mobileCreateGame.entry.paymentsNeedPrice}
+            </HelperNote>
+          )}
+        </OptionRow>,
+        <OptionRow
+          key="genderTag"
+          label={copy.whoItsFor}
+          value={gameGenderTagLabel(draft.genderTag, locale) ?? copy.anyone}
+          {...row("genderTag")}
+        >
+          <GenderTagChoices
+            genderTag={draft.genderTag}
+            onSelect={(genderTag) =>
+              dispatch({ kind: "setGenderTag", genderTag })
+            }
+          />
+          <HelperNote>{m.createGame.genderTag.help}</HelperNote>
+        </OptionRow>,
+        <OptionRow
+          key="seat"
+          label={copy.whoCanTakeASeat}
+          value={draft.isPublic && groupVerified ? copy.anyoneWithLink : group}
+          {...row("seat")}
+        >
+          <ChipGrid
+            label={copy.whoCanTakeASeat}
+            columns={SEGMENT_COLUMNS}
+            chips={[
+              { value: "group", label: group },
+              ...(groupVerified
+                ? [{ value: "public", label: copy.anyoneWithLink }]
+                : []),
+            ]}
+            isSelected={(value) =>
+              (value === "public") === (draft.isPublic && groupVerified)
+            }
+            onSelect={(value) =>
+              dispatch({ kind: "setPublic", isPublic: value === "public" })
+            }
+          />
+        </OptionRow>,
+        <OptionRow
+          key="join"
+          label={copy.howPeopleJoin}
+          value={joinLabel ?? copy.anyone}
+          {...row("join")}
+        >
+          <HowPeopleJoinControls {...props} />
+        </OptionRow>,
+        ratingShown ? (
+          <OptionRow
+            key="rating"
+            label={copy.rating}
+            value={
+              createRatingChoice({
+                groupVerified,
+                rated: draft.rated,
+                locale,
+              }).scopeLabel
+            }
+            {...row("rating")}
+          >
+            <RatingChoices
+              groupVerified={groupVerified}
+              rated={draft.rated}
+              onRated={(rated) => dispatch({ kind: "setRated", rated })}
+            />
+          </OptionRow>
+        ) : null,
+        series.options.length > 0 ? (
+          <OptionRow
+            key="series"
+            label={copy.series}
+            value={
+              series.picked
+                ? m.series.attach.review(
+                    series.picked.name,
+                    series.picked.edition,
+                  )
+                : copy.noSeries
+            }
+            {...row("series")}
+          >
+            <SeriesField
+              label={copy.series}
+              options={series.options}
+              value={series.picked?.id ?? null}
+              onChange={(seriesId) => dispatch({ kind: "setSeries", seriesId })}
+              groupName={groupName ?? m.mobileGameDetails.edit.thisGroup}
+            />
+          </OptionRow>
+        ) : null,
+      ]}
+    </SheetMenu>
   );
 }
 
 export function TournamentDetailsStep(props: DetailsProps) {
-  const { state, errors, dispatch, groupName, groupVerified } = props;
+  const { state, errors, dispatch, groupName, picker } = props;
   const { draft } = state;
   const locale = useLocale();
   const m = useMessages();
-  const sizingCopy = m.tournament.sizing;
+  const copy = m.socialCreate;
+  const venue = picker?.venues.find((item) => item.id === draft.venueId);
 
   return (
     <View style={{ gap: spacing.section }}>
-      <SeriesSection {...props} />
-      <WhoCanEnter {...props} />
-      <PriceField {...props} teamPrice={!draft.organizerMakesTeams} />
-      <PaymentTrackingField {...props} playersAllowed={draft.teamCount * 2} />
-      <GenderTagField {...props} />
-      <StepSection title={m.mobileCreateGame.name.title}>
+      <StepSection
+        title={m.mobileCreateGame.name.title}
+        note={m.common.required}
+      >
         <TextField
-          label={m.mobileCreateGame.name.tournamentLabel}
+          accessibilityLabel={m.mobileCreateGame.name.tournamentLabel}
           value={draft.name}
           onChangeText={(name) => dispatch({ kind: "setName", name })}
           error={errors.name}
         />
       </StepSection>
-      <StepSection title={sizingCopy.whoCanTakeASeat}>
-        <ChipGrid
-          label={sizingCopy.whoCanTakeASeat}
-          columns={SEGMENT_COLUMNS}
-          chips={[
+      <StepSection title={copy.entry.title} note={copy.entry.allOptional}>
+        <EntryRows {...props} />
+        <Text size="meta" tone="muted">
+          {copy.entry.hint}
+        </Text>
+      </StepSection>
+      <StepSection title={copy.review.title}>
+        <ReviewCard
+          rows={socialReviewRows(
             {
-              value: "group",
-              label: groupName ?? m.mobileCreateGame.review.group,
+              draft,
+              groupName,
+              venueName: venue?.name ?? null,
+              venueCourtCount: venue?.courts.length ?? 0,
             },
-            ...(groupVerified
-              ? [{ value: "public", label: sizingCopy.anyoneWithTheLink }]
-              : []),
-          ]}
-          isSelected={(value) => (value === "public") === draft.isPublic}
-          onSelect={(value) =>
-            dispatch({ kind: "setPublic", isPublic: value === "public" })
-          }
+            locale,
+          )}
         />
       </StepSection>
-      <DetailsRatingField {...props} />
-      <HowPeopleJoinField {...props} />
-      <ReviewCard rows={tournamentReviewRows(props, locale)} />
     </View>
   );
 }

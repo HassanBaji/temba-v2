@@ -168,7 +168,7 @@ export const tournament = {
   },
   sizing: {
     oneDayOverrun:
-      "This runs past your finish time. Add a Court, cut Rounds, or take fewer Game teams.",
+      "At this Game length the Rounds run past your finish time. Cut Rounds, shorten the Game length, or take fewer Game teams.",
     createHeadingLead: "New Social,",
     createHeadingTrail: "several Rounds",
     createHeading: "New Social, several Rounds",
@@ -193,8 +193,6 @@ export const tournament = {
     howPeopleJoin: "How people join",
     aloneOrWithPartner: "Alone or with a partner",
     withPartnerOnly: "With a partner only",
-    lastMatchFinish: (clock: string) =>
-      `The last Match would finish at ${clock}.`,
     poolSizeClause: (count: number, size: number) =>
       plural("en", count, {
         one: `1 group of ${size}`,
@@ -594,8 +592,7 @@ export const tournament = {
     roundsShapeOneGroup: "A Rounds Social has one group",
     roundsKnockoutStarted:
       "Rounds cannot be added or removed once the knockout has started",
-    roundsAtMost: (max: number) =>
-      `This Social can have ${max} Rounds at most`,
+    roundsAtMost: (max: number) => `This Social can have ${max} Rounds at most`,
     keepOneRound: "A Social keeps at least one Round",
     roundAlreadyCancelled: (round: number) =>
       `Round ${round} is already cancelled`,
@@ -606,7 +603,6 @@ export const tournament = {
     roundNotMade: (round: number) => `Round ${round} is not made yet`,
     postRoundFirst: (round: number) => `Post Round ${round} first`,
     roundNotComplete: (round: number) => `Round ${round} is not complete`,
-    roundRecordCourts: "Record Courts before posting a Round",
     roundAlreadyPosted: "That Round is already posted",
     pickPairedTeam: "Pick a team playing someone else in this Round",
     samePool: "Pair two teams from the same Pool",
@@ -639,8 +635,7 @@ export const tournament = {
     scoreConfirmed: "This score is confirmed; ask the organizer to change it",
     scoreNeedsTwoPlayers: "Both teams need two players before a score",
     knockoutNeedsWinner: "A knockout Match needs a winner",
-    notFinishedTournamentOnly:
-      "Only a Social Match can be marked not finished",
+    notFinishedTournamentOnly: "Only a Social Match can be marked not finished",
     teamsOrOrganizer: "Only the two teams or an organizer can do that",
     notFinishedInPlay:
       "Only a Match still being played can be marked not finished",
@@ -651,12 +646,10 @@ export const tournament = {
     notHalfTeams: "Both Game teams must be Half teams",
     postDrawCancelled: "Cannot post the group draw on a cancelled Game",
     postDrawFriendly: "Post the group draw on a Social",
-    postDrawWindow: "Set the Social window before posting the group draw",
     postHalfTeams: (names: string) =>
       `Cannot post the group draw while Half teams remain: ${names}`,
     postBelowMinimum:
       "Need at least 4 complete Game teams to post the group draw",
-    postRecordCourts: "Record Courts before posting the group draw",
     drawNoMatches: "The group draw did not produce any Matches",
     drawKnockoutFirst: "Draw the knockout before posting",
     drawGroupsFirst: "Draw the groups before posting",

@@ -283,7 +283,7 @@ export type KingPlaceRules = Pick<
 /**
  * Rates the players of each placed Game team against the field, in the order
  * of `teams`, each with the Lower-band rule and the Level ceiling `rulesOf`
- * gives them (ADR-0117, ADR-0118). A Guest player is not rated.
+ * gives them (ADR-0120, ADR-0118). A Guest player is not rated.
  */
 export function rateKingPlaces(args: {
   teams: readonly { finalPlace: number | null; userIds: readonly string[] }[];

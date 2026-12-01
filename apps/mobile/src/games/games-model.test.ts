@@ -40,6 +40,7 @@ describe("hubItems", () => {
       viewerPosition: null,
       poolFinished: false,
       winner: null,
+      roundOnCourt: null,
       rounds: [],
     };
     expect(

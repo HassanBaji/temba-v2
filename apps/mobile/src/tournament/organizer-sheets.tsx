@@ -1,6 +1,5 @@
 import { cancelMatchAction } from "@repo/domain/game-copy";
 import { displayLabelFromStoredBand } from "@repo/domain/level-bands";
-import type { TournamentDetails } from "@repo/domain/tournament-details";
 import {
   mergeCompletesTheField,
   mergeDrawerLead,
@@ -45,6 +44,7 @@ import { Sheet } from "../primitives/sheet";
 import { Surface } from "../primitives/surface";
 import { Text } from "../primitives/text";
 import { KnockoutTree } from "./knockout-tree";
+import { socialCourtCountOf, type SocialDetails } from "./tournament-model";
 import type { PostedRound, TournamentSheet } from "./use-tournament-organizer";
 
 const SCROLL_MAX_HEIGHT = 420;
@@ -57,7 +57,7 @@ type MergeInput = {
 };
 
 export type OrganizerSheetsProps = {
-  game: TournamentDetails;
+  game: SocialDetails;
   knockoutOnly: boolean;
   sheet: TournamentSheet;
   onClose: () => void;
@@ -348,7 +348,6 @@ function DrawSheet({
           storedRoundCount: game.roundCount,
           windowStart: game.windowStart,
           windowEnd: game.windowEnd,
-          matchMinutes: game.matchMinutes,
           courtNames: game.recordedCourts.map((court) => court.name),
           locale,
         })
@@ -430,7 +429,7 @@ function RoundsSheet({
   onChange,
   onSave,
 }: {
-  game: TournamentDetails;
+  game: SocialDetails;
   roundCount: number | null;
   pending: boolean;
   error: string | null;
@@ -441,7 +440,10 @@ function RoundsSheet({
   const messages = useMessages();
   const sizing = messages.tournament.sizing;
   const m = messages.mobileTournament.organizer;
-  const plan = tournamentRoundsPlan(game, roundCount);
+  const plan = tournamentRoundsPlan(
+    { ...game, courtCount: socialCourtCountOf(game) },
+    roundCount,
+  );
   if (!plan) {
     return <Text tone="muted">{m.roundsLocked}</Text>;
   }

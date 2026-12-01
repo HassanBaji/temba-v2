@@ -1,7 +1,6 @@
 import {
   tournamentHomeView,
   tournamentStandingsView,
-  type TournamentDetails,
 } from "@repo/domain/tournament-details";
 import { isAmericano } from "@repo/domain/tournament-americano";
 import { tournamentOrganizerView } from "@repo/domain/tournament-organizer";
@@ -25,7 +24,7 @@ import {
 } from "./predraw-view";
 import { ScoreMatchesCard, type ScoreHandlers } from "./score-matches-card";
 import { StandingsView } from "./standings-view";
-import { scorableMatches } from "./tournament-model";
+import { scorableMatches, type SocialDetails } from "./tournament-model";
 
 const SECTION_GAP = 16;
 
@@ -47,7 +46,7 @@ export function TournamentContent({
   alone,
   album,
 }: {
-  game: TournamentDetails & WithGameSeries;
+  game: SocialDetails & WithGameSeries;
   handlers: TournamentHandlers;
   organizer?: TournamentOrganizerHandlers;
   /** Alone only (ADR-0096): Make teams, Share teams and the list before posting. */

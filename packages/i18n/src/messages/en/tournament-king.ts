@@ -15,27 +15,6 @@ export const tournamentKing = {
     title: "King of the court",
     description: "Winners move up a court, losers move down",
   },
-  create: {
-    courts: "Courts",
-    courtsMax: (max: number) => `Max ${max}`,
-    courtsUnit: (n: number) =>
-      plural("en", n, { one: "court", other: "courts" }),
-    fewerCourts: "Fewer courts",
-    moreCourts: "More courts",
-    courtsHelp: (courtCount: number, teamCount: number) =>
-      `Two teams start on every court, so ${courts(courtCount)} is ${teams(teamCount)}. Winners move up a court, losers move down, and Court 1 is the king’s court. This replaces the team count from step 2.`,
-    courtsLabel: courts,
-    playTime: "Play time",
-    setPlayTime: "Set",
-    hoursMinutes: (hours: number, minutes: number) =>
-      minutes === 0 ? `${hours} h` : `${hours} h ${minutes}`,
-    summaryTitle: (teamCount: number, start: string, finish: string) =>
-      `${teams(teamCount)}, ${start} to ${finish}`,
-    summaryCopy: (courtCount: number, duration: string) =>
-      `${courts(courtCount)} for ${duration}. Temba draws which teams start on which court. When it ends you name the final order: first, second, third and so on. No rounds to make and no scores to enter.`,
-    reviewFormat: (courtCount: number) =>
-      `King of the court, ${courts(courtCount)}`,
-  },
   court: {
     name: (court: number) => `Court ${court}`,
     kings: "King’s court",

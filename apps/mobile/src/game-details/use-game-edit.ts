@@ -1,3 +1,4 @@
+import { keepNamedCourts } from "@repo/domain/create-game-flow";
 import {
   gameEditChangeNote,
   gameEditChangedSections,
@@ -18,6 +19,10 @@ import { useEffect, useMemo, useState } from "react";
 import { useLocale, useMessages } from "../i18n/locale-provider";
 import { useToast } from "../primitives/toast";
 import { api } from "../trpc/react";
+import {
+  gameEditCourtCount,
+  type GameEditSocial,
+} from "@repo/domain/game-edit-courts";
 import { gameEditMvp, gameEditMvpChanged } from "./game-edit-mvp";
 import { slotOf } from "../lib/slot-of";
 import { useErrorMessage } from "../lib/use-error-message";
@@ -31,12 +36,15 @@ export type GameEditError = { field: GameEditField | null; message: string };
  * sections in order. A step that fails stops the run; the Game reloads with
  * what did save, the draft keeps the rest, and the error names the section.
  * The MVP mode saves last, through `marks.setMvpMode`, and only while the
- * Match is not completed (the marks window has not opened).
+ * Match is not completed (the marks window has not opened). A Social's named
+ * Courts never go past its Court count: a draft that moves the Venue or
+ * shrinks the size drops the Courts named past the new count.
  */
 export function useGameEdit({
   gameId,
   game,
   sections,
+  social = null,
   seasons,
   open,
   mvpEnabled,
@@ -46,6 +54,8 @@ export function useGameEdit({
   gameId: string;
   game: GameEditSource;
   sections: GameEditSections;
+  /** A Social: what caps the naming of its Courts. */
+  social?: GameEditSocial | null;
   seasons: readonly GroupSeasonData[];
   open: boolean;
   /** An Organizer on a Friendly game, the only Game with an MVP. */
@@ -108,6 +118,18 @@ export function useGameEdit({
             [],
         }
       : placeCatalog;
+  const courtCountFor = (next: GameEditDraft) =>
+    social
+      ? gameEditCourtCount({
+          social,
+          saved,
+          draft: next,
+          venueCourtCount:
+            venueChoices.find((venue) => venue.id === next.venueId)?.courts
+              .length ?? 0,
+        })
+      : 0;
+  const courtCount = courtCountFor(draft);
   const updateCaps = api.games.updateCaps.useMutation();
   const updateCourts = api.games.updateCourts.useMutation();
   const updatePrice = api.games.updatePricePerPlayer.useMutation();
@@ -215,7 +237,10 @@ export function useGameEdit({
     (changed.length > 0 || mvpChanged) && seasonFix == null && !pending;
 
   function update(patch: Partial<GameEditDraft>) {
-    setDraft((current) => ({ ...current, ...patch }));
+    setDraft((current) => {
+      const next = { ...current, ...patch };
+      return social ? keepNamedCourts(next, courtCountFor(next)) : next;
+    });
     setError(null);
   }
 
@@ -297,6 +322,7 @@ export function useGameEdit({
     pickMvpMode,
     place,
     courts,
+    courtCount,
     changed,
     note,
     seasonFix,

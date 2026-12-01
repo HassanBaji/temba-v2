@@ -35,6 +35,11 @@ import { cn } from "~/lib/utils";
 
 import { type MatchStamping } from "./match-stamp";
 import {
+  poolKnockoutRoundMatches,
+  SocialEstimateLine,
+  type WithSocialCourtCount,
+} from "./social-estimate-line";
+import {
   FinishedScoresNote,
   FinishedShareLink,
   TournamentFinishedHeader,
@@ -65,7 +70,7 @@ import {
   type TournamentRoundsActions,
 } from "./use-tournament-rounds";
 
-type GameDetail = TournamentDetails & WithGameSeries;
+type GameDetail = TournamentDetails & WithGameSeries & WithSocialCourtCount;
 type Tab = "teams" | "rounds" | "standings" | "bracket";
 
 function roundsLead(
@@ -251,6 +256,21 @@ export function TournamentDrawnHome({
           <p className="text-dim text-meta mt-2 leading-relaxed">
             {leads[tab]}
           </p>
+          {rounds ? (
+            <SocialEstimateLine
+              roundMatches={[
+                ...rounds.rounds
+                  .filter((round) => round.state !== "cancelled")
+                  .map((round) => round.expectedMatchCount),
+                ...poolKnockoutRoundMatches(data),
+              ]}
+              courtCount={rounds.courtCount}
+              matchMinutes={rounds.matchMinutes}
+              windowStart={data.windowStart}
+              windowEnd={data.windowEnd}
+              className="text-dim mt-2"
+            />
+          ) : null}
           {standings.championLine ? (
             <p className="text-body mt-2 font-semibold">
               {standings.championLine}

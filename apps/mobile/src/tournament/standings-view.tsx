@@ -263,11 +263,7 @@ function ViewerRounds({ rounds }: { rounds: Pool["viewerRounds"] }) {
                   {round.opponentName}
                 </Text>
                 <Text size="meta" tone="muted">
-                  {viewerRoundSubtitle(
-                    round.roundNumber,
-                    round.startTime,
-                    locale,
-                  )}
+                  {viewerRoundSubtitle(round.roundNumber, null, locale)}
                 </Text>
               </View>
               <Trailing trailing={trailing} />

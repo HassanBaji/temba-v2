@@ -732,6 +732,9 @@ describe("Social edit", () => {
         { kind: "place", venueId: "v2", courtId: null, courtIds: ["d1", "d2"] },
       ],
     });
+  });
+
+  it("moves to a new Venue with no Court named", () => {
     expect(
       gameEditPlan(
         before,
@@ -739,14 +742,24 @@ describe("Social edit", () => {
         social,
         "en",
       ),
-    ).toEqual({
-      ok: false,
-      field: "courts",
-      message: "Pick at least one Court",
+    ).toMatchObject({
+      ok: true,
+      changed: ["place", "courts"],
+      steps: [{ kind: "place", venueId: "v2", courtId: null, courtIds: [] }],
     });
   });
 
-  it("plans the match length and locks it, the Venue and the teams after the draw", () => {
+  it("lets a Social name no Court at all", () => {
+    expect(
+      gameEditPlan(before, { ...before, courtIds: [] }, social, "en"),
+    ).toMatchObject({
+      ok: true,
+      changed: ["courts"],
+      steps: [{ kind: "courts", courtIds: [] }],
+    });
+  });
+
+  it("plans a set, a changed and a cleared Game length", () => {
     expect(
       gameEditPlan(before, { ...before, matchMinutes: 30 }, social, "en"),
     ).toMatchObject({
@@ -754,32 +767,94 @@ describe("Social edit", () => {
       steps: [{ kind: "matchLength", matchMinutes: 30 }],
     });
     expect(
-      gameEditSectionsFor({
-        format: "friendly_tournament",
-        sport: "padel",
-        groupId: null,
-        tournamentRounds: true,
-        drawPosted: true,
-      }),
+      gameEditPlan(before, { ...before, matchMinutes: null }, social, "en"),
     ).toMatchObject({
+      ok: true,
+      changed: ["matchLength"],
+      steps: [{ kind: "matchLength", matchMinutes: null }],
+    });
+    expect(
+      gameEditPlan(
+        { ...before, matchMinutes: null },
+        { ...before, matchMinutes: 20 },
+        social,
+        "en",
+      ),
+    ).toMatchObject({
+      ok: true,
+      steps: [{ kind: "matchLength", matchMinutes: 20 }],
+    });
+    expect(
+      gameEditChangedSections(
+        { ...before, matchMinutes: null },
+        { ...before, matchMinutes: null },
+        social,
+      ),
+    ).toEqual([]);
+  });
+
+  it("locks the Venue and the teams after the draw, and keeps the Game length open", () => {
+    const afterDraw = gameEditSectionsFor({
+      format: "friendly_tournament",
+      sport: "padel",
+      groupId: null,
+      tournamentRounds: true,
+      drawPosted: true,
+    });
+    expect(afterDraw).toMatchObject({
       name: true,
       place: false,
       teams: false,
-      matchLength: false,
+      matchLength: true,
       courts: true,
+    });
+    expect(
+      gameEditPlan(before, { ...before, matchMinutes: 20 }, afterDraw, "en"),
+    ).toMatchObject({
+      ok: true,
+      steps: [{ kind: "matchLength", matchMinutes: 20 }],
     });
   });
 
-  it("has no match length on King of the court", () => {
+  it("shows the Game length on an Americano, before and after its Rounds are made", () => {
+    for (const drawPosted of [false, true]) {
+      expect(
+        gameEditSectionsFor({
+          format: "friendly_tournament",
+          sport: "padel",
+          groupId: null,
+          tournamentRounds: false,
+          americano: true,
+          drawPosted,
+        }).matchLength,
+      ).toBe(true);
+    }
+  });
+
+  it("has no Game length on a Friendly game", () => {
     expect(
       gameEditSectionsFor({
-        format: "friendly_tournament",
+        format: "friendly_game",
         sport: "padel",
         groupId: null,
         tournamentRounds: false,
-        king: true,
       }).matchLength,
     ).toBe(false);
+  });
+
+  it("has no Game length on King of the court, before or after its Starting courts", () => {
+    for (const drawPosted of [false, true]) {
+      expect(
+        gameEditSectionsFor({
+          format: "friendly_tournament",
+          sport: "padel",
+          groupId: null,
+          tournamentRounds: false,
+          king: true,
+          drawPosted,
+        }).matchLength,
+      ).toBe(false);
+    }
   });
 
   it("counts an Americano in players, in fours, never under the players in", () => {

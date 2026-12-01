@@ -62,7 +62,7 @@ export type KingPlaceResult = {
   before: RatingGlickoState;
   after: ClassicGlicko;
   levelBand: LevelBand;
-  /** What the Lower-band rule took from the award, over every step (ADR-0117); 0 or below. */
+  /** What the Lower-band rule took from the award, over every step (ADR-0120); 0 or below. */
   lowerBandPart: number;
   /** What the Level ceiling kept out of the award, over every step (ADR-0118); 0 or below. */
   ceilingPart: number;
@@ -77,7 +77,7 @@ type Pair<T> = [T, T];
  * Each player keeps their own ceiling on every step. Whether the Lower-band
  * rule covers them is read once, from the band they show before the award
  * against the field's mean as the other pair, and holds for every step, so a
- * step that lifts them a band does not change it (ADR-0117, ADR-0118).
+ * step that lifts them a band does not change it (ADR-0120, ADR-0118).
  */
 export function rateKingPlace(input: {
   pair: Pair<DoublesPlayerInput>;

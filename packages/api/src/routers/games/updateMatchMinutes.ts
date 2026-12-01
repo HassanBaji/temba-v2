@@ -12,22 +12,19 @@ import { DEFAULT_LOCALE, type Locale } from "@repo/i18n/locale";
 import { protectedProcedure } from "#src/trpc";
 import { resolveAppUser } from "#src/auth/resolve-app-user";
 import { type db } from "#src/db";
-import {
-  assertGameNotFrozen,
-  assertGameOrganizer,
-  requireGame,
-} from "#src/games/access";
+import { assertGameOrganizer, requireGame } from "#src/games/access";
 
 /**
- * A Social's match length, until the draw is posted: the draw times its
- * Rounds from it. King of the court plays no timed Matches, so it has none.
+ * A Social's Game length: set, changed or cleared at any time before the
+ * Social is over, since it only runs the Live board's Round clock (ADR-0117).
+ * King of the court has no Rounds to time, so it has none.
  */
 export async function updateGameMatchMinutes(
   database: typeof db,
   args: {
     gameId: string;
     userId: string;
-    matchMinutes: number;
+    matchMinutes: number | null;
     locale?: Locale;
     now?: Date;
   },
@@ -46,14 +43,16 @@ export async function updateGameMatchMinutes(
   if (isKingOfTheCourt(game.format, game.tournamentShape)) {
     throw new TRPCError({ code: "BAD_REQUEST", message: m.matchMinutesKing });
   }
-  await assertGameNotFrozen(database, game, args.now ?? new Date(), locale);
-  if (game.drawPostedAt != null) {
-    throw new TRPCError({
-      code: "BAD_REQUEST",
-      message: m.matchMinutesAfterDraw,
-    });
+  // Open until the Social's window ends, a played Round or not: it times
+  // nothing, so a confirmed score does not lock it (ADR-0117).
+  if (game.cancelledAt) {
+    throw new TRPCError({ code: "BAD_REQUEST", message: m.editCancelled });
   }
-  if (!isMatchMinutes(args.matchMinutes)) {
+  const now = args.now ?? new Date();
+  if (game.windowEnd != null && game.windowEnd.getTime() <= now.getTime()) {
+    throw new TRPCError({ code: "FORBIDDEN", message: m.played });
+  }
+  if (args.matchMinutes != null && !isMatchMinutes(args.matchMinutes)) {
     throw new TRPCError({
       code: "BAD_REQUEST",
       message: messages.createGame.matchMinutes,
@@ -70,7 +69,7 @@ export const updateMatchMinutes = protectedProcedure
   .input(
     z.object({
       gameId: z.string().uuid(),
-      matchMinutes: z.number().int(),
+      matchMinutes: z.number().int().nullable(),
     }),
   )
   .mutation(async ({ ctx, input }) => {

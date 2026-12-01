@@ -56,7 +56,6 @@ export async function insertKingTournament(
     tournamentShape: "king_of_the_court",
     teamCount: args.courts * 2,
     venueId: venue.id,
-    matchMinutes: 45,
     windowStart: args.windowStart,
     windowEnd: args.windowEnd,
   });

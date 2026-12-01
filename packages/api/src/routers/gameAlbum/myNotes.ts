@@ -76,7 +76,11 @@ async function viewerResults(
       slot1GameTeamId: true,
       slot2GameTeamId: true,
     },
-    orderBy: [desc(matches.startTime), desc(matches.createdAt)],
+    orderBy: [
+      desc(matches.startTime),
+      desc(matches.completedAt),
+      desc(matches.createdAt),
+    ],
     with: {
       sets: {
         columns: { slot1GamesWon: true, slot2GamesWon: true },

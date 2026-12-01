@@ -11,6 +11,7 @@ import type { GameEditContext } from "../game-details/game-edit-sheet";
 import { useGameEdit } from "../game-details/use-game-edit";
 import { useGameEditSeries } from "../game-details/use-game-edit-series";
 import type { RouterOutputs } from "../trpc/react";
+import { socialCourtCountOf } from "./tournament-model";
 
 type TournamentGame = RouterOutputs["games"]["byId"];
 
@@ -30,7 +31,9 @@ const EMPTY_EDIT_SOURCE: GameEditSource = {
 
 /**
  * The Edit game sheet on a Friendly tournament. The Round count keeps its own
- * sheet on the organizer card, so the edit sheet leaves it out.
+ * sheet on the organizer card, so the edit sheet leaves it out. Naming Courts
+ * is optional, up to the Social's Court count, and the Game length may be
+ * cleared (ADR-0117).
  */
 export function useTournamentEdit({
   gameId,
@@ -43,6 +46,7 @@ export function useTournamentEdit({
 }) {
   const [open, setOpen] = useState(false);
   const editSeries = useGameEditSeries(game);
+  const americano = isAmericano(game?.format, game?.tournamentShape);
   const sections = {
     ...gameEditSectionsFor({
       format: "friendly_tournament",
@@ -50,7 +54,7 @@ export function useTournamentEdit({
       groupId: game?.groupId ?? null,
       tournamentRounds: false,
       drawPosted: game?.drawPostedAt != null,
-      americano: isAmericano(game?.format, game?.tournamentShape),
+      americano,
       king: isKingOfTheCourt(game?.format, game?.tournamentShape),
       series: editSeries.shown,
     }),
@@ -60,6 +64,14 @@ export function useTournamentEdit({
     gameId,
     game: game ?? EMPTY_EDIT_SOURCE,
     sections,
+    social: game
+      ? {
+          tournamentShape: game.tournamentShape,
+          courtCount: socialCourtCountOf(game),
+          courtCountStored: game.courtCountStored,
+          americano,
+        }
+      : null,
     seasons: game?.groupSeasons ?? [],
     open,
     mvpEnabled: false,

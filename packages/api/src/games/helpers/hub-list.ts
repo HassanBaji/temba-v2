@@ -1,5 +1,6 @@
 import type { DbClient } from "@repo/db";
 import { type Locale } from "@repo/i18n/locale";
+import { messagesFor } from "@repo/i18n/messages";
 import { asc, eq, inArray, or, type SQL } from "drizzle-orm";
 
 import { awaitsOrganizerTeams } from "@repo/domain/alone-teams";
@@ -34,6 +35,8 @@ import {
   postedRoundCount,
 } from "@repo/domain/tournament-rounds";
 import { matchOutcome } from "@repo/domain/match-outcome";
+import { roundOnCourt } from "@repo/domain/tournament-round-state";
+import { isOneDayTournamentWindow } from "@repo/domain/tournament-schedule";
 import {
   computePoolTables,
   type ViewerRoundResult,
@@ -95,6 +98,7 @@ export const hubListColumns = {
   finalOrderPostedAt: true,
   sideSize: true,
   challengeId: true,
+  courtCount: true,
 } as const;
 
 export const hubListWith = {
@@ -119,10 +123,16 @@ export const hubListWith = {
       city: true,
     },
   },
+  gameCourts: {
+    columns: {
+      courtId: true,
+    },
+  },
   matches: {
     columns: {
       id: true,
       gameId: true,
+      courtNumber: true,
       startTime: true,
       status: true,
       notFinishedAt: true,
@@ -209,6 +219,31 @@ export const hubListWith = {
   },
 } as const;
 
+/**
+ * The Court a Match reads on the Games hub: its Court's own name, or "Court 3"
+ * for a Social that names no Court (ADR-0117). The hub puts the Court in a
+ * sentence, so a Match waiting for a Court, or on one still to be set, reads
+ * none here.
+ */
+function hubMatchCourtName(
+  row: HubQueryRow,
+  match: HubQueryRow["matches"][number] | undefined,
+  locale: Locale,
+) {
+  const courtName = match?.court?.name ?? null;
+  if (
+    courtName ||
+    match?.courtNumber == null ||
+    row.format !== "friendly_tournament" ||
+    (row.gameCourts?.length ?? 0) > 0
+  ) {
+    return courtName;
+  }
+  return messagesFor(locale).socialCreate.matchCourt.numbered(
+    match.courtNumber,
+  );
+}
+
 export type HubQueryRow = {
   id: string;
   name: string | null;
@@ -247,6 +282,10 @@ export type HubQueryRow = {
   finalOrderPostedAt: Date | null;
   sideSize: number | null;
   challengeId: string | null;
+  /** A Social's Court count; absent or null on a row from before it was stored (ADR-0117). */
+  courtCount?: number | null;
+  /** The Courts a Social names. */
+  gameCourts?: readonly { courtId: string }[];
   group: {
     id: string;
     /** Nullable on `groups`; hub rows carry `groupName: null` for an unnamed Group. */
@@ -256,6 +295,7 @@ export type HubQueryRow = {
   matches: {
     id: string;
     gameId: string;
+    courtNumber?: number | null;
     startTime: Date | null;
     status: string | null;
     notFinishedAt?: Date | null;
@@ -593,7 +633,7 @@ function knockoutRoundsFromRow(
       knockoutRound: match.knockoutRound,
       knockoutPosition: match.knockoutPosition,
       startTime: match.startTime,
-      courtName: match.court?.name ?? null,
+      courtName: hubMatchCourtName(row, match, locale),
       slot1GameTeamId: match.slot1GameTeamId,
       slot2GameTeamId: match.slot2GameTeamId,
       status: match.status,
@@ -927,11 +967,11 @@ export function myTournamentFromRow(
     viewerPosition: viewerRow?.played != null ? viewerRow.position : null,
     poolFinished: pool.finished,
     winner,
+    roundOnCourt: roundOnCourt(row.matches),
     rounds: pool.viewerRounds.map((round) => ({
       matchId: round.matchId,
       roundNumber: round.roundNumber,
-      startTime: round.startTime,
-      courtName: matchesById.get(round.matchId)?.court?.name ?? null,
+      courtName: hubMatchCourtName(row, matchesById.get(round.matchId), locale),
       completed: round.status === "completed",
       cancelled: round.cancelled,
       outcome: round.viewerOutcome,
@@ -1026,15 +1066,19 @@ export function expandDrawnTournamentHubRows(
     ? viewerPoolMatch(row, viewerUserId, viewer.locale)
     : null;
   const knockoutRounds = knockoutRoundCount(row);
+  // Only a Social from before one-day windows dates its Matches one by one.
+  const spreadOverWeeks =
+    row.windowStart != null &&
+    row.windowEnd != null &&
+    !isOneDayTournamentWindow(row.windowStart, row.windowEnd);
+  // A Social's Matches have no clock time (ADR-0117): they follow their Round.
   return [...mine]
-    .sort((left, right) => {
-      const leftTime = left.startTime?.getTime() ?? 0;
-      const rightTime = right.startTime?.getTime() ?? 0;
-      if (leftTime !== rightTime) {
-        return leftTime - rightTime;
-      }
-      return left.id.localeCompare(right.id);
-    })
+    .sort(
+      (left, right) =>
+        (left.roundNumber ?? Number.MAX_SAFE_INTEGER) -
+          (right.roundNumber ?? Number.MAX_SAFE_INTEGER) ||
+        left.id.localeCompare(right.id),
+    )
     .map((match) => {
       const sides = sidesFromMatch(row, match, viewerUserId);
       const registeredUserCount = sides.reduce(
@@ -1047,11 +1091,13 @@ export function expandDrawnTournamentHubRows(
           : null;
       return {
         ...hubRow,
-        startTime: match.startTime ?? hubRow.startTime,
+        startTime: spreadOverWeeks
+          ? (match.startTime ?? hubRow.startTime)
+          : hubRow.startTime,
         matchId: match.id,
         roundNumber: knockoutMatch ? null : match.roundNumber,
         roundCount: knockoutMatch ? null : roundCount,
-        courtName: match.court?.name ?? null,
+        courtName: hubMatchCourtName(row, match, viewer.locale),
         sides,
         registeredUserCount,
         playersAllowed: 4,
@@ -1063,11 +1109,25 @@ export function expandDrawnTournamentHubRows(
     });
 }
 
+const KNOCKOUT_AFTER_POOL_ROUNDS = 1000;
+
+function expandedRoundOrder(row: HubListRow) {
+  if (row.knockoutMatch) {
+    return KNOCKOUT_AFTER_POOL_ROUNDS + row.knockoutMatch.round;
+  }
+  return row.roundNumber ?? 0;
+}
+
 export function sortExpandedHubListRows(rows: HubListRow[]) {
   return [...rows].sort((left, right) => {
     const byTime = left.startTime.getTime() - right.startTime.getTime();
     if (byTime !== 0) {
       return byTime;
+    }
+    // One Social's rows share its start: Pool Rounds in order, then the Knockout.
+    const byRound = expandedRoundOrder(left) - expandedRoundOrder(right);
+    if (byRound !== 0) {
+      return byRound;
     }
     return (left.matchId ?? left.id).localeCompare(right.matchId ?? right.id);
   });

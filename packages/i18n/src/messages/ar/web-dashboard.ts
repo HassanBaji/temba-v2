@@ -71,7 +71,6 @@ export const webDashboard = {
   createGame: {
     stepOf: (step: number, total: number) => `الخطوة ${step} من ${total}`,
     gameType: "نوع المباراة",
-    pickGameType: "اختر نوع المباراة",
     cannotCreateInGroup: "لا يمكنك إنشاء مباراة في هذه المجموعة.",
     gameCreatedToast: "تم إنشاء المباراة",
     tournamentCreatedToast: "تم إنشاء السوشيال",
@@ -86,7 +85,6 @@ export const webDashboard = {
     hero: {
       titleLead: "ماذا",
       titleTrail: "تنظّم؟",
-      typeSubline: "نبدأ بالملعب والوقت، ثم نكمل حسب اختيارك.",
       groupSubline: "ابدأ بالمجموعة. النوادي والمستويات والأسعار تتبعها.",
     },
     discard: {
@@ -118,17 +116,13 @@ export const webDashboard = {
     noLiveVenues: "لا توجد نوادٍ نشطة. الإنشاء غير متاح.",
     court: "الملعب",
     pitch: "الملعب",
-    courts: "الملاعب",
     settleAtVenue: {
       court: "اتركه على «لا شيء» لتحديد الملعب في النادي.",
       pitch: "اتركه على «لا شيء» لتحديد الملعب في النادي.",
     },
-    noCourtsToRecord: "لا توجد ملاعب لتسجيلها في هذا النادي.",
-    pickVenueForCourts: "اختر ناديًا لتحديد الملاعب.",
     day: "التاريخ",
     laterDate: "تاريخ آخر",
     startTime: "وقت البدء",
-    halfHourSteps: "بفواصل 30 دقيقة",
     noUpcomingTimes: "لا توجد أوقات قادمة لهذا اليوم.",
     duration: "المدة",
     finish: "الانتهاء",
@@ -138,9 +132,6 @@ export const webDashboard = {
     setFinish: "مدة أخرى",
     endsAt: (clock: string) => `ينتهي ${clock}`,
     windowCopy: "لليوم الحالي، تظهر الأوقات القادمة فقط.",
-    gameLength: "مدة المباراة",
-    customMinutes: "دقائق مخصّصة",
-    matchMinutesCopy: "من 10 إلى 120 دقيقة، بخطوات من 5.",
     name: "الاسم",
     namePlaceholder: {
       padel: "سماش الخميس",
@@ -157,9 +148,6 @@ export const webDashboard = {
     morePlayers: "لاعبون أكثر",
     playersAllowedCopy:
       "الحد الأدنى فريقان كاملان، ومن يسجّل بعدهما يكون احتياطًا.",
-    gameTeams: "فرق المباراة",
-    fewerGameTeams: "فرق أقل",
-    moreGameTeams: "فرق أكثر",
     groups: "المجموعات",
     groupUnit: (n: number) =>
       plural("ar", n, {
@@ -180,7 +168,6 @@ export const webDashboard = {
     maximum: "الأقصى",
     openBound: "مفتوح",
     openToAnyone: "مفتوحة للجميع",
-    whoCanEnter: "من يمكنه المشاركة",
     anyone: "أي شخص",
     setLevelRange: "تحديد نطاق مستوى",
     pricePerPlayer: "السعر لكل لاعب",

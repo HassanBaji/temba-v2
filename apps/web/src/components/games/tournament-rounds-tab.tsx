@@ -14,7 +14,7 @@ import {
 import * as React from "react";
 import { toast } from "sonner";
 
-import { formatGameClock } from "@repo/domain/format-game-start";
+import { gameLengthLabel } from "@repo/domain/social-estimate";
 import { roundCancelCopy } from "@repo/domain/tournament-round-state";
 
 import { ConfirmDialog } from "~/components/common/confirm-dialog";
@@ -60,26 +60,24 @@ function scoreLabel(match: RoundsMatch) {
 export function roundMetaLine(
   round: RoundsRound,
   m: ReturnType<typeof useMessages>["tournamentRounds"],
-  locale: Parameters<typeof formatGameClock>[1],
 ) {
-  const time = round.startTime ? formatGameClock(round.startTime, locale) : "";
   const count = m.round.games(round.expectedMatchCount);
   if (round.state === "draft") {
-    return `${time}, ${count}, ${m.round.draft}`;
+    return `${count}, ${m.round.draft}`;
   }
   if (round.state === "played") {
-    return `${time}, ${count}, ${m.round.played}`;
+    return `${count}, ${m.round.played}`;
   }
   if (round.state === "cancelled") {
-    return `${time}, ${count}, ${m.round.cancelled}`;
+    return `${count}, ${m.round.cancelled}`;
   }
   if (round.state === "on_court") {
     const scored = round.matches.filter(
       (match) => match.state === "confirmed" || match.state === "cancelled",
     ).length;
-    return `${time}, ${m.round.onCourt}. ${m.round.scoresIn(scored, round.matches.length)}`;
+    return `${m.round.onCourt}. ${m.round.scoresIn(scored, round.matches.length)}`;
   }
-  return `${time}, ${count}, ${m.round.posted}`;
+  return `${count}, ${m.round.posted}`;
 }
 
 function MatchTrailing({
@@ -212,7 +210,6 @@ function MatchRow({
   teams,
   viewerUserId,
   viewerGameTeamId,
-  showTime,
   stamping,
   onEnterScore,
   onSwap,
@@ -222,12 +219,10 @@ function MatchRow({
   teams: ReadonlyMap<string, RoundsTeam>;
   viewerUserId: string;
   viewerGameTeamId: string | null;
-  showTime: boolean;
   stamping?: MatchStamping;
   onEnterScore: (target: ScoreSheetTarget) => void;
   onSwap: (target: SwapTarget) => void;
 }) {
-  const locale = useLocale();
   const m = useMessages().tournamentRounds;
   const team1 = teams.get(match.slot1GameTeamId);
   const team2 = teams.get(match.slot2GameTeamId);
@@ -241,13 +236,8 @@ function MatchRow({
         viewerPlays && "bg-wash",
       )}
     >
-      <span className="w-12 shrink-0">
-        <span className="text-meta block font-semibold">{match.courtName}</span>
-        {showTime && match.startTime ? (
-          <span className="text-muted-foreground text-[11px]">
-            {formatGameClock(match.startTime, locale)}
-          </span>
-        ) : null}
+      <span className="text-meta w-14 shrink-0 break-words font-semibold leading-tight">
+        {match.courtName}
       </span>
       <TeamMark
         team={team1}
@@ -298,7 +288,6 @@ function RoundCard({
   onCancel?: () => void;
 }) {
   const m = useMessages().tournamentRounds;
-  const locale = useLocale();
   const listId = React.useId();
   return (
     <section className={ROUND_CARD}>
@@ -316,7 +305,7 @@ function RoundCard({
               {m.round.title(round.roundNumber)}
             </span>
             <span className="text-muted-foreground text-meta block">
-              {roundMetaLine(round, m, locale)}
+              {roundMetaLine(round, m)}
             </span>
           </span>
           <ChevronDownIcon
@@ -339,9 +328,6 @@ function RoundCard({
                 teams={teams}
                 viewerUserId={viewerUserId}
                 viewerGameTeamId={viewerGameTeamId}
-                showTime={
-                  round.state === "draft" || round.state === "scheduled"
-                }
                 stamping={stamping}
                 onEnterScore={onEnterScore}
                 onSwap={onSwap}
@@ -467,7 +453,6 @@ function NotMadeCard({
   onCancel?: () => void;
 }) {
   const m = useMessages().tournamentRounds;
-  const locale = useLocale();
   return (
     <section className="rounded-card border-rule relative overflow-hidden border border-dashed p-3">
       <Hatch className="absolute inset-0" />
@@ -478,11 +463,7 @@ function NotMadeCard({
             <h3 className="text-body font-semibold">
               {m.notMade.title(round.roundNumber)}
             </h3>
-            {round.startTime ? (
-              <p className="text-muted-foreground text-meta">
-                {m.notMade.meta(formatGameClock(round.startTime, locale))}
-              </p>
-            ) : null}
+            <p className="text-muted-foreground text-meta">{m.notMade.meta}</p>
           </div>
         </div>
         <div className="mt-4 flex flex-wrap gap-2.5">
@@ -576,7 +557,9 @@ export function TournamentRoundsTab({
   onSwap: (target: SwapTarget) => void;
   onPair: (roundNumber: number) => void;
 }) {
-  const m = useMessages().tournamentRounds;
+  const messages = useMessages();
+  const m = messages.tournamentRounds;
+  const gameLength = messages.socialCreate.gameLength;
   const locale = useLocale();
   const [open, setOpen] = React.useState<Set<number>>(() =>
     defaultOpenRounds(data.rounds, data.currentRoundNumber),
@@ -718,7 +701,6 @@ export function TournamentRoundsTab({
   }
 
   if (made.length === 0) {
-    const firstSlot = data.rounds[0]?.slots[0];
     const lastRound = data.rounds[data.rounds.length - 1];
     const ways: Record<
       Way,
@@ -782,14 +764,11 @@ export function TournamentRoundsTab({
                 label: m.ways.courts,
                 value: m.ways.courtsValue(data.courtCount),
               },
-              ...(firstSlot
+              ...(data.matchMinutes != null
                 ? [
                     {
-                      label: m.ways.slot,
-                      value: m.ways.slotValue(
-                        data.matchMinutes,
-                        formatGameClock(firstSlot.startTime, locale),
-                      ),
+                      label: gameLength.title,
+                      value: gameLengthLabel(data.matchMinutes, locale),
                     },
                   ]
                 : []),

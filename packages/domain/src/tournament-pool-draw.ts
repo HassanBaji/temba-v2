@@ -127,7 +127,6 @@ export function draftPoolsFromGameTeams(args: {
   storedRoundCount: number | null | undefined;
   windowStart: Date | string | null | undefined;
   windowEnd: Date | string | null | undefined;
-  matchMinutes: number | null;
   courtNames: readonly string[];
   locale: Locale;
 }): DraftPoolView[] {
@@ -146,7 +145,6 @@ export function draftPoolsFromGameTeams(args: {
     roundCount: resolveRoundCount(draftPoolSizes, args.storedRoundCount),
     windowStart: args.windowStart,
     windowEnd: args.windowEnd,
-    matchMinutes: args.matchMinutes,
     locale: args.locale,
   });
   const dateLines = rounds?.dateLines ?? [];

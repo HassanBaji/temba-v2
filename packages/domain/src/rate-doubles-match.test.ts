@@ -448,7 +448,7 @@ describe("rateDoublesMatch under the Prove-it rule (ADR-0099)", () => {
   });
 });
 
-describe("rateDoublesMatch under the Lower-band rule (ADR-0117)", () => {
+describe("rateDoublesMatch under the Lower-band rule (ADR-0120)", () => {
   type Seat = { level: number; band?: LevelBand; phi?: number };
   type Extra = Partial<Omit<DoublesPlayerInput, "state" | "lastRatedAt">>;
 

@@ -3,7 +3,6 @@ import {
   type CreateGroupOption,
   type CreateVenuePicker,
 } from "@repo/domain/create-game-flow";
-import { friendlyTournamentPlan } from "@repo/domain/create-game-submit";
 import type { Locale } from "@repo/i18n/locale";
 import { View } from "react-native";
 
@@ -17,22 +16,21 @@ import { Text } from "../primitives/text";
 import {
   createEntryHeader,
   friendlyGameTimeHeader,
+  socialSizeHeader,
   stepHeader,
-  tournamentEntryHeader,
-  tournamentFormatHeader,
   type StepHeaderText,
 } from "./create-header";
 import type { CreateAction, CreateState, FieldErrors } from "./create-model";
-import { tournamentMatchTotals } from "./create-summary";
 import {
   FootballDetailsStep,
   GameDetailsStep,
   TournamentDetailsStep,
   type CreateSeries,
 } from "./details-step";
+import { SocialFormatStep } from "./format-step";
 import { StepFooter, StepShell } from "./step-shell";
 import { TypeStep } from "./type-step";
-import { GameWhenStep, TournamentWhenStep } from "./when-step";
+import { GameWhenStep } from "./when-step";
 import { groupLabel } from "./group-field";
 import { WhereStep } from "./where-step";
 
@@ -60,13 +58,15 @@ function laterStepHeader({
   state,
   groupName,
   venueName,
-  courtNames,
+  courtName,
+  venueCourtCount,
   locale,
 }: {
   state: CreateState;
   groupName: string | null;
   venueName: string | null;
-  courtNames: string[];
+  courtName: string | null;
+  venueCourtCount: number;
   locale: Locale;
 }): StepHeaderText {
   const { draft, type } = state;
@@ -77,27 +77,18 @@ function laterStepHeader({
       finishTime: draft.finishTime,
       groupName,
       venueName,
-      courtName: courtNames[0] ?? null,
+      courtName,
       locale,
     });
   }
-  if (state.step === 3) {
-    return tournamentFormatHeader({
-      teamCount: draft.teamCount,
-      matchTotal: tournamentMatchTotals(friendlyTournamentPlan(draft)).total,
-      day: draft.day,
-      venueName,
-      courtCount: draft.courtIds.length,
-      locale,
-    });
-  }
-  return tournamentEntryHeader({
+  return socialSizeHeader({
+    tournamentShape: draft.tournamentShape,
     teamCount: draft.teamCount,
-    matchTotal: tournamentMatchTotals(friendlyTournamentPlan(draft)).total,
+    venueCourtCount,
     day: draft.day,
     startTime: draft.startTime,
     finishTime: draft.finishTime,
-    courtCount: draft.courtIds.length,
+    venueName,
     locale,
   });
 }
@@ -176,16 +167,10 @@ export function CreateView(props: CreateViewProps) {
   const groupVerified = selectedGroup?.verified ?? false;
   const pickerData = picker?.status === "ready" ? picker.value : null;
   const venue = pickerData?.venues.find((item) => item.id === draft.venueId);
-  const courtNames =
-    state.type === "friendly_tournament"
-      ? (venue?.courts
-          .filter((item) => draft.courtIds.includes(item.id))
-          .map((item) => item.name) ?? [])
-      : draft.courtId !== "none"
-        ? (venue?.courts
-            .filter((item) => item.id === draft.courtId)
-            .map((item) => item.name) ?? [])
-        : [];
+  const courtName =
+    state.type !== "friendly_tournament" && draft.courtId !== "none"
+      ? (venue?.courts.find((item) => item.id === draft.courtId)?.name ?? null)
+      : null;
   const step = {
     state,
     now: props.now,
@@ -222,7 +207,8 @@ export function CreateView(props: CreateViewProps) {
       state,
       groupName,
       venueName: venue?.name ?? null,
-      courtNames,
+      courtName,
+      venueCourtCount: venue?.courts.length ?? 0,
       locale,
     });
 
@@ -232,12 +218,14 @@ export function CreateView(props: CreateViewProps) {
       header={header}
       onBack={props.onBack}
       footer={
-        <StepFooter
-          state={state}
-          pending={props.pending}
-          onContinue={props.onContinue}
-          onCancel={props.onCancel}
-        />
+        state.step === 1 ? undefined : (
+          <StepFooter
+            state={state}
+            pending={props.pending}
+            onContinue={props.onContinue}
+            onCancel={props.onCancel}
+          />
+        )
       }
       {...shell}
     >
@@ -254,7 +242,7 @@ export function CreateView(props: CreateViewProps) {
       ) : null}
       {state.step === 3 ? (
         state.type === "friendly_tournament" ? (
-          <TournamentWhenStep {...step} />
+          <SocialFormatStep {...step} picker={pickerData} />
         ) : (
           <GameWhenStep {...step} />
         )

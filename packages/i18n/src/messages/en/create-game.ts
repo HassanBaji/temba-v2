@@ -7,18 +7,20 @@ export const createGame = {
     pitchCount: (n: number) =>
       plural("en", n, { one: "1 pitch", other: "{n} pitches" }),
     venueCount: (n: number) =>
-      plural("en", n, { one: "1 Court", other: "{n} Courts" }),
+      n === 0
+        ? "No courts on record"
+        : plural("en", n, { one: "1 court", other: "{n} courts" }),
   },
   typeCards: {
     countsNote: "Both count toward your Level.",
     friendlyGame: {
       title: "Game",
-      description: "One Match. Temba fills the open seats.",
+      description: "One match on one court, for four players.",
       rating: "Counts for your rating",
     },
     friendlyTournament: {
       title: "Social",
-      description: "Several Game teams over one day.",
+      description: "Many matches in one session, in pairs or signing up alone.",
       rating: "Counts for your rating",
     },
   },
@@ -26,8 +28,8 @@ export const createGame = {
     where: "Where",
     when: "When",
     levelAndPrice: "Level and price",
-    whereAndSize: "Where and size",
-    formatAndDay: "Format and day",
+    whereAndWhen: "Where and when",
+    formatAndPlayers: "Format and players",
     entryAndReview: "Entry and review",
     sizeAndPrice: "Size and price",
   },
@@ -39,11 +41,11 @@ export const createGame = {
   shapes: {
     groupsOnly: {
       title: "Groups only",
-      description: "Everyone plays the same number of games",
+      description: "Everyone in a group meets once",
     },
     rounds: {
       title: "Rounds",
-      description: "One table. You pick how many Rounds are played",
+      description: "One table, as many rounds as you like",
     },
     knockoutOnly: {
       title: "Knockout only",
@@ -56,7 +58,7 @@ export const createGame = {
   },
   unevenGroups:
     "Groups are uneven. Some Game teams play one more Match than others.",
-  matchMinutes: "Match length must be from 10 to 120 minutes, in steps of 5",
+  matchMinutes: "Game length must be from 10 to 120 minutes, in steps of 5",
   validation: {
     pickGroup: "Pick a Group",
     pickVenue: "Pick a Venue",
@@ -69,12 +71,16 @@ export const createGame = {
     playersAllowedBetween: (min: number, max: number) =>
       `Players allowed must be between ${min} and ${max}`,
     pickGroupsCount: "Pick a groups count",
+    teamsBetween: (min: number, max: number) =>
+      `Pick from ${min} to ${max} teams, in twos`,
+    playersBetween: (min: number, max: number) =>
+      `Pick from ${min} to ${max} players, in fours`,
   },
   venue: {
-    courtsOptional: "Courts are optional.",
+    courtsOptional: "The courts are worked out on the next step.",
     pitchOptional: "Pitch is optional.",
     courtOptional: "Court is optional.",
-    skipCourts: "Skip Courts.",
+    skipCourts: "The courts are settled at the venue.",
     skipPitch: "Skip pitch.",
     skipCourt: "Skip Court.",
     lockedArchived: (skip: string) =>
@@ -84,7 +90,7 @@ export const createGame = {
     pick: (optional: string) => `Pick a Venue. ${optional}`,
     pickPartner: (optional: string) =>
       `Only partner Venues host public games. ${optional}`,
-    cardMeta: (courts: string, city: string) => `${courts} · ${city}`,
+    cardMeta: (courts: string, city: string) => `${courts}, ${city}`,
   },
   price: {
     currency: "BD",
@@ -114,7 +120,7 @@ export const createGame = {
     help: "Shown as a tag only. It does not stop anyone from joining.",
   },
   tournament: {
-    defaultName: (day: string) => `Social · ${day}`,
+    defaultName: (day: string) => `Social, ${day}`,
     defaultNameNoDay: "Social",
     groups: (n: number) =>
       plural("en", n, { one: "1 group", other: "{n} groups" }),
@@ -126,10 +132,6 @@ export const createGame = {
       }),
     groupMatches: (n: number) =>
       plural("en", n, { one: "1 group Match", other: "{n} group Matches" }),
-    scheduleLine: (matches: string, clock: string) =>
-      `${matches}, last Match finishes at ${clock}`,
-    scheduleLineBoth: (pool: string, knockout: string, clock: string) =>
-      `${pool} and ${knockout}, last Match finishes at ${clock}`,
   },
   format: {
     friendlyGame: "Friendly game",
@@ -276,17 +278,11 @@ export const createGame = {
         `${min} to ${max} players, in fours, never fewer than have joined. Players lock once the Rounds are made.`,
     },
     matchLength: {
-      title: "Match length",
       label: "Minutes",
-      shorter: "Shorter matches",
-      longer: "Longer matches",
-      hint: "Rounds are timed from this when the draw is posted. It locks then.",
     },
     courts: {
-      title: "Courts",
       loading: "Loading Courts…",
       none: "This Venue has no Courts for this sport.",
-      hint: "Rounds are scheduled on these Courts. Matches already posted keep their Court.",
     },
   },
   season: {

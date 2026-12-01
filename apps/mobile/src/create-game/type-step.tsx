@@ -11,8 +11,6 @@ import { ChoiceCard } from "../primitives/choice-card";
 import { hairline } from "../primitives/hairline-width";
 import { Hatch } from "../primitives/hatch";
 import { useTonePalette } from "../primitives/surface-context";
-import { Text } from "../primitives/text";
-import { FieldError } from "./chips";
 import type { StepProps } from "./step-props";
 
 const ICONS = { friendly_game: Shuffle, friendly_tournament: Trophy } as const;
@@ -22,19 +20,13 @@ const BRACKET_ROW_HEIGHT = 14;
 const BRACKET_COLUMNS = 4;
 const BRACKET_TOP_ROW = ["solid", "hatch", "solid", "hatch"] as const;
 
-export function TypeStep({ state, errors, dispatch }: StepProps) {
-  const note = useMessages().createGame.typeCards.countsNote;
+/** Step 1 has no Continue: a tap on a card picks the type and moves on. */
+export function TypeStep({ state, dispatch }: StepProps) {
   return (
-    <View style={{ gap: 12 }}>
-      <Text size="meta" tone="muted">
-        {note}
-      </Text>
-      <TypeCards
-        selected={state.type}
-        onSelect={(type) => dispatch({ kind: "selectType", type })}
-      />
-      <FieldError message={errors.type} />
-    </View>
+    <TypeCards
+      selected={state.type}
+      onSelect={(type) => dispatch({ kind: "selectType", type })}
+    />
   );
 }
 

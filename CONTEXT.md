@@ -76,8 +76,20 @@ A physical facility: one addressable site with a name, location, and Courts. Not
 _Avoid_: club (product copy may say club; the entity is a Venue), Community (retired, ADR-0055), facility, location (when you mean this entity), Court (that is a playing surface inside a Venue)
 
 **Court**:
-A named playing surface that belongs to one Venue. A Match may point at one optional Court on the Game’s Venue. An Americano or Friendly tournament may record multiple Courts on the Game at create for later Match assignment; a Friendly tournament's Organizer may change them until its window ends, and Matches already posted keep their Court. A Court has one **Court sport**. A Match or Booking Court must have the Game’s or the Customer’s sport.
+A named playing surface that belongs to one Venue. A Match may point at one optional Court on the Game’s Venue. A Friendly tournament's Organizer may name some of its Courts, from none up to its **Court count**, at create and until its window ends; Matches already posted keep their Court (ADR-0117). A Court has one **Court sport**. A Match or Booking Court must have the Game’s or the Customer’s sport.
 _Avoid_: Venue, pitch (as the entity name; football product copy may say pitch), field, club (when you mean this entity)
+
+**Court count**:
+How many Courts a Friendly tournament plays on, worked out from its size and stored on the Game (ADR-0117): two Game teams a Court, rounded up, and no more than the Venue has on record. A Venue with none on record does not cap it, and King of the court is never capped. Worked out again when the size or the Venue changes before the draw. Naming Courts never changes it. A tournament from before it was stored reads the Courts it recorded.
+_Avoid_: recorded Courts (those are the named ones), courts in use, court limit
+
+**Court number**:
+Which of a Friendly tournament's Courts a Match is on, counted from 1 and given when its Round is posted (`matches.court_number`). A Match past the Court count has none and waits for a free Court. The named Courts take the first numbers in name order, so a Match on a named number also points at that Court. Shown as the Court's name, as "Court 3" when the tournament names no Court, and as "Court set on the day" when it names some but not that one.
+_Avoid_: slot, position (that is a seat on a Game team), court index
+
+**Game length**:
+How long one Match of a Friendly tournament is meant to take: 10 to 120 minutes in steps of 5, or not set (`games.match_minutes`). Optional, and it times no Match: it is the length the Live board's Round clock counts down from and the figure behind the estimate of when play is done (ADR-0117). King of the court has none.
+_Avoid_: Match length, slot length, round length, duration (that is a Game's window)
 
 **Court sport**:
 The one sport a Court is for: padel or football. A Venue offers a sport when at least one of its Courts has it. Set by a Venue manager or Operator; changing it never changes a Booking. Product copy calls a football Court a pitch; the entity is still a Court.
@@ -501,7 +513,7 @@ A 1080 by 1920 picture of a Draft line-up on ink, for both sides or one: names, 
 _Avoid_: story, Result card (that is a played Game's), teams sheet
 
 **Americano**:
-A Tournament shape (ADR-0094): players take a seat alone, eight to twenty-four in fours, and get a new partner every Round. The Organizer picks the Round count at create, at most one fewer than the players, and makes the Rounds from a shuffled draw; nobody partners the same player twice. Until a score is in, the Organizer may undo the Rounds, which deletes their Matches, and make them again. Each Match seats its four players directly (**Americano seat**), and one table of players ranks the day on games won. Never rated. Older rows may carry `americano` as their Game format, which is no longer created.
+A Tournament shape (ADR-0094): players take a seat alone, eight to twenty-four in fours, and get a new partner every Round. The Round count is not asked at create: it is the Rounds that fit the window at the Game length, or seven with no Game length, unless the Organizer picks one before making the Rounds, at most one fewer than the players (ADR-0117). The Organizer makes the Rounds from a shuffled draw; nobody partners the same player twice. Until a score is in, the Organizer may undo the Rounds, which deletes their Matches, and make them again. Each Match seats its four players directly (**Americano seat**), and one table of players ranks the day on games won. Never rated. Older rows may carry `americano` as their Game format, which is no longer created.
 _Avoid_: Friendly game, team-only (illegal on this shape), mexicano (a different rotation)
 
 **Americano seat**:
@@ -573,7 +585,7 @@ The Game team that wins the Final. Only a Friendly tournament with a Knockout ha
 _Avoid_: winner (bare — a Pool has a winner too), overall winner
 
 **Rounds** (Tournament shape):
-A Tournament shape with one Pool, always, where the Organizer picks how many Rounds are played (ADR-0090). Its Round count is the number picked and never follows the drawn field. Everything else is a Pool stage: the Pool draw, Round drafts, the Pool table.
+A Tournament shape with one Pool, always, played for as many Rounds as the Organizer likes (ADR-0090). It starts on four Rounds, or one Pass if that is shorter, and the Organizer changes the number before the draw or adds and cancels Rounds after it. Its Round count never follows the drawn field. Everything else is a Pool stage: the Pool draw, Round drafts, the Pool table.
 _Avoid_: Swiss, league, Groups only with one group
 
 **Pool draw**:
@@ -581,11 +593,11 @@ The random assignment of a Friendly tournament's Game teams to its Pools. Drafte
 _Avoid_: draw (bare — that is a tied Match result), seeding (nobody is seeded), allocation, sorting
 
 **Round**:
-One slice of a Friendly tournament's schedule: the Matches sharing a date. Numbered from 1, Pool Rounds first, then one Round per Knockout round. The Round count is the number of Pool Rounds only. After the Pool draw is posted the Organizer may add a Round after the last one, or cancel one (ADR-0090).
+One slice of a Friendly tournament's play: the Matches played together, one after the Round before. Numbered from 1, Pool Rounds first, then one Round per Knockout round. A Round has no clock time: the Round on court is the first posted one with a Match that is not settled (ADR-0117). The Round count is the number of Pool Rounds only. After the Pool draw is posted the Organizer may add a Round after the last one, or cancel one (ADR-0090).
 _Avoid_: Match, Set, leg, fixture, week, stage
 
 **Round draft**:
-A Pool Round's pairings before it is posted: seen and edited by Organizers only, made by generating every Round, one Round at a time, or by hand. Posting a Round draft creates its Matches on the Round's Courts and times.
+A Pool Round's pairings before it is posted: seen and edited by Organizers only, made by generating every Round, one Round at a time, or by hand. Posting a Round draft creates its Matches, each with its Court number.
 _Avoid_: unposted Match, provisional Round, Round plan
 
 **Cancelled Round**:
@@ -685,7 +697,7 @@ One browser showing a Live board, joined with the Board code. It has a name ("Cl
 _Avoid_: screen (that is a Board screen), device, display, client
 
 **Round clock**:
-The time left in the Round on court, shown on a Social's Live board. It follows the posted schedule, counting down from the Round's start over the Match length, until an Organizer takes it from the board control; from then on each Round starts when the Organizer starts it, and they can pause it, resume it and start it again (ADR-0104). It belongs to the board: it moves no Match time and no score, and the Game screens keep reading the schedule.
+The clock of the Round on court, shown on a Social's Live board. The Organizer starts each Round from the board control and can pause it, resume it and start it again; until then it waits (ADR-0104, ADR-0117). With a Game length it counts down from it, and without one it counts up. It belongs to the board: it moves no score, and no Game screen reads it.
 _Avoid_: timer, stopwatch, match clock (a one-Match board shows match time, which nobody runs)
 
 **Game Level range**:
@@ -897,11 +909,11 @@ A 1 to 10 score for how a player played a Match, given while its Rating window i
 _Avoid_: player rating (bare), Mark, score, vote (that is the MVP's)
 
 **Prove-it rule**:
-While a padel Level whose Declared band is C or above is Provisional, a lost Rated Match against a pair at about the same level (the pair's expected score 0.25 to 0.75) moves it one and a half times as far. Confirmation is read as it stood before the Match, so it covers the fifth Rated Match in a Verified Group and not the sixth; a Level override ends it, and a player who plays only Public Games stays under it. It covers every padel Rated Match the player loses: Verified Group Games, tournament Matches, Public Games and Challenge Games; a Place award is never a loss. Wins and draws are untouched, and so are the partner and the opponents. It never multiplies with Reliability or the Lower-band rule: the largest of the three loss factors applies. What it added beyond Reliability is kept on the rating event and named on the played Game (ADR-0099, ADR-0117). When it and the Lower-band rule cover one loss, the extra is kept as the Prove-it rule's and the played Game names the Prove-it rule only. Pure in `@repo/domain/level` and `@repo/domain/rate-doubles-match`.
+While a padel Level whose Declared band is C or above is Provisional, a lost Rated Match against a pair at about the same level (the pair's expected score 0.25 to 0.75) moves it one and a half times as far. Confirmation is read as it stood before the Match, so it covers the fifth Rated Match in a Verified Group and not the sixth; a Level override ends it, and a player who plays only Public Games stays under it. It covers every padel Rated Match the player loses: Verified Group Games, tournament Matches, Public Games and Challenge Games; a Place award is never a loss. Wins and draws are untouched, and so are the partner and the opponents. It never multiplies with Reliability or the Lower-band rule: the largest of the three loss factors applies. What it added beyond Reliability is kept on the rating event and named on the played Game (ADR-0099, ADR-0120). When it and the Lower-band rule cover one loss, the extra is kept as the Prove-it rule's and the played Game names the Prove-it rule only. Pure in `@repo/domain/level` and `@repo/domain/rate-doubles-match`.
 _Avoid_: penalty, probation
 
 **Lower-band rule**:
-On a padel Rated Match or Place award (the field standing as the other pair), a player who shows C+ or above and faces a pair whose average Level reads a whole Level band letter below their own gains a quarter as far for a win and loses one and a half times as far for a loss, the same for every band from C+ and whatever the gap. A pair in the same band, however far apart inside it, is not below. The player's letter is the band they show before the Match, or the one their own Level falls in while hysteresis still shows them the band above, so a player at 4.15 still showing B- is not a band above a pair at 4.18. Their own partner plays no part. Draws, the partner and both opponents are untouched; each player is rated from their own band. On a loss it never multiplies with Reliability or the Prove-it rule: the largest loss factor applies, so a loss never costs more than one and a half times. What it took is kept on the rating event (`rating_events.lower_band_part`, the gain removed from a win or what it added to a loss beyond the other two) and named on the played Game and in Rating history (ADR-0117). Pure in `@repo/domain/rate-doubles-match`.
+On a padel Rated Match or Place award (the field standing as the other pair), a player who shows C+ or above and faces a pair whose average Level reads a whole Level band letter below their own gains a quarter as far for a win and loses one and a half times as far for a loss, the same for every band from C+ and whatever the gap. A pair in the same band, however far apart inside it, is not below. The player's letter is the band they show before the Match, or the one their own Level falls in while hysteresis still shows them the band above, so a player at 4.15 still showing B- is not a band above a pair at 4.18. Their own partner plays no part. Draws, the partner and both opponents are untouched; each player is rated from their own band. On a loss it never multiplies with Reliability or the Prove-it rule: the largest loss factor applies, so a loss never costs more than one and a half times. What it took is kept on the rating event (`rating_events.lower_band_part`, the gain removed from a win or what it added to a loss beyond the other two) and named on the played Game and in Rating history (ADR-0120). Pure in `@repo/domain/rate-doubles-match`.
 _Avoid_: penalty, handicap, lower-ranked (rank is reserved for Official Rank), favourite rule
 
 **Level ceiling**:
@@ -921,7 +933,7 @@ The 24 hours after a football Match completes on a tier Group whose Rating setti
 _Avoid_: voting period, Marks window
 
 **Reliability**:
-How far the people a User plays with agree that their Level fits how they play: a number from 0 to 100 on each Rating, per sport, 100 to start (`ratings.reliability`, ADR-0095). Moved once per Match by the User's settled Performance rating, when the Rating window settles on a Match that counts for Temba Level: below 5 it drops, by up to 20 at a rating of 1; from 6 up it comes back by 5; a Provisional player moves twice as far either way. Below 100 a lost Match costs more, up to one and a half times at 0: the padel μ step of a loss is multiplied, and a football loss takes a fifth part; a win and a draw are untouched. On padel, when the Prove-it rule or the Lower-band rule also covers the loss, the largest factor applies, never the product (ADR-0099, ADR-0117). The extra is kept on the rating event, and on padel so is the loss factor the Match read. A Level override sets it back to 100, and a wrong-score report gives the Match's step back. Shown on the played Game once the window settles, in "What moved your OVR", and on the Level card while it is below 100. Pure in `@repo/domain/level-reliability`.
+How far the people a User plays with agree that their Level fits how they play: a number from 0 to 100 on each Rating, per sport, 100 to start (`ratings.reliability`, ADR-0095). Moved once per Match by the User's settled Performance rating, when the Rating window settles on a Match that counts for Temba Level: below 5 it drops, by up to 20 at a rating of 1; from 6 up it comes back by 5; a Provisional player moves twice as far either way. Below 100 a lost Match costs more, up to one and a half times at 0: the padel μ step of a loss is multiplied, and a football loss takes a fifth part; a win and a draw are untouched. On padel, when the Prove-it rule or the Lower-band rule also covers the loss, the largest factor applies, never the product (ADR-0099, ADR-0120). The extra is kept on the rating event, and on padel so is the loss factor the Match read. A Level override sets it back to 100, and a wrong-score report gives the Match's step back. Shown on the played Game once the window settles, in "What moved your OVR", and on the Level card while it is below 100. Pure in `@repo/domain/level-reliability`.
 _Avoid_: trust score, confidence, rater reliability (nothing is stored about a rater), φ (that is the Rating's own uncertainty)
 
 **Rating history**:

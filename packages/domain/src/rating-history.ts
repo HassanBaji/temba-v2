@@ -308,7 +308,7 @@ export type RatingHistoryItemData =
       sets: { own: number; opponent: number }[] | null;
       /**
        * Whether the Lower-band rule cut this padel win or made this loss cost
-       * more (ADR-0117); null or left out when it changed nothing.
+       * more (ADR-0120); null or left out when it changed nothing.
        */
       lowerBand?: "won" | "lost" | null;
       /**

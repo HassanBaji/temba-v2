@@ -2,7 +2,7 @@
 
 **Status:** accepted. Spec: `.scratch/padel-level-ceiling/spec.md` (section 9, section 15, U3, U5, U9, U14 to U16, D3, D4, DD13). Amends [ADR-0100](./0100-padel-levels-were-recalculated-once-under-the-declared-band-rules.md): "It runs once" and "kept as they were: the Level each Level override set".
 
-ADR-0117 made a padel win over a pair a band below count a quarter and a loss to one count one and a half times, and ADR-0118 stopped a padel Level at the top of B- unless an Operator places it higher. Both apply from their deploy. The owner asked that they also apply to past Matches ("adjust players rating based on it", U5), that nobody keep a Level above B- they declared, earned or were set to ("Anyone B gets back to B-", U3), and, for the Operator's own earlier overrides above B-, "bring them down" (U16).
+ADR-0120 made a padel win over a pair a band below count a quarter and a loss to one count one and a half times, and ADR-0118 stopped a padel Level at the top of B- unless an Operator places it higher. Both apply from their deploy. The owner asked that they also apply to past Matches ("adjust players rating based on it", U5), that nobody keep a Level above B- they declared, earned or were set to ("Anyone B gets back to B-", U3), and, for the Operator's own earlier overrides above B-, "bring them down" (U16).
 
 ## Decision
 

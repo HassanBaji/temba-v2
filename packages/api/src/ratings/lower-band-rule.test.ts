@@ -125,7 +125,7 @@ const at = (level: number, extra: Omit<Start, "level"> = {}): Start => ({
   ...extra,
 });
 
-describe("the Lower-band rule (ADR-0117)", () => {
+describe("the Lower-band rule (ADR-0120)", () => {
   it("counts a C+ pair's win over a C pair a quarter, stores what it took, and leaves the losers as today", async () => {
     const starts = { a: at(3.85), b: at(3.85), c: at(3.15), d: at(3.15) };
     await withDb(async (db) => {

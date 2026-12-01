@@ -7,6 +7,7 @@ import { protectedProcedure } from "#src/trpc";
 import { resolveAppUser } from "#src/auth/resolve-app-user";
 import {
   groupFormMarks,
+  formMatchTime,
   type GroupFormMatch,
 } from "@repo/domain/member-form-marks";
 import { nextGameStartTimeByGroup } from "#src/groups/next-game";
@@ -84,6 +85,7 @@ export async function mine(
       matches: {
         columns: {
           startTime: true,
+          completedAt: true,
           status: true,
           createdAt: true,
         },
@@ -134,7 +136,7 @@ export async function mine(
         slot1UserIds: slotUserIds(match.slot1GameTeam),
         slot2UserIds: slotUserIds(match.slot2GameTeam),
         status: match.status,
-        startTime: match.startTime,
+        startTime: formMatchTime(match, game),
         createdAt: match.createdAt,
         sets: match.sets,
       });
@@ -154,7 +156,9 @@ export async function mine(
       type: group.type,
       sport: group.sport as GroupSportEnum | null,
       imageUrl: group.imageUrl ?? null,
-      venue: group.venue ? { id: group.venue.id, name: group.venue.name } : null,
+      venue: group.venue
+        ? { id: group.venue.id, name: group.venue.name }
+        : null,
       memberCount: members.length,
       // Unranked until the member has played enough in the lens: no rank
       // worth reading before then.

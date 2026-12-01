@@ -195,7 +195,7 @@ export function proveItLine(
 
 /**
  * What the Lower-band rule took from the viewer's padel Match, in μ points,
- * and the band they showed before it (ADR-0117).
+ * and the band they showed before it (ADR-0120).
  */
 export type LowerBandImpact = {
   part: number;

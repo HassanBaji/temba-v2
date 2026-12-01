@@ -191,7 +191,10 @@ type Seeded = Awaited<ReturnType<typeof seedPostedGroupsThenKnockout>>;
 async function poolMatches(database: TestDatabase, gameId: string) {
   return database.query.matches.findMany({
     where: and(eq(matches.gameId, gameId), isNull(matches.knockoutRound)),
-    orderBy: (table, { asc }) => [asc(table.roundNumber), asc(table.startTime)],
+    orderBy: (table, { asc }) => [
+      asc(table.roundNumber),
+      asc(table.courtNumber),
+    ],
   });
 }
 
@@ -425,7 +428,7 @@ describe("createTournament with Groups then knockout", () => {
 });
 
 describe("postPoolDraw on Groups then knockout", () => {
-  it("creates the Pool Matches and the whole empty tree with stored sources, Courts and times", async () => {
+  it("creates the Pool Matches and the whole empty tree with stored sources and Courts, after the last Pool Round", async () => {
     const { db, close } = await createPgliteDb();
     try {
       const seeded = await seedPostedGroupsThenKnockout(db, "post");
@@ -438,16 +441,26 @@ describe("postPoolDraw on Groups then knockout", () => {
         ...pool.map((match) => match.roundNumber ?? 0),
       );
       expect(poolRounds).toBe(3);
-      const lastPoolEnd = Math.max(
-        ...pool.map((match) => match.endTime?.getTime() ?? 0),
-      );
       for (const match of knockout) {
         expect(match.slot1GameTeamId).toBeNull();
         expect(match.slot2GameTeamId).toBeNull();
+        expect(match.courtNumber).not.toBeNull();
         expect(match.courtId).not.toBeNull();
-        expect(match.startTime).not.toBeNull();
-        expect(match.startTime!.getTime()).toBeGreaterThanOrEqual(lastPoolEnd);
         expect(match.roundNumber).toBe(poolRounds + (match.knockoutRound ?? 0));
+      }
+      for (const roundNumber of [1, 2, 3]) {
+        expect(
+          pool
+            .filter((match) => match.roundNumber === roundNumber)
+            .map((match) => match.courtNumber),
+        ).toEqual([1, 2, null, null, null, null]);
+      }
+      for (const match of [...pool, ...knockout]) {
+        expect(match).toMatchObject({
+          startTime: null,
+          endTime: null,
+          durationInMinutes: null,
+        });
       }
 
       expect(knockout.flatMap((match) => sourceLabels(match)).sort()).toEqual([

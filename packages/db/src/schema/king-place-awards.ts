@@ -45,7 +45,7 @@ export const kingPlaceAwards = pgTable(
     phiAfter: doublePrecision("phi_after").notNull(),
     sigmaAfter: doublePrecision("sigma_after").notNull(),
     /**
-     * What the Lower-band rule took from the award (ADR-0117), in μ points,
+     * What the Lower-band rule took from the award (ADR-0120), in μ points,
      * zero or below. Null when it changed nothing.
      */
     lowerBandPart: doublePrecision("lower_band_part"),

@@ -1,27 +1,24 @@
 import {
-  createGameTypeCards,
   createFlowLaterSteps,
+  createSizeValue,
   type CreateFlowStep,
   type CreateGameTypeId,
+  type CreateTournamentShape,
 } from "@repo/domain/create-game-flow";
+import { createSocialHeaderUnit } from "@repo/domain/create-social-summary";
 import {
   formatDayLabel,
   formatTimeSlotLabel,
   parseGameDateTime,
 } from "@repo/domain/game-window";
 import { formatHomeKickoff } from "@repo/domain/home-countdown";
-import {
-  courtCountValue,
-  TOURNAMENT_TEAM_MAX,
-  TOURNAMENT_TEAM_MIN,
-} from "@repo/domain/tournament-sizing";
 import type { Locale } from "@repo/i18n/locale";
 import { messagesFor } from "@repo/i18n/messages";
 
 import { DEFAULT_SPORT, type Sport } from "@repo/domain/sport";
 
 import type { CreateState } from "./create-model";
-import { matchCountLabel } from "./create-summary";
+import { socialWhenValue } from "./create-summary";
 
 export type HeaderContextIcon = "users" | "trophy" | "lock";
 
@@ -60,14 +57,6 @@ export type StepHeaderContext = {
   venues: { locked: boolean; count: number } | null;
 };
 
-function tournamentRating(locale: Locale) {
-  return (
-    createGameTypeCards(locale).find(
-      (card) => card.id === "friendly_tournament",
-    )?.rating ?? ""
-  );
-}
-
 function venueCountPart(
   venues: { locked: boolean; count: number },
   locale: Locale,
@@ -89,7 +78,7 @@ export function stepHeader(
   if (state.step === 1) {
     return {
       title: titleLines(m.whatTitle),
-      subtitle: m.whatSubtitle,
+      subtitle: messages.socialCreate.type.hint,
       context: null,
     };
   }
@@ -99,14 +88,8 @@ export function stepHeader(
   if (state.type === "friendly_tournament") {
     return {
       title: titleLines(m.tournamentTitle),
-      subtitle: null,
-      context: {
-        icon: "trophy",
-        parts: [
-          tournamentRating(locale),
-          m.teamRange(TOURNAMENT_TEAM_MIN, TOURNAMENT_TEAM_MAX),
-        ],
-      },
+      subtitle: messages.socialCreate.where.subtitle,
+      context: null,
     };
   }
   if (!context.groupName) {
@@ -204,72 +187,34 @@ export function friendlyGameTimeHeader(input: {
   };
 }
 
-function tournamentHero(
-  teamCount: number,
-  matchTotal: number,
-  locale: Locale,
-): KickoffHero {
-  return {
-    value: String(teamCount),
-    unit: messagesFor(locale).mobileCreateGame.header.gameTeamsUnit,
-    trailing: matchTotal > 0 ? matchCountLabel(matchTotal, locale) : null,
-  };
-}
-
 function presentParts(parts: readonly (string | null)[]) {
   return parts.filter((part): part is string => Boolean(part));
 }
 
-export function tournamentFormatHeader(input: {
+/**
+ * Steps 3 and 4 of a Social: its size as the big number with "teams, 6
+ * courts" beside it, then the day with start to finish, then the Venue.
+ */
+export function socialSizeHeader(input: {
+  tournamentShape: CreateTournamentShape;
   teamCount: number;
-  matchTotal: number;
-  day: string;
-  venueName: string | null;
-  courtCount: number;
-  locale: Locale;
-}): StepHeaderText {
-  const { locale } = input;
-  return {
-    title: [],
-    hero: tournamentHero(input.teamCount, input.matchTotal, locale),
-    subtitle: null,
-    context: {
-      parts: presentParts([
-        input.day ? formatDayLabel(input.day, locale) : null,
-        input.venueName,
-        input.courtCount > 0 ? courtCountValue(input.courtCount, locale) : null,
-      ]),
-    },
-  };
-}
-
-export function tournamentEntryHeader(input: {
-  teamCount: number;
-  matchTotal: number;
+  venueCourtCount: number;
   day: string;
   startTime: string;
   finishTime: string;
-  courtCount: number;
+  venueName: string | null;
   locale: Locale;
 }): StepHeaderText {
   const { locale } = input;
-  const window =
-    input.startTime && input.finishTime
-      ? messagesFor(locale).mobileCreateGame.timeRange(
-          formatTimeSlotLabel(input.startTime, locale),
-          formatTimeSlotLabel(input.finishTime, locale),
-        )
-      : null;
+  const parts = presentParts([socialWhenValue(input, locale), input.venueName]);
   return {
     title: [],
-    hero: tournamentHero(input.teamCount, input.matchTotal, locale),
-    subtitle: null,
-    context: {
-      parts: presentParts([
-        input.day ? formatDayLabel(input.day, locale) : null,
-        window,
-        input.courtCount > 0 ? courtCountValue(input.courtCount, locale) : null,
-      ]),
+    hero: {
+      value: String(createSizeValue(input.tournamentShape, input.teamCount)),
+      unit: "",
+      trailing: createSocialHeaderUnit(input, locale),
     },
+    subtitle: null,
+    context: parts.length > 0 ? { parts, stacked: true } : null,
   };
 }

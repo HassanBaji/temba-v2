@@ -27,17 +27,13 @@ import {
   AloneOrganizerCard,
   AloneWaitingCard,
 } from "./tournament-alone-parts";
-import {
-  AmericanoPlayersGrid,
-  AmericanoScheduleStrip,
-} from "./tournament-americano-parts";
+import { AmericanoPlayersGrid } from "./tournament-americano-parts";
 import { TournamentDetailRows } from "./tournament-detail-rows";
 import { TournamentHero } from "./tournament-hero";
 import {
   TournamentPlayerDialog,
   type TournamentPlayer,
 } from "./tournament-player-dialog";
-import { ROUND_CARD } from "./tournament-round-parts";
 
 type AloneOnlyDetails = TournamentDetails & {
   canMakeTeamsAlone?: boolean;
@@ -216,22 +212,6 @@ export function TournamentAloneHome({
           {organizer ? m.players.organizerNote : m.players.note}
         </p>
       </section>
-
-      {view.schedule.length > 0 ? (
-        <section className="space-y-3">
-          <div className="flex items-baseline justify-between gap-3">
-            <h2 className="font-expanded text-title tracking-[-0.03em]">
-              {messages.tournamentAmericano.schedule.title}
-            </h2>
-            <p className="text-muted-foreground text-meta">
-              {m.waiting.scheduleAfter}
-            </p>
-          </div>
-          <div className={cn(ROUND_CARD, "p-4")}>
-            <AmericanoScheduleStrip starts={view.schedule} />
-          </div>
-        </section>
-      ) : null}
 
       <TournamentDetailRows
         rows={withSeriesFactRow(
