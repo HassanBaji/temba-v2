@@ -1,6 +1,7 @@
 import { spacing } from "@repo/design-tokens";
 import { awaitsOrganizerTeams } from "@repo/domain/alone-teams";
 import { leaveWaitlistAction } from "@repo/domain/game-copy";
+import { joinActionLabel } from "@repo/domain/game-join-settings";
 import { isAmericano } from "@repo/domain/tournament-americano";
 import {
   tournamentHomeView,
@@ -82,7 +83,7 @@ export function TournamentBar({
               </Text>
             </View>
             <Button
-              label={join.submit}
+              label={joinActionLabel(game, join.submit, locale)}
               size="lg"
               pending={handlers.joinPending}
               onPress={handlers.onJoin}
@@ -90,7 +91,7 @@ export function TournamentBar({
           </View>
         ) : actions.join ? (
           <Button
-            label={m.game.cta.join}
+            label={joinActionLabel(game, m.game.cta.join, locale)}
             size="lg"
             pending={handlers.joinPending}
             onPress={handlers.onJoin}
@@ -98,7 +99,7 @@ export function TournamentBar({
         ) : null}
         {actions.waitlist ? (
           <Button
-            label={m.game.cta.joinWaitlist}
+            label={joinActionLabel(game, m.game.cta.joinWaitlist, locale)}
             size="lg"
             pending={handlers.joinPending}
             onPress={handlers.onJoinWaitlist}

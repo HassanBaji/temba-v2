@@ -74,6 +74,7 @@ import { Pressable, View } from "react-native";
 import { ChipGrid, FieldError, StepperButton } from "../create-game/chips";
 import { GameLengthChips } from "../create-game/game-length-field";
 import { GenderTagChoices } from "../create-game/gender-tag-field";
+import { JoinSettingsSwitches } from "../create-game/join-settings-field";
 import { MvpModeChoices } from "../create-game/mvp-mode-field";
 import { useLocale, useMessages } from "../i18n/locale-provider";
 import { mirrorInRtl } from "../i18n/rtl";
@@ -1375,6 +1376,25 @@ export function GameEditSheet({
               />
               <Hint>{m.createGame.genderTag.help}</Hint>
               <FieldError message={errorFor("genderTag")} />
+            </View>
+          ) : null}
+          {sections.approval || sections.hidden ? (
+            <View style={{ gap: SECTION_GAP }}>
+              <SectionHead
+                title={m.createGame.joinSettings.title}
+                meta={m.common.optional}
+              />
+              <JoinSettingsSwitches
+                requiresApproval={
+                  sections.approval ? draft.requiresApproval : null
+                }
+                isHidden={sections.hidden ? draft.isHidden : null}
+                onRequiresApproval={(requiresApproval) =>
+                  update({ requiresApproval })
+                }
+                onHidden={(isHidden) => update({ isHidden })}
+              />
+              <FieldError message={errorFor("joinSettings")} />
             </View>
           ) : null}
           {edit.mvp ? (

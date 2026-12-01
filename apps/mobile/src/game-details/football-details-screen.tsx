@@ -25,7 +25,7 @@ import {
 import {
   cancelGameAction,
   cancelGameConsequence,
-  gameJoinToast,
+  gameJoinResultToast,
   gameToast,
   kickAction,
   kickedToast,
@@ -122,6 +122,7 @@ import { RateGameCard } from "./rate-game-card";
 import { RatingSummaryCard } from "./rating-summary-card";
 import { GameEditSheet } from "./game-edit-sheet";
 import { useGameEditSeries } from "./use-game-edit-series";
+import { JoinNoticeCard } from "./join-notice-card";
 import { LevelRequestCard } from "./level-request-card";
 import { challengeInfoRows } from "./challenge-details-card";
 import { NameSquadSheet } from "./name-squad-sheet";
@@ -284,7 +285,7 @@ export function FootballGameDetails({
   const register = api.games.register.useMutation({
     onSuccess: (result) => {
       setJoinMode(null);
-      toast.show(gameJoinToast(result.waitlisted, locale));
+      toast.show(gameJoinResultToast(result, locale));
     },
     onSettled: refresh,
   });
@@ -846,6 +847,7 @@ export function FootballGameDetails({
           lines={lines}
           series={game.series}
           genderTag={game.genderTag}
+          joinSettings={game}
           tag={
             ratingScopeOf(game) === "temba"
               ? (ratingScopeTag(game, locale) ?? undefined)
@@ -924,6 +926,7 @@ export function FootballGameDetails({
             onRequest={() => requestLevel.mutate({ gameId })}
           />
         ) : null}
+        <JoinNoticeCard gameId={gameId} game={game} />
         {board.error ? (
           <Surface accessibilityRole="alert" style={{ gap: 8 }}>
             <Text weight="semibold">{copy.football.lineupLoadFailed}</Text>
@@ -1130,6 +1133,7 @@ export function FootballGameDetails({
       {joinFamily && !playedModel ? (
         <BottomBar
           family={joinFamily}
+          needsApproval={game.viewerNeedsApproval === true}
           lines={
             joinFamily.kind === "join"
               ? {
@@ -1229,6 +1233,7 @@ export function FootballGameDetails({
         teamsLine={
           teams ? copy.football.teamsSet : copy.football.teamsMadeByOrganizer
         }
+        needsApproval={game.viewerNeedsApproval === true}
         pending={register.isPending || setRole.isPending}
         error={
           (joinMode === "edit" ? setRole.error : register.error)?.message ??

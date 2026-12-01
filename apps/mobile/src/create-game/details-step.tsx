@@ -11,6 +11,7 @@ import {
 } from "@repo/domain/create-game-flow";
 import type { CreateVenuePicker } from "@repo/domain/create-game-flow";
 import { gameGenderTagLabel } from "@repo/domain/game-gender-tag";
+import { joinSettingsSummary } from "@repo/domain/game-join-settings";
 import { PADEL_FRIENDLY_GAME_PLAYERS } from "@repo/domain/game-payments";
 import { unratedLabel } from "@repo/domain/game-rating-impact";
 import { gameRatingScopeLabel } from "@repo/domain/game-rating-scope";
@@ -30,7 +31,11 @@ import { TextField } from "../primitives/text-field";
 import type { SeriesAttachOption } from "../series/series-attach";
 import { SeriesField } from "../series/series-field";
 import { ChipGrid } from "./chips";
-import { howPeopleJoin, type HowPeopleJoin } from "./create-model";
+import {
+  createJoinSettings,
+  howPeopleJoin,
+  type HowPeopleJoin,
+} from "./create-model";
 import {
   levelRangeEntryValue,
   priceEntryValue,
@@ -42,6 +47,11 @@ import {
   GenderTagField,
   genderTagReviewRows,
 } from "./gender-tag-field";
+import {
+  JoinSettingsControls,
+  JoinSettingsField,
+  joinSettingsReviewRows,
+} from "./join-settings-field";
 import {
   LevelRangeField,
   LevelRangeHelper,
@@ -257,6 +267,7 @@ export function FootballDetailsStep(props: DetailsProps) {
         playersAllowed={draft.playersAllowed}
       />
       <GenderTagField {...props} />
+      <JoinSettingsField {...props} />
       <FriendlyMvpField {...props} />
       <ReviewCard
         rows={[
@@ -281,6 +292,7 @@ export function FootballDetailsStep(props: DetailsProps) {
               : { label: review.rating, value: unratedLabel(locale) },
           ...optionalRow(paymentReviewValue(draft, true, m, locale)),
           ...genderTagReviewRows(draft.genderTag, locale),
+          ...joinSettingsReviewRows(draft, locale),
           ...mvpReviewRows(state.mvpMode, locale),
         ]}
       />
@@ -353,6 +365,7 @@ export function GameDetailsStep(props: DetailsProps) {
         playersAllowed={PADEL_FRIENDLY_GAME_PLAYERS}
       />
       <GenderTagField {...props} />
+      <JoinSettingsField {...props} />
       <FriendlyMvpField {...props} />
       <DetailsRatingField {...props} />
       <ReviewCard
@@ -375,6 +388,7 @@ export function GameDetailsStep(props: DetailsProps) {
             : ratingReviewRow(props, locale),
           ...optionalRow(paymentReviewValue(draft, false, m, locale)),
           ...genderTagReviewRows(draft.genderTag, locale),
+          ...joinSettingsReviewRows(draft, locale),
           ...mvpReviewRows(state.mvpMode, locale),
         ]}
       />
@@ -463,6 +477,7 @@ type EntryKey =
   | "price"
   | "payments"
   | "genderTag"
+  | "joining"
   | "seat"
   | "join"
   | "rating"
@@ -553,6 +568,17 @@ function EntryRows(props: DetailsProps) {
             }
           />
           <HelperNote>{m.createGame.genderTag.help}</HelperNote>
+        </OptionRow>,
+        <OptionRow
+          key="joining"
+          label={m.createGame.joinSettings.title}
+          value={
+            joinSettingsSummary(createJoinSettings(draft), locale) ??
+            copy.anyone
+          }
+          {...row("joining")}
+        >
+          <JoinSettingsControls {...props} />
         </OptionRow>,
         <OptionRow
           key="seat"

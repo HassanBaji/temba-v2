@@ -12,6 +12,10 @@ import {
 } from "@repo/domain/game-card";
 import { gameCustomName } from "@repo/domain/game-custom-name";
 import { gameCardFormatLabel } from "@repo/domain/game-format-label";
+import {
+  joinActionLabel,
+  joinRequestIsPending,
+} from "@repo/domain/game-join-settings";
 import { gameCardRatingTag } from "@repo/domain/game-rating-impact";
 import { spotsOpenLabel } from "@repo/domain/game-occupancy";
 import {
@@ -36,6 +40,7 @@ import { Button } from "../primitives/button";
 import { Text } from "../primitives/text";
 import { CardFooter, CardShell, ChallengeMarker, MetaCell } from "./card-parts";
 import { GenderTag } from "./gender-tag";
+import { JoinSettingsTags, RequestedMark } from "./join-settings-tags";
 import type { HubItem } from "./games-model";
 import { FriendlyRoster } from "./seat-chips";
 import { useNow } from "./use-now";
@@ -111,14 +116,19 @@ export function GameCard({
   const countdown = formatHomeCountdown(game.startTime, now, locale);
   const cancelled = game.registrationStatus === "cancelled";
   const viewerStatus = gameViewerStatus(game);
-  const footerAction = showsGameCardFooterAction(primaryAction, showRoster)
+  const requested = joinRequestIsPending(game);
+  const interactive =
+    primaryAction === "join_waitlist" || primaryAction === "register";
+  const cardAction = showsGameCardFooterAction(primaryAction, showRoster)
     ? gameCardActionLabel(primaryAction, locale, {
         viewerIn: viewerStatus === "in",
         openSpots,
       })
     : null;
-  const interactive =
-    primaryAction === "join_waitlist" || primaryAction === "register";
+  const footerAction =
+    cardAction && (interactive || primaryAction === "join")
+      ? joinActionLabel(game, cardAction, locale)
+      : cardAction;
   const solid =
     footerAction != null &&
     gameCardActionSolid(footerAction, primaryAction, locale);
@@ -143,7 +153,9 @@ export function GameCard({
               </Text>
             ) : null}
           </View>
-          {footerAction ? (
+          {requested ? (
+            <RequestedMark />
+          ) : footerAction ? (
             <Button
               label={footerAction}
               size="sm"
@@ -237,7 +249,18 @@ export function GameCard({
           >
             {title}
           </Text>
-          <GenderTag genderTag={game.genderTag} />
+          <View
+            style={{
+              flexShrink: 1,
+              flexDirection: "row",
+              flexWrap: "wrap",
+              justifyContent: "flex-end",
+              gap: 6,
+            }}
+          >
+            <GenderTag genderTag={game.genderTag} />
+            <JoinSettingsTags game={game} />
+          </View>
         </View>
         {subtitle ? (
           <Text size="meta" tone="muted" numberOfLines={1}>

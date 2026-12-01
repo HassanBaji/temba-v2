@@ -1,11 +1,16 @@
 import { radii, spacing } from "@repo/design-tokens";
 import type { FriendlyGameHeroModel } from "@repo/domain/friendly-game-hero";
 import type { CourtFigure } from "@repo/domain/friendly-game-court";
+import type { GameJoinSettings } from "@repo/domain/game-join-settings";
 import { MoreVertical, Navigation, Share } from "lucide-react-native";
 import { View } from "react-native";
 
 import { useLightStatusBar } from "../create-game/step-shell";
 import { GenderTag } from "../games/gender-tag";
+import {
+  hasJoinSettingsTags,
+  JoinSettingsTags,
+} from "../games/join-settings-tags";
 import { useMessages } from "../i18n/locale-provider";
 import { Button } from "../primitives/button";
 import { hairline } from "../primitives/hairline-width";
@@ -124,6 +129,7 @@ export function GameHero({
   series,
   tag,
   genderTag,
+  joinSettings,
   onShare,
   onMore,
 }: {
@@ -134,6 +140,7 @@ export function GameHero({
   /** "Challenge" on a Challenge Game, beside share. */
   tag?: string;
   genderTag?: string | null;
+  joinSettings?: GameJoinSettings;
   onShare?: () => void;
   onMore?: () => void;
 }) {
@@ -178,7 +185,11 @@ export function GameHero({
             ) : undefined
           }
         />
-        <HeroBody model={model} genderTag={genderTag} />
+        <HeroBody
+          model={model}
+          genderTag={genderTag}
+          joinSettings={joinSettings}
+        />
         {model.kind !== "final" && place && (place.name || place.line) ? (
           <PlaceRow place={place} />
         ) : null}
@@ -194,9 +205,11 @@ export function GameHero({
 function HeroBody({
   model,
   genderTag,
+  joinSettings,
 }: {
   model: FriendlyGameHeroModel;
   genderTag?: string | null;
+  joinSettings?: GameJoinSettings;
 }) {
   const m = useMessages();
   if (model.kind === "time_unset") {
@@ -266,9 +279,19 @@ function HeroBody({
             solid={model.phase !== "upcoming"}
           />
         ) : null}
-        {genderTag ? (
-          <View style={{ marginStart: "auto" }}>
+        {genderTag || (joinSettings && hasJoinSettingsTags(joinSettings)) ? (
+          <View
+            style={{
+              marginStart: "auto",
+              flexShrink: 1,
+              flexDirection: "row",
+              flexWrap: "wrap",
+              justifyContent: "flex-end",
+              gap: 6,
+            }}
+          >
             <GenderTag genderTag={genderTag} />
+            {joinSettings ? <JoinSettingsTags game={joinSettings} /> : null}
           </View>
         ) : null}
       </View>

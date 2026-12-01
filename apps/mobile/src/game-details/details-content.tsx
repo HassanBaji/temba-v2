@@ -45,6 +45,7 @@ import {
   type BottomBarLines,
 } from "./bottom-bar";
 import type { setsToSave } from "./details-model";
+import { JoinNoticeCard } from "./join-notice-card";
 import { LevelRequestCard } from "./level-request-card";
 import { LineupCard, type OpenSeatAction } from "./lineup-card";
 import { GamePaymentsSection } from "../game-payments/game-payments-section";
@@ -198,6 +199,7 @@ export function GameDetailsContent({
           onRequest={handlers.onRequestLevel}
         />
       ) : null}
+      <JoinNoticeCard gameId={game.id} game={game} />
       <LineupCard
         sides={game.sides}
         viewerUserId={game.viewerUserId}
@@ -282,6 +284,7 @@ export function GameDetailsBar({
     <BottomBar
       family={plan.ctaFamily}
       lines={bottomBarLines(game, m, locale)}
+      needsApproval={game.viewerNeedsApproval === true}
       handlers={handlers}
       inset={inset}
     />

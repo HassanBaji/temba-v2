@@ -7,6 +7,7 @@ import {
   type FootballPosition,
   type FootballRole,
 } from "@repo/domain/football-lineup";
+import { joinActionLabel as approvalJoinLabel } from "@repo/domain/game-join-settings";
 import { useEffect, useState } from "react";
 import { Pressable, View } from "react-native";
 
@@ -111,6 +112,8 @@ export type FootballJoinSheetProps = {
   viewer: { role: FootballRole | null; position: FootballPosition | null };
   price: string | null;
   teamsLine: string;
+  /** Joining sends a Game join request, so the join action says so. */
+  needsApproval?: boolean;
   pending: boolean;
   error: string | null;
   onClose: () => void;
@@ -147,7 +150,11 @@ export function FootballJoinSheet(props: FootballJoinSheetProps) {
   const chosenRole = keeperLocked ? "outfield" : role;
   const action =
     props.mode === "join"
-      ? joinActionLabel(chosenRole, position, props.price, locale)
+      ? approvalJoinLabel(
+          { viewerNeedsApproval: props.needsApproval },
+          joinActionLabel(chosenRole, position, props.price, locale),
+          locale,
+        )
       : messages.common.save;
 
   return (
