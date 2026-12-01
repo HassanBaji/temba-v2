@@ -672,6 +672,7 @@ describe("performanceResultView on a Match that counts for Temba Level (ADR-0095
         title: "Level check",
         headline: "Players placed you at C+",
         line: "Level 3.15 to 3.50.",
+        held: null,
       },
     });
   });

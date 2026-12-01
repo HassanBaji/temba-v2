@@ -2,6 +2,10 @@ import assert from "node:assert/strict";
 import { describe, it } from "vitest";
 
 import {
+  heldAtLine,
+  lowerBandImpact,
+  lowerBandLine,
+  lowerBandOutcome,
   ovrImpactView,
   proveItLine,
   ratingImpactChangeDirection,
@@ -194,6 +198,102 @@ describe("proveItLine", () => {
       `حدّدت مستواك ${isolate("B-")} وخسرت أمام زوج في مستواك، لذا حُسبت هذه الخسارة مرة ونصفًا.`,
     );
     assert.equal(proveItLine(null, "en"), null);
+  });
+});
+
+describe("lowerBandLine", () => {
+  it("names the band the player showed for a win and for a loss, in English and Arabic", () => {
+    const win = { part: -6, outcome: "won" as const, band: "C1" as const };
+    const loss = { part: -20, outcome: "lost" as const, band: "B3" as const };
+    assert.equal(
+      lowerBandLine(win, "en"),
+      "The other pair was a level below C+, so this win counted a quarter.",
+    );
+    assert.equal(
+      lowerBandLine(loss, "en"),
+      "The other pair was a level below B-, so this loss counted one and a half times.",
+    );
+    assert.equal(
+      lowerBandLine(win, "ar"),
+      `كان الزوج الآخر أدنى من ${isolate("C+")} بمستوى، لذا حُسب هذا الفوز بربع قيمته.`,
+    );
+    assert.equal(
+      lowerBandLine(loss, "ar"),
+      `كان الزوج الآخر أدنى من ${isolate("B-")} بمستوى، لذا حُسبت هذه الخسارة مرة ونصفًا.`,
+    );
+    assert.equal(lowerBandLine(null, "en"), null);
+  });
+
+  it("is on the played Game's view only when the rule changed the move", () => {
+    const base = {
+      muBefore: 2000,
+      muAfter: 1930,
+      newLevelBand: "C1" as const,
+      isProvisional: false,
+      ratedMatchesRemainingToConfirm: null,
+    };
+    assert.equal(ratingImpactView(base, "en").lowerBandLine, null);
+    assert.equal(
+      ratingImpactView({ ...base, lowerBand: null }, "en").lowerBandLine,
+      null,
+    );
+    assert.equal(
+      ratingImpactView(
+        {
+          ...base,
+          lowerBand: { part: -23, outcome: "lost", band: "C1" },
+        },
+        "en",
+      ).lowerBandLine,
+      "The other pair was a level below C+, so this loss counted one and a half times.",
+    );
+  });
+});
+
+describe("heldAtLine", () => {
+  it("names the band the Level ceiling held the Match at, in English and Arabic", () => {
+    assert.equal(heldAtLine("B3", "en"), "Held at the top of B-.");
+    assert.equal(heldAtLine("B2", "en"), "Held at the top of B.");
+    assert.equal(
+      heldAtLine("B3", "ar"),
+      `ثُبّت مستواك عند أعلى ${isolate("B-")}.`,
+    );
+    assert.equal(heldAtLine(null, "en"), null);
+  });
+
+  it("is on the played Game's view only when the ceiling held the Match", () => {
+    const base = {
+      muBefore: 2400,
+      muAfter: 2400,
+      newLevelBand: "B3" as const,
+      isProvisional: false,
+      ratedMatchesRemainingToConfirm: null,
+    };
+    assert.equal(ratingImpactView(base, "en").heldAtLine, null);
+    assert.equal(
+      ratingImpactView({ ...base, heldAt: "B3" }, "en").heldAtLine,
+      "Held at the top of B-.",
+    );
+  });
+});
+
+describe("lowerBandImpact", () => {
+  it("reads a stored share by the Match's outcome, and nothing when the rule took nothing", () => {
+    assert.deepEqual(
+      lowerBandImpact({ part: -4, outcomeScore: 1, band: "C1" }),
+      { part: -4, outcome: "won", band: "C1" },
+    );
+    assert.deepEqual(
+      lowerBandImpact({ part: -9, outcomeScore: 0, band: "B3" }),
+      { part: -9, outcome: "lost", band: "B3" },
+    );
+    assert.equal(
+      lowerBandImpact({ part: null, outcomeScore: 0, band: "B3" }),
+      null,
+    );
+    assert.equal(lowerBandOutcome(-4, 1), "won");
+    assert.equal(lowerBandOutcome(-9, 0), "lost");
+    assert.equal(lowerBandOutcome(null, 1), null);
   });
 });
 

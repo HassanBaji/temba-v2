@@ -92,9 +92,6 @@ const PADEL_LEVEL_KEYS = [
   ["C", "clubPlayer"],
   ["C+", "intermediate"],
   ["B-", "advanced"],
-  ["B", "competitor"],
-  ["B+", "expert"],
-  ["A", "pro"],
 ] as const satisfies readonly (readonly [
   AssignableDisplayLevelBand,
   keyof Messages["onboarding"]["padelLevel"],

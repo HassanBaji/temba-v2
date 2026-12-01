@@ -124,7 +124,10 @@ import { sideUserIds } from "#src/ratings/apply-tier-match";
 import { padelConfirmations } from "#src/ratings/level-confirmed";
 import { mayCalibrateAll } from "#src/ratings/verifier-calibration";
 import { ovrFromMu } from "@repo/domain/football-ovr";
+import { heldAtBand } from "@repo/domain/level-ceiling";
 import {
+  lowerBandImpact,
+  type LowerBandImpact,
   type OvrImpact,
   type ProveItImpact,
 } from "@repo/domain/game-rating-impact";
@@ -1106,6 +1109,17 @@ export async function gameById(
      * the band the viewer declared (ADR-0099). Null when it added nothing.
      */
     proveIt: ProveItImpact | null;
+    /**
+     * What the Lower-band rule took from the viewer's padel Match, in μ
+     * points, and the band they showed before it (ADR-0120). Null when it
+     * changed nothing.
+     */
+    lowerBand: LowerBandImpact | null;
+    /**
+     * The band whose top the Level ceiling held the viewer's padel Match at
+     * (ADR-0118). Null when it held nothing.
+     */
+    heldAt: LevelBand | null;
     /** A football Match's move in OVR, by part (ADR-0069). */
     ovr: OvrImpact | null;
   } | null = null;
@@ -1194,6 +1208,9 @@ export async function gameById(
               mvpPart: true,
               reliabilityPart: true,
               proveItPart: true,
+              lowerBandPart: true,
+              ceilingPart: true,
+              levelBandBefore: true,
             },
           })
         : undefined;
@@ -1223,6 +1240,16 @@ export async function gameById(
                   })
                 )(args.userId),
               );
+        const viewerCeiling =
+          viewerRatingEvent.ceilingPart === null
+            ? null
+            : await database.query.ratings.findFirst({
+                where: and(
+                  eq(ratings.userId, args.userId),
+                  eq(ratings.sport, viewerRatingEvent.sport),
+                ),
+                columns: { ceilingBand: true },
+              });
         ratingImpact = {
           levelChange,
           newLevel,
@@ -1235,6 +1262,19 @@ export async function gameById(
             userId: args.userId,
             part: viewerRatingEvent.proveItPart,
           }),
+          lowerBand: lowerBandImpact({
+            part: viewerRatingEvent.lowerBandPart,
+            outcomeScore: viewerRatingEvent.outcomeScore,
+            band:
+              viewerRatingEvent.levelBandBefore ?? bandFromLevel(beforeLevel),
+          }),
+          heldAt:
+            viewerCeiling === null
+              ? null
+              : heldAtBand({
+                  muAfter: viewerRatingEvent.muAfter,
+                  ceilingBand: viewerCeiling?.ceilingBand,
+                }),
           ovr:
             viewerRatingEvent.sport === "football"
               ? await footballOvrImpact(database, {

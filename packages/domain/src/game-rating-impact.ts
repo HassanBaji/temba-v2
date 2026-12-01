@@ -194,6 +194,64 @@ export function proveItLine(
 }
 
 /**
+ * What the Lower-band rule took from the viewer's padel Match, in μ points,
+ * and the band they showed before it (ADR-0120).
+ */
+export type LowerBandImpact = {
+  part: number;
+  outcome: "won" | "lost";
+  band: LevelBand;
+};
+
+/** Whether a stored Lower-band share cut a win or added to a loss; null when it took nothing. */
+export function lowerBandOutcome(
+  part: number | null,
+  outcomeScore: number,
+): LowerBandImpact["outcome"] | null {
+  if (part === null || outcomeScore === 0.5) {
+    return null;
+  }
+  return outcomeScore === 1 ? "won" : "lost";
+}
+
+/** A stored Lower-band share as the played Game reads it; null when it took nothing. */
+export function lowerBandImpact(event: {
+  part: number | null;
+  outcomeScore: number;
+  band: LevelBand;
+}): LowerBandImpact | null {
+  const outcome = lowerBandOutcome(event.part, event.outcomeScore);
+  return event.part === null || outcome === null
+    ? null
+    : { part: event.part, outcome, band: event.band };
+}
+
+/** The played Game's line when the Lower-band rule cut a win or made a loss cost more. */
+export function lowerBandLine(
+  lowerBand: LowerBandImpact | null | undefined,
+  locale: Locale,
+): string | null {
+  if (!lowerBand) {
+    return null;
+  }
+  const m = messagesFor(locale).rating.lowerBand;
+  const band = displayLabelFromStoredBand(lowerBand.band);
+  return lowerBand.outcome === "won" ? m.win(band) : m.loss(band);
+}
+
+/** The played Game's line when the Level ceiling held the Match (ADR-0118). */
+export function heldAtLine(
+  heldAt: LevelBand | null | undefined,
+  locale: Locale,
+): string | null {
+  return heldAt
+    ? messagesFor(locale).rating.ceiling.held(
+        displayLabelFromStoredBand(heldAt),
+      )
+    : null;
+}
+
+/**
  * What a rated padel Match did to the viewer's Level, read as the padel
  * Level reads everywhere: two decimals, never below 1.00.
  */
@@ -205,6 +263,8 @@ export function ratingImpactView(
     isProvisional: boolean;
     ratedMatchesRemainingToConfirm: number | null;
     proveIt?: ProveItImpact | null;
+    lowerBand?: LowerBandImpact | null;
+    heldAt?: LevelBand | null;
   },
   locale: Locale,
 ) {
@@ -219,6 +279,8 @@ export function ratingImpactView(
     newLevelLabel: formatPadelLevel(levelFromMu(ratingImpact.muAfter), 2),
     sentence: ratingImpactStandingSentence({ ...ratingImpact, locale }),
     proveItLine: proveItLine(ratingImpact.proveIt, locale),
+    lowerBandLine: lowerBandLine(ratingImpact.lowerBand, locale),
+    heldAtLine: heldAtLine(ratingImpact.heldAt, locale),
     directionText:
       direction === "up"
         ? m.increasedBy(magnitude)

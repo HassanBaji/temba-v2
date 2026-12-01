@@ -275,6 +275,7 @@ export const webDashboard = {
         }),
       playerFallback: "Player",
       setToast: (name: string, level: string) => `${name} set to ${level}`,
+      placed: (band: string) => `Placed in ${band}`,
       searchLabel: "Search players",
       searchPlaceholder: "Name, phone or email",
       errorTitle: "Players could not be loaded",

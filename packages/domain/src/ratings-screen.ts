@@ -25,6 +25,7 @@ import {
   nextDistinctDisplayRung,
   type LevelBand,
 } from "./level-bands";
+import { levelCeilingProgress } from "./level-ceiling";
 import { percentThroughDisplayBand } from "./player-profile-level";
 import { levelMoveDelta } from "./rating-history";
 import type { Sport } from "./sport";
@@ -104,6 +105,9 @@ export type RatingsLevelData = {
     levelBand: LevelBand;
     provisional: boolean;
     ratedMatchesRemaining: number;
+    /** The padel Level ceiling's band (ADR-0118); null on football. */
+    ceilingBand?: LevelBand | null;
+    atCeiling?: boolean;
   } | null;
   ratedMatchCount: number;
   changeOverLast: { matches: number; delta: number; points: number[] } | null;
@@ -176,6 +180,8 @@ export type RatingsLevelView =
       /** Football before a counting Match: where the number came from. */
       start: string | null;
       footer: RatingsLevelFooter;
+      /** "B comes with official tournaments.", in the padel ceiling band. */
+      ceilingNext: string | null;
       note: string;
       spoken: string;
     };
@@ -333,6 +339,7 @@ function footballLevelView(
     change,
     start,
     footer,
+    ceilingNext: null,
     note: m.noteFootball,
     spoken: m.spokenOvr(
       number,
@@ -374,13 +381,40 @@ export function ratingsLevelView(
 
   let ringPercent: number;
   let footer: RatingsLevelFooter;
+  let ceilingNext: string | null = null;
   if (rating.provisional) {
     const confirm = confirmFooter(rating.ratedMatchesRemaining, locale);
     ringPercent = confirm.percent;
     footer = { ...confirm.footer, pips: null };
   } else {
     const next = nextDistinctDisplayRung(rating.levelBand);
-    if (next == null) {
+    const ceiling = levelCeilingProgress({
+      levelValue: data.levelValue,
+      levelBand: rating.levelBand,
+      ceilingBand: rating.ceilingBand,
+      atCeiling: rating.atCeiling,
+    });
+    if (ceiling) {
+      const sentence = messagesFor(locale).rating.ceiling.next(ceiling.next);
+      ringPercent = ceiling.percent;
+      footer =
+        ceiling.top == null
+          ? {
+              label: sentence,
+              value: null,
+              detail: null,
+              result: null,
+              pips: null,
+            }
+          : {
+              label: m.ceilingReached(ceiling.band),
+              value: formatPadelLevel(ceiling.top, 2),
+              detail: ceiling.atCeiling ? null : m.ofTheWay(ceiling.percent),
+              result: null,
+              pips: null,
+            };
+      ceilingNext = ceiling.top == null ? null : sentence;
+    } else if (next == null) {
       ringPercent = 100;
       footer = {
         label: m.topBand,
@@ -419,11 +453,12 @@ export function ratingsLevelView(
     change,
     start: null,
     footer,
+    ceilingNext,
     note: m.notePadel,
     spoken: m.spoken(
       band,
       number,
-      [status, change?.spoken, footerLine(footer)]
+      [status, change?.spoken, footerLine(footer), ceilingNext]
         .filter((part): part is string => part != null)
         .join(". "),
     ),

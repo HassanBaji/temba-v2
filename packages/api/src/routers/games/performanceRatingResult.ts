@@ -13,6 +13,7 @@ import {
 } from "@repo/db";
 
 import { DEFAULT_FOOTBALL_BIBS } from "@repo/domain/football-lineup";
+import { heldAtBand } from "@repo/domain/level-ceiling";
 import {
   LEVEL_CHECK_MIN_ANSWERS,
   levelCheckVerdict,
@@ -257,6 +258,17 @@ export async function performanceRatingResult(
   };
 }
 
+async function padelCeilingBandOf(database: DbClient, userId: string) {
+  const rating = await database.query.ratings.findFirst({
+    where: and(
+      eq(ratings.userId, userId),
+      eq(ratings.sport, GroupSportEnum.PADEL),
+    ),
+    columns: { ceilingBand: true },
+  });
+  return rating?.ceilingBand ?? null;
+}
+
 /**
  * The caller's own Level check on a settled padel window: what it moved, or
  * why it settled nothing. Null for a player with no padel Rating.
@@ -282,6 +294,13 @@ async function levelCheckResult(
       muBefore: own.muBefore,
       muAfter: own.muAfter,
       ballotsCounted: own.ballotsCounted,
+      heldAt:
+        own.ceilingPart === null
+          ? null
+          : heldAtBand({
+              muAfter: own.muAfter,
+              ceilingBand: await padelCeilingBandOf(database, args.userId),
+            }),
     };
   }
   const rating = await database.query.ratings.findFirst({

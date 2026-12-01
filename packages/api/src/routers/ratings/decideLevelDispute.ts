@@ -29,7 +29,8 @@ function clampLevel(level: number) {
  * An Operator decides an open Level dispute. Upholding takes the disputed
  * override's move back with a new Level override in the Operator's name, so
  * what Rated Matches moved since stays; it refuses once the Level was set by
- * hand again. Dismissing leaves the Level as it is. Either way the player is
+ * hand again. The restore is held at the Rating's Level ceiling and is never a
+ * Placement (ADR-0118). Dismissing leaves the Level as it is. Either way the player is
  * told, without the setter's name (ADR-0097).
  */
 export async function decideLevelDispute(
@@ -98,6 +99,7 @@ export async function decideLevelDispute(
         groupId: null,
         level: clampLevel(levelFromMu(restoredMu)),
         reason: "correcting_a_mistake",
+        mayPlace: false,
         locale,
       });
       restoredOverrideId = restored.overrideId;

@@ -85,6 +85,11 @@ function LevelCheckResult({ view }: { view: LevelCheckView }) {
           {levelCheck.line}
         </p>
       ) : null}
+      {levelCheck.held ? (
+        <p className="text-meta text-muted-foreground mt-1">
+          {levelCheck.held}
+        </p>
+      ) : null}
     </section>
   );
 }

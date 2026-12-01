@@ -7,6 +7,7 @@ import {
   displayLabelFromStoredBand,
   nextDistinctDisplayRung,
 } from "./level-bands";
+import { levelCeilingProgress } from "./level-ceiling";
 import {
   playedSideView,
   STREAK_MARKS_MAX,
@@ -284,6 +285,23 @@ export function profileLevelView(
     });
   }
 
+  const ceiling = levelCeilingProgress(input);
+  if (ceiling) {
+    return shape({
+      status: m.confirmed,
+      statusDetail,
+      lead: all.rating.ceiling.next(ceiling.next),
+      trail:
+        ceiling.top == null
+          ? null
+          : ceiling.atCeiling
+            ? all.rating.screen.level.ceilingReached(ceiling.band)
+            : m.ofTheWayToTop(ceiling.percent, ceiling.band),
+      percent: ceiling.percent,
+      hatched: false,
+      trend: options.trend,
+    });
+  }
   const next = nextDistinctDisplayRung(input.levelBand);
   if (next == null) {
     return shape({

@@ -1,6 +1,6 @@
 # A declared C or above loses more at its own level until confirmed
 
-**Status:** accepted. Spec: `.scratch/padel-declared-band-trust/spec.md`. Amends [ADR-0070](./0070-a-padel-level-weighs-the-partner-and-reads-from-one.md) (the padel step) and [ADR-0095](./0095-performance-ratings-move-reliability-and-a-loss-costs-more-below-full.md) (the larger loss factor applies, and the factor is stored).
+**Status:** accepted. Spec: `.scratch/padel-declared-band-trust/spec.md`. Amends [ADR-0070](./0070-a-padel-level-weighs-the-partner-and-reads-from-one.md) (the padel step) and [ADR-0095](./0095-performance-ratings-move-reliability-and-a-loss-costs-more-below-full.md) (the larger loss factor applies, and the factor is stored). Amended by [ADR-0120](./0120-from-c-plus-a-padel-win-over-a-pair-a-band-below-counts-a-quarter.md): the largest of three loss factors applies, and when this rule and the Lower-band rule cover one loss the extra is this rule's.
 
 A padel declaration now sets the starting φ (ADR-0098), so a player who declared C or above starts at φ 250 and moves less on every result. A player who overstated has less room to fall than before. The owner asked that C and above be proven: until the Level is confirmed, a loss to a pair at about the same level costs one and a half times as much, while wins count normally.
 

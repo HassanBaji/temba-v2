@@ -47,12 +47,15 @@ export function LevelSlider({
   face = "level",
   value,
   currentValue,
+  maxValue,
   onValueChange,
   currentLabel,
 }: {
   face?: LevelFace;
   value: number;
   currentValue: number;
+  /** The highest value the thumb may take; the scale still runs to its end. */
+  maxValue?: number;
   onValueChange: (value: number) => void;
   /** Names the marker at `currentValue`; "Now …" by default. */
   currentLabel?: string;
@@ -87,7 +90,7 @@ export function LevelSlider({
           value={[value]}
           onValueChange={([next]) => {
             if (next !== undefined) {
-              onValueChange(next);
+              onValueChange(Math.min(next, maxValue ?? scale.max));
             }
           }}
           thumbLabel={m.common.level}

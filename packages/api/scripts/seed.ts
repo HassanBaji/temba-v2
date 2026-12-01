@@ -74,6 +74,7 @@ import { setOrganizer } from "#src/routers/groups/setOrganizer";
 import { updateRatingSettings } from "#src/routers/groups/updateRatingSettings";
 import { settleRatingWindow } from "#src/ratings/settle-rating-window";
 import { selfDeclareRating } from "#src/routers/ratings/selfDeclare";
+import { setLevelAsOperator } from "#src/routers/ratings/setLevelAsOperator";
 import { confirmProposal } from "#src/routers/challenges/confirmProposal";
 import { nameChallengeSquad } from "#src/routers/games/nameChallengeSquad";
 import { postChallenge } from "#src/routers/challenges/post";
@@ -226,7 +227,7 @@ const PERSONAS: Persona[] = [
     key: "priya",
     name: "Priya Nair",
     username: "priyan",
-    level: "B2",
+    level: "B3",
     position: "either",
   },
   {
@@ -254,7 +255,7 @@ const PERSONAS: Persona[] = [
     key: "emma",
     name: "Emma Laurent",
     username: "emmal",
-    level: "B1",
+    level: "B3",
     position: "right",
   },
   {
@@ -296,7 +297,7 @@ const PERSONAS: Persona[] = [
     key: "zara",
     name: "Zara Khan",
     username: "zarak",
-    level: "A",
+    level: "B3",
     position: "either",
   },
   {
@@ -1065,7 +1066,7 @@ async function seedPublicFootballGame(u: Users, v: Venues) {
 async function seedChallenges(u: Users, v: Venues, t: Teams) {
   const padel = await postChallenge(db, {
     teamId: t.duo.id,
-    levelMinTenths: 28,
+    levelMinTenths: 25,
     levelMaxTenths: 55,
     venueIds: [v.riverside.id, v.central.id],
     days: ["sat", "sun"],
@@ -2680,12 +2681,12 @@ async function settleWindow(matchId: string) {
 
 /**
  * You declared C and your Level is not yet confirmed, so the Prove-it rule
- * covers you (ADR-0099): two nights ago you and Sofia lost a close Game to
+ * covers you (ADR-0099): two nights ago you and Leo lost a close Game to
  * Diego and Yusuf at Padel Central Club, and the loss cost one and a half times
  * as much, which the played Game says.
  */
 async function seedProveIt(u: Users, v: Venues, groupId: string) {
-  for (const key of ["sofia", "diego", "yusuf"]) {
+  for (const key of ["leo", "diego", "yusuf"]) {
     await joinPublic(db, { groupId, userId: u[key]!.id });
   }
   const played = await friendly(u, {
@@ -2695,7 +2696,7 @@ async function seedProveIt(u: Users, v: Venues, groupId: string) {
     courtId: v.central.courtIds[1],
     name: "Club ladder",
     start: at(3, 19),
-    seats: seats(["me", "sofia", "diego", "yusuf"]),
+    seats: seats(["me", "leo", "diego", "yusuf"]),
   });
   await moveIntoPast(played.id, at(-2, 19));
   await playFriendly(
@@ -2706,7 +2707,7 @@ async function seedProveIt(u: Users, v: Venues, groupId: string) {
       [5, 7],
       [4, 6],
     ],
-    ["sofia", "diego", "yusuf"],
+    ["leo", "diego", "yusuf"],
   );
   await settleWindow(played.matchId);
   const covered = await db.query.ratingEvents.findFirst({
@@ -2765,6 +2766,16 @@ async function main() {
   await step("challenges", () => seedChallenges(u, v, t));
   await step("bookings", () => seedBookings(u, v));
   await step("group links", () => seedGroupLinks(u, v, g));
+  // Marco declared B before declarations stopped at B-; the Operator places him at B (ADR-0118).
+  await step("placement", () =>
+    setLevelAsOperator(db, {
+      operatorUserId: u.me!.id,
+      targetUserId: u.marco!.id,
+      sport: "padel",
+      levelTenths: 52,
+      reason: "plays_above_results",
+    }),
+  );
 
   const counts = await db.execute<{ table: string; rows: number }>(sql`
     select 'users' as table, count(*)::int as rows from ${user}

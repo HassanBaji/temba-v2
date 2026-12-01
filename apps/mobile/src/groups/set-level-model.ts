@@ -1,6 +1,7 @@
 import type { GroupLeaderboardEntryData } from "@repo/domain/group-data";
 import {
   clampLevelTenths,
+  clampLevelTenthsForDoor,
   LEVEL_OVERRIDE_REASONS,
   levelOverrideReasonLabel,
   levelSliderLabel,
@@ -19,6 +20,8 @@ export type SetLevelView = {
   userId: string;
   name: string;
   currentTenths: number;
+  /** Where the slider starts: the Level now, at most the Level ceiling. */
+  startTenths: number;
   wasLabel: string;
   alreadyConfirmed: boolean;
   note: string;
@@ -43,6 +46,7 @@ export function setLevelView(
     userId: entry.userId,
     name,
     currentTenths,
+    startTenths: clampLevelTenthsForDoor(currentTenths, "level_setter"),
     wasLabel: entry.level
       ? m.setLevel.was(levelSliderLabel(currentTenths))
       : m.setLevel.noLevelYet,

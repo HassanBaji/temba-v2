@@ -9,7 +9,7 @@ import {
   type FriendlyGameOverflowItem,
 } from "./friendly-game-cta";
 import { viewerSidePartnerName } from "./friendly-game-partner";
-import type { ProveItImpact } from "./game-rating-impact";
+import type { LowerBandImpact, ProveItImpact } from "./game-rating-impact";
 import type { ScoreEntry } from "./score-review";
 import type { GameRatingScope } from "./game-rating-scope";
 import type { LevelBand } from "./level-bands";
@@ -94,6 +94,8 @@ export type FriendlyGameDetailsRatingImpact = {
   isProvisional: boolean;
   ratedMatchesRemainingToConfirm: number | null;
   proveIt?: ProveItImpact | null;
+  lowerBand?: LowerBandImpact | null;
+  heldAt?: LevelBand | null;
 };
 
 export type FriendlyGameDetailsLevelRangeRequest = {

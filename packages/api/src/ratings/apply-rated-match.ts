@@ -33,6 +33,7 @@ import {
   type LevelBand,
   type RatingGlickoState,
 } from "@repo/domain/level";
+import { padelCeilingMu } from "@repo/domain/level-ceiling";
 import {
   FULL_RELIABILITY,
   reliabilityLossFactor,
@@ -404,6 +405,11 @@ async function applyTembaRatedMatch(
     proveIt:
       confirmation !== null &&
       proveItApplies(rowByUser.get(userId)?.declaredBand, confirmation(userId)),
+    lowerBand: sport === "padel",
+    ceilingMu:
+      sport === "padel"
+        ? padelCeilingMu(rowByUser.get(userId)?.ceilingBand)
+        : null,
   }));
   const rated = rateDoublesMatch({
     slot1: [playerInput(slots.slot1[0]), playerInput(slots.slot1[1])],
@@ -426,8 +432,16 @@ async function applyTembaRatedMatch(
       continue;
     }
 
-    const { before, after, score, levelBand, reliabilityPart, proveItPart } =
-      player;
+    const {
+      before,
+      after,
+      score,
+      levelBand,
+      reliabilityPart,
+      proveItPart,
+      lowerBandPart,
+      ceilingPart,
+    } = player;
     const lossFactor = lossFactorOf(player.userId);
 
     try {
@@ -449,6 +463,8 @@ async function applyTembaRatedMatch(
           lastRatedAtBefore: rowByUser.get(player.userId)?.lastRatedAt ?? null,
           reliabilityPart: reliabilityPart === 0 ? null : reliabilityPart,
           proveItPart: proveItPart === 0 ? null : proveItPart,
+          lowerBandPart: lowerBandPart === 0 ? null : lowerBandPart,
+          ceilingPart: ceilingPart === 0 ? null : ceilingPart,
           reliabilityLossFactor: lossFactor === 1 ? null : lossFactor,
           createdAt: now,
         })

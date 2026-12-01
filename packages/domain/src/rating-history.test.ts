@@ -350,6 +350,70 @@ describe("ratingHistoryLine", () => {
     });
   });
 
+  it("says when the Lower-band rule cut a padel win or made a loss cost more, in English and Arabic", () => {
+    const padelMatch = (lowerBand: "won" | "lost" | null) =>
+      item({
+        kind: "level_match",
+        id: "padel",
+        at: THU_12_NOV,
+        sport: "padel",
+        muBefore: muFromLevel(3.85),
+        muAfter: muFromLevel(lowerBand === "lost" ? 3.71 : 3.85),
+        venueName: "Galali",
+        sets: [
+          {
+            own: lowerBand === "lost" ? 3 : 6,
+            opponent: lowerBand === "lost" ? 6 : 3,
+          },
+        ],
+        lowerBand,
+        football: null,
+      });
+    expect(ratingHistoryLine(padelMatch("won"), VIEWER, "en").detail).toBe(
+      "Won 6–3, Galali. Pair a level below, so the win counted a quarter",
+    );
+    expect(ratingHistoryLine(padelMatch("lost"), VIEWER, "en").detail).toBe(
+      "Lost 3–6, Galali. Pair a level below, so the loss counted one and a half times",
+    );
+    expect(ratingHistoryLine(padelMatch("lost"), VIEWER, "ar").detail).toMatch(
+      /زوج أدنى بمستوى، لذا حُسبت الخسارة مرة ونصفًا$/,
+    );
+    expect(ratingHistoryLine(padelMatch("won"), VIEWER, "ar").detail).toMatch(
+      /زوج أدنى بمستوى، لذا حُسب الفوز بربع قيمته$/,
+    );
+    expect(ratingHistoryLine(padelMatch(null), VIEWER, "en").detail).toBe(
+      "Won 6–3, Galali",
+    );
+  });
+
+  it("says when the Level ceiling held a padel Match, in English and Arabic", () => {
+    const held = (heldAt: "B3" | "B2" | null) =>
+      item({
+        kind: "level_match",
+        id: "held",
+        at: THU_12_NOV,
+        sport: "padel",
+        muBefore: muFromLevel(4.8),
+        muAfter: muFromLevel(4.8),
+        venueName: "Galali",
+        sets: [{ own: 6, opponent: 3 }],
+        heldAt,
+        football: null,
+      });
+    expect(ratingHistoryLine(held("B3"), VIEWER, "en").detail).toBe(
+      "Won 6–3, Galali. Held at the top of B-",
+    );
+    expect(ratingHistoryLine(held("B2"), VIEWER, "en").detail).toBe(
+      "Won 6–3, Galali. Held at the top of B",
+    );
+    expect(ratingHistoryLine(held("B3"), VIEWER, "ar").detail).toMatch(
+      /ثُبّت عند أعلى /,
+    );
+    expect(ratingHistoryLine(held(null), VIEWER, "en").detail).toBe(
+      "Won 6–3, Galali",
+    );
+  });
+
   it("reads a Level override as adjusted on performance, with no setter and a way to dispute it", () => {
     expect(ratingHistoryLine(CALIBRATION, VIEWER, "en")).toMatchObject({
       icon: { kind: "override" },
@@ -507,6 +571,50 @@ describe("ratingHistoryLine", () => {
       detail: "Players agreed with your level, Janabiyah Padel Park",
       delta: "0.00",
     });
+  });
+
+  it("says when the Level ceiling held a Place award or a Level check, in English and Arabic", () => {
+    const award = item({
+      kind: "king_place",
+      id: "held-award",
+      at: THU_12_NOV,
+      sport: "padel",
+      muBefore: muFromLevel(4.74),
+      muAfter: muFromLevel(4.8),
+      venueName: "Janabiyah Padel Park",
+      finalPlace: 1,
+      teamCount: 8,
+      heldAt: "B3",
+    });
+    const check = item({
+      kind: "level_check",
+      id: "held-check",
+      at: THU_12_NOV,
+      sport: "padel",
+      muBefore: muFromLevel(4.7),
+      muAfter: muFromLevel(4.8),
+      venueName: "Janabiyah Padel Park",
+      verdictBand: "B",
+      agreed: false,
+      heldAt: "B3",
+    });
+    expect(ratingHistoryLine(award, VIEWER, "en")).toMatchObject({
+      detail: "Finished 1st of 8, Janabiyah Padel Park. Held at the top of B-",
+      delta: "+0.06",
+      after: "4.80",
+    });
+    expect(ratingHistoryLine(check, VIEWER, "en")).toMatchObject({
+      detail:
+        "Players placed you at B, Janabiyah Padel Park. Held at the top of B-",
+      delta: "+0.10",
+      after: "4.80",
+    });
+    expect(ratingHistoryLine(award, VIEWER, "ar").detail).toMatch(
+      /ثُبّت عند أعلى /,
+    );
+    expect(ratingHistoryLine(check, VIEWER, "ar").detail).toMatch(
+      /ثُبّت عند أعلى /,
+    );
   });
 
   it("marks the Match that confirmed a Level as a milestone", () => {

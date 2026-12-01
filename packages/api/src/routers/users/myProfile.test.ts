@@ -2,9 +2,11 @@ import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 
 import {
+  GroupSportEnum,
   groupLevelOverrides,
   groupMembers,
   groups,
+  ratings,
   user,
 } from "@repo/db/schema";
 import { createPgliteDb } from "@repo/db/testing";
@@ -306,6 +308,52 @@ describe("Match history visibility", () => {
       });
       expect(open.historyHidden).toBe(false);
       expect(open.lastMatches).toHaveLength(1);
+    } finally {
+      await close();
+    }
+  });
+});
+
+describe("users.myProfile Level ceiling", () => {
+  it("sends the padel Rating's ceiling band and whether its Level has reached it", async () => {
+    const { db, close } = await createPgliteDb();
+    const database = db as unknown as Db;
+    try {
+      const [player] = await db
+        .insert(user)
+        .values({ name: "Ceiling", email: "my-profile-ceiling@example.com" })
+        .returning({ id: user.id });
+      if (!player) throw new Error("Failed to insert user");
+      await db.insert(ratings).values({
+        userId: player.id,
+        sport: GroupSportEnum.PADEL,
+        mu: muFromLevel(4.5),
+        phi: 80,
+        sigma: 0.06,
+        levelBand: "B3",
+      });
+
+      const under = await loadMyProfile(database, {
+        userId: player.id,
+        sport: "padel",
+      });
+      expect(under.level).toMatchObject({
+        ceilingBand: "B3",
+        atCeiling: false,
+      });
+
+      await db
+        .update(ratings)
+        .set({ mu: muFromLevel(4.8), ceilingBand: "B2" })
+        .where(eq(ratings.userId, player.id));
+      const placed = await loadMyProfile(database, {
+        userId: player.id,
+        sport: "padel",
+      });
+      expect(placed.level).toMatchObject({
+        ceilingBand: "B2",
+        atCeiling: false,
+      });
     } finally {
       await close();
     }

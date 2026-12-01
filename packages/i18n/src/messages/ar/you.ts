@@ -28,6 +28,7 @@ export const you = {
     provisionalRated: (n: number) => `مبدئي · ${n} مصنّفة`,
     rating: "التصنيف",
     percentThrough: (percent: number) => `${percent}% عبر الفئة`,
+    percentToTop: (percent: number) => `${percent}% نحو أعلى الفئة`,
     toConfirm: (done: number, total: number) => `${done} من ${total} للتأكيد`,
     thisWeek: (delta: string) => `${delta} هذا الأسبوع`,
     toNext: (distance: string, band: string) => `${distance} إلى ${band}.`,

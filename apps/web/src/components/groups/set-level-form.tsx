@@ -20,21 +20,25 @@ import { OWN_ERROR_UI } from "~/trpc/query-client";
 import { OVR_MAX, OVR_MIN, type LevelFace } from "@repo/domain/football-ovr";
 import type { GroupLevelOverrideData } from "@repo/domain/group-data";
 import type { LevelBand } from "@repo/domain/level-bands";
-import { LEVEL_TENTHS_MAX, LEVEL_TENTHS_MIN } from "@repo/domain/level-range";
+import { LEVEL_TENTHS_MIN } from "@repo/domain/level-range";
 import {
   clampLevelTenths,
+  clampLevelTenthsForDoor,
   clampOvrInput,
   LEVEL_OVERRIDE_NOTE_MAX,
   LEVEL_OVERRIDE_REASONS,
   levelOverrideCaption,
+  levelOverrideMaxTenths,
   levelOverrideReasonLabel,
   levelOverrideWhy,
   levelSliderLabel,
+  levelSliderPlacement,
   levelSliderReadout,
   ovrSliderLabel,
   ovrSliderReadout,
   ovrSliderStart,
   ovrSliderValueText,
+  type LevelOverrideDoor,
   type LevelOverrideReason,
 } from "@repo/domain/level-slider";
 
@@ -54,23 +58,28 @@ export type SetLevelMember = {
 const DEFAULT_CURRENT_TENTHS = 30;
 const REASON_LABEL_ID = "set-level-reason";
 
-/** How each face of the picker reads, steps and clamps (ADR-0069). */
-const FACES = {
-  level: {
+/**
+ * How each face of the picker reads, steps and clamps (ADR-0069). A padel
+ * Level is bounded by the door's Level ceiling (ADR-0118).
+ */
+function faceScale(face: LevelFace, door: LevelOverrideDoor) {
+  if (face === "ovr") {
+    return {
+      min: OVR_MIN,
+      max: OVR_MAX,
+      clamp: clampOvrInput,
+      label: ovrSliderValueText,
+      start: (member: SetLevelMember) => ovrSliderStart(member.ovr ?? null),
+    };
+  }
+  return {
     min: LEVEL_TENTHS_MIN,
-    max: LEVEL_TENTHS_MAX,
-    clamp: clampLevelTenths,
+    max: levelOverrideMaxTenths(door),
+    clamp: (value: number) => clampLevelTenthsForDoor(value, door),
     label: (value: number) => levelSliderLabel(value),
     start: (member: SetLevelMember) => currentTenthsOf(member),
-  },
-  ovr: {
-    min: OVR_MIN,
-    max: OVR_MAX,
-    clamp: clampOvrInput,
-    label: ovrSliderValueText,
-    start: (member: SetLevelMember) => ovrSliderStart(member.ovr ?? null),
-  },
-} satisfies Record<LevelFace, unknown>;
+  };
+}
 
 function firstName(name: string) {
   return name.trim().split(/\s+/)[0] ?? name;
@@ -153,6 +162,7 @@ export function SetLevelForm({
   return (
     <SetLevelFields
       member={member}
+      door="level_setter"
       pending={setLevel.isPending}
       error={setLevel.error}
       onSubmit={({ value, reason, note }) =>
@@ -171,9 +181,11 @@ export function SetLevelForm({
 function LevelReadout({
   value,
   currentValue,
+  door,
 }: {
   value: number;
   currentValue: number;
+  door: LevelOverrideDoor;
 }) {
   const m = useMessages();
   const locale = useLocale();
@@ -183,6 +195,7 @@ function LevelReadout({
     currentTenths: currentValue,
     locale,
   });
+  const placement = levelSliderPlacement({ tenths: value, door, locale });
   return (
     <>
       <p className="font-expanded flex items-baseline gap-3" aria-live="polite">
@@ -207,6 +220,11 @@ function LevelReadout({
         lowerLabel={readout.rung.lowerLabel}
         upperLabel={readout.rung.upperLabel}
       />
+      {placement ? (
+        <p className="text-meta" aria-live="polite">
+          {placement}
+        </p>
+      ) : null}
     </>
   );
 }
@@ -276,16 +294,19 @@ function ReadoutBar({
  * The slider, reason, note and submit of a Level override, for any caller's
  * mutation. `face` "ovr" sets a football Level in whole OVR; the value handed
  * to `onSubmit` is in the face's unit. A reason is required (ADR-0073).
+ * `door` bounds a padel Level at the door's Level ceiling (ADR-0118).
  */
 export function SetLevelFields({
   member,
   face = "level",
+  door,
   pending,
   error,
   onSubmit,
 }: {
   member: SetLevelMember;
   face?: LevelFace;
+  door: LevelOverrideDoor;
   pending: boolean;
   error: Parameters<typeof globalFormErrorMessage>[0] | null;
   onSubmit: (args: {
@@ -297,9 +318,10 @@ export function SetLevelFields({
   const m = useMessages();
   const locale = useLocale();
   const copy = m.webGroup.setLevel;
-  const scale = FACES[face];
+  const scale = faceScale(face, door);
   const currentValue = scale.start(member);
-  const [value, setValue] = React.useState(currentValue);
+  const startValue = Math.min(currentValue, scale.max);
+  const [value, setValue] = React.useState(startValue);
   const [reason, setReason] = React.useState<LevelOverrideReason | null>(null);
   const [note, setNote] = React.useState("");
 
@@ -331,7 +353,7 @@ export function SetLevelFields({
         {face === "ovr" ? (
           <OvrReadout value={value} currentValue={currentValue} />
         ) : (
-          <LevelReadout value={value} currentValue={currentValue} />
+          <LevelReadout value={value} currentValue={currentValue} door={door} />
         )}
       </Surface>
 
@@ -339,6 +361,7 @@ export function SetLevelFields({
         face={face}
         value={value}
         currentValue={currentValue}
+        maxValue={scale.max}
         onValueChange={setValue}
       />
 
@@ -370,8 +393,8 @@ export function SetLevelFields({
           type="button"
           variant="ghost"
           className="min-h-11"
-          disabled={value === currentValue}
-          onClick={() => setValue(currentValue)}
+          disabled={value === startValue}
+          onClick={() => setValue(startValue)}
         >
           {copy.reset}
         </Button>

@@ -9,6 +9,7 @@ import {
   muFromLevel,
   type LevelBand,
 } from "./level";
+import { holdAtCeiling } from "./level-ceiling";
 import {
   ASSIGNABLE_DISPLAY_LEVEL_BANDS,
   displayLabelFromStoredBand,
@@ -309,6 +310,8 @@ export type LevelCheckStep = {
   mu: number;
   phi: number;
   levelBand: LevelBand;
+  /** What the Level ceiling kept out of the move (ADR-0118); 0 or below. */
+  ceilingPart: number;
 };
 
 /**
@@ -319,11 +322,14 @@ export type LevelCheckStep = {
  * only narrows φ: one on that band, or one split evenly across two bands of
  * which it is one. A split's Level, the mean of the two middles, reads as one
  * of the two bands or a third, so it is never compared alone (ADR-0101).
+ * Last, μ is held at `ceilingMu`, the Rating's Level ceiling: a check never
+ * lifts it past the ceiling and the ceiling never lowers it (ADR-0118).
  */
 export function levelCheckStep(
   state: { mu: number; phi: number; levelBand: LevelBand },
   verdict: Pick<SettledLevelCheckVerdict, "level" | "bands">,
   weight: number,
+  ceilingMu: number | null,
 ): LevelCheckStep {
   const agreed = verdict.bands.includes(
     displayLabelFromStoredBand(state.levelBand),
@@ -340,7 +346,11 @@ export function levelCheckStep(
           gain * (muFromLevel(verdict.level) - state.mu),
         ),
       );
-  const mu = state.mu + weight * move;
+  const earnedMu = state.mu + weight * move;
+  const mu =
+    ceilingMu == null
+      ? earnedMu
+      : holdAtCeiling({ muBefore: state.mu, earnedMu, ceilingMu });
   const narrowed = 1 / Math.sqrt(1 / variance + 1 / measurement);
   return {
     agreed,
@@ -349,6 +359,7 @@ export function levelCheckStep(
     levelBand: agreed
       ? state.levelBand
       : bandWithHysteresis(levelFromMu(mu), state.levelBand),
+    ceilingPart: mu - earnedMu,
   };
 }
 
@@ -463,6 +474,11 @@ export type LevelCheckResultData =
       muBefore: number;
       muAfter: number;
       ballotsCounted: number;
+      /**
+       * The band whose top the Level ceiling held the move at (ADR-0118);
+       * null or left out when it held nothing.
+       */
+      heldAt?: LevelBand | null;
     }
   | {
       kind: "unsettled";
@@ -476,6 +492,8 @@ export type LevelCheckResultView = {
   headline: string;
   /** The Level before and after; null when nothing moved it. */
   line: string | null;
+  /** Says the Level ceiling held the move; null when it held nothing. */
+  held: string | null;
 };
 
 function padelLevel(mu: number) {
@@ -497,10 +515,11 @@ export function levelCheckResultView(
             ? m.nobody(data.ballotsNeeded)
             : m.tooFew(data.ballotsReceived, data.ballotsNeeded),
       line: null,
+      held: null,
     };
   }
   if (data.agreed) {
-    return { title: m.title, headline: m.agreed, line: null };
+    return { title: m.title, headline: m.agreed, line: null, held: null };
   }
   return {
     title: m.title,
@@ -510,5 +529,10 @@ export function levelCheckResultView(
       ),
     ),
     line: m.moved(padelLevel(data.muBefore), padelLevel(data.muAfter)),
+    held: data.heldAt
+      ? messagesFor(locale).rating.ceiling.held(
+          displayLabelFromStoredBand(data.heldAt),
+        )
+      : null,
   };
 }

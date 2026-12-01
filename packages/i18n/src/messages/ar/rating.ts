@@ -86,6 +86,7 @@ export const rating = {
       nextBand: "الفئة التالية",
       ofTheWay: (percent: number) => `، ${percent}% من الطريق`,
       topBand: "أعلى فئة",
+      ceilingReached: (band: string) => `أعلى ${isolate(band)}`,
       toConfirm: "حتى التأكيد",
       confirmCount: (done: number, total: number) =>
         plural("ar", total, {
@@ -479,6 +480,9 @@ export const rating = {
           other: "{n} هدف",
         }),
       mvp: "أفضل لاعب",
+      lowerBandWin: "زوج أدنى بمستوى، لذا حُسب الفوز بربع قيمته",
+      lowerBandLoss: "زوج أدنى بمستوى، لذا حُسبت الخسارة مرة ونصفًا",
+      heldAt: (band: string) => `ثُبّت عند أعلى ${isolate(band)}`,
     },
     kingPlace: {
       title: "المستوى، ملك الملعب",
@@ -1029,6 +1033,16 @@ export const rating = {
   proveIt: {
     line: (band: string) =>
       `حدّدت مستواك ${isolate(band)} وخسرت أمام زوج في مستواك، لذا حُسبت هذه الخسارة مرة ونصفًا.`,
+  },
+  ceiling: {
+    held: (band: string) => `ثُبّت مستواك عند أعلى ${isolate(band)}.`,
+    next: (band: string) => `الفئة ${isolate(band)} تأتي مع البطولات الرسمية.`,
+  },
+  lowerBand: {
+    win: (band: string) =>
+      `كان الزوج الآخر أدنى من ${isolate(band)} بمستوى، لذا حُسب هذا الفوز بربع قيمته.`,
+    loss: (band: string) =>
+      `كان الزوج الآخر أدنى من ${isolate(band)} بمستوى، لذا حُسبت هذه الخسارة مرة ونصفًا.`,
   },
   levelCheck: {
     question: (name: string) => `بأي مستوى لعب ${name}؟`,

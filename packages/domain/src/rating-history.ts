@@ -14,7 +14,11 @@ import {
   levelFromMu,
   RATED_MATCHES_TO_CONFIRM,
 } from "./level";
-import type { AssignableDisplayLevelBand } from "./level-bands";
+import {
+  displayLabelFromStoredBand,
+  type AssignableDisplayLevelBand,
+  type LevelBand,
+} from "./level-bands";
 import { levelDisputeView, type LevelDisputeState } from "./level-dispute";
 import type { LevelOverrideReason } from "./level-slider";
 import { zonedParts } from "./product-timezone";
@@ -302,6 +306,16 @@ export type RatingHistoryItemData =
       venueName: string | null;
       /** Scored Sets from the User's own side; null when unreadable. */
       sets: { own: number; opponent: number }[] | null;
+      /**
+       * Whether the Lower-band rule cut this padel win or made this loss cost
+       * more (ADR-0120); null or left out when it changed nothing.
+       */
+      lowerBand?: "won" | "lost" | null;
+      /**
+       * The band whose top the Level ceiling held this padel Match at
+       * (ADR-0118); null or left out when it held nothing.
+       */
+      heldAt?: LevelBand | null;
       /** What fed a football move beyond the result; null on padel. */
       football: {
         /** Whether the player ratings counted; the rating itself stays internal. */
@@ -333,6 +347,11 @@ export type RatingHistoryItemData =
       finalPlace: number;
       /** The Game teams on a court: the "of" beside the place. */
       teamCount: number;
+      /**
+       * The band whose top the Level ceiling held this Place award at
+       * (ADR-0118); null or left out when it held nothing.
+       */
+      heldAt?: LevelBand | null;
     }
   | {
       /** A Level check that settled with a padel Match's Rating window. */
@@ -345,6 +364,11 @@ export type RatingHistoryItemData =
       venueName: string | null;
       verdictBand: AssignableDisplayLevelBand;
       agreed: boolean;
+      /**
+       * The band whose top the Level ceiling held this Level check at
+       * (ADR-0118); null or left out when it held nothing.
+       */
+      heldAt?: LevelBand | null;
     }
   | (TierGameEntry & { group: GroupRef; band: TierBand | null })
   | (TierAdjustmentEntry & { group: GroupRef; band: TierBand | null })
@@ -505,7 +529,27 @@ function levelMatchLine(
     }
     detail = m.level.withParts(detail, parts.join(m.separator));
   }
-  return { title: m.level.title, detail };
+  if (item.lowerBand) {
+    detail = m.level.withParts(
+      detail,
+      item.lowerBand === "won" ? m.level.lowerBandWin : m.level.lowerBandLoss,
+    );
+  }
+  return {
+    title: m.level.title,
+    detail: withHeldAt(detail, item.heldAt, locale),
+  };
+}
+
+function withHeldAt(
+  detail: string,
+  heldAt: LevelBand | null | undefined,
+  locale: Locale,
+) {
+  const m = messagesFor(locale).rating.ratingHistory.level;
+  return heldAt
+    ? m.withParts(detail, m.heldAt(displayLabelFromStoredBand(heldAt)))
+    : detail;
 }
 
 function bandTitle(
@@ -577,15 +621,21 @@ export function ratingHistoryLine(
         item.finalPlace,
         item.teamCount,
       );
-      detail = item.venueName ? m.level.detail(place, item.venueName) : place;
+      detail = withHeldAt(
+        item.venueName ? m.level.detail(place, item.venueName) : place,
+        item.heldAt,
+        locale,
+      );
     } else if (item.kind === "level_check") {
       const copy = all.rating.levelCheck.history;
       icon = { kind: "level" };
       title = copy.title;
       const verdict = item.agreed ? copy.agreed : copy.placed(item.verdictBand);
-      detail = item.venueName
-        ? m.level.detail(verdict, item.venueName)
-        : verdict;
+      detail = withHeldAt(
+        item.venueName ? m.level.detail(verdict, item.venueName) : verdict,
+        item.heldAt,
+        locale,
+      );
     } else {
       icon = { kind: "override" };
       title = item.restoresLevel ? m.override.restoredTitle : m.override.title;

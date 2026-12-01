@@ -114,3 +114,34 @@ describe("homeLevelView", () => {
     assert.equal(view.change?.caption, "آخر 8");
   });
 });
+
+describe("homeLevelView at the Level ceiling", () => {
+  const bMinus: HomeLevelInput = {
+    ...padel,
+    levelValue: 4.5,
+    rating: {
+      levelBand: "B3",
+      provisional: false,
+      ratedMatchesRemaining: 0,
+      ceilingBand: "B3",
+      atCeiling: false,
+    },
+  };
+
+  it("carries the ceiling line and fills the gauge to the ceiling", () => {
+    const view = homeLevelView(bMinus, "en");
+    assert.ok(view);
+    assert.equal(view.percent, 50);
+    assert.equal(view.footer.label, "Top of B-");
+    assert.equal(view.ceilingNext, "B comes with official tournaments.");
+  });
+
+  it("reads the ceiling line in Arabic", () => {
+    const view = homeLevelView(bMinus, "ar");
+    assert.ok(view);
+    assert.equal(
+      view.ceilingNext,
+      `الفئة ${isolate("B")} تأتي مع البطولات الرسمية.`,
+    );
+  });
+});

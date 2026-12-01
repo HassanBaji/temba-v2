@@ -23,6 +23,7 @@ import { previewPlayerByPhone } from "#src/routers/groups/previewPlayerByPhone";
 import { removeUnclaimedPlayer } from "#src/routers/groups/removeUnclaimedPlayer";
 import { isUnclaimed } from "#src/unclaimed-players/is-unclaimed";
 import { createPgliteDb, type TestDatabase } from "@repo/db/testing";
+import { messagesFor } from "@repo/i18n/messages";
 
 const HOUR = 60 * 60 * 1000;
 
@@ -200,6 +201,47 @@ describe("groups.previewPlayerByPhone and groups.addPlayerByPhone", () => {
         }),
       );
       expect(twice.message).toBe("Ali is already in this Group");
+    } finally {
+      await close();
+    }
+  });
+
+  it("refuses a new number at a padel B, B+ or A and adds nobody, and takes B-", async () => {
+    const { db, close } = await createPgliteDb();
+    try {
+      const f = await seedLoose(db);
+      for (const level of ["B", "B+", "A"] as const) {
+        await expect(
+          addPlayerByPhone(db, {
+            groupId: f.groupId,
+            approverUserId: f.creator,
+            ...bahrain("36124410"),
+            name: "Huda",
+            level,
+            locale: "ar",
+          }),
+        ).rejects.toMatchObject({
+          code: "BAD_REQUEST",
+          message: messagesFor("ar").level.errors.declareAboveCeiling("B-"),
+        });
+      }
+      expect(
+        await db.query.user.findMany({
+          where: eq(user.phoneNumber, "+97336124410"),
+        }),
+      ).toEqual([]);
+
+      const added = await addPlayerByPhone(db, {
+        groupId: f.groupId,
+        approverUserId: f.creator,
+        ...bahrain("36124410"),
+        name: "Huda",
+        level: "B-",
+      });
+      const playerRatings = await db.query.ratings.findMany({
+        where: eq(ratings.userId, added.userId),
+      });
+      expect(playerRatings.map((rating) => rating.levelBand)).toEqual(["B3"]);
     } finally {
       await close();
     }

@@ -56,6 +56,7 @@ export const rating = {
       nextBand: "Next band",
       ofTheWay: (percent: number) => `, ${percent}% of the way`,
       topBand: "Top band",
+      ceilingReached: (band: string) => `Top of ${band}`,
       toConfirm: "To confirm",
       confirmCount: (done: number, total: number) =>
         plural("en", total, {
@@ -414,6 +415,10 @@ export const rating = {
       goals: (n: number) =>
         plural("en", n, { one: "1 goal", other: "{n} goals" }),
       mvp: "MVP",
+      lowerBandWin: "Pair a level below, so the win counted a quarter",
+      lowerBandLoss:
+        "Pair a level below, so the loss counted one and a half times",
+      heldAt: (band: string) => `Held at the top of ${band}`,
     },
     kingPlace: {
       title: "Level, King of the court",
@@ -910,6 +915,16 @@ export const rating = {
   proveIt: {
     line: (band: string) =>
       `You declared ${band} and lost to a pair at your level, so this loss counted one and a half times.`,
+  },
+  ceiling: {
+    held: (band: string) => `Held at the top of ${band}.`,
+    next: (band: string) => `${band} comes with official tournaments.`,
+  },
+  lowerBand: {
+    win: (band: string) =>
+      `The other pair was a level below ${band}, so this win counted a quarter.`,
+    loss: (band: string) =>
+      `The other pair was a level below ${band}, so this loss counted one and a half times.`,
   },
   levelCheck: {
     question: (name: string) => `What level did ${name} play at?`,

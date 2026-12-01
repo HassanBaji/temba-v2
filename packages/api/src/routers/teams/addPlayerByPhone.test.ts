@@ -15,6 +15,7 @@ import {
   venues,
 } from "@repo/db/schema";
 import { createPgliteDb, type TestDatabase } from "@repo/db/testing";
+import { messagesFor } from "@repo/i18n/messages";
 import { wholeOvrFromMu } from "@repo/domain/football-ovr";
 
 import { addPlayerByPhone } from "./addPlayerByPhone";
@@ -409,6 +410,46 @@ describe("teams phone door", () => {
       );
       expect(preview.message).toBe("This Team is full");
       expect(await rosterIds(database, teamId)).toHaveLength(2);
+    });
+  });
+
+  it("refuses a new number at a padel B, B+ or A and adds nobody, and takes B-", async () => {
+    await withDb(async (database, db) => {
+      const captain = await insertUser(database, { name: "Captain" });
+      const teamId = await makeTeam(db, captain, "padel");
+
+      for (const level of ["B", "B+", "A"] as const) {
+        const refused = await rejection(
+          addPlayerByPhone(db, {
+            teamId,
+            userId: captain,
+            ...bahrain("3612 4401"),
+            name: "Hamad",
+            level,
+            locale: "ar",
+          }),
+        );
+        expect(refused.code).toBe("BAD_REQUEST");
+        expect(refused.message).toBe(
+          messagesFor("ar").level.errors.declareAboveCeiling("B-"),
+        );
+      }
+      expect(await rosterIds(database, teamId)).toEqual([captain]);
+
+      await addPlayerByPhone(db, {
+        teamId,
+        userId: captain,
+        ...bahrain("3612 4401"),
+        name: "Hamad",
+        level: "B-",
+      });
+      const [hamad] = await database.query.user.findMany({
+        where: eq(user.phoneNumber, "+97336124401"),
+      });
+      const playerRatings = await database.query.ratings.findMany({
+        where: eq(ratings.userId, hamad!.id),
+      });
+      expect(playerRatings.map((rating) => rating.levelBand)).toEqual(["B3"]);
     });
   });
 

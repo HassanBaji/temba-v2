@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { ratings, user } from "@repo/db/schema";
 import { createPgliteDb, type TestDatabase } from "@repo/db/testing";
 import { INITIAL_MU, INITIAL_PHI, muFromBand } from "@repo/domain/level";
+import { messagesFor } from "@repo/i18n/messages";
 
 import { applyLevelOverride } from "#src/ratings/apply-level-override";
 import { setUpMatch } from "#src/ratings/group-rated-match.test-support";
@@ -55,7 +56,7 @@ describe("selfDeclareRating", () => {
         ["D1", 150],
         ["C3", 200],
         ["C2", 250],
-        ["A", 250],
+        ["B3", 250],
       ] as const) {
         const userId = await insertUser(db, band);
         await selfDeclareRating(apiDb(db), userId, "padel", band);
@@ -66,6 +67,36 @@ describe("selfDeclareRating", () => {
           declaredBand: band,
         });
       }
+    });
+  });
+
+  it("refuses a padel B, B+ or A with a localized message and writes nothing", async () => {
+    await withDb(async (db) => {
+      for (const band of ["B2", "B1", "A"] as const) {
+        const userId = await insertUser(db, band);
+        for (const locale of ["en", "ar"] as const) {
+          await expect(
+            selfDeclareRating(apiDb(db), userId, "padel", band, locale),
+          ).rejects.toMatchObject({
+            code: "BAD_REQUEST",
+            message: messagesFor(locale).level.errors.declareAboveCeiling("B-"),
+          });
+        }
+        expect(await ratingOf(db, userId, "padel")).toBeUndefined();
+      }
+      expect(messagesFor("en").level.errors.declareAboveCeiling("B-")).toBe(
+        "Pick B- or below. Higher levels come with official tournaments.",
+      );
+    });
+  });
+
+  it("still takes a football self-placement above B-", async () => {
+    await withDb(async (db) => {
+      const userId = await insertUser(db, "football-a");
+      await selfDeclareRating(apiDb(db), userId, "football", "A");
+      expect(await ratingOf(db, userId, "football")).toMatchObject({
+        declaredBand: "A",
+      });
     });
   });
 
@@ -119,7 +150,7 @@ describe("selfDeclareRating", () => {
         [m.a, "D3"],
         [m.b, "C3"],
         [m.c, "C2"],
-        [m.d, "B1"],
+        [m.d, "B3"],
       ] as const) {
         await selfDeclareRating(apiDb(db), player.id, "padel", band);
       }

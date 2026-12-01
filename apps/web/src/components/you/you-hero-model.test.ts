@@ -24,6 +24,8 @@ function level(overrides: Partial<ScopeLevel> = {}): ScopeLevel {
     weekDelta: 0.12,
     history: [],
     lastOverrideAt: null,
+    ceilingBand: "B3",
+    atCeiling: false,
     ...overrides,
   };
 }
@@ -43,6 +45,61 @@ function stats(
     ...overrides,
   };
 }
+
+describe("heroView at the Level ceiling", () => {
+  const bMinus = (overrides: Partial<ScopeLevel> = {}) =>
+    level({ rating: 4.5, levelBand: "B3", nextBand: "B2", ...overrides });
+
+  it("names the ceiling to a confirmed B-, never the way to B", () => {
+    const view = heroView({ level: bMinus(), ratedMatchCount: 24 }, "en");
+    expect(view.ring).toEqual({ percent: 50, label: "50% to the top" });
+    expect(view.outlook).toBe("B comes with official tournaments.");
+  });
+
+  it("is full at the top of B−", () => {
+    const view = heroView(
+      { level: bMinus({ rating: 4.8, atCeiling: true }), ratedMatchCount: 24 },
+      "en",
+    );
+    expect(view.ring).toEqual({ percent: 100, label: "Top of B−" });
+  });
+
+  it("reads the way to B to a player placed in B and showing B−", () => {
+    const view = heroView(
+      { level: bMinus({ ceilingBand: "B2" }), ratedMatchCount: 24 },
+      "en",
+    );
+    expect(view.outlook).toMatch(/ to B\./);
+  });
+
+  it("still counts a Provisional B− to confirming", () => {
+    const view = heroView(
+      {
+        level: bMinus({ provisional: true, ratedMatchesRemaining: 3 }),
+        ratedMatchCount: 2,
+      },
+      "en",
+    );
+    expect(view.ring.label).toBe("2 of 5 to confirm");
+  });
+
+  it("claims no top for a B kept above the default ceiling", () => {
+    const view = heroView(
+      {
+        level: bMinus({ rating: 5.2, levelBand: "B2", atCeiling: true }),
+        ratedMatchCount: 24,
+      },
+      "en",
+    );
+    expect(view.ring).toEqual({ percent: 100, label: "B" });
+    expect(view.outlook).toBe("B+ comes with official tournaments.");
+  });
+
+  it("names the ceiling in Arabic", () => {
+    const view = heroView({ level: bMinus(), ratedMatchCount: 24 }, "ar");
+    expect(view.outlook).toBe("الفئة \u2068B\u2069 تأتي مع البطولات الرسمية.");
+  });
+});
 
 describe("heroView", () => {
   it("reads a confirmed General Level", () => {

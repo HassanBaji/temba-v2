@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { isolate } from "@repo/i18n/bidi";
 
 import { displayBandSpan, playerLevelCardView } from "./player-profile-level";
 import { createPlayerProfileFixtures } from "./player-profile-fixtures";
@@ -183,5 +184,79 @@ describe("playerLevelCardView", () => {
       lines: ["Confirmed, 120 rated matches", "Top Level band"],
       fillPercent: 100,
     });
+  });
+});
+
+describe("playerLevelCardView at the Level ceiling", () => {
+  const bMinus = {
+    levelBand: "B3" as const,
+    levelValue: 4.5,
+    provisional: false,
+    ratedMatchCount: 12,
+    ratedMatchesRemaining: 0,
+    ceilingBand: "B3" as const,
+    atCeiling: false,
+  };
+
+  it("names the ceiling instead of the distance to B", () => {
+    expect(playerLevelCardView(bMinus, "en")).toMatchObject({
+      lines: [
+        "Confirmed, 12 rated matches",
+        "50% of the way to the top of B-. B comes with official tournaments.",
+      ],
+      fillPercent: 50,
+    });
+  });
+
+  it("is full at the ceiling", () => {
+    expect(
+      playerLevelCardView(
+        { ...bMinus, levelValue: 4.8, atCeiling: true },
+        "en",
+      ),
+    ).toMatchObject({
+      lines: [
+        "Confirmed, 12 rated matches",
+        "Top of B-. B comes with official tournaments.",
+      ],
+      fillPercent: 100,
+    });
+  });
+
+  it("claims no top for a B kept above the default ceiling", () => {
+    expect(
+      playerLevelCardView(
+        { ...bMinus, levelBand: "B2", levelValue: 5.2, atCeiling: true },
+        "en",
+      ),
+    ).toMatchObject({
+      lines: [
+        "Confirmed, 12 rated matches",
+        "B+ comes with official tournaments.",
+      ],
+      fillPercent: 100,
+    });
+  });
+
+  it("leaves a C+ card unchanged", () => {
+    const cPlus = { ...bMinus, levelBand: "C1" as const, levelValue: 3.8 };
+    const {
+      ceilingBand: _ceilingBand,
+      atCeiling: _atCeiling,
+      ...plain
+    } = cPlus;
+    expect(playerLevelCardView(cPlus, "en")).toEqual(
+      playerLevelCardView(plain, "en"),
+    );
+  });
+
+  it("reads the ceiling in Arabic", () => {
+    const view = playerLevelCardView(
+      { ...bMinus, levelValue: 4.8, atCeiling: true },
+      "ar",
+    );
+    expect(view.kind === "rated" && view.lines[1]).toBe(
+      `أعلى ${isolate("B-")}. الفئة ${isolate("B")} تأتي مع البطولات الرسمية.`,
+    );
   });
 });

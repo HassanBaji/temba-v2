@@ -95,6 +95,11 @@ function LevelCheckResult({ view }: { view: LevelCheckView }) {
           {levelCheck.line}
         </Text>
       ) : null}
+      {levelCheck.held ? (
+        <Text size="meta" tone="muted">
+          {levelCheck.held}
+        </Text>
+      ) : null}
     </Surface>
   );
 }
