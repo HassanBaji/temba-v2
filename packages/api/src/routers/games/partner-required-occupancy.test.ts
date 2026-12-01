@@ -199,7 +199,11 @@ describe("partner-required occupancy", () => {
           partner,
           sideIndex,
         });
-        expect(result).toEqual({ ok: true, waitlisted: false });
+        expect(result).toEqual({
+          ok: true,
+          waitlisted: false,
+          requested: false,
+        });
       }
 
       const extraCaller = await insertUser(db, "extra-caller@example.com");

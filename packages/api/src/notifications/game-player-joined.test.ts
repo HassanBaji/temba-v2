@@ -213,7 +213,11 @@ describe("Game joined Notifications", () => {
 
       const result = await register(db, { gameId: game.id, userId: player });
 
-      expect(result).toEqual({ ok: true, waitlisted: false });
+      expect(result).toEqual({
+        ok: true,
+        waitlisted: false,
+        requested: false,
+      });
       const rows = await joinedRows(db);
       expect(recipients(rows)).toEqual(club.admins);
       for (const row of rows) {
@@ -251,7 +255,11 @@ describe("Game joined Notifications", () => {
         position: "left",
       });
 
-      expect(result).toEqual({ ok: true, waitlisted: false });
+      expect(result).toEqual({
+        ok: true,
+        waitlisted: false,
+        requested: false,
+      });
       const rows = await joinedRows(db);
       expect(recipients(rows)).toEqual(club.admins);
       expect(rows.every((row) => row.actor === player)).toBe(true);
@@ -423,7 +431,11 @@ describe("Game joined Notifications", () => {
         sideIndex: 1,
         position: "left",
       });
-      expect(queued).toEqual({ ok: true, waitlisted: true });
+      expect(queued).toEqual({
+        ok: true,
+        waitlisted: true,
+        requested: false,
+      });
       expect(await joinedRows(db)).toEqual([]);
 
       await leaveGame(db, { gameId: game.id, userId: players[0]! });
@@ -553,7 +565,11 @@ describe("Game joined Notifications", () => {
         position: "right",
       });
 
-      expect(result).toEqual({ ok: true, waitlisted: false });
+      expect(result).toEqual({
+        ok: true,
+        waitlisted: false,
+        requested: false,
+      });
       expect(await joinedRows(db)).toEqual([]);
     } finally {
       await close();
