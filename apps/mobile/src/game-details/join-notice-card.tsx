@@ -1,4 +1,8 @@
 import { sizes } from "@repo/design-tokens";
+import {
+  joinApprovalNotice,
+  type JoinApprovalNoticeInput,
+} from "@repo/domain/game-join-settings";
 import { Info } from "lucide-react-native";
 import { View } from "react-native";
 
@@ -9,7 +13,6 @@ import { useTonePalette } from "../primitives/surface-context";
 import { Text } from "../primitives/text";
 import { useToast } from "../primitives/toast";
 import { api } from "../trpc/react";
-import { gameJoinNotice, type GameJoinNoticeInput } from "./join-notice-model";
 
 /**
  * Where the viewer stands on a Game that requires approval or is hidden
@@ -21,7 +24,7 @@ export function JoinNoticeCard({
   game,
 }: {
   gameId: string;
-  game: GameJoinNoticeInput;
+  game: JoinApprovalNoticeInput;
 }) {
   const locale = useLocale();
   const m = useMessages();
@@ -41,7 +44,7 @@ export function JoinNoticeCard({
         utils.users.home.invalidate(),
       ]),
   });
-  const notice = gameJoinNotice(game, locale);
+  const notice = joinApprovalNotice(game, locale);
   if (!notice) {
     return null;
   }

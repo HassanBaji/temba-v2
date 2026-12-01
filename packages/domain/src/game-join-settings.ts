@@ -66,23 +66,35 @@ export type JoinApprovalNotice = {
   canWithdraw: boolean;
 };
 
+export type JoinApprovalNoticeInput = JoinApprovalInput & {
+  isOrganizer?: boolean;
+  isRegistered?: boolean;
+  isWaitlisted?: boolean;
+  canRegister?: boolean;
+  canWaitlist?: boolean;
+  cancelledAt?: Date | string | null;
+  /** Absent where the caller already knows the Game still takes players. */
+  registrationStatus?: string;
+};
+
 /**
  * What a viewer who is not on the Game is told about its join settings: their
  * request waits or was declined, joining needs approval, or the Game is
- * invite only. Null when there is nothing to say.
+ * invite only. Null when there is nothing to say. A request that waits can
+ * always be taken back; the other notes speak of joining, so they need a Game
+ * that still takes players. A cancelled Game says nothing.
  */
 export function joinApprovalNotice(
-  game: JoinApprovalInput & {
-    isOrganizer?: boolean;
-    isRegistered?: boolean;
-    isWaitlisted?: boolean;
-    canRegister?: boolean;
-    canWaitlist?: boolean;
-  },
+  game: JoinApprovalNoticeInput,
   locale: Locale,
 ): JoinApprovalNotice | null {
   const m = messagesFor(locale).game.joinApproval;
-  if (game.isOrganizer || game.isRegistered || game.isWaitlisted) {
+  if (
+    game.cancelledAt != null ||
+    game.isOrganizer ||
+    game.isRegistered ||
+    game.isWaitlisted
+  ) {
     return null;
   }
   if (joinRequestIsPending(game)) {
@@ -92,6 +104,13 @@ export function joinApprovalNotice(
       body: m.pendingBody,
       canWithdraw: true,
     };
+  }
+  const takesPlayers =
+    game.registrationStatus === undefined ||
+    game.registrationStatus === "open" ||
+    game.registrationStatus === "full";
+  if (!takesPlayers) {
+    return null;
   }
   const canJoin = game.canRegister === true || game.canWaitlist === true;
   if (game.isHidden && !canJoin) {

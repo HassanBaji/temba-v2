@@ -7,9 +7,9 @@ import { Button } from "~/components/ui/button";
 import { Card } from "~/components/ui/card";
 import { toastGlobalFormError } from "~/lib/form-mutation-error";
 import {
-  gameJoinNotice,
-  type GameJoinNoticeInput,
-} from "~/lib/game-join-notice";
+  joinApprovalNotice,
+  type JoinApprovalNoticeInput,
+} from "@repo/domain/game-join-settings";
 import { api } from "~/trpc/react";
 
 /**
@@ -22,7 +22,7 @@ export function GameJoinNotice({
   game,
 }: {
   gameId: string;
-  game: GameJoinNoticeInput;
+  game: JoinApprovalNoticeInput;
 }) {
   const locale = useLocale();
   const m = useMessages();
@@ -43,7 +43,7 @@ export function GameJoinNotice({
       toastGlobalFormError(error);
     },
   });
-  const notice = gameJoinNotice(game, locale);
+  const notice = joinApprovalNotice(game, locale);
   if (!notice) {
     return null;
   }

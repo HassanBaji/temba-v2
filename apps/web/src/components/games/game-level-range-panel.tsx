@@ -12,12 +12,12 @@ import {
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { Card } from "~/components/ui/card";
+import { joinApprovalNotice } from "@repo/domain/game-join-settings";
 import { gameRequestsVisible } from "@repo/domain/game-requests";
 import { levelRangeRequestCard } from "@repo/domain/level-range-request";
 import { requestsQueueHeading } from "@repo/domain/seat-hold-request";
 import { useLocale, useMessages } from "~/components/locale-provider";
 import { toastGlobalFormError } from "~/lib/form-mutation-error";
-import { gameJoinNotice } from "~/lib/game-join-notice";
 import { api } from "~/trpc/react";
 import type { TournamentDetails } from "@repo/domain/tournament-details";
 import {
@@ -73,7 +73,7 @@ export function GameLevelRangePanel({ game }: { game: GameDetail }) {
   const first = gameRows[0]?.request;
   const groupName = first && isSeatRequest(first) ? first.game.groupName : null;
 
-  const showJoinNotice = gameJoinNotice(game, locale) != null;
+  const showJoinNotice = joinApprovalNotice(game, locale) != null;
 
   if (!requestCard && !showOrganizerQueue && !showJoinNotice) {
     return null;

@@ -40,4 +40,5 @@ The two settings combine: a Hidden Game that requires approval turns its Invite 
 - `games.byId`, the hub rows and `games.previewInviteLink` carry `requiresApproval`, `isHidden`, `viewerNeedsApproval` and the viewer's own request.
 - A Game join request is listed among Waiting requests only while its Game has not started, like a Level range request.
 - A Game Level range request on a Hidden Game is open only to whoever may register on it, so the Level range is not a second way in.
+- Not built: a Hidden Social that takes partners only cannot be joined from its Invite link. The link sends the holder to the Game page to pick a partner, and that page does not know the link brought them, so it offers no join action. Until the partner step carries the link, an Organizer adds the players.
 - A request does not hold its seat against other players: the seat may go before the Organizer answers, and the approval falls back as above.

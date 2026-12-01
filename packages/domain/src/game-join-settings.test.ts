@@ -92,6 +92,47 @@ describe("the join notice", () => {
     );
   });
 
+  it("keeps only a waiting request once the Game takes no more players", () => {
+    for (const registrationStatus of ["closed", "cancelled"]) {
+      const closed = { registrationStatus, canRegister: false };
+      assert.equal(
+        joinApprovalNotice({ ...closed, isHidden: true }, "en"),
+        null,
+      );
+      assert.equal(
+        joinApprovalNotice(
+          { ...closed, joinRequest: { status: "rejected" } },
+          "en",
+        ),
+        null,
+      );
+      assert.equal(
+        joinApprovalNotice(
+          { ...closed, joinRequest: { status: "pending" } },
+          "en",
+        )?.state,
+        "pending",
+      );
+    }
+    assert.equal(
+      joinApprovalNotice(
+        { isHidden: true, registrationStatus: "full", canRegister: false },
+        "en",
+      )?.state,
+      "hidden",
+    );
+  });
+
+  it("says nothing on a cancelled Game, a waiting request included", () => {
+    assert.equal(
+      joinApprovalNotice(
+        { cancelledAt: new Date(), joinRequest: { status: "pending" } },
+        "en",
+      ),
+      null,
+    );
+  });
+
   it("says nothing to the Organizer or to someone already on the Game", () => {
     const pending = { joinRequest: { status: "pending" } };
     assert.equal(
