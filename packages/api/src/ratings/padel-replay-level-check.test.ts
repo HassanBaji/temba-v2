@@ -32,7 +32,10 @@ import {
   type PadelLedger,
   type ReplayLevelCheck,
 } from "#src/ratings/padel-replay";
-import { applyPadelReplay } from "#src/ratings/padel-replay-apply";
+import {
+  applyPadelReplay,
+  backUpAndWrite,
+} from "#src/ratings/padel-replay-apply";
 import {
   dryRunPadelReplay,
   levelCheckRefusal,
@@ -49,7 +52,7 @@ import {
   type World,
 } from "#src/ratings/padel-replay-history.test-support";
 import { restorePadelReplay } from "#src/ratings/padel-replay-restore";
-import { writtenObject } from "#src/ratings/padel-replay-tables";
+import { replayedRow, writtenObject } from "#src/ratings/padel-replay-tables";
 import { selfDeclareRating } from "#src/routers/ratings/selfDeclare";
 
 const CEILING_MU = padelCeilingMu(null);
@@ -346,11 +349,106 @@ describe("the recalculation's Level check unit", () => {
       expect(padelReplayDifferences(ledger, replay)).toEqual([]);
     });
   });
+
+  it("reproduces a disagreeing check on a verdict split across D and C-, whose Level has a third decimal", async () => {
+    await withDb(async (database) => {
+      vi.setSystemTime(at(-1));
+      const w = await world(database);
+      const dot = await player(database, "dot", "D1");
+      const dev = await player(database, "dev", "D1");
+      const cas = await player(database, "cas", "C3");
+      const col = await player(database, "col", "C3");
+      const played = await ratedMatch(database, w, {
+        where: "club",
+        slot1: [dot, dev],
+        slot2: [cas, col],
+        outcome: "slot2",
+        when: at(1),
+      });
+      await settleCheck(
+        database,
+        played,
+        [
+          [cas, dot, "D"],
+          [col, dot, "C-"],
+        ],
+        at(2),
+      );
+      await ratedMatch(database, w, {
+        where: "club",
+        slot1: [dot, cas],
+        slot2: [dev, col],
+        outcome: "slot1",
+        when: at(3),
+      });
+      const ledger = await readLedger(database);
+      const check = checkOf(ledger, played.match.id, dot);
+      expect(levelCheckVerdictBands(check)).toEqual(["D", "C-"]);
+      expect(check.agreed).toBe(false);
+      expect(check.muAfter).not.toBe(check.muBefore);
+
+      for (const rules of ["lower-band-ceiling", "declared-band"] as const) {
+        const replay = replayPadelLedger(ledger, rules);
+        expect(padelReplayDifferences(ledger, replay)).toEqual([]);
+        expect(replay.anomalies).toEqual([]);
+      }
+    });
+  });
+
+  it("replays a check settled at the instant of a later Match after that Match, as the live writers wrote it", async () => {
+    await withDb(async (database) => {
+      vi.setSystemTime(at(-1));
+      const w = await world(database);
+      const [ana, abe, cal, cid] = [
+        await player(database, "ana", "C2"),
+        await player(database, "abe", "C2"),
+        await player(database, "cal", "C2"),
+        await player(database, "cid", "C2"),
+      ];
+      const first = await ratedMatch(database, w, {
+        where: "club",
+        slot1: [ana!, abe!],
+        slot2: [cal!, cid!],
+        outcome: "slot1",
+        when: at(1),
+      });
+      const second = await ratedMatch(database, w, {
+        where: "club",
+        slot1: [ana!, cal!],
+        slot2: [abe!, cid!],
+        outcome: "slot1",
+        when: at(3),
+      });
+      await settleCheck(
+        database,
+        first,
+        [
+          [ana!, cal!, "C+"],
+          [abe!, cal!, "C+"],
+        ],
+        at(3),
+      );
+      const ledger = await readLedger(database);
+      const check = checkOf(ledger, first.match.id, cal!);
+      expect(check.createdAt).toEqual(
+        eventOf(ledger, second.match.id, cal!).createdAt,
+      );
+      expect(check.muBefore).toBe(
+        eventOf(ledger, second.match.id, cal!).muAfter,
+      );
+
+      const replay = replayPadelLedger(ledger, "lower-band-ceiling");
+      expect(padelReplayDifferences(ledger, replay)).toEqual([]);
+      expect(replay.levelChecks.get(check.id)?.muBefore).toBe(
+        replay.events.get(eventOf(ledger, second.match.id, cal!).id)?.muAfter,
+      );
+    });
+  });
 });
 
 /** A hand-written ledger: one player declared at `declared`, with one Level check on a verdict of C+. */
 function checkedLedger(args: {
-  declared: "C2" | "C1";
+  declared: "C2" | "C1" | "B3";
   stored: Pick<ReplayLevelCheck, "agreed" | "levelBandBefore" | "muAfter">;
 }): { ledger: PadelLedger; check: ReplayLevelCheck } {
   const declaredAt = new Date("2026-06-01T18:00:00Z");
@@ -465,6 +563,23 @@ describe("a Level check read again against the replayed band", () => {
     });
     expect(replay.anomalies.map((row) => row.rule)).toEqual(["carried-over"]);
   });
+
+  it("names what the ceiling kept out of a carried-over check it holds", () => {
+    const start = muFromBand("B3");
+    const { ledger, check } = checkedLedger({
+      declared: "B3",
+      stored: { agreed: false, levelBandBefore: "B3", muAfter: start + 200 },
+    });
+    const replay = replayPadelLedger(
+      { ...ledger, levelChecks: [{ ...check, answers: ["A", "A"] }] },
+      "lower-band-ceiling",
+    );
+    expect(replay.levelChecks.get(check.id)).toMatchObject({
+      muAfter: CEILING_MU,
+      ceilingPart: CEILING_MU - (start + 200),
+    });
+    expect(replay.anomalies.map((row) => row.rule)).toEqual(["carried-over"]);
+  });
 });
 
 describe("reading a verdict's bands back from its answers", () => {
@@ -475,6 +590,8 @@ describe("reading a verdict's bands back from its answers", () => {
     [["C-", "C", "C+"], 315, ["C"]],
     [["C-", "C", "C+"], 350, ["C", "C+"]],
     [["D", "D+", "A"], 175, ["D+"]],
+    [["D", "D+"], 123, ["D", "D+"]],
+    [["D", "C-"], 158, ["D", "C-"]],
   ] as const)(
     "reads %j with a verdict of %d as %j",
     (answers, hundredths, bands) => {
@@ -623,10 +740,80 @@ describe("the command with settled Level checks", () => {
     }
   });
 
-  it("refuses to restore a run under the new rules once a Level check was settled or taken back after it", async () => {
+  it.each(["settled", "taken back"] as const)(
+    "refuses to restore a run under the new rules once a Level check was %s after it",
+    async (change) => {
+      await withDb(async (database) => {
+        const h = await checkedHistory(database);
+        const ledger = await readLedger(database);
+        const [run] = await database
+          .insert(ratingReplayRuns)
+          .values({
+            appliedAt: at(10),
+            rules: "lower-band-ceiling",
+            summary: {
+              changed: {
+                ratings: 0,
+                rating_events: 0,
+                king_place_awards: 0,
+                level_overrides: 0,
+                level_check_results: 0,
+              },
+              ledger: {
+                events: ledger.events.length,
+                overrides: ledger.overrides.length,
+                awards: ledger.awards.length,
+                levelChecks: ledger.levelChecks?.length ?? 0,
+              },
+              carriedUnplaced: 0,
+            },
+          })
+          .returning({ id: ratingReplayRuns.id });
+        if (change === "settled") {
+          await settleCheck(
+            database,
+            h.third,
+            [
+              [h.cal, h.bea, "B-"],
+              [h.dan, h.bea, "B-"],
+            ],
+            at(11),
+          );
+        } else {
+          vi.setSystemTime(at(11));
+          await takeBackLevelChecks(asDb(database), h.second.match.id, at(11));
+        }
+        expect(
+          await restorePadelReplay(asDb(database), { runId: run!.id }),
+        ).toEqual({
+          kind: "refused",
+          reason:
+            "a padel Rated Match, Level override, Place award or Level check was written or removed after the run",
+        });
+        expect(
+          await database.$count(
+            ratingReplayRuns,
+            eq(ratingReplayRuns.id, run!.id),
+          ),
+        ).toBe(1);
+      });
+    },
+  );
+
+  it("backs up and writes a replayed Level check result as the apply does, and restores it byte for byte", async () => {
     await withDb(async (database) => {
       const h = await checkedHistory(database);
       const ledger = await readLedger(database);
+      const check = checkOf(ledger, h.first.match.id, h.bea);
+      const original = await rowJson(database, check.id);
+      const replay = replayPadelLedger(ledger, "baseline");
+      const replayed = replay.levelChecks.get(check.id);
+      const written = {
+        ...replayed!,
+        agreed: !check.agreed,
+        muBefore: check.muBefore - 0.123456789,
+      };
+      replay.levelChecks.set(check.id, written);
       const [run] = await database
         .insert(ratingReplayRuns)
         .values({
@@ -638,7 +825,7 @@ describe("the command with settled Level checks", () => {
               rating_events: 0,
               king_place_awards: 0,
               level_overrides: 0,
-              level_check_results: 0,
+              level_check_results: 1,
             },
             ledger: {
               events: ledger.events.length,
@@ -650,21 +837,44 @@ describe("the command with settled Level checks", () => {
           },
         })
         .returning({ id: ratingReplayRuns.id });
-      vi.setSystemTime(at(6));
-      await takeBackLevelChecks(asDb(database), h.second.match.id, at(6));
+      await database.transaction((tx) =>
+        backUpAndWrite(tx as unknown as Parameters<typeof backUpAndWrite>[0], {
+          runId: run!.id,
+          table: "level_check_results",
+          rows: [replayedRow("level_check_results", check.id, replay, at(10))],
+        }),
+      );
+
+      const stored = await database.query.levelCheckResults.findFirst({
+        where: eq(levelCheckResults.id, check.id),
+      });
+      expect(stored).toMatchObject({
+        agreed: written.agreed,
+        muBefore: written.muBefore,
+        phiBefore: written.phiBefore,
+        muAfter: written.muAfter,
+        phiAfter: written.phiAfter,
+        ceilingPart: written.ceilingPart,
+        levelBandBefore: written.levelBandBefore,
+        verdictLevelHundredths: check.verdictLevelHundredths,
+        weight: check.weight,
+      });
+      const [backup] = await database
+        .select()
+        .from(ratingReplayBackups)
+        .where(eq(ratingReplayBackups.runId, run!.id));
+      expect(backup).toMatchObject({
+        tableName: "level_check_results",
+        rowId: check.id,
+      });
+      expect(JSON.stringify(backup?.row)).toEqual(
+        JSON.stringify(JSON.parse(original!)),
+      );
+
       expect(
         await restorePadelReplay(asDb(database), { runId: run!.id }),
-      ).toEqual({
-        kind: "refused",
-        reason:
-          "a padel Rated Match, Level override, Place award or Level check was written or removed after the run",
-      });
-      expect(
-        await database.$count(
-          ratingReplayRuns,
-          eq(ratingReplayRuns.id, run!.id),
-        ),
-      ).toBe(1);
+      ).toMatchObject({ kind: "restored" });
+      expect(await rowJson(database, check.id)).toBe(original);
     });
   });
 });

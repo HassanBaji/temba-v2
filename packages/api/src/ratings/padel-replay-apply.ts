@@ -110,7 +110,7 @@ function runSummary(
  * travel as one JSON parameter: JSON keeps every double exactly, and one
  * parameter has no limit on rows.
  */
-async function backUpAndWrite(
+export async function backUpAndWrite(
   tx: DbTx,
   args: { runId: string; table: RatingReplayTable; rows: WriteRow[] },
 ) {

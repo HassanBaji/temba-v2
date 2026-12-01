@@ -10,7 +10,6 @@ import {
   levelCheckStep,
   levelCheckVerdictHundredths,
   type LevelCheckStep,
-  levelCheckVerdictLevel,
 } from "@repo/domain/level-check";
 import {
   bandFromLevel,
@@ -1163,7 +1162,8 @@ export function levelCheckVerdictBands(
 /**
  * One player's Level check as the live writer settles it, on the replayed
  * Rating: no idle inflation, σ and the last rated time stay. The verdict is
- * the stored one; under "lower-band-ceiling" the step is held at the ceiling,
+ * the stored one, at the exact Level its bands give, as the live writer
+ * passes it, not the hundredths the row rounds it to; under "lower-band-ceiling" the step is held at the ceiling,
  * and under the other rule sets where the stored row kept a share of it. A
  * verdict whose bands cannot be read back is carried over by its stored move.
  */
@@ -1180,7 +1180,7 @@ function replayLevelCheck(walk: Walk, check: ReplayLevelCheck, at: Date) {
   const step = bands
     ? levelCheckStep(
         state,
-        { level: levelCheckVerdictLevel(check.verdictLevelHundredths), bands },
+        { level: verdictLevel(bands), bands },
         check.weight,
         heldByRules(walk) || check.ceilingPart != null
           ? ceilingMuOf(walk, check.userId)
@@ -1209,11 +1209,9 @@ function carriedLevelCheck(
   check: ReplayLevelCheck,
   state: State,
 ): LevelCheckStep {
-  const after = carriedAfter(walk, check.userId, state, {
-    ...check,
-    sigmaBefore: state.sigma,
-    sigmaAfter: state.sigma,
-  });
+  const row = { ...check, sigmaBefore: state.sigma, sigmaAfter: state.sigma };
+  const after = carriedAfter(walk, check.userId, state, row);
+  const keptOut = after.mu - carriedMove(state, row).mu;
   return {
     agreed: check.agreed,
     mu: after.mu,
@@ -1221,7 +1219,7 @@ function carriedLevelCheck(
     levelBand: check.agreed
       ? state.levelBand
       : bandWithHysteresis(levelFromMu(after.mu), state.levelBand),
-    ceilingPart: check.ceilingPart ?? 0,
+    ceilingPart: (check.ceilingPart ?? 0) + keptOut,
   };
 }
 
