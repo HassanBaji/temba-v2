@@ -151,6 +151,14 @@ export type HubListRow = {
   football?: HubListFootball | null;
   /** A Challenge Game: sides set by the Challenge, nobody joins. */
   challenge?: boolean;
+  /** Organizers approve who joins (ADR-0121). */
+  requiresApproval?: boolean;
+  /** A Hidden Game: listed only for its Organizers and the players on it. */
+  isHidden?: boolean;
+  /** Joining sends a Game join request instead of taking the seat. */
+  viewerNeedsApproval?: boolean;
+  /** The viewer's Game join request still waits on the Organizers. */
+  joinRequestPending?: boolean;
 };
 
 export type GameCreateGroupKind = "club" | "loose" | "none";
@@ -199,6 +207,10 @@ export type CreateFriendlyGameInput = {
   mvpMode?: MvpMode;
   /** Omitted or null = no Gender tag. */
   genderTag?: GameGenderTag | null;
+  /** Organizers approve who joins (ADR-0121). Omitted = off. */
+  requiresApproval?: boolean;
+  /** A Hidden Game (ADR-0121). Omitted = listed. */
+  isHidden?: boolean;
   /** Only with a price above zero. Omitted = not tracked. */
   trackPayments?: boolean;
 };
@@ -222,6 +234,10 @@ export type CreateFootballGameInput = {
   mvpMode?: MvpMode;
   /** Omitted or null = no Gender tag. */
   genderTag?: GameGenderTag | null;
+  /** Organizers approve who joins (ADR-0121). Omitted = off. */
+  requiresApproval?: boolean;
+  /** A Hidden Game (ADR-0121). Omitted = listed. */
+  isHidden?: boolean;
   /** From `ratingFlagsAtCreate`. Omitted = moves nothing. */
   rated?: boolean;
   groupRated?: boolean;
@@ -266,6 +282,10 @@ export type CreateGameInput = {
   mvpMode?: MvpMode;
   /** Omitted or null = no Gender tag. */
   genderTag?: GameGenderTag | null;
+  /** Organizers approve who joins (ADR-0121). Omitted = off. */
+  requiresApproval?: boolean;
+  /** A Hidden Game (ADR-0121). Omitted = listed. */
+  isHidden?: boolean;
   /** Only with a price above zero. */
   trackPayments?: boolean;
   /** Football only, with tracking. */

@@ -10,6 +10,7 @@ import { friendlyGameCanKickPlayer } from "./friendly-game-players";
 import {
   gameOrganizerRequests,
   gameRequestsVisible,
+  type GameRequestsInput,
   type OrganizerRequest,
 } from "./game-requests";
 import type { SeatHoldRequestRow } from "./seat-hold-request";
@@ -37,6 +38,7 @@ export type FriendlyGameOrganizerInput = Omit<
     user: { id: string; name: string | null; image: string | null };
   }[];
   pendingSeatHolds?: SeatHoldRequestRow[];
+  pendingJoinRequests?: GameRequestsInput["pendingJoinRequests"];
 };
 
 export type FriendlyGameOrganizerPlan = {

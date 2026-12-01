@@ -142,6 +142,7 @@ export const mobileGameDetails = {
       price: "السعر",
       level: "نطاق المستوى",
       genderTag: "الفئة",
+      joinSettings: "الانضمام",
       rounds: "الجولات",
       season: "الموسم",
       series: "السلسلة",

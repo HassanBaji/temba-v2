@@ -1023,6 +1023,13 @@
       "when": 1796068323535,
       "tag": "0145_level_override_ceiling_band",
       "breakpoints": true
+    },
+    {
+      "idx": 146,
+      "version": "7",
+      "when": 1796125472132,
+      "tag": "0146_game_join_approval_and_hidden",
+      "breakpoints": true
     }
   ]
 }

@@ -97,3 +97,53 @@ describe("gameOrganizerRequests", () => {
     ).toBe(false);
   });
 });
+
+describe("Game join requests in the queue", () => {
+  const join = {
+    id: "join-1",
+    levelTenths: 24,
+    provisional: false,
+    createdAt: NOW,
+    user: { id: "u4", name: "Sara M", image: null },
+    partner: { id: "u5", name: "Noor K" },
+    invitedBy: { id: "u2", name: "Yousif Kadhem" },
+    heldSeat: { kind: "position", sideIndex: 2, position: "left" } as const,
+  };
+
+  it("says what was asked for: the seat, the partner and the link", () => {
+    const [request] = gameOrganizerRequests(
+      { pendingLevelRangeRequests: [], pendingJoinRequests: [join] },
+      "en",
+      NOW,
+    );
+    expect(request).toMatchObject({
+      id: "join-1",
+      kind: "game_join",
+      name: "Sara M",
+      level: "C-",
+      held: null,
+      detail:
+        "Asked to join (Team B, Left). With Noor K. Came through Yousif Kadhem's link.",
+    });
+  });
+
+  it("opens the queue on a Game that requires approval, empty or not", () => {
+    const game = {
+      isOrganizer: true,
+      levelMinTenths: null,
+      levelMaxTenths: null,
+    };
+    expect(gameRequestsVisible(game)).toBe(false);
+    expect(gameRequestsVisible({ ...game, requiresApproval: true })).toBe(true);
+    expect(gameRequestsVisible({ ...game, pendingJoinRequests: [join] })).toBe(
+      true,
+    );
+    expect(
+      gameRequestsVisible({
+        ...game,
+        isOrganizer: false,
+        requiresApproval: true,
+      }),
+    ).toBe(false);
+  });
+});

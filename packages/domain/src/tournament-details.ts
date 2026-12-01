@@ -2,6 +2,7 @@ import { messagesFor } from "@repo/i18n/messages";
 import type { Locale } from "@repo/i18n/locale";
 
 import { awaitsOrganizerTeams } from "./alone-teams";
+import type { GameRequestsInput } from "./game-requests";
 import type { SeatHoldRequestRow } from "./seat-hold-request";
 import { formatGameCardDay } from "./format-game-start";
 import { gameGenderTagLabel } from "./game-gender-tag";
@@ -219,6 +220,14 @@ export type TournamentDetails = {
   viewerLevelTenths: number | null;
   viewerPassesLevelRange: boolean;
   levelRangeRequest: { status: string } | null;
+  /** Organizers approve who joins (ADR-0121). */
+  requiresApproval?: boolean;
+  /** A Hidden Game: listed only for its Organizers and the players on it. */
+  isHidden?: boolean;
+  /** Joining sends a Game join request instead of taking the seat. */
+  viewerNeedsApproval?: boolean;
+  /** The viewer's own Game join request, while it waits or after a decline. */
+  joinRequest?: { id: string; status: string } | null;
   canRequestLevelRange: boolean;
   pendingLevelRangeRequests: {
     id: string;
@@ -229,6 +238,7 @@ export type TournamentDetails = {
   }[];
   /** Seat holds the viewer may decide (ADR-0057); absent on older API builds. */
   pendingSeatHolds?: SeatHoldRequestRow[];
+  pendingJoinRequests?: GameRequestsInput["pendingJoinRequests"];
   poolTables: ComputedPoolTables | null;
   knockout: KnockoutViewRound[] | null;
 };

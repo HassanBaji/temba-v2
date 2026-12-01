@@ -123,7 +123,7 @@ export function notificationsRequestsView(rows: readonly RequestRow[]) {
   };
 }
 
-/** Rows on a Game's Requests queue: its Level range requests and Seat holds. */
+/** Rows on a Game's Requests queue: its Level range requests, Game join requests and Seat holds. */
 export function gameRequestRows(rows: readonly RequestRow[], gameId: string) {
   return rows.filter(
     (row) => isSeatRequest(row.request) && row.request.game.id === gameId,
@@ -134,7 +134,8 @@ export function gameRequestRows(rows: readonly RequestRow[], gameId: string) {
 export function groupRequestRows(rows: readonly RequestRow[], groupId: string) {
   return rows.filter(
     (row) =>
-      row.request.kind !== "level_range" && row.request.group.id === groupId,
+      (row.request.kind === "seat_hold" || row.request.kind === "group_join") &&
+      row.request.group.id === groupId,
   );
 }
 
@@ -241,16 +242,21 @@ export function allRequestsView(rows: readonly RequestRow[]) {
 export type RequestDoor =
   | "approveLevelRange"
   | "rejectLevelRange"
+  | "approveGameJoin"
+  | "rejectGameJoin"
   | "approveJoin"
   | "rejectJoin";
 
-/** A Level range request is the Game's to decide; a Seat hold and a Group join request are the Group's. */
+/** A Level range request and a Game join request are the Game's to decide; a Seat hold and a Group join request are the Group's. */
 export function requestDoor(
   request: WaitingRequest,
   decision: RequestDecision,
 ): RequestDoor {
   if (request.kind === "level_range") {
     return decision === "approve" ? "approveLevelRange" : "rejectLevelRange";
+  }
+  if (request.kind === "game_join") {
+    return decision === "approve" ? "approveGameJoin" : "rejectGameJoin";
   }
   return decision === "approve" ? "approveJoin" : "rejectJoin";
 }
@@ -260,7 +266,7 @@ export function requestTouches(request: WaitingRequest): {
   gameId: string | null;
   groupId: string | null;
 } {
-  if (request.kind === "level_range") {
+  if (request.kind === "level_range" || request.kind === "game_join") {
     return { gameId: request.game.id, groupId: request.game.groupId };
   }
   if (request.kind === "seat_hold") {

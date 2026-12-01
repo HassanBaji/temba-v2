@@ -374,6 +374,24 @@ export const notification = {
       plain(" طلبك للعب في "),
       strong(game),
     ],
+    gameJoinRequested: (actor: string, game: string) => [
+      plain("طلب "),
+      strong(actor),
+      plain(" الانضمام إلى "),
+      strong(game),
+    ],
+    gameJoinApproved: (actor: string, game: string) => [
+      plain("وافق "),
+      strong(actor),
+      plain(" على طلبك للانضمام إلى "),
+      strong(game),
+    ],
+    gameJoinDeclined: (actor: string, game: string) => [
+      plain("رفض "),
+      strong(actor),
+      plain(" طلبك للانضمام إلى "),
+      strong(game),
+    ],
     teamInviteReceived: (actor: string, team: string) => [
       plain("دعاك "),
       strong(actor),

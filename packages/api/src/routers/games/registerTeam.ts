@@ -12,6 +12,7 @@ import { type db } from "#src/db";
 import {
   FRIENDLY_TEAMS_ALLOWED,
   assertGameNotFrozen,
+  assertMayRegisterOnHiddenGame,
   assertRegistrationOpen,
   assertUserPassesJoinGate,
   lockGameForAdmit,
@@ -88,6 +89,7 @@ export async function registerTeam(
   for (const member of members) {
     await assertUserPassesJoinGate(database, game, member.userId, locale);
   }
+  await assertMayRegisterOnHiddenGame(database, game, args.userId, locale);
 
   const existing = await database.query.gameTeams.findFirst({
     where: and(eq(gameTeams.gameId, game.id), eq(gameTeams.teamId, team.id)),

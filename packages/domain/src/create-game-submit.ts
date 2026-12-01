@@ -67,6 +67,8 @@ type GameFields = {
   isPublic?: boolean;
   trackPayments?: boolean;
   genderTag?: GameGenderTag | null;
+  requiresApproval?: boolean;
+  isHidden?: boolean;
 };
 
 type TournamentFields = Omit<
@@ -108,6 +110,20 @@ function trackPaymentsInput(
 /** Untagged is the server default, so only a picked Gender tag is sent. */
 function genderTagInput(draft: Pick<GameFields, "genderTag">) {
   return draft.genderTag ? { genderTag: draft.genderTag } : {};
+}
+
+/**
+ * Both join settings are off on the server until sent. Only a Group's Game
+ * can be a Hidden Game, so a Public Game never sends that one (ADR-0121).
+ */
+function joinSettingsInput(
+  draft: Pick<GameFields, "requiresApproval" | "isHidden">,
+  publicGame = false,
+) {
+  return {
+    ...(draft.requiresApproval ? { requiresApproval: true } : {}),
+    ...(draft.isHidden && !publicGame ? { isHidden: true } : {}),
+  };
 }
 
 /** Rated is the server default, so only the Unrated choice is sent. */
@@ -233,6 +249,7 @@ export function validateFriendlyGameSubmit(
       ...(priced.fils !== null ? { pricePerPlayerFils: priced.fils } : {}),
       ...trackPaymentsInput(draft, priced.fils),
       ...genderTagInput(draft),
+      ...joinSettingsInput(draft, publicGame),
       ...(priced.levelMinTenths !== null
         ? { levelMinTenths: priced.levelMinTenths }
         : {}),
@@ -328,6 +345,7 @@ export function validateFootballGameSubmit(
       ...(priced.fils !== null ? { pricePerPlayerFils: priced.fils } : {}),
       ...trackPaymentsInput(draft, priced.fils, draft.keepersPlayFree ?? false),
       ...genderTagInput(draft),
+      ...joinSettingsInput(draft, publicGame),
       ...(priced.levelMinTenths !== null
         ? { levelMinTenths: priced.levelMinTenths }
         : {}),
@@ -476,6 +494,7 @@ export function validateFriendlyTournamentSubmit(
       ...(priced.fils !== null ? { pricePerPlayerFils: priced.fils } : {}),
       ...trackPaymentsInput(draft, priced.fils),
       ...genderTagInput(draft),
+      ...joinSettingsInput(draft),
       ...(priced.levelMinTenths !== null
         ? { levelMinTenths: priced.levelMinTenths }
         : {}),

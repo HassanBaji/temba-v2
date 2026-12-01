@@ -67,6 +67,7 @@ import {
   applyViewerLevelRangeToHubRows,
   hubListColumns,
   hubListWith,
+  hubRowListedForViewer,
   myTournamentFromRow,
   poolTablesFromRow,
   toHubListRow,
@@ -1164,7 +1165,11 @@ export async function groupById(
   );
   const upcomingRows = await withSeriesEditions(
     database,
-    filterAndSortHomeUpcomingGames(groupGameRows, new Set([group.id]), now),
+    filterAndSortHomeUpcomingGames(
+      groupGameRows.filter((row) => hubRowListedForViewer(row, viewer)),
+      new Set([group.id]),
+      now,
+    ),
   );
   const upcomingGames = await applyViewerLevelRangeToHubRows(
     database,

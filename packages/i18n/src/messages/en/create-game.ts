@@ -119,6 +119,23 @@ export const createGame = {
     mixed: "Mixed",
     help: "Shown as a tag only. It does not stop anyone from joining.",
   },
+  joinSettings: {
+    title: "Joining",
+    approval: {
+      label: "Require approval",
+      help: "An organizer approves each player who asks to join. Anyone an organizer invites or adds is in straight away.",
+    },
+    hidden: {
+      label: "Hide from the games list",
+      help: "It won’t show in the group’s games. Players get in with an invite link, an invite from an organizer, or when an organizer adds them.",
+    },
+    review: {
+      label: "Joining",
+      approval: "Approval required",
+      hidden: "Hidden",
+      both: "Approval required, hidden",
+    },
+  },
   tournament: {
     defaultName: (day: string) => `Social, ${day}`,
     defaultNameNoDay: "Social",
@@ -225,6 +242,8 @@ export const createGame = {
       price: "price",
       levelRange: "level range",
       genderTag: "who it’s for",
+      approval: "approval",
+      hidden: "visibility",
       rounds: "rounds",
       teams: "teams",
       courts: "courts",

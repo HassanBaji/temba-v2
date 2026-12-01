@@ -283,3 +283,70 @@ describe("a Game's heading on All requests", () => {
     expect(waitingCountLabel(0, "en")).toBe("All answered");
   });
 });
+
+describe("a Game join request", () => {
+  const sara: WaitingRequest = {
+    kind: "game_join",
+    id: "sa",
+    createdAt: new Date(NOW.getTime() - 2 * HOUR),
+    user: user("u-sa", "Sara M"),
+    levelTenths: 30,
+    game: TUESDAY_GAME,
+    requesterInGroup: true,
+    partnerName: null,
+    invitedBy: null,
+    invitedByViewer: false,
+  };
+
+  it("reads as a seat the member asked for, timed by the Game's start", () => {
+    expect(waitingRequestCard(sara, "en", NOW)).toMatchObject({
+      kind: "game_join",
+      want: "Seat in Tue 7:00 PM padel",
+      wantIcon: "seat",
+      context: "Tuesday Night Padel member.",
+      clock: { label: "starts", value: "in 6d" },
+    });
+  });
+
+  it("names the partner and says a link holder joins the Group too", () => {
+    expect(
+      waitingRequestCard({ ...sara, partnerName: "Noor K" }, "en", NOW).context,
+    ).toBe("Tuesday Night Padel member. Asked to play with Noor K.");
+    expect(
+      waitingRequestCard(
+        {
+          ...sara,
+          requesterInGroup: false,
+          invitedBy: { id: "viewer", name: "Hassan Haji" },
+          invitedByViewer: true,
+        },
+        "en",
+        NOW,
+      ).context,
+    ).toBe(
+      "Not in Tuesday Night Padel yet, came through your link. Approving adds them to the group too.",
+    );
+    expect(
+      waitingRequestCard(
+        { ...sara, game: { ...TUESDAY_GAME, groupId: null, groupName: null } },
+        "en",
+        NOW,
+      ).context,
+    ).toBe("Asked to join this game.");
+  });
+
+  it("seats on approval, or waitlists on a full Game", () => {
+    expect(waitingRequestDoneText(sara, "approve", "en")).toBe(
+      "is in Tuesday’s game",
+    );
+    expect(waitingRequestDoneText(sara, "approve", "en", "waitlisted")).toBe(
+      "goes on Tuesday’s Waitlist",
+    );
+    expect(waitingRequestDoneText(sara, "decline", "en")).toBe("declined");
+  });
+
+  it("sorts with the other seat requests, before Group join requests", () => {
+    const sorted = sortWaitingRequests([sara, omar, jassim]);
+    expect(sorted.map((request) => request.id)).toEqual(["ja", "ot", "sa"]);
+  });
+});

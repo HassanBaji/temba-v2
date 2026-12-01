@@ -49,6 +49,8 @@ const saved: GameEditDraft = {
   courtIds: [],
   matchMinutes: null,
   genderTag: null,
+  requiresApproval: false,
+  isHidden: false,
 };
 
 const s3: GroupSeasonData = {
@@ -102,6 +104,8 @@ describe("gameEditDraftFrom", () => {
       courtIds: ["pitch-1"],
       matchMinutes: null,
       genderTag: null,
+      requiresApproval: false,
+      isHidden: false,
     });
   });
 
@@ -141,6 +145,8 @@ describe("gameEditDraftFrom", () => {
       price: true,
       level: false,
       genderTag: true,
+      approval: true,
+      hidden: true,
       rounds: false,
       season: true,
       series: false,
@@ -165,6 +171,8 @@ describe("gameEditDraftFrom", () => {
       price: true,
       level: true,
       genderTag: true,
+      approval: true,
+      hidden: false,
       rounds: true,
       season: false,
       series: false,
@@ -224,6 +232,69 @@ describe("Gender tag section", () => {
     expect(
       gameEditPlan(saved, { ...saved, genderTag: "men" }, challenge, "en"),
     ).toMatchObject({ ok: true, steps: [] });
+  });
+});
+
+describe("join settings sections", () => {
+  it("starts from the Game's settings, off when the Game carries none", () => {
+    const source = {
+      name: null,
+      windowStart: null,
+      windowEnd: null,
+      pricePerPlayerFils: null,
+      playersAllowed: 4,
+      sideSize: null,
+      levelMinTenths: null,
+      levelMaxTenths: null,
+      roundCount: null,
+      seasonId: null,
+    };
+    expect(gameEditDraftFrom(source)).toMatchObject({
+      requiresApproval: false,
+      isHidden: false,
+    });
+    expect(
+      gameEditDraftFrom({ ...source, requiresApproval: true, isHidden: true }),
+    ).toMatchObject({ requiresApproval: true, isHidden: true });
+  });
+
+  it("sends the settings that changed in one step", () => {
+    const approval = { ...saved, requiresApproval: true };
+    expect(gameEditPlan(saved, approval, football, "en")).toEqual({
+      ok: true,
+      steps: [{ kind: "joinSettings", requiresApproval: true }],
+      changed: ["approval"],
+    });
+    const both = { ...saved, requiresApproval: true, isHidden: true };
+    expect(gameEditPlan(saved, both, football, "en")).toEqual({
+      ok: true,
+      steps: [{ kind: "joinSettings", requiresApproval: true, isHidden: true }],
+      changed: ["approval", "hidden"],
+    });
+    expect(gameEditChangeNote(saved, both, football, "en")).toBe(
+      "Approval, visibility",
+    );
+  });
+
+  it("offers Hidden only on a Group's Game and neither on a Challenge Game", () => {
+    const groupless = gameEditSectionsFor({
+      format: "friendly_game",
+      sport: "padel",
+      groupId: null,
+      tournamentRounds: false,
+    });
+    expect(groupless).toMatchObject({ approval: true, hidden: false });
+    expect(
+      gameEditPlan(saved, { ...saved, isHidden: true }, groupless, "en"),
+    ).toMatchObject({ ok: true, steps: [] });
+    const challenge = gameEditSectionsFor({
+      format: "friendly_game",
+      sport: "padel",
+      groupId: "g1",
+      tournamentRounds: false,
+      challenge: true,
+    });
+    expect(challenge).toMatchObject({ approval: false, hidden: false });
   });
 });
 

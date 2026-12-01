@@ -61,6 +61,10 @@ export type CreateGameDraft = {
   keepersPlayFree: boolean;
   /** A label for who the Game is meant for; null leaves it untagged. */
   genderTag: GameGenderTag | null;
+  /** Organizers approve who joins (ADR-0121). */
+  requiresApproval: boolean;
+  /** A Hidden Game; read only where the Game has a Group (ADR-0121). */
+  isHidden: boolean;
 };
 
 type DraftStorage = {
@@ -112,6 +116,8 @@ export function initialCreateGameDraft(
     trackPayments: false,
     keepersPlayFree: true,
     genderTag: null,
+    requiresApproval: false,
+    isHidden: false,
   };
 }
 
@@ -151,6 +157,8 @@ export function serializeCreateGameDraft(draft: CreateGameDraft) {
     trackPayments: draft.trackPayments,
     keepersPlayFree: draft.keepersPlayFree,
     genderTag: draft.genderTag,
+    requiresApproval: draft.requiresApproval,
+    isHidden: draft.isHidden,
   });
 }
 
@@ -208,6 +216,9 @@ export function parseCreateGameDraft(
   const publicSport =
     record.publicSport === undefined ? DEFAULT_SPORT : record.publicSport;
   const genderTag = record.genderTag === undefined ? null : record.genderTag;
+  const requiresApproval =
+    record.requiresApproval === undefined ? false : record.requiresApproval;
+  const isHidden = record.isHidden === undefined ? false : record.isHidden;
   const strings = [
     "groupId",
     "venueId",
@@ -245,6 +256,8 @@ export function parseCreateGameDraft(
     typeof keepersPlayFree !== "boolean" ||
     !isSport(publicSport) ||
     !(genderTag === null || isGameGenderTag(genderTag)) ||
+    typeof requiresApproval !== "boolean" ||
+    typeof isHidden !== "boolean" ||
     parseDateInputValue(record.day as string) === undefined
   ) {
     return null;
@@ -279,6 +292,8 @@ export function parseCreateGameDraft(
     trackPayments,
     keepersPlayFree,
     genderTag,
+    requiresApproval,
+    isHidden,
   };
 }
 

@@ -324,6 +324,21 @@ export const notification = {
       plain(" declined your request to play "),
       strong(game),
     ],
+    gameJoinRequested: (actor: string, game: string) => [
+      strong(actor),
+      plain(" asked to join "),
+      strong(game),
+    ],
+    gameJoinApproved: (actor: string, game: string) => [
+      strong(actor),
+      plain(" approved your request to join "),
+      strong(game),
+    ],
+    gameJoinDeclined: (actor: string, game: string) => [
+      strong(actor),
+      plain(" declined your request to join "),
+      strong(game),
+    ],
     teamInviteReceived: (actor: string, team: string) => [
       strong(actor),
       plain(" invited you to "),

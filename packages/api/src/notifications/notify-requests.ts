@@ -88,3 +88,38 @@ export async function notifyLevelRangeDecided(
     gameId: args.game.id,
   });
 }
+
+/** Game admins hear that someone asked to join a Game that requires approval. */
+export async function notifyGameJoinRequested(
+  database: DbOrTx,
+  args: { game: GameForNotice; requesterUserId: string },
+) {
+  const adminIds = await gameAdminUserIds(database, args.game);
+  return notify(database, {
+    type: "game_join_requested",
+    recipients: adminIds.map((userId) => ({ userId, audience: "admin" })),
+    excludeUserIds: [args.requesterUserId],
+    actorUserId: args.requesterUserId,
+    groupId: args.game.groupId,
+    gameId: args.game.id,
+  });
+}
+
+export async function notifyGameJoinDecided(
+  database: DbOrTx,
+  args: {
+    game: GameForNotice;
+    requesterUserId: string;
+    deciderUserId: string;
+    approved: boolean;
+  },
+) {
+  return notify(database, {
+    type: args.approved ? "game_join_approved" : "game_join_declined",
+    recipients: [{ userId: args.requesterUserId, audience: "player" }],
+    excludeUserIds: [args.deciderUserId],
+    actorUserId: args.deciderUserId,
+    groupId: args.game.groupId,
+    gameId: args.game.id,
+  });
+}

@@ -305,6 +305,27 @@ describe("requestDoor and requestTouches", () => {
     expect(requestDoor(jawad, "decline")).toBe("rejectJoin");
   });
 
+  it("sends a Game join request to the Game, which also touches its Group", () => {
+    const sara: WaitingRequest = {
+      ...base("sa", "Sara M", 2),
+      kind: "game_join",
+      game: FRIDAY_GAME,
+      requesterInGroup: true,
+      partnerName: null,
+      invitedBy: null,
+      invitedByViewer: false,
+    };
+    expect(requestDoor(sara, "approve")).toBe("approveGameJoin");
+    expect(requestDoor(sara, "decline")).toBe("rejectGameJoin");
+    expect(requestTouches(sara)).toEqual({
+      gameId: "game-fri",
+      groupId: "group-kff",
+    });
+    const rows = [{ request: sara, answer: null }];
+    expect(gameRequestRows(rows, "game-fri")).toHaveLength(1);
+    expect(groupRequestRows(rows, "group-kff")).toHaveLength(0);
+  });
+
   it("names the Game and Group an answer changes", () => {
     expect(requestTouches(omar)).toEqual({
       gameId: "game-fri",

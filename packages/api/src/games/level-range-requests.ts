@@ -13,6 +13,7 @@ import {
   assertGameOrganizer,
   isRegistrationOpen,
   requireGame,
+  userMayRegisterOnHiddenGame,
 } from "#src/games/access";
 import { userAlreadyOnGame } from "#src/games/helpers/user-already-on-game";
 import { userAlreadyWaitlisted } from "#src/games/helpers/user-already-waitlisted";
@@ -104,6 +105,8 @@ export async function viewerLevelRangeFields(
   game: Awaited<ReturnType<typeof requireGame>>,
   userId: string,
   organizer: boolean,
+  /** The viewer reads the Game through one of its Invite links, which opens a Hidden Game. */
+  holdsInviteLink = false,
 ) {
   const tenths = await displayedLevelTenthsForUser(
     database,
@@ -136,7 +139,9 @@ export async function viewerLevelRangeFields(
     !isWaitlisted &&
     !inDisplayedRange &&
     !approved &&
-    openForRequests;
+    openForRequests &&
+    (holdsInviteLink ||
+      (await userMayRegisterOnHiddenGame(database, game, userId)));
 
   return {
     viewerLevelTenths: tenths,

@@ -10,6 +10,7 @@ import { protectedProcedure } from "#src/trpc";
 import { resolveAppUser } from "#src/auth/resolve-app-user";
 import { type db } from "#src/db";
 import {
+  assertMayRegisterOnHiddenGame,
   assertUserPassesJoinGate,
   lockGameForAdmit,
   requireGame,
@@ -17,6 +18,7 @@ import {
 } from "#src/games/access";
 import { assertPoolDrawNotPosted } from "#src/games/assert-pool-draw-not-posted";
 import { admit } from "#src/games/admit";
+import { askToJoinIfApprovalRequired } from "#src/games/join-requests";
 import { assertCanRegisterWithPartner } from "#src/games/helpers/assert-can-register-with-partner";
 import { throwIfAdmitRefused } from "#src/games/helpers/throw-if-admit-refused";
 import { userAlreadyOnGame } from "#src/games/helpers/user-already-on-game";
@@ -43,6 +45,8 @@ export async function registerWithPartner(
     partnerUserId: string;
     sideIndex?: number;
     position?: SeatPosition;
+    /** The Game Invite link the caller came through; it opens a Hidden Game. */
+    inviteToken?: string;
     locale?: Locale;
   },
 ) {
@@ -52,6 +56,13 @@ export async function registerWithPartner(
   assertPoolDrawNotPosted(game, locale);
   const now = new Date();
   await assertCanRegisterWithPartner(database, game, args.userId, now, locale);
+  await assertMayRegisterOnHiddenGame(
+    database,
+    game,
+    args.userId,
+    locale,
+    args.inviteToken,
+  );
 
   const partner = await database.query.user.findFirst({
     where: eq(user.id, args.partnerUserId),
@@ -97,8 +108,31 @@ export async function registerWithPartner(
     });
   }
 
-  await database.transaction(async (tx) => {
+  return database.transaction(async (tx) => {
     const locked = await lockGameForAdmit(tx, game.id, locale);
+    const requested = await askToJoinIfApprovalRequired(tx, {
+      game: locked,
+      userId: args.userId,
+      ask: {
+        partnerUserId: partner.id,
+        heldSeat:
+          args.sideIndex != null && args.position != null
+            ? {
+                kind: "position",
+                sideIndex: args.sideIndex,
+                position: args.position,
+              }
+            : null,
+      },
+      locale,
+    });
+    if (requested) {
+      return {
+        ok: true as const,
+        waitlisted: false as const,
+        requested: true as const,
+      };
+    }
     const remaining = await remainingCapacity(tx, locked);
     // A pair is never waitlisted: the partner did not ask to wait, and
     // promotion would seat them one at a time.
@@ -149,9 +183,12 @@ export async function registerWithPartner(
       locale,
       "pair",
     );
+    return {
+      ok: true as const,
+      waitlisted: false as const,
+      requested: false as const,
+    };
   });
-
-  return { ok: true as const, waitlisted: false as const };
 }
 
 export const registerWithPartnerProcedure = protectedProcedure
@@ -161,6 +198,7 @@ export const registerWithPartnerProcedure = protectedProcedure
       partnerUserId: z.string().uuid(),
       sideIndex: z.number().int().min(1).optional(),
       position: z.enum(["left", "right"]).optional(),
+      inviteToken: z.string().min(1).max(64).optional(),
     }),
   )
   .mutation(async ({ ctx, input }) => {
@@ -171,6 +209,7 @@ export const registerWithPartnerProcedure = protectedProcedure
       partnerUserId: input.partnerUserId,
       sideIndex: input.sideIndex,
       position: input.position,
+      inviteToken: input.inviteToken,
       locale: ctx.locale,
     });
   });

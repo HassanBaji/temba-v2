@@ -140,6 +140,7 @@ export const mobileGameDetails = {
       price: "Price",
       level: "Level range",
       genderTag: "Who it’s for",
+      joinSettings: "Joining",
       rounds: "Rounds",
       season: "Season",
       series: "Series",

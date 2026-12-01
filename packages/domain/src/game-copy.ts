@@ -123,6 +123,16 @@ export function gameJoinToast(waitlisted: boolean, locale: Locale) {
   return waitlisted ? toast.joinedWaitlist : toast.joined;
 }
 
+/** What a join door did: sent a Game join request, joined the Waitlist, or took the seat. */
+export function gameJoinResultToast(
+  result: { waitlisted?: boolean | null; requested?: boolean | null },
+  locale: Locale,
+) {
+  return result.requested
+    ? messagesFor(locale).game.joinApproval.sentToast
+    : gameJoinToast(result.waitlisted ?? false, locale);
+}
+
 export function teamRegisterToast(waitlisted: boolean, locale: Locale) {
   const toast = gameToast(locale);
   return waitlisted ? toast.teamJoinedWaitlist : toast.teamRegistered;

@@ -142,6 +142,30 @@ describe("create game draft", () => {
     );
   });
 
+  it("starts with both join settings off, round-trips them and reads an older draft as off", () => {
+    const initial = initialCreateGameDraft(now, "en");
+    assert.equal(initial.requiresApproval, false);
+    assert.equal(initial.isHidden, false);
+    const draft = { ...filledDraft(), requiresApproval: true, isHidden: true };
+    assert.deepEqual(
+      parseCreateGameDraft(serializeCreateGameDraft(draft)),
+      draft,
+    );
+    const stored = JSON.parse(serializeCreateGameDraft(draft)) as Record<
+      string,
+      unknown
+    >;
+    delete stored.requiresApproval;
+    delete stored.isHidden;
+    const older = parseCreateGameDraft(JSON.stringify(stored));
+    assert.equal(older?.requiresApproval, false);
+    assert.equal(older?.isHidden, false);
+    assert.equal(
+      parseCreateGameDraft(JSON.stringify({ ...stored, isHidden: "yes" })),
+      null,
+    );
+  });
+
   it("round-trips a Public Game's sport and reads an older draft as padel", () => {
     assert.equal(initialCreateGameDraft(now, "en").publicSport, "padel");
     const draft = {

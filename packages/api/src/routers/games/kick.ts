@@ -6,6 +6,7 @@ import { type Locale, DEFAULT_LOCALE } from "@repo/i18n/locale";
 
 import {
   MatchStatusEnum,
+  gameJoinRequests,
   gamePlayers,
   gameTeamPlayers,
   gameWaitlist,
@@ -101,6 +102,25 @@ async function vacateUnplayedKnockoutSlotsForGameTeam(
     );
 }
 
+/**
+ * A kicked player's approved Game join request goes with them, so on a Game
+ * that requires approval they ask again rather than walk back in (ADR-0121).
+ */
+async function forgetJoinApproval(
+  database: DbClient,
+  gameId: string,
+  userId: string,
+) {
+  await database
+    .delete(gameJoinRequests)
+    .where(
+      and(
+        eq(gameJoinRequests.gameId, gameId),
+        eq(gameJoinRequests.userId, userId),
+      ),
+    );
+}
+
 export async function kick(
   database: DbClient,
   args: {
@@ -124,12 +144,16 @@ export async function kick(
           eq(gameWaitlist.gameId, game.id),
         ),
       )
-      .returning({ id: gameWaitlist.id });
-    if (deleted.length === 0) {
+      .returning({ id: gameWaitlist.id, userId: gameWaitlist.userId });
+    const [entry] = deleted;
+    if (!entry) {
       throw new TRPCError({
         code: "BAD_REQUEST",
         message: messagesFor(locale).game.errors.waitlistEntryNotFound,
       });
+    }
+    if (entry.userId) {
+      await forgetJoinApproval(database, game.id, entry.userId);
     }
     return { ok: true as const };
   }
@@ -175,6 +199,7 @@ export async function kick(
       messagesFor(locale).game.errors.userNotRegistered,
       locale,
     );
+    await forgetJoinApproval(tx, game.id, userId);
     if (removesDrawnTeam) {
       await placeKnockoutQualifiers(tx, game, { knockoutRound: null });
     }
