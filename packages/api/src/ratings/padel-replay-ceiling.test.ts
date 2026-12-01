@@ -778,9 +778,12 @@ describe("applying the padel recalculation under the Lower-band rule and the Lev
     });
   });
 
-  it("tells each account holder whose shown Level or band letter changed once, in the app only, again if the first run told them", async () => {
+  it("tells each account holder whose shown Level or band letter changed once, in the app only, again if the first run told them, and never an Unclaimed player", async () => {
     await withDb(async (database) => {
       await ceilingHistory(database, "before-declared-band");
+      const uma = await insertUser(database, "uma", { unclaimed: true });
+      vi.setSystemTime(at(59));
+      await declareAbove(database, uma);
       const first = await appliedUnder(database, "declared-band", at(60));
       const toldFirst = (await recalculatedNotifications(database)).map(
         (row) => row.recipientUserId,
@@ -795,13 +798,18 @@ describe("applying the padel recalculation under the Lower-band rule and the Lev
         .filter(([userId, shown]) => shownAfter.get(userId) !== shown)
         .map(([userId]) => userId)
         .sort();
-      expect(changed.length).toBeGreaterThan(0);
+      expect(changed).toContain(uma);
+      const accountHolders = changed.filter((userId) => userId !== uma);
+      expect(accountHolders.length).toBeGreaterThan(0);
       const all = await recalculatedNotifications(database);
+      expect(all.map((row) => row.recipientUserId)).not.toContain(uma);
       const toldSecond = all.filter(
         (row) => row.dedupeKey === `level_recalculated:${second.runId}`,
       );
-      expect(toldSecond.map((row) => row.recipientUserId)).toEqual(changed);
-      expect([...second.report.told].sort()).toEqual(changed);
+      expect(toldSecond.map((row) => row.recipientUserId)).toEqual(
+        accountHolders,
+      );
+      expect([...second.report.told].sort()).toEqual(accountHolders);
       for (const row of toldSecond) {
         expect(row).toMatchObject({
           audience: "player",
@@ -809,7 +817,9 @@ describe("applying the padel recalculation under the Lower-band rule and the Lev
           readAt: null,
         });
       }
-      const toldTwice = changed.filter((userId) => toldFirst.includes(userId));
+      const toldTwice = accountHolders.filter((userId) =>
+        toldFirst.includes(userId),
+      );
       expect(toldTwice.length).toBeGreaterThan(0);
       for (const userId of toldTwice) {
         expect(
