@@ -43,6 +43,7 @@ import {
   friendlyGameCanKickPlayer,
   friendlyGamePlayersCancelledNote,
 } from "@repo/domain/friendly-game-players";
+import { joinActionLabel } from "@repo/domain/game-join-settings";
 import { showsFriendlyRoster } from "@repo/domain/game-summary-cta";
 import { type RouterOutputs } from "~/trpc/react";
 
@@ -285,11 +286,13 @@ export function GamePlayersPanel({
               canJoinVacant={
                 game.canRegister || game.canWaitlist || game.canPickSeat
               }
-              joinLabel={
+              joinLabel={joinActionLabel(
+                game,
                 game.canWaitlist && !game.canPickSeat
                   ? m.game.cta.joinWaitlist
-                  : m.game.cta.join
-              }
+                  : m.game.cta.join,
+                locale,
+              )}
               joining={registerSeatPending}
               canMove={game.canMove}
               moving={moveSeatPending}
@@ -428,7 +431,9 @@ export function GamePlayersPanel({
             onClick={() => onRegisterSeat()}
             disabled={registerSeatPending}
           >
-            {registerSeatPending ? m.game.cta.joining : m.game.cta.joinWaitlist}
+            {registerSeatPending
+              ? m.game.cta.joining
+              : joinActionLabel(game, m.game.cta.joinWaitlist, locale)}
           </Button>
         </Card>
       ) : null}
@@ -696,9 +701,13 @@ function PartnerRegisterCard({
         >
           {registerWithPartnerPending
             ? m.webGame.registering
-            : game.canWaitlist
-              ? m.game.cta.joinWaitlist
-              : m.game.card.register}
+            : joinActionLabel(
+                game,
+                game.canWaitlist
+                  ? m.game.cta.joinWaitlist
+                  : m.game.card.register,
+                locale,
+              )}
         </Button>
       </form>
     </Card>

@@ -9,7 +9,9 @@ import {
   type FriendlyGameHeroInput,
   type FriendlyGameHeroModel,
 } from "@repo/domain/friendly-game-hero";
+import type { GameJoinSettings } from "@repo/domain/game-join-settings";
 
+import { JoinSettingsHeroTags } from "~/components/games/join-settings-tags";
 import { GenderHeroTag } from "~/components/games/gender-tag";
 import { HeroNavRow } from "~/components/games/hero-nav-row";
 import { HeroTopLine } from "~/components/games/hero-top-line";
@@ -174,6 +176,7 @@ export function FriendlyGameDetailsHero({
   tag,
   series,
   genderTag,
+  joinSettings,
   actions,
 }: {
   input: FriendlyGameHeroInput;
@@ -183,6 +186,8 @@ export function FriendlyGameDetailsHero({
   /** "Challenge" on a Challenge Game. */
   tag?: string;
   genderTag?: string | null;
+  /** `Hidden` and `Approval needed`, beside the Gender tag. */
+  joinSettings?: GameJoinSettings;
   /** Share and the Game's menu, top right across from back. */
   actions?: React.ReactNode;
 }) {
@@ -230,9 +235,14 @@ export function FriendlyGameDetailsHero({
                 solid={model.phase !== "upcoming"}
               />
             ) : null}
-            {genderTag ? (
-              <span className="ms-auto shrink-0">
+            {genderTag ||
+            joinSettings?.requiresApproval ||
+            joinSettings?.isHidden ? (
+              <span className="ms-auto flex shrink-0 items-center gap-1.5">
                 <GenderHeroTag genderTag={genderTag} tone="ink" />
+                {joinSettings ? (
+                  <JoinSettingsHeroTags game={joinSettings} tone="ink" />
+                ) : null}
               </span>
             ) : null}
           </div>

@@ -103,6 +103,7 @@ export function FootballJoinDialog({
   teamsLine,
   pending,
   error,
+  viewerNeedsApproval = false,
   onSubmit,
 }: {
   open: boolean;
@@ -115,6 +116,8 @@ export function FootballJoinDialog({
   teamsLine: string;
   pending: boolean;
   error: string | null;
+  /** Joining sends a Game join request (ADR-0121). */
+  viewerNeedsApproval?: boolean;
   onSubmit: (role: FootballRole, position: FootballPosition) => void;
 }) {
   const m = useMessages();
@@ -238,9 +241,11 @@ export function FootballJoinDialog({
             pending={pending}
             onClick={() => onSubmit(chosenRole, position)}
           >
-            {mode === "join"
-              ? joinActionLabel(chosenRole, position, price, locale)
-              : m.common.save}
+            {mode === "edit"
+              ? m.common.save
+              : viewerNeedsApproval
+                ? m.game.joinApproval.requestToJoin
+                : joinActionLabel(chosenRole, position, price, locale)}
           </Button>
         </div>
       </ResponsiveDialogContent>

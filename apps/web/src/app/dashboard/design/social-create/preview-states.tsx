@@ -304,6 +304,12 @@ export function SocialCreatePreview() {
           onTrackPayments={(trackPayments) => update({ trackPayments })}
           genderTag={draft.genderTag}
           onGenderTag={(genderTag) => update({ genderTag })}
+          requiresApproval={draft.requiresApproval}
+          onRequiresApproval={(requiresApproval) =>
+            update({ requiresApproval })
+          }
+          isHidden={draft.isHidden}
+          onIsHidden={(isHidden) => update({ isHidden })}
           isPublic={draft.isPublic}
           onIsPublic={(isPublic) => update({ isPublic })}
           allowSoloRegister={draft.allowSoloRegister}

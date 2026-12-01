@@ -29,6 +29,7 @@ import { Button } from "~/components/ui/button";
 import { Skeleton } from "~/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs";
 import { toastGlobalFormError } from "~/lib/form-mutation-error";
+import { registerResultToast } from "~/lib/register-result-toast";
 import { isPublicGame } from "@repo/domain/game-rating-scope";
 import {
   filterBySport,
@@ -36,16 +37,12 @@ import {
   sportFilters,
   type SportFilter,
 } from "@repo/domain/football-hub";
-import { gameJoinToast } from "@repo/domain/game-copy";
+import { gameJoinResultToast } from "@repo/domain/game-copy";
 import {
   gamesHubTabFromQuery,
   gamesHubTabQuery,
 } from "@repo/domain/games-hub-tab";
-import {
-  hubGameCardPlan,
-  hubRegisterToast,
-  hubWaitlistJoinCall,
-} from "@repo/domain/game-card";
+import { hubGameCardPlan, hubWaitlistJoinCall } from "@repo/domain/game-card";
 import { gameViewerStatus } from "@repo/domain/game-summary-cta";
 import {
   HISTORY_PAGE_SIZE,
@@ -296,6 +293,7 @@ function GamesHubTabPanel({
             publicGame={isPublicGame(game)}
             challenge={challenge}
             genderTag={game.genderTag}
+            joinSettings={game}
             onJoinSeat={(sideIndex, position) => {
               onJoinSeat(game.id, sideIndex, position);
             }}
@@ -551,7 +549,7 @@ export default function GamesHubPage({
 
   const registerSeat = api.games.registerSeat.useMutation({
     onSuccess: async (result) => {
-      toast.success(gameJoinToast(result.waitlisted, locale));
+      toast.success(gameJoinResultToast(result, locale));
       await refreshLists();
     },
     onError: async (error) => {
@@ -562,7 +560,7 @@ export default function GamesHubPage({
 
   const register = api.games.register.useMutation({
     onSuccess: async (result) => {
-      toast.success(hubRegisterToast(result.waitlisted, locale));
+      toast.success(registerResultToast(result, locale));
       await refreshLists();
     },
     onError: async (error) => {

@@ -3,7 +3,6 @@
 import * as React from "react";
 import { toast } from "sonner";
 
-import { hubRegisterToast } from "@repo/domain/game-card";
 import { gamePaymentsTracked } from "@repo/domain/game-payments";
 import {
   tournamentHomeView,
@@ -14,6 +13,7 @@ import { GameTvCardSlot } from "~/components/live-board/game-tv";
 import { GamePaymentsSection } from "~/components/game-payments/game-payments-section";
 import { GameLevelRangePanel } from "~/components/games/game-level-range-panel";
 import { useLocale, useMessages } from "~/components/locale-provider";
+import { registerResultToast } from "~/lib/register-result-toast";
 import { withSeriesFactRow } from "@repo/domain/series-fact-row";
 import { SeriesGameCard } from "~/components/series/series-game-card";
 import type { WithGameSeries } from "~/components/series/series-hero-line";
@@ -87,7 +87,7 @@ export function TournamentAloneHome({
 
   const register = api.games.register.useMutation({
     onSuccess: async (result) => {
-      toast.success(hubRegisterToast(result.waitlisted, locale));
+      toast.success(registerResultToast(result, locale));
       setJoinOpen(false);
       await Promise.all([
         utils.games.byId.invalidate({ id: data.id }),
@@ -152,6 +152,7 @@ export function TournamentAloneHome({
         name={view.hero.name}
         eyebrow={view.hero.eyebrow}
         genderTag={view.hero.genderTag}
+        joinSettings={data}
         startLine={view.hero.startLine}
         sizeLine={view.hero.sizeLine}
         statusLine={`${messages.webTournament.aloneTeams.seats(taken, cap)}, ${
@@ -245,6 +246,7 @@ export function TournamentAloneHome({
           seatsLeft={seatsLeft}
           canRegister={data.canRegister}
           pending={register.isPending}
+          viewerNeedsApproval={data.viewerNeedsApproval}
           onJoin={openJoin}
         />
       ) : null}
@@ -254,6 +256,7 @@ export function TournamentAloneHome({
         onOpenChange={setJoinOpen}
         pending={register.isPending}
         error={register.error}
+        viewerNeedsApproval={data.viewerNeedsApproval}
         onSubmit={(preferredSide) =>
           register.mutate({ gameId: data.id, preferredSide })
         }

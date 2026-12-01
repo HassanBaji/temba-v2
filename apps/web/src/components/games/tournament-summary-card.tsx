@@ -14,6 +14,7 @@ import {
   SummaryCardFooter,
   SummaryCardShell,
 } from "~/components/games/summary-card-shell";
+import { JoinSettingsBadges } from "~/components/games/join-settings-tags";
 import { GenderTagBadge } from "~/components/games/gender-tag";
 import { SeriesHeroLine } from "~/components/series/series-hero-line";
 import { GameStatusBadge } from "~/components/temba/game-status-badge";
@@ -30,7 +31,10 @@ import {
   formatHomeKickoff,
 } from "@repo/domain/home-countdown";
 import { gameCardRatingTag } from "@repo/domain/game-rating-impact";
-import { hubRegisterToast } from "@repo/domain/game-card";
+import {
+  joinActionLabel,
+  joinRequestIsPending,
+} from "@repo/domain/game-join-settings";
 import { formatLevelRangeLabel } from "@repo/domain/level-range";
 import { formatPricePerPlayerFils } from "@repo/domain/price-per-player";
 import { isAmericano } from "@repo/domain/tournament-americano";
@@ -69,6 +73,7 @@ import {
 } from "@repo/domain/tournament-card";
 import { hasKnockout } from "@repo/domain/tournament-rounds";
 import type { Locale } from "@repo/i18n/locale";
+import { registerResultToast } from "~/lib/register-result-toast";
 import { cn } from "~/lib/utils";
 import { api, type RouterOutputs } from "~/trpc/react";
 
@@ -333,7 +338,7 @@ export function TournamentSummaryCard({
     alone != null && !isAmericano(game.format, game.tournamentShape);
   const registerAlone = api.games.register.useMutation({
     onSuccess: async (result) => {
-      toast.success(hubRegisterToast(result.waitlisted, locale));
+      toast.success(registerResultToast(result, locale));
       setSheetOpen(false);
       await Promise.all([
         utils.games.byId.invalidate({ id: game.id }),
@@ -369,8 +374,15 @@ export function TournamentSummaryCard({
     .join(m.tournament.listSeparator);
   const cancelled = game.registrationStatus === "cancelled";
   const action = tournamentCardAction(game);
-  const actionLabel = tournamentCardActionLabel(action, locale);
-  const interactive = action === "join" || action === "join_waitlist";
+  const requested = joinRequestIsPending(game);
+  const interactive =
+    !requested && (action === "join" || action === "join_waitlist");
+  const cardActionLabel = tournamentCardActionLabel(action, locale);
+  const actionLabel = requested
+    ? m.game.joinApproval.requested
+    : interactive
+      ? joinActionLabel(game, cardActionLabel, locale)
+      : cardActionLabel;
   const knockoutLine = tournamentCardKnockoutLine(game, locale);
 
   return (
@@ -409,10 +421,16 @@ export function TournamentSummaryCard({
           <h3 className="font-expanded text-h1-lg mt-4 line-clamp-2 leading-none tracking-[-0.035em]">
             {title}
           </h3>
-          {dateLine || game.genderTag ? (
+          {dateLine ||
+          game.genderTag ||
+          game.requiresApproval ||
+          game.isHidden ? (
             <div className="mt-2.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
               {dateLine ? <p className="text-body">{dateLine}</p> : null}
-              <GenderTagBadge genderTag={game.genderTag} />
+              <span className="flex flex-wrap items-center gap-1.5">
+                <GenderTagBadge genderTag={game.genderTag} />
+                <JoinSettingsBadges game={game} />
+              </span>
             </div>
           ) : null}
           {subLine ? (
@@ -499,6 +517,7 @@ export function TournamentSummaryCard({
           onOpenChange={setSheetOpen}
           pending={registerAlone.isPending}
           error={registerAlone.error}
+          viewerNeedsApproval={game.viewerNeedsApproval}
           onSubmit={(preferredSide) =>
             registerAlone.mutate({ gameId: game.id, preferredSide })
           }
@@ -526,6 +545,7 @@ export function TournamentSummaryCard({
           teamsAllowed={game.teamsAllowed}
           storedRoundCount={tournament.roundCount}
           allowSoloRegister={tournament.allowSoloRegister}
+          viewerNeedsApproval={game.viewerNeedsApproval}
           onPickSeat={(sideIndex, position) => {
             if (position !== "either") {
               onJoinSeat(sideIndex, position);

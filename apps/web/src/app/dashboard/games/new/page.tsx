@@ -182,6 +182,8 @@ function NewGameForm() {
   const [mvpMode, setMvpMode] = React.useState<MvpMode>("vote");
   const [seriesId, setSeriesId] = React.useState<string | null>(null);
   const [genderTag, setGenderTag] = React.useState<GameGenderTag | null>(null);
+  const [requiresApproval, setRequiresApproval] = React.useState(false);
+  const [isHidden, setIsHidden] = React.useState(false);
   const [errors, setErrors] = React.useState<
     Record<string, string | undefined>
   >({});
@@ -220,6 +222,8 @@ function NewGameForm() {
     setTrackPayments(next.trackPayments);
     setKeepersPlayFree(next.keepersPlayFree);
     setGenderTag(next.genderTag);
+    setRequiresApproval(next.requiresApproval);
+    setIsHidden(next.isHidden);
   }
 
   React.useEffect(() => {
@@ -354,6 +358,8 @@ function NewGameForm() {
     trackPayments,
     keepersPlayFree,
     genderTag,
+    requiresApproval,
+    isHidden,
   };
   const initialGroupId =
     requestedGroupId &&
@@ -717,6 +723,8 @@ function NewGameForm() {
         rated,
         trackPayments,
         genderTag,
+        requiresApproval,
+        isHidden,
       },
       session.now,
       groupVerified,
@@ -754,6 +762,8 @@ function NewGameForm() {
           trackPayments,
           keepersPlayFree,
           genderTag,
+          requiresApproval,
+          isHidden,
           levelMin,
           levelMax,
           isPublic: publicGame,
@@ -792,6 +802,8 @@ function NewGameForm() {
         rated,
         trackPayments,
         genderTag,
+        requiresApproval,
+        isHidden,
         isPublic: publicGame,
       },
       session.now,
@@ -1242,6 +1254,10 @@ function NewGameForm() {
               onTrackPayments={setTrackPayments}
               genderTag={genderTag}
               onGenderTag={setGenderTag}
+              requiresApproval={requiresApproval}
+              onRequiresApproval={setRequiresApproval}
+              isHidden={isHidden}
+              onIsHidden={setIsHidden}
               isPublic={isPublic}
               onIsPublic={setIsPublic}
               allowSoloRegister={allowSoloRegister}
@@ -1418,6 +1434,10 @@ function NewGameForm() {
               seriesReview={seriesReview}
               genderTag={genderTag}
               onGenderTag={setGenderTag}
+              requiresApproval={requiresApproval}
+              onRequiresApproval={setRequiresApproval}
+              isHidden={isHidden}
+              onIsHidden={setIsHidden}
               reviewVenue={
                 selectedVenue
                   ? courtId === "none"

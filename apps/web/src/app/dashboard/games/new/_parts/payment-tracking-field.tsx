@@ -1,10 +1,10 @@
 "use client";
 
-import { Hand, Wallet, type LucideIcon } from "lucide-react";
+import { Hand, Wallet } from "lucide-react";
 
 import { SectionHeading } from "~/app/dashboard/games/new/_parts/section-heading";
 import { useLocale, useMessages } from "~/components/locale-provider";
-import { Switch } from "~/components/ui/switch";
+import { SwitchRow } from "~/components/temba/switch-row";
 import { createPaymentSummary } from "@repo/domain/game-payments";
 import {
   formatMajorUnitsFromFils,
@@ -16,51 +16,6 @@ import type { Messages } from "@repo/i18n/messages";
 function pricedFils(price: string, locale: Locale) {
   const parsed = parseOptionalPricePerPlayerFils(price, locale);
   return parsed.ok ? (parsed.fils ?? 0) : 0;
-}
-
-function SwitchRow({
-  id,
-  icon: Icon,
-  title,
-  description,
-  checked,
-  onChange,
-}: {
-  id: string;
-  icon: LucideIcon;
-  title: string;
-  description: string;
-  checked: boolean;
-  onChange: (checked: boolean) => void;
-}) {
-  return (
-    <div className="border-rule flex items-center gap-3 border-t px-4 py-3.5 first:border-t-0">
-      <span
-        aria-hidden="true"
-        className="border-rule flex size-9 shrink-0 items-center justify-center rounded-md border"
-      >
-        <Icon className="size-4" />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span id={`${id}-title`} className="text-body block font-semibold">
-          {title}
-        </span>
-        <span
-          id={`${id}-description`}
-          className="text-eyebrow text-muted-foreground block"
-        >
-          {description}
-        </span>
-      </span>
-      <Switch
-        id={id}
-        checked={checked}
-        onCheckedChange={onChange}
-        aria-labelledby={`${id}-title`}
-        aria-describedby={`${id}-description`}
-      />
-    </div>
-  );
 }
 
 /**

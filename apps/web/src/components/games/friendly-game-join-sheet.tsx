@@ -16,6 +16,7 @@ import {
   type FriendlyGamePartnerPick,
 } from "~/components/games/friendly-game-partner-picker";
 import { FriendlyGamePartnerReview } from "~/components/games/friendly-game-partner-review";
+import { joinActionLabel } from "@repo/domain/game-join-settings";
 import { formatGameSideLabel } from "@repo/domain/game-side-label";
 import { TournamentDetailRows } from "~/components/games/tournament-detail-rows";
 import { SeatTile } from "~/components/temba/seat";
@@ -398,9 +399,11 @@ function TournamentTakeASeat({
   onJoinWithPartner,
   error,
   knockoutOnly,
+  viewerNeedsApproval,
 }: {
   title: string;
   knockoutOnly: boolean;
+  viewerNeedsApproval: boolean;
   sides: readonly FriendlyGameJoinSheetSide[];
   format: string;
   picked: FriendlyGameJoinSeat | null;
@@ -531,9 +534,13 @@ function TournamentTakeASeat({
           {pending
             ? m.game.cta.joining
             : picked
-              ? m.webGame.joinSheet.joinSeatButton(
-                  formatGameSideLabel(format, picked.sideIndex, locale),
-                  m.tournament.position[`${picked.position}Lower`],
+              ? joinActionLabel(
+                  { viewerNeedsApproval },
+                  m.webGame.joinSheet.joinSeatButton(
+                    formatGameSideLabel(format, picked.sideIndex, locale),
+                    m.tournament.position[`${picked.position}Lower`],
+                  ),
+                  locale,
                 )
               : m.tournament.join.takeASeatTitle}
         </Button>
@@ -573,10 +580,12 @@ function FriendlyTeamSideStep({
   pricePerPlayerFils,
   pending,
   error,
+  viewerNeedsApproval,
   onClose,
   onConfirm,
 }: {
   sides: readonly FriendlyGameJoinSheetSide[];
+  viewerNeedsApproval: boolean;
   initialTeam: number | null;
   preferredPosition: string | null | undefined;
   windowStart?: Date | string | null;
@@ -695,7 +704,11 @@ function FriendlyTeamSideStep({
           {pending
             ? m.game.cta.joining
             : team
-              ? joinTeamCta(team.sideIndex, side, locale)
+              ? joinActionLabel(
+                  { viewerNeedsApproval },
+                  joinTeamCta(team.sideIndex, side, locale),
+                  locale,
+                )
               : m.game.joinSheet.gameIsFull}
         </Button>
       </div>
@@ -754,6 +767,8 @@ export function FriendlyGameJoinSheet({
   windowEnd,
   allowSoloRegister = true,
   organizerMakesTeams = false,
+  viewerNeedsApproval = false,
+  inviteToken,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -786,6 +801,10 @@ export function FriendlyGameJoinSheet({
   allowSoloRegister?: boolean;
   /** Alone only: every seat is one player, so nobody joins with a partner (ADR-0096). */
   organizerMakesTeams?: boolean;
+  /** Joining sends a Game join request, so the buttons ask instead of join (ADR-0121). */
+  viewerNeedsApproval?: boolean;
+  /** The Game Invite link the sheet was opened from; it opens a Hidden Game. */
+  inviteToken?: string;
 }) {
   const locale = useLocale();
   const m = useMessages();
@@ -843,9 +862,11 @@ export function FriendlyGameJoinSheet({
   const registerWithPartner = api.games.registerWithPartner.useMutation({
     onSuccess: async (result) => {
       toast.success(
-        result.waitlisted
-          ? m.game.toast.joinedWaitlist
-          : m.webGame.joinSheet.registeredToast,
+        result.requested
+          ? m.game.joinApproval.sentToast
+          : result.waitlisted
+            ? m.game.toast.joinedWaitlist
+            : m.webGame.joinSheet.registeredToast,
       );
       if (gameId) {
         await utils.games.byId.invalidate({ id: gameId });
@@ -1017,6 +1038,7 @@ export function FriendlyGameJoinSheet({
       partnerUserId: selectedPartner.id,
       sideIndex: vacantSideIndex,
       position,
+      inviteToken,
     });
   }
 
@@ -1079,6 +1101,7 @@ export function FriendlyGameJoinSheet({
         {step === "seat" && isTournamentJoin && !partnerRequired ? (
           <TournamentTakeASeat
             knockoutOnly={isKnockoutOnly(format ?? "", tournamentShape)}
+            viewerNeedsApproval={viewerNeedsApproval}
             title={title}
             sides={sides}
             format={format ?? "friendly_tournament"}
@@ -1120,6 +1143,7 @@ export function FriendlyGameJoinSheet({
             pricePerPlayerFils={pricePerPlayerFils}
             pending={pending}
             error={partnerRaceMessage ?? seatError}
+            viewerNeedsApproval={viewerNeedsApproval}
             onClose={() => onOpenChange(false)}
             onConfirm={(sideIndex, side) => {
               void confirmSeat({ sideIndex, position: side });
@@ -1160,6 +1184,11 @@ export function FriendlyGameJoinSheet({
             levelMaxTenths={levelMaxTenths}
             pending={registerWithPartner.isPending}
             errorMessage={globalFormErrorMessage(registerWithPartner.error)}
+            registerLabel={
+              viewerNeedsApproval
+                ? m.game.joinApproval.requestToJoin
+                : undefined
+            }
             onBack={() => {
               registerWithPartner.reset();
               setStep("partner");
