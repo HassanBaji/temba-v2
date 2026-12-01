@@ -77,7 +77,7 @@ async function ledgerMovedSince(tx: DbTx, run: Run): Promise<boolean> {
 /** Backed-up rows of `table` that are gone, or whose replayed columns no longer hold what the run wrote. */
 async function overwrittenSince(
   tx: DbTx,
-  runId: string,
+  run: Run,
   table: RatingReplayTable,
 ): Promise<number> {
   const [row] = await tx
@@ -85,13 +85,13 @@ async function overwrittenSince(
     .from(ratingReplayBackups)
     .where(
       and(
-        eq(ratingReplayBackups.runId, runId),
+        eq(ratingReplayBackups.runId, run.id),
         eq(ratingReplayBackups.tableName, table),
         sql`not exists (
           select 1 from ${sql.identifier(table)} as t
           where t.id = ${ratingReplayBackups.rowId}
             and t.sport = ${PADEL}
-            and ${writtenObject(table, "t")} = ${ratingReplayBackups.written}
+            and ${writtenObject(table, "t", run.rules)} = ${ratingReplayBackups.written}
         )`,
       ),
     );
@@ -118,7 +118,7 @@ async function restoreRefusal(tx: DbTx, run: Run): Promise<string | null> {
     return "a padel Rated Match, Level override, Place award or Level check was written or removed after the run";
   }
   for (const table of REPLAY_TABLE_NAMES) {
-    const overwritten = await overwrittenSince(tx, run.id, table);
+    const overwritten = await overwrittenSince(tx, run, table);
     if (overwritten > 0) {
       return `${overwritten} ${table} rows the run wrote changed after it`;
     }
@@ -127,12 +127,12 @@ async function restoreRefusal(tx: DbTx, run: Run): Promise<string | null> {
 }
 
 /** Writes the replayed columns of every backed-up row of `table` back from its backup. */
-async function writeBack(tx: DbTx, runId: string, table: RatingReplayTable) {
+async function writeBack(tx: DbTx, run: Run, table: RatingReplayTable) {
   const identifier = sql.identifier(table);
   await tx.execute(sql`
     update ${identifier} as t
     set ${sql.join(
-      Object.keys(setColumns(table)).map(
+      Object.keys(setColumns(table, run.rules)).map(
         (column) =>
           sql`${sql.identifier(column)} = r.${sql.identifier(column)}`,
       ),
@@ -141,7 +141,7 @@ async function writeBack(tx: DbTx, runId: string, table: RatingReplayTable) {
     from (
       select (jsonb_populate_record(null::${identifier}, b.row)).*
       from rating_replay_backups as b
-      where b.run_id = ${runId} and b.table_name = ${table}
+      where b.run_id = ${run.id} and b.table_name = ${table}
     ) as r
     where t.id = r.id and t.sport = ${PADEL}
   `);
@@ -189,7 +189,7 @@ export async function restorePadelReplay(
       }
       const restored = await backedUpCounts(tx, run.id);
       for (const table of REPLAY_TABLE_NAMES) {
-        await writeBack(tx, run.id, table);
+        await writeBack(tx, run, table);
       }
       await tx.delete(ratingReplayRuns).where(eq(ratingReplayRuns.id, run.id));
       return { kind: "restored", restored };

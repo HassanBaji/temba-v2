@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import {
@@ -7,21 +7,28 @@ import {
   levelCheckResults,
   levelDisputes,
   levelOverrides,
+  notifications,
+  ratingEvents,
+  ratingReplayBackups,
+  ratingReplayRuns,
   ratings,
   teams,
 } from "@repo/db/schema";
 import { createPgliteDb, type TestDatabase } from "@repo/db/testing";
 import {
+  formatPadelLevel,
   initialRatingFromChoice,
   LEVEL_BANDS,
   levelFromMu,
 } from "@repo/domain/level";
+import { displayLabelFromStoredBand } from "@repo/domain/level-bands";
 import { padelCeilingMu } from "@repo/domain/level-ceiling";
 
 import { applyLevelOverride } from "#src/ratings/apply-level-override";
 import {
   padelReplayDifferences,
   replayPadelLedger,
+  type PadelReplayRules,
 } from "#src/ratings/padel-replay";
 import { applyPadelReplay } from "#src/ratings/padel-replay-apply";
 import {
@@ -38,9 +45,12 @@ import {
   readLedger,
   tableChecksums,
   writeHistory,
+  type Rules,
   type World,
 } from "#src/ratings/padel-replay-history.test-support";
 import { formatPadelReplayReport } from "#src/ratings/padel-replay-report";
+import { restorePadelReplay } from "#src/ratings/padel-replay-restore";
+import { ratingHistory } from "#src/routers/ratings/history";
 
 const RULES = "lower-band-ceiling" as const;
 const NOW = at(70);
@@ -110,8 +120,11 @@ async function declareAbove(database: TestDatabase, userId: string) {
  * unmarked overrides to 5.95 (one per door) and a Placement at 5.95, each
  * followed by wins over pairs at 4.70.
  */
-async function ceilingHistory(database: TestDatabase) {
-  const history = await writeHistory(database, "declared-band");
+async function ceilingHistory(
+  database: TestDatabase,
+  rules: Rules = "declared-band",
+) {
+  const history = await writeHistory(database, rules);
   const { w } = history;
   const [ace, olga, lena, vera, pia, o1, o2, o3, o4] = await Promise.all(
     ["ace", "olga", "lena", "vera", "pia", "o1", "o2", "o3", "o4"].map((name) =>
@@ -366,23 +379,11 @@ describe("the padel recalculation under the Lower-band rule and the Level ceilin
     });
   });
 
-  it("writes nothing, the apply refuses this rule set, and every command still refuses once a Level check has settled", async () => {
+  it("writes nothing on a dry run, and a command under an earlier rule set still refuses once a Level check has settled", async () => {
     await withDb(async (database) => {
       const h = await ceilingHistory(database);
       const before = await tableChecksums(database);
       await dryRun(database);
-      expect(await tableChecksums(database)).toEqual(before);
-
-      const transaction = vi.spyOn(database, "transaction");
-      const applied = await applyPadelReplay(asDb(database), {
-        host: "pglite",
-        carryUnplaced: true,
-        now: NOW,
-        rules: RULES,
-      });
-      expect(applied.kind).toBe("unsupported");
-      expect(transaction).not.toHaveBeenCalled();
-      transaction.mockRestore();
       expect(await tableChecksums(database)).toEqual(before);
 
       expect(await levelCheckRefusal(asDb(database))).toBeNull();
@@ -529,6 +530,406 @@ describe("the padel recalculation under the Lower-band rule and the Level ceilin
       );
       expect(replay.events.get(event.id)?.muAfter).toBe(padelCeilingMu(null));
       expect(replay.ratings.get(olga)?.mu).toBe(padelCeilingMu(null));
+    });
+  });
+});
+
+const WRITTEN_TABLES = [
+  "ratings",
+  "rating_events",
+  "king_place_awards",
+  "level_overrides",
+  "level_check_results",
+] as const;
+
+const NO_DIFFERENCE = {
+  ratings: 0,
+  rating_events: 0,
+  king_place_awards: 0,
+  level_overrides: 0,
+  level_check_results: 0,
+};
+
+function applyUnder(
+  database: TestDatabase,
+  rules: PadelReplayRules = RULES,
+  now = NOW,
+) {
+  vi.setSystemTime(now);
+  return applyPadelReplay(asDb(database), {
+    host: "pglite",
+    carryUnplaced: false,
+    now,
+    rules,
+  });
+}
+
+async function appliedUnder(
+  database: TestDatabase,
+  rules: PadelReplayRules = RULES,
+  now = NOW,
+) {
+  const result = await applyUnder(database, rules, now);
+  if (result.kind !== "applied") {
+    throw new Error(
+      `Expected an applied run, got ${result.kind}${result.kind === "refused" ? `: ${result.reason}` : ""}`,
+    );
+  }
+  return result;
+}
+
+/** Every row of a table as JSON text, by id. */
+async function rowsById(database: TestDatabase, table: string) {
+  const result = await database.execute<{ id: string; row: string }>(
+    sql.raw(`select id, to_jsonb(t)::text as row from "${table}" t`),
+  );
+  return new Map(result.rows.map((row) => [row.id, row.row]));
+}
+
+/** What the recalculation must never write: Reliability, the Declared band, every ceiling and Placement, football, and who is confirmed. */
+async function keptFacts(database: TestDatabase) {
+  const ratingFacts = await database.execute(sql`
+    select user_id, sport, reliability, declared_band, ceiling_band, self_declared_at,
+      case when sport = 'football' then to_jsonb(r)::text end as football
+    from ratings r order by user_id, sport
+  `);
+  const overrideFacts = await database.execute(sql`
+    select id, set_by_role, ceiling_band,
+      case when ceiling_band is not null then to_jsonb(o)::text end as placement
+    from level_overrides o order by id
+  `);
+  return { ratings: ratingFacts.rows, overrides: overrideFacts.rows };
+}
+
+/** Each padel Level as the Apps show it: two decimals and the band letter. */
+async function shownLevels(database: TestDatabase) {
+  const rows = await database
+    .select({
+      userId: ratings.userId,
+      mu: ratings.mu,
+      levelBand: ratings.levelBand,
+    })
+    .from(ratings)
+    .where(eq(ratings.sport, "padel"));
+  return new Map(
+    rows.map((row) => [
+      row.userId,
+      `${formatPadelLevel(levelFromMu(row.mu), 2)} ${displayLabelFromStoredBand(row.levelBand)}`,
+    ]),
+  );
+}
+
+async function recalculatedNotifications(database: TestDatabase) {
+  return database
+    .select()
+    .from(notifications)
+    .where(eq(notifications.type, "level_recalculated"))
+    .orderBy(notifications.recipientUserId);
+}
+
+async function historyEntries(database: TestDatabase, userId: string) {
+  const { entries } = await ratingHistory(asDb(database), {
+    userId,
+    sport: "padel",
+    ladder: "all",
+    limit: 100,
+  });
+  return entries;
+}
+
+describe("applying the padel recalculation under the Lower-band rule and the Level ceiling", () => {
+  it("lowers each override above the ceiling that is not a Placement, backs up every row it changed, and leaves nothing for a dry run or a second apply", async () => {
+    await withDb(async (database) => {
+      const h = await ceilingHistory(database);
+      await database.insert(ratings).values({
+        userId: h.olga,
+        sport: "football",
+        mu: 1700,
+        phi: 120,
+        sigma: 0.06,
+        levelBand: "C1",
+      });
+      const lowered = [h.olgaOverride, h.lenaOverride, h.veraOverride];
+      const ledger = await readLedger(database);
+      const differences = padelReplayDifferences(
+        ledger,
+        replayPadelLedger(ledger, RULES),
+      );
+      for (const id of lowered) {
+        expect(differences).toContainEqual({
+          table: "level_overrides",
+          rowId: id,
+          columns: expect.arrayContaining(["muAfter", "levelBandAfter"]),
+        });
+      }
+      const placement = ledger.overrides.find((row) => row.userId === h.pia)!;
+      expect(placement.ceilingBand).toBe("B1");
+
+      const before = new Map(
+        await Promise.all(
+          WRITTEN_TABLES.map(
+            async (table) => [table, await rowsById(database, table)] as const,
+          ),
+        ),
+      );
+      const kept = await keptFacts(database);
+
+      const result = await appliedUnder(database);
+
+      const [run] = await database.select().from(ratingReplayRuns);
+      expect(run).toMatchObject({ id: result.runId, rules: RULES });
+      expect(result.report.confirmationChanges).toEqual([]);
+      expect(await keptFacts(database)).toEqual(kept);
+
+      const overrides = await database
+        .select()
+        .from(levelOverrides)
+        .where(eq(levelOverrides.sport, "padel"));
+      for (const id of lowered) {
+        expect(overrides.find((row) => row.id === id)).toMatchObject({
+          muAfter: padelCeilingMu(null),
+          levelBandAfter: "B3",
+        });
+      }
+      expect(overrides.find((row) => row.id === placement.id)).toMatchObject({
+        muAfter: placement.muAfter,
+        levelBandAfter: placement.levelBandAfter,
+      });
+
+      const backups = await database.select().from(ratingReplayBackups);
+      expect(new Set(backups.map((row) => row.runId))).toEqual(
+        new Set([result.runId]),
+      );
+      for (const table of WRITTEN_TABLES) {
+        const earlier = before.get(table)!;
+        const now = await rowsById(database, table);
+        const changed = [...earlier]
+          .filter(([id, row]) => now.get(id) !== row)
+          .map(([id]) => id)
+          .sort();
+        const backedUp = backups.filter((row) => row.tableName === table);
+        expect(backedUp.map((row) => row.rowId).sort()).toEqual(changed);
+        for (const backup of backedUp) {
+          expect(backup.row).toEqual(JSON.parse(earlier.get(backup.rowId)!));
+        }
+        expect(result.summary.changed[table]).toBe(changed.length);
+      }
+      expect(result.summary.changed.level_overrides).toBeGreaterThanOrEqual(3);
+
+      const after = await dryRun(database);
+      expect(after.differences).toEqual(NO_DIFFERENCE);
+      expect(after.overridesAboveCeiling).toEqual([]);
+      const now = await readLedger(database);
+      expect(
+        padelReplayDifferences(now, replayPadelLedger(now, RULES)),
+      ).toEqual([]);
+
+      const checksums = await tableChecksums(database);
+      expect((await applyUnder(database)).kind).toBe("unchanged");
+      expect(await database.$count(ratingReplayRuns)).toBe(1);
+      expect(await tableChecksums(database)).toEqual(checksums);
+    });
+  });
+
+  it("restores every table but the Notifications to its bytes, an override's old Level included", async () => {
+    await withDb(async (database) => {
+      const h = await ceilingHistory(database);
+      const { notifications: _, ...before } = await tableChecksums(database);
+      const olgaBefore = (await rowsById(database, "level_overrides")).get(
+        h.olgaOverride,
+      );
+
+      const run = await appliedUnder(database);
+      const afterApply = await tableChecksums(database);
+      expect(
+        (await rowsById(database, "level_overrides")).get(h.olgaOverride),
+      ).not.toBe(olgaBefore);
+
+      expect(
+        await restorePadelReplay(asDb(database), { runId: run.runId }),
+      ).toEqual({ kind: "restored", restored: run.summary.changed });
+      const { notifications: kept, ...restored } =
+        await tableChecksums(database);
+      expect(restored).toEqual(before);
+      expect(kept).toBe(afterApply.notifications);
+      expect(
+        (await rowsById(database, "level_overrides")).get(h.olgaOverride),
+      ).toBe(olgaBefore);
+    });
+  });
+
+  it("refuses to restore once a lowered override's Level changed after the run", async () => {
+    await withDb(async (database) => {
+      const h = await ceilingHistory(database);
+      const run = await appliedUnder(database);
+      await database
+        .update(levelOverrides)
+        .set({ muAfter: 2300 })
+        .where(eq(levelOverrides.id, h.olgaOverride));
+      const changed = await tableChecksums(database);
+
+      expect(
+        await restorePadelReplay(asDb(database), { runId: run.runId }),
+      ).toEqual({
+        kind: "refused",
+        reason: "1 level_overrides rows the run wrote changed after it",
+      });
+      expect(await tableChecksums(database)).toEqual(changed);
+    });
+  });
+
+  it("tells each account holder whose shown Level or band letter changed once, in the app only, again if the first run told them", async () => {
+    await withDb(async (database) => {
+      await ceilingHistory(database, "before-declared-band");
+      const first = await appliedUnder(database, "declared-band", at(60));
+      const toldFirst = (await recalculatedNotifications(database)).map(
+        (row) => row.recipientUserId,
+      );
+      expect(toldFirst.length).toBeGreaterThan(0);
+      const shownBefore = await shownLevels(database);
+
+      const second = await appliedUnder(database);
+
+      const shownAfter = await shownLevels(database);
+      const changed = [...shownBefore]
+        .filter(([userId, shown]) => shownAfter.get(userId) !== shown)
+        .map(([userId]) => userId)
+        .sort();
+      expect(changed.length).toBeGreaterThan(0);
+      const all = await recalculatedNotifications(database);
+      const toldSecond = all.filter(
+        (row) => row.dedupeKey === `level_recalculated:${second.runId}`,
+      );
+      expect(toldSecond.map((row) => row.recipientUserId)).toEqual(changed);
+      expect([...second.report.told].sort()).toEqual(changed);
+      for (const row of toldSecond) {
+        expect(row).toMatchObject({
+          audience: "player",
+          emailedAt: NOW,
+          readAt: null,
+        });
+      }
+      const toldTwice = changed.filter((userId) => toldFirst.includes(userId));
+      expect(toldTwice.length).toBeGreaterThan(0);
+      for (const userId of toldTwice) {
+        expect(
+          all
+            .filter((row) => row.recipientUserId === userId)
+            .map((row) => row.dedupeKey)
+            .sort(),
+        ).toEqual(
+          [
+            `level_recalculated:${first.runId}`,
+            `level_recalculated:${second.runId}`,
+          ].sort(),
+        );
+      }
+    });
+  });
+
+  it("rewrites Rating history: a past Match shows the recalculated move and its held line, read at the ceiling of that Match for a player placed since", async () => {
+    await withDb(async (database) => {
+      const h = await ceilingHistory(database);
+      const [pat, mate, o1, o2] = await Promise.all(
+        ["pat", "mate", "o1", "o2"].map((name) => insertUser(database, name)),
+      );
+      for (const player of [mate!, o1!, o2!]) {
+        await override(database, h.w, player, 4.7, at(59));
+      }
+      await override(database, h.w, pat!, 4.8, at(59, 1));
+      const held = await ratedMatch(database, h.w, {
+        where: "club",
+        slot1: [pat!, mate!],
+        slot2: [o1!, o2!],
+        outcome: "slot1",
+        when: at(59, 2),
+      });
+      await override(database, h.w, pat!, 5.95, at(60));
+      const [patWin] = await database
+        .select()
+        .from(ratingEvents)
+        .where(
+          and(
+            eq(ratingEvents.matchId, held.match.id),
+            eq(ratingEvents.userId, pat!),
+          ),
+        );
+      expect(patWin?.ceilingPart).not.toBeNull();
+
+      const olgaBefore = await historyEntries(database, h.olga);
+      const ledger = await readLedger(database);
+      const replay = replayPadelLedger(ledger, RULES);
+
+      await appliedUnder(database);
+
+      const olgaAfter = await historyEntries(database, h.olga);
+      expect(olgaAfter.map((entry) => entry.id)).toEqual(
+        olgaBefore.map((entry) => entry.id),
+      );
+      const wins = olgaAfter.filter((entry) => entry.kind === "level_match");
+      expect(wins).toHaveLength(3);
+      for (const win of wins) {
+        const replayed = replay.events.get(win.id)!;
+        expect(win).toMatchObject({
+          muBefore: replayed.muBefore,
+          muAfter: replayed.muAfter,
+          heldAt: "B3",
+        });
+        expect(win.muAfter).toBe(padelCeilingMu(null));
+        const earlier = olgaBefore.find((entry) => entry.id === win.id);
+        expect(earlier?.kind === "level_match" && earlier.muAfter).not.toBe(
+          win.muAfter,
+        );
+      }
+      expect(
+        olgaAfter.find((entry) => entry.id === h.olgaOverride),
+      ).toMatchObject({
+        kind: "level_override",
+        muAfter: padelCeilingMu(null),
+      });
+
+      const patHistory = await historyEntries(database, pat!);
+      expect(patHistory.find((entry) => entry.id === patWin!.id)).toMatchObject(
+        { kind: "level_match", heldAt: "B3" },
+      );
+    });
+  });
+
+  it("makes a Rated Match completed during the apply wait for it, then rates it on the recalculated Ratings", async () => {
+    await withDb(async (database) => {
+      const h = await ceilingHistory(database);
+      const ledger = await readLedger(database);
+      const replay = replayPadelLedger(ledger, RULES);
+      expect(replay.ratings.get(h.olga)?.mu).not.toBe(
+        ledger.ratings.find((row) => row.userId === h.olga)?.mu,
+      );
+
+      const [result, match] = await Promise.all([
+        applyUnder(database),
+        ratedMatch(database, h.w, {
+          where: "club",
+          slot1: [h.olga, h.lena],
+          slot2: [h.cleo, h.bert],
+          outcome: "slot2",
+          when: at(71),
+        }),
+      ]);
+
+      expect(result.kind === "applied" && result.summary.ledger.events).toBe(
+        ledger.events.length,
+      );
+      const events = await database
+        .select()
+        .from(ratingEvents)
+        .where(eq(ratingEvents.matchId, match.match.id));
+      expect(events).toHaveLength(4);
+      for (const event of events) {
+        expect(event.muBefore).toBe(replay.ratings.get(event.userId)?.mu);
+      }
+      const now = await readLedger(database);
+      expect(
+        padelReplayDifferences(now, replayPadelLedger(now, RULES)),
+      ).toEqual([]);
     });
   });
 });

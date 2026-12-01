@@ -13,9 +13,10 @@
  * or above. Exits non-zero when the recalculation would change who is
  * confirmed.
  *
- * --apply: refuses this rule set, before taking any lock or reading
- * anything, until a later ticket teaches the apply to write an override read
- * as the ceiling. Nothing is written.
+ * --apply: in one transaction under a lock on ratings, backs up and rewrites
+ * every padel row whose values differ, the Level of an override read as the
+ * ceiling included, records the run under its rule set and tells each account
+ * holder whose shown Level or band letter changes, in the app only (ADR-0119).
  *
  * --restore <run id>: writes back from that run's backup every column the run
  * wrote; the Notifications stay. Refuses once a padel Rated Match, Level
@@ -139,10 +140,6 @@ async function main() {
     carryUnplaced: command.carryUnplaced,
     rules: PADEL_REPLAY_COMMAND_RULES,
   });
-  if (result.kind === "unsupported") {
-    console.error(`Apply refused: ${result.reason}. Nothing was written.`);
-    return 1;
-  }
   console.log(formatPadelReplayReport(result.report, "apply").join("\n"));
   await writeReport(result.report, command.report);
   console.log("");

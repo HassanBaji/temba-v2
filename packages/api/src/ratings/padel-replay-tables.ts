@@ -2,7 +2,7 @@ import { sql, type SQL } from "drizzle-orm";
 
 import type { DbTx, RatingReplayTable } from "@repo/db";
 
-import type { PadelReplay } from "#src/ratings/padel-replay";
+import type { PadelReplay, PadelReplayRules } from "#src/ratings/padel-replay";
 
 type ColumnType = "float8" | "boolean" | "timestamp" | "rating_level_band";
 
@@ -10,28 +10,38 @@ export type WriteValue = string | number | boolean | Date | null;
 
 export type WriteRow = Record<string, WriteValue>;
 
-type ReplayTable<Columns extends string> = {
+type ReplayTable<Columns extends string, Held extends string = never> = {
   /** The column each replayed row is matched on: a Rating by its User, unique per sport. */
   key: "user_id" | "id";
   /** The columns a Level recalculation writes (ADR-0100), with their SQL types. */
   columns: Record<Columns, ColumnType>;
+  /** The columns only a run under "lower-band-ceiling" also writes (ADR-0119). */
+  heldColumns?: Record<Held, ColumnType>;
   /** Whether the write also stamps `updated_at`, which a later writer may move. */
   stampsUpdatedAt: boolean;
   replayed: (
     replay: PadelReplay,
     rowId: string,
-  ) => Record<Columns, WriteValue> | undefined;
+  ) =>
+    | NoInfer<
+        Record<Columns, WriteValue> &
+          Partial<Record<Held, WriteValue | undefined>>
+      >
+    | undefined;
 };
 
 /** Checks that a table's replayed values name exactly its columns. */
-function replayTable<Columns extends string>(
-  table: ReplayTable<Columns>,
-): ReplayTable<string> {
+function replayTable<Columns extends string, Held extends string = never>(
+  table: ReplayTable<Columns, Held>,
+): ReplayTable<string, string> {
   return table;
 }
 
 /** The five tables a Level recalculation writes, each with what it writes. */
-export const REPLAY_TABLES: Record<RatingReplayTable, ReplayTable<string>> = {
+export const REPLAY_TABLES: Record<
+  RatingReplayTable,
+  ReplayTable<string, string>
+> = {
   ratings: replayTable({
     key: "user_id",
     columns: {
@@ -143,6 +153,10 @@ export const REPLAY_TABLES: Record<RatingReplayTable, ReplayTable<string>> = {
       phi_after: "float8",
       sigma_after: "float8",
     },
+    heldColumns: {
+      mu_after: "float8",
+      level_band_after: "rating_level_band",
+    },
     stampsUpdatedAt: false,
     replayed: (replay, id) => {
       const override = replay.overrides.get(id);
@@ -154,6 +168,8 @@ export const REPLAY_TABLES: Record<RatingReplayTable, ReplayTable<string>> = {
           level_band_before: override.levelBandBefore,
           phi_after: override.phiAfter,
           sigma_after: override.sigmaAfter,
+          mu_after: override.muAfter,
+          level_band_after: override.levelBandAfter,
         }
       );
     },
@@ -202,12 +218,30 @@ export function perReplayTable(
   ) as Record<RatingReplayTable, number>;
 }
 
+/**
+ * The columns a run under `rules` writes. A run recorded before the Level
+ * ceiling, or under an earlier rule set, wrote no held column, so its restore
+ * neither checks nor writes one back.
+ */
+export function replayedColumns(
+  table: RatingReplayTable,
+  rules?: string,
+): Record<string, ColumnType> {
+  const { columns, heldColumns } = REPLAY_TABLES[table];
+  return rules === ("lower-band-ceiling" satisfies PadelReplayRules)
+    ? { ...columns, ...heldColumns }
+    : columns;
+}
+
 /** The columns a write sets: those it replays, then `updated_at` where it stamps it. */
 export function setColumns(
   table: RatingReplayTable,
+  rules?: string,
 ): Record<string, ColumnType> {
-  const { columns, stampsUpdatedAt } = REPLAY_TABLES[table];
-  return stampsUpdatedAt ? { ...columns, [UPDATED_AT]: "timestamp" } : columns;
+  const columns = replayedColumns(table, rules);
+  return REPLAY_TABLES[table].stampsUpdatedAt
+    ? { ...columns, [UPDATED_AT]: "timestamp" }
+    : columns;
 }
 
 /** The replayed row for one stored row, keyed as the write matches it. */
@@ -230,9 +264,13 @@ export function replayedRow(
 }
 
 /** The replayed columns of row `alias` as one jsonb object, as the run wrote them and as a restore reads them back. */
-export function writtenObject(table: RatingReplayTable, alias: string): SQL {
+export function writtenObject(
+  table: RatingReplayTable,
+  alias: string,
+  rules?: string,
+): SQL {
   return sql`jsonb_build_object(${sql.join(
-    Object.keys(REPLAY_TABLES[table].columns).map(
+    Object.keys(replayedColumns(table, rules)).map(
       (column) =>
         sql`${column}::text, ${sql.identifier(alias)}.${sql.identifier(column)}`,
     ),

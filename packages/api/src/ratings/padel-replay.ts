@@ -210,7 +210,10 @@ export type ReplayedOverride = {
   levelBandBefore: LevelBand;
   phiAfter: number;
   sigmaAfter: number;
-  /** Only on an override above the ceiling that is not a Placement: the ceiling it is read as. */
+  /**
+   * Under "lower-band-ceiling", the Level the override is replayed as: the
+   * ceiling for one above it that is not a Placement, else the Level it set.
+   */
   muAfter?: number;
   levelBandAfter?: LevelBand;
 };
@@ -1013,8 +1016,11 @@ function replayOverride(walk: Walk, override: ReplayOverride) {
     levelBandBefore: state.levelBand,
     phiAfter,
     sigmaAfter: state.sigma,
-    ...(lowered
-      ? { muAfter: lowered.mu, levelBandAfter: lowered.levelBand }
+    ...(heldByRules(walk)
+      ? {
+          muAfter: lowered?.mu ?? override.muAfter,
+          levelBandAfter: lowered?.levelBand ?? override.levelBandAfter,
+        }
       : {}),
   });
   walk.states.set(override.userId, {
