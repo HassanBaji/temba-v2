@@ -231,7 +231,7 @@ function customNameReviewRows(customName: string, locale: Locale): ReviewRow[] {
 }
 
 export function FootballDetailsStep(props: DetailsProps) {
-  const { state, groupName, picker } = props;
+  const { state, picker } = props;
   const { draft } = state;
   const ratingShown = createRatingChoiceShown({
     sport: "football",
@@ -392,7 +392,7 @@ function ratingReviewRow(
 }
 
 export function GameDetailsStep(props: DetailsProps) {
-  const { state, groupName, picker } = props;
+  const { state, picker } = props;
   const { draft } = state;
   const locale = useLocale();
   const m = useMessages();
@@ -559,7 +559,6 @@ function EntryRows(props: DetailsProps) {
     expanded: open === key || refused === key,
     onToggle: () => setOpen((current) => (current === key ? null : key)),
   });
-  const group = groupName ?? m.mobileCreateGame.review.group;
   const tracking = paymentTrackingOffered(draft.pricePerPlayer, locale);
   const ratingShown = createRatingChoiceShown({
     sport: "padel",
