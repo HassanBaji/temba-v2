@@ -37,6 +37,7 @@ import { sendLookupInvite } from "#src/routers/games/sendLookupInvite";
 import { updateGameJoinSettings } from "#src/routers/games/updateJoinSettings";
 import { withdrawJoinRequest } from "#src/routers/games/withdrawJoinRequest";
 import { groupById } from "#src/routers/groups/byId";
+import { mine } from "#src/routers/groups/mine";
 import { listWaitingRequests } from "#src/routers/notifications/waitingRequests";
 
 const HOUR = 60 * 60 * 1000;
@@ -401,6 +402,132 @@ describe("a Game that requires approval", () => {
     }
   });
 
+  it("asks a kicked player again even when a Lookup invite had cleared them", async () => {
+    const { db, close } = await createPgliteDb();
+    try {
+      const organizer = await insertUser(db, "Owner");
+      const invited = await insertUser(db, "Invited");
+      const groupId = await insertGroup(db, organizer, [invited]);
+      const game = await insertGroupGame(db, {
+        createdBy: organizer,
+        groupId,
+        requiresApproval: true,
+      });
+      const { sent } = await sendLookupInvite(db, {
+        gameId: game.id,
+        userId: organizer,
+        userIds: [invited],
+      });
+      await acceptLookupInvite(db, {
+        inviteId: sent[0]?.id ?? "",
+        userId: invited,
+        sideIndex: 1,
+        position: "left",
+      });
+      await kick(db, {
+        gameId: game.id,
+        organizerUserId: organizer,
+        userId: invited,
+      });
+
+      expect(
+        await registerSeat(db, {
+          gameId: game.id,
+          userId: invited,
+          sideIndex: 1,
+          position: "left",
+        }),
+      ).toMatchObject({ requested: true });
+      expect(await isOnGame(db, game.id, invited)).toBe(false);
+    } finally {
+      await close();
+    }
+  });
+
+  it("asks for a partner the Organizers have not approved, whoever names them", async () => {
+    const { db, close } = await createPgliteDb();
+    try {
+      const organizer = await insertUser(db, "Owner");
+      const cleared = await insertUser(db, "Cleared");
+      const partner = await insertUser(db, "Partner");
+      const groupId = await insertGroup(db, organizer, [cleared, partner]);
+      const game = await insertGroupGame(db, {
+        createdBy: organizer,
+        groupId,
+        requiresApproval: true,
+      });
+      await sendLookupInvite(db, {
+        gameId: game.id,
+        userId: organizer,
+        userIds: [cleared],
+      });
+
+      expect(
+        await registerWithPartner(db, {
+          gameId: game.id,
+          userId: cleared,
+          partnerUserId: partner,
+          sideIndex: 1,
+          position: "left",
+        }),
+      ).toMatchObject({ requested: true });
+      expect(await isOnGame(db, game.id, cleared)).toBe(false);
+      expect(await isOnGame(db, game.id, partner)).toBe(false);
+
+      const request = await requestOf(db, game.id, cleared);
+      await approveJoinRequest(db, {
+        requestId: request?.id ?? "",
+        userId: organizer,
+      });
+      expect(await isOnGame(db, game.id, cleared)).toBe(true);
+      expect(await isOnGame(db, game.id, partner)).toBe(true);
+    } finally {
+      await close();
+    }
+  });
+
+  it("gives the join action back to a waiting requester once approval is turned off", async () => {
+    const { db, close } = await createPgliteDb();
+    try {
+      const organizer = await insertUser(db, "Owner");
+      const player = await insertUser(db, "Player");
+      const groupId = await insertGroup(db, organizer, [player]);
+      const game = await insertGroupGame(db, {
+        createdBy: organizer,
+        groupId,
+        requiresApproval: true,
+      });
+      const seat = {
+        gameId: game.id,
+        userId: player,
+        sideIndex: 1,
+        position: "left" as const,
+      };
+      await registerSeat(db, seat);
+      await updateGameJoinSettings(db, {
+        gameId: game.id,
+        userId: organizer,
+        requiresApproval: false,
+      });
+
+      const details = await gameById(db, { gameId: game.id, userId: player });
+      expect(details).toMatchObject({
+        canRegister: true,
+        viewerNeedsApproval: false,
+        joinRequest: null,
+      });
+      const [row] = await listMyGamesHubRows(db, player);
+      expect(row).toMatchObject({
+        canRegister: true,
+        joinRequestPending: false,
+      });
+      expect(await registerSeat(db, seat)).toMatchObject({ requested: false });
+      expect((await requestOf(db, game.id, player))?.status).toBe("approved");
+    } finally {
+      await close();
+    }
+  });
+
   it("seats a requester and the partner they named together", async () => {
     const { db, close } = await createPgliteDb();
     try {
@@ -615,6 +742,32 @@ describe("a Hidden Game", () => {
       expect(new Set(await groupPage(player))).toEqual(
         new Set([hidden.id, listed.id]),
       );
+    } finally {
+      await close();
+    }
+  });
+
+  it("is its Group's next Game for a player on its Waitlist", async () => {
+    const { db, close } = await createPgliteDb();
+    try {
+      const organizer = await insertUser(db, "Owner");
+      const member = await insertUser(db, "Member");
+      const waiting = await insertUser(db, "Waiting");
+      const groupId = await insertGroup(db, organizer, [member, waiting]);
+      const game = await insertGroupGame(db, {
+        createdBy: organizer,
+        groupId,
+        isHidden: true,
+      });
+      await db
+        .insert(gameWaitlist)
+        .values({ gameId: game.id, userId: waiting });
+
+      const nextFor = async (userId: string) =>
+        (await mine(db, { userId }))[0]?.nextGameStartTime ?? null;
+      expect(await nextFor(member)).toBeNull();
+      expect(await nextFor(waiting)).toEqual(game.windowStart);
+      expect(await nextFor(organizer)).toEqual(game.windowStart);
     } finally {
       await close();
     }

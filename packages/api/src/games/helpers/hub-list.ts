@@ -869,7 +869,8 @@ export function toHubListRow(
   );
   const cleared = viewerClearedOnRow(row, viewer);
   const joinRequestPending =
-    viewer.pendingJoinRequestGameIds?.has(row.id) ?? false;
+    (row.requiresApproval ?? false) &&
+    (viewer.pendingJoinRequestGameIds?.has(row.id) ?? false);
   const mayAskForSeat = (!row.isHidden || cleared) && !joinRequestPending;
   const candidate = {
     id: row.id,

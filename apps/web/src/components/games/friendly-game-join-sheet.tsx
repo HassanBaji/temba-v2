@@ -165,13 +165,17 @@ function TwoSeatDiagram({ onControl }: { onControl: boolean }) {
 function ModeChooser({
   onJoinAlone,
   onJoinWithPartner,
+  viewerNeedsApproval,
 }: {
   onJoinAlone: () => void;
   onJoinWithPartner: () => void;
+  /** Joining sends a Game join request, so neither choice seats anyone yet (ADR-0121). */
+  viewerNeedsApproval: boolean;
 }) {
   const m = useMessages();
   const joinAlone = m.game.joinSheet.joinAlone;
   const joinWithPartner = m.game.joinSheet.joinWithPartner;
+  const approval = m.game.joinApproval;
   return (
     <div className="flex flex-col gap-3 px-[22px] pb-[max(22px,env(safe-area-inset-bottom))] pt-[18px]">
       <SelectCard
@@ -184,13 +188,19 @@ function ModeChooser({
         className="border-ink"
       >
         <TwoSeatDiagram onControl={false} />
-        <SelectCardNote>{joinAlone.note}</SelectCardNote>
+        <SelectCardNote>
+          {viewerNeedsApproval ? approval.aloneNote : joinAlone.note}
+        </SelectCardNote>
       </SelectCard>
 
       <SelectCard
         selected
         onClick={onJoinWithPartner}
-        aria-label={joinWithPartner.accessibleName}
+        aria-label={
+          viewerNeedsApproval
+            ? approval.partnerAccessibleName
+            : joinWithPartner.accessibleName
+        }
         icon={<Users className="size-[17px]" strokeWidth={1.75} />}
         title={joinWithPartner.title}
         description={joinWithPartner.description}
@@ -198,7 +208,9 @@ function ModeChooser({
         className="hover:bg-control-raised"
       >
         <TwoSeatDiagram onControl />
-        <SelectCardNote>{joinWithPartner.note}</SelectCardNote>
+        <SelectCardNote>
+          {viewerNeedsApproval ? approval.partnerNote : joinWithPartner.note}
+        </SelectCardNote>
       </SelectCard>
     </div>
   );
@@ -1082,7 +1094,9 @@ export function FriendlyGameJoinSheet({
                 : m.game.joinSheet.partnerPicker.title}
             </ResponsiveDialogTitle>
             <ResponsiveDialogDescription>
-              {m.game.joinSheet.partnerPicker.description}
+              {viewerNeedsApproval
+                ? m.game.joinApproval.partnerPickerDescription
+                : m.game.joinSheet.partnerPicker.description}
             </ResponsiveDialogDescription>
           </ResponsiveDialogHeader>
         ) : null}
@@ -1095,6 +1109,7 @@ export function FriendlyGameJoinSheet({
               setStep("seat");
             }}
             onJoinWithPartner={goPartner}
+            viewerNeedsApproval={viewerNeedsApproval}
           />
         ) : null}
 
@@ -1159,6 +1174,7 @@ export function FriendlyGameJoinSheet({
             venueName={venueName}
             groupName={groupName}
             pricePerPlayerFils={pricePerPlayerFils}
+            viewerNeedsApproval={viewerNeedsApproval}
             notice={partnerRaceMessage}
             selectedPartner={selectedPartner}
             onSelectedPartnerChange={setSelectedPartner}

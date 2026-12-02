@@ -241,6 +241,11 @@ export const game = {
     userFallback: "مستخدم",
   },
   joinApproval: {
+    aloneNote: "يوافق المنظّم عليك أولًا",
+    partnerNote: "يوافق المنظّم عليكما أولًا",
+    partnerAccessibleName:
+      "انضم مع شريك. كلا المكانين. تلعبان كفريق. يوافق المنظّم عليكما أولًا.",
+    partnerPickerDescription: "تطلب المكانين معًا. يوافق المنظّم عليكما أولًا.",
     requestToJoin: "اطلب الانضمام",
     note: "ينضم اللاعبون إلى هذه المباراة بموافقة المنظّم.",
     pendingTitle: "أُرسل الطلب",

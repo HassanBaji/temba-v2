@@ -202,6 +202,12 @@ export const game = {
     userFallback: "User",
   },
   joinApproval: {
+    aloneNote: "An organizer approves you first",
+    partnerNote: "An organizer approves you both first",
+    partnerAccessibleName:
+      "Join with a partner. Both seats. You play as a team. An organizer approves you both first.",
+    partnerPickerDescription:
+      "You ask for both seats. An organizer approves you both first.",
     requestToJoin: "Request to join",
     note: "An organizer approves who joins this game.",
     pendingTitle: "Request sent",

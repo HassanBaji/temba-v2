@@ -204,6 +204,9 @@ describe("toasts", () => {
     expect(inviteLinkAcceptToast("game", "en", "waitlisted", true)).toBe(
       "Joined waitlist and the Group",
     );
+    expect(inviteLinkAcceptToast("game", "en", "requested")).toBe(
+      "Request sent. An organizer will approve you.",
+    );
   });
 
   it("counts sent Lookup invites", () => {

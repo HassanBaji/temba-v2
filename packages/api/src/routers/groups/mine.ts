@@ -85,6 +85,7 @@ export async function mine(
     },
     with: {
       players: { columns: { userId: true } },
+      waitlist: { columns: { userId: true } },
       matches: {
         columns: {
           startTime: true,
@@ -133,13 +134,14 @@ export async function mine(
       )
       .map((membership) => membership.groupId),
   );
-  // A Hidden Game is a Group's next Game only for its Organizers and players.
+  // A Hidden Game is a Group's next Game only for its Organizers and whoever holds a seat or Waitlist place on it.
   const listedGameRows = gameRows.filter(
     (game) =>
       !game.isHidden ||
       game.createdBy === args.userId ||
       (game.groupId != null && organizedGroupIds.has(game.groupId)) ||
-      game.players.some((player) => player.userId === args.userId),
+      game.players.some((player) => player.userId === args.userId) ||
+      game.waitlist.some((entry) => entry.userId === args.userId),
   );
   const nextGameByGroup = nextGameStartTimeByGroup(
     listedGameRows,

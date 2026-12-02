@@ -709,7 +709,7 @@ A User asking Organizers to waive that Game’s Level range for themselves. Dist
 _Avoid_: join request (that is a Group join request or a Game join request), join (when you mean this request), Game admit
 
 **Game approval**:
-A flag on a Game (ADR-0121), off by default, set at create and in Edit Game. When it is on, Register and the Game Invite link send a Game join request instead of taking the seat. The Game's Organizers, a User with a live Lookup invite, a User with a Game Level waiver and anyone an Organizer adds are seated without one. Turning it off admits no request still waiting. Not on a Game that registers complete Teams. Distinct from Require approval, which is the Group's flag. The UI calls it "Require approval".
+A flag on a Game (ADR-0121), off by default, set at create and in Edit Game. When it is on, Register and the Game Invite link send a Game join request instead of taking the seat. The Game's Organizers, a User with a live Lookup invite, a User with a Game Level waiver and anyone an Organizer adds are seated without one. Approval is each player's: a Partner registration asks unless both players are cleared. A kick takes a player's approval back. Turning it off admits no request still waiting. Not on a Game that registers complete Teams. Distinct from Require approval, which is the Group's flag. The UI calls it "Require approval".
 _Avoid_: Require approval (bare, when you mean this Game flag), moderated Game, closed Game, private Game (that is a Game that is not `isPublic`)
 
 **Game join request**:
@@ -717,7 +717,7 @@ A User asking the Organizers of a Game with Game approval on to let them play. I
 _Avoid_: join request (bare), Group join request, Seat hold (that is a Group join request naming a Game), Game Level range request, Game admit
 
 **Hidden Game**:
-A Group's Game with `is_hidden` on (ADR-0121), off by default, set at create and in Edit Game. Left off every Game list (My Games, the Public tab, the Group's upcoming Games, the Group's next Game) for anyone who is not one of its Organizers and holds no seat or Waitlist place on it. Joined only through an Invite door or an Organizer's add: Register is refused to everyone but its Organizers, a User an Organizer already chose and the holder of one of its Invite links. Its page still opens for whoever could already see the Game, with no join action. Once played it reads like any other Game. A Public Game cannot be hidden.
+A Group's Game with `is_hidden` on (ADR-0121), off by default, set at create and in Edit Game. Left off every Game list (My Games, the Public tab, the Group's upcoming Games, the Group's next Game, a Series' next Edition) for anyone who is not one of its Organizers and holds no seat or Waitlist place on it. Joined only through an Invite door or an Organizer's add: Register is refused to everyone but its Organizers, a User an Organizer already chose and the holder of one of its Invite links. Its page still opens for whoever could already see the Game, with no join action. Once played it reads like any other Game. A Public Game cannot be hidden.
 _Avoid_: private Game (that is a Game that is not `isPublic`), secret Game, unlisted Game, invite-only Game (as the name of the entity)
 
 **Game Level waiver**:

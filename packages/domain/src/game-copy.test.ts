@@ -5,6 +5,7 @@ import {
   cancelGameAction,
   cancelGameConsequence,
   editGameAction,
+  gameJoinResultToast,
   gameJoinToast,
   gameToast,
   joinGameAction,
@@ -85,6 +86,15 @@ describe("Game action copy", () => {
   it("uses one toast for joining a Game however the seat was taken", () => {
     assert.equal(gameJoinToast(false, "en"), "Joined Game");
     assert.equal(gameJoinToast(true, "en"), "Joined waitlist");
+    assert.equal(
+      gameJoinResultToast({ waitlisted: false, requested: true }, "en"),
+      "Request sent. An organizer will approve you.",
+    );
+    assert.equal(
+      gameJoinResultToast({ waitlisted: true, requested: false }, "en"),
+      "Joined waitlist",
+    );
+    assert.equal(gameJoinResultToast({}, "en"), "Joined Game");
     assert.equal(teamRegisterToast(false, "en"), "Team registered");
     assert.equal(teamRegisterToast(true, "en"), "Team joined waitlist");
   });
