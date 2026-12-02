@@ -205,7 +205,8 @@ describe("partner-required Invite link landing", () => {
         gameId: created.gameId,
         userId: outsider.id,
       });
-      expect(visitor.canRegister).toBe(true);
+      expect(visitor.canRegister).toBe(false);
+      expect(visitor.publicDoor).toMatchObject({ status: "open" });
       expect(visitor.canWaitlist).toBe(false);
       expect(visitor.canMove).toBe(false);
     } finally {
