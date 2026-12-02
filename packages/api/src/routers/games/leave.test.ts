@@ -15,8 +15,8 @@ import { messagesFor } from "@repo/i18n/messages";
 
 import { gameById } from "#src/routers/games/byId";
 import { leaveGame } from "#src/routers/games/leave";
-import { registerSeat } from "#src/routers/games/registerSeat";
-import { registerWithPartner } from "#src/routers/games/registerWithPartner";
+import { registerSeat } from "#src/games/new-player-registers.test-support";
+import { registerWithPartner } from "#src/games/new-player-registers.test-support";
 import { createFriendlyGame } from "#src/games/create-friendly";
 import { createPgliteDb, type TestDatabase } from "@repo/db/testing";
 

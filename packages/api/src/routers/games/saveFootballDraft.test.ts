@@ -619,17 +619,23 @@ describe("who reads footballBoard.draft", () => {
         .values({ venueId: venue!.id, name: "Pitch 1", sport: "football" })
         .returning({ id: courts.id });
       const kickoff = new Date(Date.now() + HOUR);
-      const created = await createGame(db, {
-        createdBy: creator.id,
-        isPublic: true,
-        sport: "football",
-        format: "friendly_game",
-        registrationMode: "individual",
-        venueId: venue!.id,
-        courtId: pitch!.id,
-        windowStart: kickoff,
-        windowEnd: new Date(kickoff.getTime() + HOUR),
-      });
+      const created = await createGame(
+        db,
+        {
+          createdBy: creator.id,
+          isPublic: true,
+          sport: "football",
+          format: "friendly_game",
+          registrationMode: "individual",
+          venueId: venue!.id,
+          courtId: pitch!.id,
+          levelMinTenths: 35,
+          levelMaxTenths: 56,
+          windowStart: kickoff,
+          windowEnd: new Date(kickoff.getTime() + HOUR),
+        },
+        { operator: true },
+      );
       const player = await insertUser(db, "player");
       const viewer = await insertUser(db, "viewer");
       await register(db, { gameId: created.id, userId: creator.id });

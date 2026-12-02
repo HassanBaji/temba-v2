@@ -25,7 +25,7 @@ import { createFriendlyGame } from "#src/games/create-friendly";
 import { confirmMatchResult } from "#src/routers/games/confirmMatchResult";
 import { createGame } from "#src/routers/games/create";
 import { publishFootballTeams } from "#src/routers/games/publishFootballTeams";
-import { register } from "#src/routers/games/register";
+import { register } from "#src/games/new-player-registers.test-support";
 import { saveFootballScore } from "#src/routers/games/saveFootballScore";
 import { scoreSet } from "#src/routers/games/scoreSet";
 

@@ -26,7 +26,7 @@ import { createGame } from "#src/routers/games/create";
 import { createTournament } from "#src/routers/games/createTournament";
 import { drawPools } from "#src/routers/games/drawPools";
 import { postPoolDraw } from "#src/routers/games/postPoolDraw";
-import { registerSeat } from "#src/routers/games/registerSeat";
+import { registerSeat } from "#src/games/new-player-registers.test-support";
 import { scoreSet } from "#src/routers/games/scoreSet";
 import { createFriendlyGame } from "#src/games/create-friendly";
 import { INITIAL_SIGMA, muFromLevel } from "@repo/domain/level";

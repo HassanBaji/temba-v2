@@ -49,9 +49,9 @@ import { kick } from "#src/routers/games/kick";
 import { leaveGame } from "#src/routers/games/leave";
 import { postAmericanoRounds } from "#src/routers/games/postAmericanoRounds";
 import { setAmericanoFixedPairs } from "#src/routers/games/setAmericanoFixedPairs";
-import { register } from "#src/routers/games/register";
+import { register } from "#src/games/new-player-registers.test-support";
 import { repeatedPartners } from "#src/routers/games/swapAmericanoPlayers";
-import { registerSeat } from "#src/routers/games/registerSeat";
+import { registerSeat } from "#src/games/new-player-registers.test-support";
 import { undoPoolDraw } from "#src/routers/games/undoPoolDraw";
 
 const START = new Date("2026-09-25T09:00:00");

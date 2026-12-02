@@ -25,7 +25,7 @@ import { drawPools } from "#src/routers/games/drawPools";
 import { enterTournamentScore } from "#src/routers/games/enterTournamentScore";
 import { listMyMatchHistoryRows } from "#src/routers/games/listMyMatchHistory";
 import { postPoolDraw } from "#src/routers/games/postPoolDraw";
-import { registerSeat } from "#src/routers/games/registerSeat";
+import { registerSeat } from "#src/games/new-player-registers.test-support";
 import { reportWrongScore } from "#src/routers/games/reportWrongScore";
 import { stampMatch } from "#src/routers/games/stampMatch";
 import { requireGame } from "#src/games/access";

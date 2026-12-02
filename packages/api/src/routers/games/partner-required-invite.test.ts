@@ -7,7 +7,7 @@ import { createInviteLink } from "#src/routers/games/createInviteLink";
 import { createTournament } from "#src/routers/games/createTournament";
 import { gameById } from "#src/routers/games/byId";
 import { previewInviteLink } from "#src/routers/games/previewInviteLink";
-import { registerWithPartner } from "#src/routers/games/registerWithPartner";
+import { registerWithPartner } from "#src/games/new-player-registers.test-support";
 import { mintLink } from "#src/invites/doors";
 import { createPgliteDb, type TestDatabase } from "@repo/db/testing";
 

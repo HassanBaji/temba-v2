@@ -15,7 +15,7 @@ import { createTournament } from "#src/routers/games/createTournament";
 import { drawPools } from "#src/routers/games/drawPools";
 import { postAmericanoRounds } from "#src/routers/games/postAmericanoRounds";
 import { postPoolDraw } from "#src/routers/games/postPoolDraw";
-import { registerSeat } from "#src/routers/games/registerSeat";
+import { registerSeat } from "#src/games/new-player-registers.test-support";
 import { undoPoolDraw } from "#src/routers/games/undoPoolDraw";
 import { updateGameRoundCount } from "#src/routers/games/updateRoundCount";
 import { createPgliteDb, type TestDatabase } from "@repo/db/testing";

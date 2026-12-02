@@ -23,7 +23,7 @@ import { createFriendlyGame } from "#src/games/create-friendly";
 import { gameById } from "#src/routers/games/byId";
 import { createTournament } from "#src/routers/games/createTournament";
 import { editTeams } from "#src/routers/games/editTeams";
-import { registerSeat } from "#src/routers/games/registerSeat";
+import { registerSeat } from "#src/games/new-player-registers.test-support";
 
 const m = messagesFor("en");
 
