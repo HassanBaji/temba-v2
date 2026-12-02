@@ -12,6 +12,7 @@ export async function listVenues(database: DbClient) {
       country: true,
       latitude: true,
       longitude: true,
+      sports: true,
       archivedAt: true,
       partnerAt: true,
       createdAt: true,

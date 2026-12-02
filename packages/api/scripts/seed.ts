@@ -357,7 +357,12 @@ async function seedVenues() {
     courtNames: string[],
     sport: Sport = "padel",
   ) => {
-    const created = await createVenue(db, { name, city, country });
+    const created = await createVenue(db, {
+      name,
+      city,
+      country,
+      sports: [sport],
+    });
     const courtIds: string[] = [];
     for (const courtName of courtNames) {
       const court = await addCourt(db, {

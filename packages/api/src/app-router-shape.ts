@@ -365,6 +365,7 @@ type ExpectedVenues =
   | "softArchive"
   | "unarchive"
   | "setPartner"
+  | "setSports"
   | "addVerifier"
   | "removeVerifier"
   | "listVerifiers"

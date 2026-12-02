@@ -26,6 +26,7 @@ export async function venueById(
       latitude: true,
       longitude: true,
       logoImageUrl: true,
+      sports: true,
       archivedAt: true,
       partnerAt: true,
       createdAt: true,

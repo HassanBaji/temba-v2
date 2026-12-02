@@ -8,14 +8,16 @@ import { ErrorState } from "~/components/common/error-state";
 import { ListPageSkeleton } from "~/components/common/page-skeleton";
 import { ListRow, RowList } from "~/components/common/row-list";
 import { DashboardShell } from "~/components/dashboard-shell";
-import { useMessages } from "~/components/locale-provider";
+import { useLocale, useMessages } from "~/components/locale-provider";
 import { PageCreateAction } from "~/components/layout/page-create-action";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
+import { venueSportsLabel } from "@repo/domain/venue-sports";
 import { api } from "~/trpc/react";
 
 export default function VenuesPage() {
   const m = useMessages();
+  const locale = useLocale();
   const v = m.webDashboard.venues;
   const venues = api.venues.list.useQuery();
   return (
@@ -62,20 +64,21 @@ export default function VenuesPage() {
                 title={venue.name}
                 meta={m.webDashboard.venue.location(venue.city, venue.country)}
                 trailing={
-                  venue.archivedAt || venue.isPartner ? (
-                    <div className="flex items-center gap-2">
-                      {venue.isPartner ? (
-                        <Badge variant="secondary">
-                          {m.webDashboard.venue.partner.badge}
-                        </Badge>
-                      ) : null}
-                      {venue.archivedAt ? (
-                        <Badge variant="outline">
-                          {m.webDashboard.venue.softArchivedBadge}
-                        </Badge>
-                      ) : null}
-                    </div>
-                  ) : undefined
+                  <div className="flex items-center gap-2">
+                    <Badge variant="outline">
+                      {venueSportsLabel(venue.sports, locale)}
+                    </Badge>
+                    {venue.isPartner ? (
+                      <Badge variant="secondary">
+                        {m.webDashboard.venue.partner.badge}
+                      </Badge>
+                    ) : null}
+                    {venue.archivedAt ? (
+                      <Badge variant="outline">
+                        {m.webDashboard.venue.softArchivedBadge}
+                      </Badge>
+                    ) : null}
+                  </div>
                 }
               >
                 <Link href={`/dashboard/venues/${venue.id}`} />

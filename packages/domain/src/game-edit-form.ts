@@ -137,20 +137,25 @@ export type GameEditVenueChoice = {
 };
 
 /**
- * The Venues the place section offers, each with its Courts of the Game's
- * sport. The Game's own Venue stays listed even when it no longer takes new
- * Games, so the draft never points at a Venue the picker cannot show.
+ * The Venues the place section offers: those that offer the Game's sport,
+ * each with its Courts of that sport. The Game's own Venue stays listed even
+ * when it no longer takes new Games or no longer offers the sport, so the
+ * draft never points at a Venue the picker cannot show.
  */
 export function gameEditVenueChoices(
   venues: readonly {
     id: string;
     name: string;
+    sports: readonly string[];
     courts: readonly { id: string; name: string; sport: string }[];
   }[],
   sport: string,
   current: { id: string | null; name: string | null },
 ): GameEditVenueChoice[] {
-  const choices = venues.map((venue) => ({
+  const offering = venues.filter(
+    (venue) => venue.sports.includes(sport) || venue.id === current.id,
+  );
+  const choices = offering.map((venue) => ({
     id: venue.id,
     name: venue.name,
     courts: venue.courts

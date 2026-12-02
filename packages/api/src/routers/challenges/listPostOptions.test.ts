@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { courts, venues } from "@repo/db/schema";
+
 import {
   makeTeam,
   makeUsers,
@@ -91,6 +93,43 @@ describe("challenges.listPostOptions", () => {
         padel: 90,
         football: 60,
       });
+    });
+  });
+
+  it("lists a Venue under its Venue sports, whatever Courts it has", async () => {
+    await withDb(async ({ database, db }) => {
+      const [viewer] = await makeUsers(database, "Viewer", 1);
+      const [pitch, club, hall] = await database
+        .insert(venues)
+        .values([
+          {
+            name: "A Pitch",
+            city: "Riffa",
+            country: "BH",
+            sports: ["football"],
+          },
+          {
+            name: "B Club",
+            city: "Riffa",
+            country: "BH",
+            sports: ["padel", "football"],
+          },
+          { name: "C Hall", city: "Riffa", country: "BH" },
+        ])
+        .returning({ id: venues.id });
+      await database
+        .insert(courts)
+        .values({ venueId: hall!.id, name: "Old pitch", sport: "football" });
+
+      const options = await listPostOptions(db, { userId: viewer!, now });
+      expect(options.venues.football.map((venue) => venue.id)).toEqual([
+        pitch!.id,
+        club!.id,
+      ]);
+      expect(options.venues.padel.map((venue) => venue.id)).toEqual([
+        club!.id,
+        hall!.id,
+      ]);
     });
   });
 
