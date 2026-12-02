@@ -1187,6 +1187,71 @@ describe("track payments on submit", () => {
   });
 });
 
+describe("the join settings on submit", () => {
+  it("sends both with a Friendly game, a football Game and a Social", () => {
+    const settings = { requiresApproval: true, isHidden: true };
+    const friendly = validateFriendlyGameSubmit(
+      { ...game, ...settings },
+      NOW,
+      "en",
+    );
+    const footballGame = validateFootballGameSubmit(
+      { ...football, ...settings },
+      NOW,
+      "en",
+    );
+    const social = validateFriendlyTournamentSubmit(
+      { ...tournament, ...settings },
+      NOW,
+      true,
+      "en",
+    );
+    assert.ok(friendly.ok && footballGame.ok && social.ok);
+    if (friendly.ok && footballGame.ok && social.ok) {
+      for (const input of [friendly.input, footballGame.input, social.input]) {
+        assert.equal(input.requiresApproval, true);
+        assert.equal(input.isHidden, true);
+      }
+    }
+  });
+
+  it("sends nothing while both are off", () => {
+    const unset = validateFriendlyGameSubmit(game, NOW, "en");
+    const off = validateFriendlyTournamentSubmit(
+      { ...tournament, requiresApproval: false, isHidden: false },
+      NOW,
+      true,
+      "en",
+    );
+    assert.ok(unset.ok && off.ok);
+    if (unset.ok && off.ok) {
+      for (const input of [unset.input, off.input]) {
+        assert.equal("requiresApproval" in input, false);
+        assert.equal("isHidden" in input, false);
+      }
+    }
+  });
+
+  it("never hides a Public Game, which has no Group to be left off", () => {
+    const result = validateFriendlyGameSubmit(
+      {
+        ...game,
+        groupId: "",
+        isPublic: true,
+        requiresApproval: true,
+        isHidden: true,
+      },
+      NOW,
+      "en",
+    );
+    assert.ok(result.ok);
+    if (result.ok) {
+      assert.equal(result.input.requiresApproval, true);
+      assert.equal("isHidden" in result.input, false);
+    }
+  });
+});
+
 describe("the Gender tag on submit", () => {
   it("sends a picked tag with a Friendly game, a football Game and a Social", () => {
     const friendly = validateFriendlyGameSubmit(

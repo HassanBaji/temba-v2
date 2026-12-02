@@ -13,6 +13,8 @@ import {
 import { alias } from "drizzle-orm/pg-core";
 
 import {
+  gameJoinRequests,
+  GameJoinRequestStatusEnum,
   gameLevelRangeRequests,
   GameLevelRangeRequestStatusEnum,
   gamePlayers,
@@ -94,9 +96,9 @@ async function gamesWithMembers(
 
 /**
  * Every request waiting on the viewer, most urgent first: Level range requests
- * on upcoming Games they organize, Group join requests with a live Seat hold
- * on an upcoming Game, then Group join requests in Groups they approve for.
- * Empty for anyone who organizes nothing.
+ * and Game join requests on upcoming Games they organize, Group join requests
+ * with a live Seat hold on an upcoming Game, then Group join requests in
+ * Groups they approve for. Empty for anyone who organizes nothing.
  */
 export async function listWaitingRequests(
   database: DbClient,
@@ -157,6 +159,28 @@ export async function listWaitingRequests(
           ),
           with: {
             user: { columns: { id: true, name: true, image: true } },
+            game: true,
+          },
+        })
+      : [];
+
+  const gameJoinRows =
+    candidateGames.length > 0
+      ? await database.query.gameJoinRequests.findMany({
+          where: and(
+            inArray(
+              gameJoinRequests.gameId,
+              candidateGames.map((game) => game.id),
+            ),
+            eq(gameJoinRequests.status, GameJoinRequestStatusEnum.PENDING),
+          ),
+          with: {
+            user: { columns: { id: true, name: true, image: true } },
+            partner: { columns: { name: true } },
+            inviteLink: {
+              columns: { id: true },
+              with: { createdBy: { columns: { id: true, name: true } } },
+            },
             game: true,
           },
         })
@@ -223,6 +247,32 @@ export async function listWaitingRequests(
         ? await isGroupMember(database, game.groupId, request.userId)
         : false,
       pickedSeat: request.heldSeat != null,
+    });
+  }
+
+  for (const request of gameJoinRows) {
+    const { game } = request;
+    if (!(await organizes(game))) {
+      continue;
+    }
+    const invitedBy = request.inviteLink?.createdBy ?? null;
+    requests.push({
+      kind: "game_join",
+      id: request.id,
+      createdAt: request.createdAt,
+      user: request.user,
+      levelTenths: await displayedLevelTenthsForUser(
+        database,
+        request.userId,
+        game.sport,
+      ),
+      game: await summaryOf(game),
+      requesterInGroup: game.groupId
+        ? await isGroupMember(database, game.groupId, request.userId)
+        : false,
+      partnerName: request.partner?.name ?? null,
+      invitedBy,
+      invitedByViewer: invitedBy?.id === viewerId,
     });
   }
 

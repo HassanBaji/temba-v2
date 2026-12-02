@@ -53,6 +53,7 @@ import {
   registeredGameTeamCount,
   registeredUserCount,
   requireGame,
+  userMayRegisterOnHiddenGame,
   userPassesJoinGate,
 } from "#src/games/access";
 import { scoredWithOwnDoor } from "#src/games/assert-may-write-sets";
@@ -64,6 +65,10 @@ import {
   type HomeCarouselPhase,
 } from "#src/home/carousel-games";
 import { userAlreadyOnGame } from "#src/games/helpers/user-already-on-game";
+import {
+  listGameJoinRequests,
+  viewerJoinApprovalFields,
+} from "#src/games/join-requests";
 import { viewerLevelRangeFields } from "#src/games/level-range-requests";
 import {
   matchResultConfirmationCompletedAt,
@@ -993,6 +998,19 @@ export async function gameById(
   const pendingSeatHolds = organizer
     ? await listGameSeatHolds(database, game, args.userId, now)
     : [];
+  const joinApproval = await viewerJoinApprovalFields(
+    database,
+    game,
+    args.userId,
+  );
+  const pendingJoinRequests = organizer
+    ? await listGameJoinRequests(database, game)
+    : [];
+  // A Hidden Game shows no join action to a viewer no Invite door brought,
+  // and a request still waiting is answered before another seat is asked for.
+  const mayAskForSeat =
+    (await userMayRegisterOnHiddenGame(database, game, args.userId)) &&
+    joinApproval.joinRequest?.status !== "pending";
 
   // `sides[].left/right` per-seat Level band (TEM-177): joined from the
   // existing `ratings` table for every seated User across every side, `null`
@@ -1380,6 +1398,7 @@ export async function gameById(
   const canRegister =
     registrationStatus === "open" &&
     passesGate &&
+    mayAskForSeat &&
     levelRange.viewerPassesLevelRange &&
     !alreadyOnGame &&
     !isWaitlisted;
@@ -1387,6 +1406,7 @@ export async function gameById(
     !partnerRequired &&
     registrationStatus === "full" &&
     passesGate &&
+    mayAskForSeat &&
     levelRange.viewerPassesLevelRange &&
     !alreadyOnGame &&
     !isWaitlisted;
@@ -1633,6 +1653,10 @@ export async function gameById(
     canRequestLevelRange: levelRange.canRequestLevelRange && !viewsToStampOnly,
     pendingLevelRangeRequests,
     pendingSeatHolds,
+    isHidden: game.isHidden,
+    ...joinApproval,
+    viewerNeedsApproval: joinApproval.viewerNeedsApproval && !alreadyOnGame,
+    pendingJoinRequests,
     poolTables: computePoolTables({
       format: game.format,
       poolCount: game.poolCount,

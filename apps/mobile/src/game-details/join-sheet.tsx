@@ -26,6 +26,7 @@ import {
   type PartnerSuggestion,
 } from "@repo/domain/friendly-game-partner";
 import { joinGameAction } from "@repo/domain/game-copy";
+import { joinActionLabel } from "@repo/domain/game-join-settings";
 import { formatGameSideLabel } from "@repo/domain/game-side-label";
 import type { LevelBand } from "@repo/domain/level-bands";
 import { formatPricePerPlayerFils } from "@repo/domain/price-per-player";
@@ -91,6 +92,8 @@ export type JoinSheetGame = {
   levelMaxTenths: number | null;
   offersPartner: boolean;
   partnerRequired?: boolean;
+  /** Joining sends a Game join request, so the join actions say so. */
+  needsApproval?: boolean | null;
 };
 
 type Step = "chooser" | "seat" | "partner" | "review";
@@ -375,7 +378,11 @@ function SeatStep({
         ) : null}
         <View style={{ flex: 1 }}>
           <Button
-            label={joinGameAction(locale)}
+            label={joinActionLabel(
+              { viewerNeedsApproval: game.needsApproval },
+              joinGameAction(locale),
+              locale,
+            )}
             size="lg"
             disabled={!picked}
             pending={pending}
@@ -724,7 +731,11 @@ function ReviewStep({
         ))}
       </View>
       <Button
-        label={reviewCopy.register}
+        label={joinActionLabel(
+          { viewerNeedsApproval: game.needsApproval },
+          reviewCopy.register,
+          locale,
+        )}
         size="lg"
         pending={pending}
         onPress={() => onRegister(caller)}

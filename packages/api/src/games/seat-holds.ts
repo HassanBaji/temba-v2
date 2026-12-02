@@ -134,6 +134,8 @@ export async function seatRequesterOnGame(
     gameId: string;
     userId: string;
     heldSeat: GroupJoinRequestHeldSeat | null;
+    /** Alone only: the side asked for. */
+    preferredSide?: "left" | "right" | null;
     approverUserId: string;
     locale: Locale;
     now: Date;
@@ -174,12 +176,21 @@ export async function seatRequesterOnGame(
         now,
         seat,
       );
-      if (held?.kind === "football" && !admitted.waitlisted) {
+      const football = held?.kind === "football" ? held : null;
+      const preferredSide = game.organizerMakesTeams
+        ? (args.preferredSide ?? null)
+        : null;
+      if ((football || preferredSide) && !admitted.waitlisted) {
         await savepoint
           .update(gamePlayers)
           .set({
-            footballRole: held.role,
-            footballPosition: held.position,
+            ...(football
+              ? {
+                  footballRole: football.role,
+                  footballPosition: football.position,
+                }
+              : {}),
+            ...(preferredSide ? { preferredSide } : {}),
             updatedAt: now,
           })
           .where(

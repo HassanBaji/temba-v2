@@ -315,6 +315,10 @@ export const createTournamentInputSchema = z
     trackPayments: z.boolean().optional(),
     /** A label only: it gates no join. Omitted = no Gender tag. */
     genderTag: z.enum(GAME_GENDER_TAGS).nullable().optional(),
+    /** Organizers approve who joins (ADR-0121). Omitted = off. */
+    requiresApproval: z.boolean().optional(),
+    /** A Hidden Game (ADR-0121). Omitted = listed. */
+    isHidden: z.boolean().optional(),
     levelMinTenths: z
       .number()
       .int()
@@ -495,6 +499,8 @@ export async function createTournament(
         levelMinTenths: input.levelMinTenths ?? null,
         levelMaxTenths: input.levelMaxTenths ?? null,
         genderTag: input.genderTag ?? null,
+        requiresApproval: input.requiresApproval ?? false,
+        isHidden: input.isHidden ?? false,
         sport: GameSportEnum.PADEL,
         seriesId: series?.id ?? null,
         ...ratingFlagsAtCreate({

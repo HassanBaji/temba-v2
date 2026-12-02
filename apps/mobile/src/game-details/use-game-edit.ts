@@ -135,6 +135,7 @@ export function useGameEdit({
   const updatePrice = api.games.updatePricePerPlayer.useMutation();
   const updateLevel = api.games.updateLevelRange.useMutation();
   const updateGenderTag = api.games.updateGenderTag.useMutation();
+  const updateJoinSettings = api.games.updateJoinSettings.useMutation();
   const updateRounds = api.games.updateRoundCount.useMutation();
   const updateMatchMinutes = api.games.updateMatchMinutes.useMutation();
   const updateSeason = api.games.updateSeason.useMutation();
@@ -211,6 +212,13 @@ export function useGameEdit({
         await updateGenderTag.mutateAsync({
           gameId,
           genderTag: step.genderTag,
+        });
+        return 0;
+      case "joinSettings":
+        await updateJoinSettings.mutateAsync({
+          gameId,
+          requiresApproval: step.requiresApproval,
+          isHidden: step.isHidden,
         });
         return 0;
       case "rounds":

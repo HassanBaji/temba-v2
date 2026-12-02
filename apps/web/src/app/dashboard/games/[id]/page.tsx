@@ -86,9 +86,10 @@ import { SeriesFactRows } from "~/components/series/series-fact-rows";
 import { SeriesGameCard } from "~/components/series/series-game-card";
 import { isPublicGame } from "@repo/domain/game-rating-scope";
 import { gameEditSectionsFor } from "@repo/domain/game-edit-form";
+import { joinActionLabel } from "@repo/domain/game-join-settings";
 import {
   cancelGameConsequence,
-  gameJoinToast,
+  gameJoinResultToast,
   gameToast,
   leaveGameOrganizerConsequence,
   teamRegisterToast,
@@ -304,7 +305,7 @@ export default function GameHomePage({
 
   const registerSeat = api.games.registerSeat.useMutation({
     onSuccess: async (result) => {
-      toast.success(gameJoinToast(result.waitlisted, locale));
+      toast.success(gameJoinResultToast(result, locale));
       await utils.games.byId.invalidate({ id });
       await utils.games.listMyGames.invalidate();
       await utils.users.home.invalidate();
@@ -351,7 +352,7 @@ export default function GameHomePage({
 
   const registerWithPartner = api.games.registerWithPartner.useMutation({
     onSuccess: async (result) => {
-      toast.success(gameJoinToast(result.waitlisted, locale));
+      toast.success(gameJoinResultToast(result, locale));
       setPartnerQuery("");
       setSelectedPartner([]);
       setPartnerSide("");
@@ -982,7 +983,7 @@ export default function GameHomePage({
             disabled={registerSeat.isPending}
             onClick={() => openJoinPicker()}
           >
-            {m.game.cta.join}
+            {joinActionLabel(data, m.game.cta.join, locale)}
           </Button>
         ) : null}
         {headerJoinWaitlist ? (
@@ -992,7 +993,7 @@ export default function GameHomePage({
             disabled={registerSeat.isPending}
             onClick={() => registerSeat.mutate({ gameId: id })}
           >
-            {m.game.cta.joinWaitlist}
+            {joinActionLabel(data, m.game.cta.joinWaitlist, locale)}
           </Button>
         ) : null}
       </>
@@ -1448,6 +1449,7 @@ export default function GameHomePage({
                     figures={heroFigures}
                     series={data.series}
                     genderTag={data.genderTag}
+                    joinSettings={data}
                     actions={heroActions}
                   />
                   {data.series ? (
@@ -1493,6 +1495,11 @@ export default function GameHomePage({
               <FriendlyGameCtaBar
                 family={ctaFamily}
                 lines={ctaLines}
+                joinLabel={
+                  data.viewerNeedsApproval
+                    ? m.game.joinApproval.requestToJoin
+                    : undefined
+                }
                 joinPending={registerSeat.isPending}
                 waitlistPending={leaveWaitlist.isPending}
                 onJoin={() => setJoinPickerOpen(true)}
@@ -1848,6 +1855,7 @@ export default function GameHomePage({
             windowEnd={data.windowEnd}
             allowSoloRegister={data.allowSoloRegister}
             organizerMakesTeams={data.organizerMakesTeams}
+            viewerNeedsApproval={data.viewerNeedsApproval}
             onPickSeat={(sideIndex, position) =>
               registerSeat.mutateAsync({ gameId: id, sideIndex, position })
             }

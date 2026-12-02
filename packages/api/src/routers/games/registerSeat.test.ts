@@ -472,7 +472,11 @@ describe("registerSeat on a full Game", () => {
       const late = await insertUser(db, "Late");
       await expect(
         registerSeat(db, { gameId: game.id, userId: late.id }),
-      ).resolves.toEqual({ ok: true, waitlisted: true });
+      ).resolves.toEqual({
+        ok: true,
+        waitlisted: true,
+        requested: false,
+      });
       expect(await waitlist(db, game.id)).toHaveLength(1);
     } finally {
       await close();

@@ -100,6 +100,8 @@ export async function createFootballGame(
         groupRated: input.groupRated ?? false,
         mvpMode: input.mvpMode ?? "vote",
         genderTag: input.genderTag ?? null,
+        requiresApproval: input.requiresApproval ?? false,
+        isHidden: input.isHidden ?? false,
         createdBy: input.createdBy,
       })
       .returning();
@@ -202,6 +204,8 @@ export async function createFriendlyGame(
         groupRated: input.groupRated ?? false,
         mvpMode: input.mvpMode ?? "vote",
         genderTag: input.genderTag ?? null,
+        requiresApproval: input.requiresApproval ?? false,
+        isHidden: input.isHidden ?? false,
         createdBy: input.createdBy,
       })
       .returning();

@@ -15,6 +15,7 @@ import { isGroupApprover } from "#src/groups/helpers/is-group-approver";
 import { requireGroup } from "#src/groups/helpers/require-group";
 import {
   loadSeriesEditions,
+  seriesEditionAnnouncedTo,
   seriesEditionWindowEnded,
   type SeriesEdition,
 } from "#src/series/load-series-editions";
@@ -134,7 +135,15 @@ export async function listSeriesForGroup(
       kind: kindOf(own.at(-1)),
       playedCount: own.filter((edition) => edition.result.state !== "upcoming")
         .length,
-      next: nextEdition(own, now),
+      next: nextEdition(
+        own.filter((edition) =>
+          seriesEditionAnnouncedTo(edition, {
+            userId: args.userId,
+            organizer: approver,
+          }),
+        ),
+        now,
+      ),
     };
   });
 

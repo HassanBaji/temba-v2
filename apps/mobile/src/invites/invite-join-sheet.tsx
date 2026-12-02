@@ -21,6 +21,7 @@ import {
   type InviteSeatPick,
   type SeatSideChoice,
 } from "@repo/domain/game-invite-join-sheet";
+import { joinActionLabel } from "@repo/domain/game-join-settings";
 import { useEffect, useState } from "react";
 import { View } from "react-native";
 
@@ -50,6 +51,7 @@ export function InviteJoinSheet({
   onClose,
   input,
   football,
+  needsApproval = false,
   pending,
   error,
   onSubmit,
@@ -61,6 +63,8 @@ export function InviteJoinSheet({
     players: readonly JoinPlayer[];
     preferred: { role: FootballRole | null; position: FootballPosition | null };
   } | null;
+  /** Taking the seat sends a Game join request, so the button says so. */
+  needsApproval?: boolean;
   pending: boolean;
   error: string | null;
   onSubmit: (choice: InviteJoinChoice) => void;
@@ -104,15 +108,13 @@ export function InviteJoinSheet({
   const team =
     copy.teams.find((entry) => entry.sideIndex === sideIndex) ?? null;
   const groupOn = copy.groupToggle?.locked ? true : joinGroup;
+  const door = inviteJoinDoor({
+    gate: input.gate,
+    joinGroup: groupOn,
+    levelBlocked: input.levelBlocked,
+  });
   // Only a seat taken now keeps a side; a hold or a Level request has none.
-  const showSide =
-    copy.showsSide &&
-    (!copy.alone ||
-      inviteJoinDoor({
-        gate: input.gate,
-        joinGroup: groupOn,
-        levelBlocked: input.levelBlocked,
-      }) === "accept");
+  const showSide = copy.showsSide && (!copy.alone || door === "accept");
   const choice: InviteJoinChoice =
     input.kind === "football"
       ? {
@@ -157,7 +159,11 @@ export function InviteJoinSheet({
             </Text>
           ) : null}
           <Button
-            label={copy.cta(choice)}
+            label={joinActionLabel(
+              { viewerNeedsApproval: needsApproval && door === "accept" },
+              copy.cta(choice),
+              locale,
+            )}
             size="lg"
             pending={pending}
             disabled={!ready}

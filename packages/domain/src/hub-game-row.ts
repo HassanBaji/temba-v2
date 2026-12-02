@@ -131,6 +131,14 @@ export type HubGameRow = {
   isWaitlisted: boolean;
   canRegister: boolean;
   canWaitlist: boolean;
+  /** Organizers approve who joins (ADR-0121). */
+  requiresApproval?: boolean;
+  /** A Hidden Game: listed only for its Organizers and the players on it. */
+  isHidden?: boolean;
+  /** Joining sends a Game join request instead of taking the seat. */
+  viewerNeedsApproval?: boolean;
+  /** The viewer's Game join request still waits on the Organizers. */
+  joinRequestPending?: boolean;
   sides: HubGameSide[];
   poolCount: number | null;
   tournamentShape: string | null;

@@ -4,8 +4,11 @@ import { Surface } from "~/components/ui/surface";
 import { ShareIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
+import type { GameJoinSettings } from "@repo/domain/game-join-settings";
+
 import { UserAvatar } from "~/components/common/user-avatar";
 import { ChallengeTag } from "~/components/games/challenge-tag";
+import { JoinSettingsHeroTags } from "~/components/games/join-settings-tags";
 import { PageTitle } from "~/components/layout/page-title";
 import {
   SeriesHeroLine,
@@ -96,6 +99,7 @@ export function TournamentHero({
   onInvite,
   tags,
   genderTag,
+  joinSettings,
   actions,
 }: {
   name: string;
@@ -119,6 +123,8 @@ export function TournamentHero({
   tags?: ReactNode;
   /** "Women only" and the like, beside the eyebrow. */
   genderTag?: string | null;
+  /** `Hidden` and `Approval needed`, beside the Gender tag. */
+  joinSettings?: GameJoinSettings;
   actions?: ReactNode;
 }) {
   const m = useMessages();
@@ -153,7 +159,12 @@ export function TournamentHero({
 
       <div className="mt-7 flex items-center justify-between gap-3">
         <p className="text-dim text-meta min-w-0">{eyebrow}</p>
-        {genderTag ? <ChallengeTag label={genderTag} tone="ink" /> : null}
+        <span className="flex shrink-0 items-center gap-1.5">
+          {genderTag ? <ChallengeTag label={genderTag} tone="ink" /> : null}
+          {joinSettings ? (
+            <JoinSettingsHeroTags game={joinSettings} tone="ink" />
+          ) : null}
+        </span>
       </div>
       <PageTitle variant="hero" className="mt-2.5">
         {name}

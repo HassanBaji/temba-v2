@@ -24,6 +24,7 @@ import { gameWaitlist } from "./game-waitlist";
 import { gameMemberInvites } from "./game-member-invites";
 import { gameInviteLinks } from "./game-invite-links";
 import { gameLevelRangeRequests } from "./game-level-range-requests";
+import { gameJoinRequests } from "./game-join-requests";
 import { gameMvpVotes } from "./marks";
 import { gamePayments } from "./game-payments";
 import { challenges } from "./challenges";
@@ -66,6 +67,10 @@ export const games = pgTable(
       .notNull()
       .references(() => venues.id, { onDelete: "restrict" }),
     isPublic: boolean("is_public").notNull().default(false),
+    /** Organizers approve who joins: Register and the Invite link send a Game join request (ADR-0121). */
+    requiresApproval: boolean("requires_approval").notNull().default(false),
+    /** A Hidden Game: left off the Game lists, and joined only through an Invite door or an Organizer's add (ADR-0121). */
+    isHidden: boolean("is_hidden").notNull().default(false),
     rated: boolean("rated").notNull().default(true),
     /** Moves the Group Level (ADR-0053). `rated` alone says whether it moves the Temba Level. */
     groupRated: boolean("group_rated").notNull().default(false),
@@ -172,6 +177,7 @@ export const gameRelations = relations(games, ({ one, many }) => ({
   memberInvites: many(gameMemberInvites),
   inviteLinks: many(gameInviteLinks),
   levelRangeRequests: many(gameLevelRangeRequests),
+  joinRequests: many(gameJoinRequests),
   mvpVotes: many(gameMvpVotes),
   payments: many(gamePayments),
 }));

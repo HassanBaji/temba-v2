@@ -24,6 +24,7 @@ import {
   createFootballGame,
   createFriendlyGame,
 } from "#src/games/create-friendly";
+import { assertJoinSettingsAllowed } from "#src/games/join-settings";
 import { linkNewGameToSeason } from "#src/games/season-link";
 import { requireGroup } from "#src/games/helpers/require-group";
 import { groupIsVerified } from "#src/groups/group-is-verified";
@@ -111,6 +112,10 @@ export const createGameInputSchema = z
     mvpMode: z.enum(MVP_MODES).optional(),
     /** A label only: it gates no join. Omitted = no Gender tag. */
     genderTag: z.enum(GAME_GENDER_TAGS).nullable().optional(),
+    /** Organizers approve who joins (ADR-0121). Omitted = off. */
+    requiresApproval: z.boolean().optional(),
+    /** A Hidden Game, on a Group's Game only (ADR-0121). Omitted = listed. */
+    isHidden: z.boolean().optional(),
     /** Only with a price above zero. */
     trackPayments: z.boolean().optional(),
     /** Football only: keepers owe nothing while payments are tracked. */
@@ -274,6 +279,8 @@ async function createFootballGameOnGroup(
       playersAllowed: input.playersAllowed ?? 2 * sideSize,
       mvpMode: input.mvpMode,
       genderTag: input.genderTag,
+      requiresApproval: input.requiresApproval,
+      isHidden: input.isHidden,
       levelMinTenths: input.levelMinTenths ?? null,
       levelMaxTenths: input.levelMaxTenths ?? null,
       trackPayments: input.trackPayments,
@@ -317,6 +324,7 @@ export async function createGame(
         .startInPast,
     });
   }
+  assertJoinSettingsAllowed(input, input, locale);
   const created = input.groupId
     ? await createGameOnGroup(
         database,
@@ -432,6 +440,8 @@ async function createPublicGame(
         playersAllowed: input.playersAllowed ?? 2 * sideSize,
         mvpMode: input.mvpMode,
         genderTag: input.genderTag,
+        requiresApproval: input.requiresApproval,
+        isHidden: input.isHidden,
         levelMinTenths: input.levelMinTenths ?? null,
         levelMaxTenths: input.levelMaxTenths ?? null,
         trackPayments: input.trackPayments,
@@ -459,6 +469,8 @@ async function createPublicGame(
       ...flags,
       mvpMode: input.mvpMode,
       genderTag: input.genderTag,
+      requiresApproval: input.requiresApproval,
+      isHidden: input.isHidden,
       trackPayments: input.trackPayments,
     },
     locale,
@@ -518,6 +530,8 @@ async function createGameOnGroup(
         groupRated,
         mvpMode: input.mvpMode,
         genderTag: input.genderTag,
+        requiresApproval: input.requiresApproval,
+        isHidden: input.isHidden,
         trackPayments: input.trackPayments,
       },
       locale,
@@ -564,6 +578,8 @@ async function createGameOnGroup(
         levelMaxTenths: input.levelMaxTenths ?? null,
         sport: GameSportEnum.PADEL,
         genderTag: input.genderTag ?? null,
+        requiresApproval: input.requiresApproval ?? false,
+        isHidden: input.isHidden ?? false,
         rated,
         groupRated,
         createdBy: input.createdBy,

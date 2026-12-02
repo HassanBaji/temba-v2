@@ -11,6 +11,7 @@ import {
 } from "~/components/games/summary-card-shell";
 import { useLocale, useMessages } from "~/components/locale-provider";
 import { SportGlyph } from "~/components/temba/sport-glyph";
+import { JoinSettingsBadges } from "~/components/games/join-settings-tags";
 import { GenderTagBadge } from "~/components/games/gender-tag";
 import { GameStatusBadge } from "~/components/temba/game-status-badge";
 import { HatchFlag, OpenSeat } from "~/components/temba/seat";
@@ -33,6 +34,11 @@ import {
 } from "@repo/domain/game-card";
 import { gameCustomName } from "@repo/domain/game-custom-name";
 import { gameCardFormatLabel } from "@repo/domain/game-format-label";
+import {
+  joinActionLabel,
+  joinRequestIsPending,
+  type JoinApprovalInput,
+} from "@repo/domain/game-join-settings";
 import { gameCardRatingTag } from "@repo/domain/game-rating-impact";
 import type { GameRatingScope } from "@repo/domain/game-rating-scope";
 import {
@@ -328,6 +334,7 @@ export function GameSummaryCard({
   publicGame = false,
   challenge = false,
   genderTag,
+  joinSettings,
 }: {
   name: string | null;
   /** Omitted by callers that predate it, which keep showing `name` as given. */
@@ -371,6 +378,8 @@ export function GameSummaryCard({
   /** A Challenge Game carries the CHALLENGE marker. */
   challenge?: boolean;
   genderTag?: string | null;
+  /** The Game's join settings and where the viewer stands on them (ADR-0121). */
+  joinSettings?: JoinApprovalInput;
 }) {
   const locale = useLocale();
   const m = useMessages();
@@ -433,17 +442,24 @@ export function GameSummaryCard({
   const showFooterAction =
     primaryAction != null &&
     showsGameCardFooterAction(primaryAction, showRoster);
-  const ctaText =
+  const requested = joinSettings != null && joinRequestIsPending(joinSettings);
+  const interactiveCta =
+    !requested &&
+    (primaryAction === "join" ||
+      primaryAction === "join_waitlist" ||
+      primaryAction === "register");
+  const cardActionLabel =
     showFooterAction && primaryAction
       ? gameCardActionLabel(primaryAction, locale, {
           viewerIn: viewerStatus === "in",
           openSpots,
         })
       : null;
-  const interactiveCta =
-    primaryAction === "join" ||
-    primaryAction === "join_waitlist" ||
-    primaryAction === "register";
+  const ctaText = requested
+    ? m.game.joinApproval.requested
+    : cardActionLabel && interactiveCta && joinSettings
+      ? joinActionLabel(joinSettings, cardActionLabel, locale)
+      : cardActionLabel;
   const solidCta =
     Boolean(ctaText) &&
     primaryAction != null &&
@@ -512,6 +528,7 @@ export function GameSummaryCard({
       levelMinTenths={levelMinTenths}
       levelMaxTenths={levelMaxTenths}
       startAtPartner={startAtPartner}
+      viewerNeedsApproval={joinSettings?.viewerNeedsApproval ?? false}
       onPickSeat={(sideIndex, position) => onJoinSeat?.(sideIndex, position)}
     />
   );
@@ -590,7 +607,10 @@ export function GameSummaryCard({
 
           <div className="mt-2.5 flex items-start justify-between gap-3">
             <h3 className="text-lead min-w-0">{title}</h3>
-            <GenderTagBadge genderTag={genderTag} />
+            <span className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
+              <GenderTagBadge genderTag={genderTag} />
+              {joinSettings ? <JoinSettingsBadges game={joinSettings} /> : null}
+            </span>
           </div>
           {subtitle ? (
             <p className="text-muted-foreground text-meta mt-[3px]">

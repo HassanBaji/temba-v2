@@ -12,6 +12,10 @@ import {
   type FootballBib,
 } from "@repo/domain/football-lineup";
 import { gameCustomName } from "@repo/domain/game-custom-name";
+import {
+  joinActionLabel,
+  joinRequestIsPending,
+} from "@repo/domain/game-join-settings";
 import { gameCardRatingTag } from "@repo/domain/game-rating-impact";
 import { isPublicGame } from "@repo/domain/game-rating-scope";
 import { sideSizeLabel } from "@repo/domain/game-shape";
@@ -30,6 +34,7 @@ import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 
 import { BibChip, bibStyle } from "./football-bibs";
+import { JoinSettingsBadges } from "./join-settings-tags";
 import { GenderTagBadge } from "./gender-tag";
 import { SeatBar } from "./football-pool-grid";
 import {
@@ -210,7 +215,13 @@ function ScopeLine({ game }: { game: HubGameRow }) {
     locale,
     game.sport,
   );
-  if (!tag && !range && !game.genderTag) {
+  if (
+    !tag &&
+    !range &&
+    !game.genderTag &&
+    !game.requiresApproval &&
+    !game.isHidden
+  ) {
     return null;
   }
   return (
@@ -222,6 +233,7 @@ function ScopeLine({ game }: { game: HubGameRow }) {
           </Badge>
         ) : null}
         <GenderTagBadge genderTag={game.genderTag} />
+        <JoinSettingsBadges game={game} />
       </span>
       {range ? (
         <span className="text-muted-foreground tabular-nums">{range}</span>
@@ -392,7 +404,9 @@ export function FootballGameCard({
             className={`${SUMMARY_CARD_ACTION_CLASS} pointer-events-auto`}
             asChild
           >
-            <Link href={`${href}?intent=join`}>{m.game.cta.join}</Link>
+            <Link href={`${href}?intent=join`}>
+              {joinActionLabel(game, m.game.cta.join, locale)}
+            </Link>
           </Button>
         ) : game.canWaitlist ? (
           <Button
@@ -403,8 +417,12 @@ export function FootballGameCard({
             pending={pending}
             onClick={onJoinWaitlist}
           >
-            {m.game.cta.joinWaitlist}
+            {joinActionLabel(game, m.game.cta.joinWaitlist, locale)}
           </Button>
+        ) : joinRequestIsPending(game) ? (
+          <span className={`${SUMMARY_CARD_ACTION_CLASS} text-meta`}>
+            {m.game.joinApproval.requested}
+          </span>
         ) : game.isRegistered ? (
           <span className={`${SUMMARY_CARD_ACTION_CLASS} text-meta`}>
             {m.game.cta.youreIn}

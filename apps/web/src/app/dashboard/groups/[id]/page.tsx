@@ -53,7 +53,7 @@ import {
   globalFormErrorMessage,
   toastGlobalFormError,
 } from "~/lib/form-mutation-error";
-import { gameJoinToast } from "@repo/domain/game-copy";
+import { gameJoinResultToast } from "@repo/domain/game-copy";
 import {
   addGroupPlayerIsFootball,
   removePlayerConfirmLine,
@@ -101,6 +101,7 @@ import { groupInviteClipboardText } from "@repo/domain/group-invite-share-messag
 import { groupLookupNote } from "@repo/domain/invites";
 import { isNotFoundError } from "@repo/domain/is-not-found-error";
 import { groupMemberRowsLink } from "@repo/domain/player-profile";
+import { registerResultToast } from "~/lib/register-result-toast";
 import { api, type RouterOutputs } from "~/trpc/react";
 import { OWN_ERROR_UI } from "~/trpc/query-client";
 
@@ -363,7 +364,7 @@ export default function GroupHomePage({
 
   const registerSeat = api.games.registerSeat.useMutation({
     onSuccess: async (result) => {
-      toast.success(gameJoinToast(result.waitlisted, locale));
+      toast.success(gameJoinResultToast(result, locale));
       await refreshAfterGameJoin();
     },
     onError: async (error) => {
@@ -374,11 +375,7 @@ export default function GroupHomePage({
 
   const registerGame = api.games.register.useMutation({
     onSuccess: async (result) => {
-      toast.success(
-        result.waitlisted
-          ? m.game.toast.joinedWaitlist
-          : m.game.card.registered,
-      );
+      toast.success(registerResultToast(result, locale));
       await refreshAfterGameJoin();
     },
     onError: async (error) => {

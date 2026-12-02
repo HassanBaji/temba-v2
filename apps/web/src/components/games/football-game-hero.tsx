@@ -1,9 +1,11 @@
 "use client";
 
 import type { footballHeroLines } from "@repo/domain/football-board";
+import type { GameJoinSettings } from "@repo/domain/game-join-settings";
 import type { SurfaceTone } from "@repo/domain/surface-tone";
 
 import { ChallengeTag } from "~/components/games/challenge-tag";
+import { JoinSettingsHeroTags } from "~/components/games/join-settings-tags";
 import { GenderHeroTag } from "~/components/games/gender-tag";
 import { HeroNavRow } from "~/components/games/hero-nav-row";
 import { HeroTopLine } from "~/components/games/hero-top-line";
@@ -30,6 +32,7 @@ export function FootballGameHeroCard({
   tag,
   series,
   genderTag,
+  joinSettings,
   actions,
   children,
 }: {
@@ -39,6 +42,7 @@ export function FootballGameHeroCard({
   /** "Challenge" on a Challenge Game: beside share, its format moved to the sub line. */
   tag?: string;
   genderTag?: string | null;
+  joinSettings?: GameJoinSettings;
   actions?: React.ReactNode;
   children?: React.ReactNode;
 }) {
@@ -73,6 +77,9 @@ export function FootballGameHeroCard({
           right={
             <>
               <GenderHeroTag genderTag={genderTag} tone={tone} />
+              {joinSettings ? (
+                <JoinSettingsHeroTags game={joinSettings} tone={tone} />
+              ) : null}
               {!tag && lines.sizeTag ? (
                 <p className="shrink-0 font-mono text-[11px]">
                   {lines.sizeTag}

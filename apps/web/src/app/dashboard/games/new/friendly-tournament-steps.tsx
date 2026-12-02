@@ -7,6 +7,7 @@ import { DayField } from "~/app/dashboard/games/new/_parts/day-field";
 import { DisclosureRow } from "~/app/dashboard/games/new/_parts/disclosure-row";
 import { GameLengthField } from "~/app/dashboard/games/new/_parts/game-length-field";
 import { GenderTagField } from "~/app/dashboard/games/new/_parts/gender-tag-field";
+import { JoinSettingsField } from "~/app/dashboard/games/new/_parts/join-settings-field";
 import {
   GroupField,
   type CreateGroup,
@@ -69,6 +70,7 @@ import {
   gameGenderTagLabel,
   type GameGenderTag,
 } from "@repo/domain/game-gender-tag";
+import { joinSettingsSummary } from "@repo/domain/game-join-settings";
 import {
   LEVEL_BAND_SELECT_NONE,
   type LevelBandSelectValue,
@@ -102,6 +104,7 @@ type EntryRowId =
   | "gender"
   | "seat"
   | "join"
+  | "approval"
   | "rating"
   | "series";
 
@@ -164,6 +167,10 @@ export function FriendlyTournamentSteps({
   onTrackPayments,
   genderTag,
   onGenderTag,
+  requiresApproval,
+  onRequiresApproval,
+  isHidden,
+  onIsHidden,
   isPublic,
   onIsPublic,
   allowSoloRegister,
@@ -240,6 +247,10 @@ export function FriendlyTournamentSteps({
   onTrackPayments: (value: boolean) => void;
   genderTag: GameGenderTag | null;
   onGenderTag: (genderTag: GameGenderTag | null) => void;
+  requiresApproval: boolean;
+  onRequiresApproval: (requiresApproval: boolean) => void;
+  isHidden: boolean;
+  onIsHidden: (isHidden: boolean) => void;
   isPublic: boolean;
   onIsPublic: (isPublic: boolean) => void;
   allowSoloRegister: boolean;
@@ -346,6 +357,10 @@ export function FriendlyTournamentSteps({
     : organizerMakesTeams
       ? m.aloneTeams.create.choice
       : sizingCopy.aloneOrWithPartner;
+  const joinSettingsValue = joinSettingsSummary(
+    { requiresApproval, isHidden },
+    locale,
+  );
   const ratingOffered =
     !americanoShape &&
     createRatingChoiceShown({ sport: "padel", hasGroup: true, groupVerified });
@@ -995,6 +1010,22 @@ export function FriendlyTournamentSteps({
                 </DisclosureRow>
               )}
 
+              <DisclosureRow
+                {...entryRow("approval")}
+                label={m.createGame.joinSettings.title}
+                value={joinSettingsValue ?? m.webGame.joinSettings.open}
+              >
+                <JoinSettingsField
+                  idPrefix="tournament"
+                  labelledBy="tournament-entry-approval-label"
+                  requiresApproval={requiresApproval}
+                  onRequiresApproval={onRequiresApproval}
+                  isHidden={isHidden}
+                  onIsHidden={onIsHidden}
+                  canHide
+                />
+              </DisclosureRow>
+
               {ratingOffered ? (
                 <DisclosureRow
                   {...entryRow("rating")}
@@ -1082,6 +1113,12 @@ export function FriendlyTournamentSteps({
                 />
               ) : null}
               <ReviewRow label={s.review.play} value={reviewPlay.play} />
+              {joinSettingsValue ? (
+                <ReviewRow
+                  label={m.createGame.joinSettings.review.label}
+                  value={joinSettingsValue}
+                />
+              ) : null}
               {ratingOffered ? null : (
                 <ReviewRow
                   label={americanoShape ? am.create.rating : ratingChoice.title}

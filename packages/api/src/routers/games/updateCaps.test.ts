@@ -124,7 +124,11 @@ describe("updateGameCaps raising the cap", () => {
       const newcomer = await insertUser(db, "Newcomer");
       await expect(
         register(db, { gameId: game.id, userId: newcomer.id }),
-      ).resolves.toEqual({ ok: true, waitlisted: false });
+      ).resolves.toEqual({
+        ok: true,
+        waitlisted: false,
+        requested: false,
+      });
     } finally {
       await close();
     }
@@ -159,7 +163,11 @@ describe("updateGameCaps raising the cap", () => {
       for (const player of [first, second]) {
         await expect(
           registerSeat(db, { gameId: game.id, userId: player.id }),
-        ).resolves.toEqual({ ok: true, waitlisted: true });
+        ).resolves.toEqual({
+          ok: true,
+          waitlisted: true,
+          requested: false,
+        });
       }
 
       await updateGameCaps(db, {

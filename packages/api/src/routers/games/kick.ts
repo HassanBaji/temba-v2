@@ -6,6 +6,8 @@ import { type Locale, DEFAULT_LOCALE } from "@repo/i18n/locale";
 
 import {
   MatchStatusEnum,
+  gameJoinRequests,
+  gameLevelRangeRequests,
   gamePlayers,
   gameTeamPlayers,
   gameWaitlist,
@@ -19,6 +21,7 @@ import { resolveAppUser } from "#src/auth/resolve-app-user";
 import { type db } from "#src/db";
 import {
   assertGameOrganizer,
+  type GameRow,
   requireGame,
   requireNotChallengeGame,
 } from "#src/games/access";
@@ -101,6 +104,37 @@ async function vacateUnplayedKnockoutSlotsForGameTeam(
     );
 }
 
+/**
+ * A kicked player's approval goes with them, so on a Game that requires
+ * approval they ask again rather than walk back in (ADR-0121). There a Game
+ * Level waiver clears approval too, so it is taken back as well.
+ */
+async function forgetJoinApproval(
+  database: DbClient,
+  game: Pick<GameRow, "id" | "requiresApproval">,
+  userId: string,
+) {
+  await database
+    .delete(gameJoinRequests)
+    .where(
+      and(
+        eq(gameJoinRequests.gameId, game.id),
+        eq(gameJoinRequests.userId, userId),
+      ),
+    );
+  if (!game.requiresApproval) {
+    return;
+  }
+  await database
+    .delete(gameLevelRangeRequests)
+    .where(
+      and(
+        eq(gameLevelRangeRequests.gameId, game.id),
+        eq(gameLevelRangeRequests.userId, userId),
+      ),
+    );
+}
+
 export async function kick(
   database: DbClient,
   args: {
@@ -124,12 +158,16 @@ export async function kick(
           eq(gameWaitlist.gameId, game.id),
         ),
       )
-      .returning({ id: gameWaitlist.id });
-    if (deleted.length === 0) {
+      .returning({ id: gameWaitlist.id, userId: gameWaitlist.userId });
+    const [entry] = deleted;
+    if (!entry) {
       throw new TRPCError({
         code: "BAD_REQUEST",
         message: messagesFor(locale).game.errors.waitlistEntryNotFound,
       });
+    }
+    if (entry.userId) {
+      await forgetJoinApproval(database, game, entry.userId);
     }
     return { ok: true as const };
   }
@@ -175,6 +213,7 @@ export async function kick(
       messagesFor(locale).game.errors.userNotRegistered,
       locale,
     );
+    await forgetJoinApproval(tx, game, userId);
     if (removesDrawnTeam) {
       await placeKnockoutQualifiers(tx, game, { knockoutRound: null });
     }

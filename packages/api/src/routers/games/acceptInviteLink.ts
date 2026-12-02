@@ -20,7 +20,7 @@ import {
 import { protectedProcedure } from "#src/trpc";
 import { resolveAppUser } from "#src/auth/resolve-app-user";
 import { type db } from "#src/db";
-import { requireGame } from "#src/games/access";
+import { isGroupMember, requireGame } from "#src/games/access";
 import { assertPoolDrawNotPosted } from "#src/games/assert-pool-draw-not-posted";
 import { assertKeeperSeatOpen } from "#src/games/football-lineup";
 import { userAlreadyOnGame } from "#src/games/helpers/user-already-on-game";
@@ -28,7 +28,9 @@ import {
   admitInviteeToGroup,
   assertGameInviteDoorsOpen,
 } from "#src/games/invites";
+import { askToJoinIfApprovalRequired } from "#src/games/join-requests";
 import { userAllowedByLevelRange } from "#src/games/user-allowed-by-level-range";
+import { isBlockedFromGroup } from "#src/groups/helpers/is-blocked-from-group";
 import { acceptLink, throwInviteFrozen } from "#src/invites/doors";
 import { isPartnerRequiredGame } from "@repo/domain/tournament-rounds";
 
@@ -102,6 +104,54 @@ export async function acceptInviteLink(
 
   if (args.football?.role === "keeper") {
     await assertKeeperSeatOpen(database, game.id, undefined, locale);
+  }
+
+  const heldSeat =
+    args.football != null
+      ? ({ kind: "football", ...args.football } as const)
+      : args.sideIndex != null && args.position
+        ? ({
+            kind: "position",
+            sideIndex: args.sideIndex,
+            position: args.position,
+          } as const)
+        : null;
+  const requested = await database.transaction(async (tx) => {
+    if (game.registrationMode === "team_only") {
+      return null;
+    }
+    // Approval would seat nobody the Group has blocked from a private Game.
+    if (
+      game.requiresApproval &&
+      game.groupId &&
+      !game.isPublic &&
+      !(await isGroupMember(tx, game.groupId, args.userId)) &&
+      (await isBlockedFromGroup(tx, game.groupId, args.userId))
+    ) {
+      throw new TRPCError({
+        code: "FORBIDDEN",
+        message: messagesFor(locale).group.errors.cannotJoin,
+      });
+    }
+    return askToJoinIfApprovalRequired(tx, {
+      game,
+      userId: args.userId,
+      ask: {
+        heldSeat,
+        preferredSide: args.preferredSide,
+        inviteLinkId: link.id,
+        joinGroup: args.joinGroup,
+      },
+      locale,
+    });
+  });
+  if (requested) {
+    return {
+      gameId: game.id,
+      outcome: "requested" as const,
+      waitlisted: false as const,
+      joinedGroup: false,
+    };
   }
 
   const { accepted, joinedGroup } = await database.transaction(async (tx) => {

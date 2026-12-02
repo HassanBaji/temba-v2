@@ -23,12 +23,14 @@ import { resolveAppUser } from "#src/auth/resolve-app-user";
 import { type db } from "#src/db";
 import {
   assertGameNotFrozen,
+  assertMayRegisterOnHiddenGame,
   assertUserPassesJoinGate,
   lockGameForAdmit,
   requireGame,
   requireNotChallengeGame,
 } from "#src/games/access";
 import { admit } from "#src/games/admit";
+import { askToJoinIfApprovalRequired } from "#src/games/join-requests";
 import { throwIfAdmitRefused } from "#src/games/helpers/throw-if-admit-refused";
 import { userAlreadyOnGame } from "#src/games/helpers/user-already-on-game";
 import { userAlreadyWaitlisted } from "#src/games/helpers/user-already-waitlisted";
@@ -82,6 +84,7 @@ export async function register(
 
   await assertGameNotFrozen(database, game, now, locale);
   await assertUserPassesJoinGate(database, game, args.userId, locale);
+  await assertMayRegisterOnHiddenGame(database, game, args.userId, locale);
 
   if (await userAlreadyOnGame(database, game.id, args.userId)) {
     throw new TRPCError({
@@ -101,6 +104,22 @@ export async function register(
     if (args.football?.role === "keeper") {
       await assertKeeperSeatOpen(tx, locked.id, undefined, locale);
     }
+    const requested = await askToJoinIfApprovalRequired(tx, {
+      game: locked,
+      userId: args.userId,
+      ask: {
+        heldSeat: args.football ? { kind: "football", ...args.football } : null,
+        preferredSide: args.preferredSide,
+      },
+      locale,
+    });
+    if (requested) {
+      return {
+        ok: true as const,
+        waitlisted: false as const,
+        requested: true as const,
+      };
+    }
     const admitted = await admit(tx, {
       game: locked,
       door: "register",
@@ -111,7 +130,11 @@ export async function register(
     if (!admitted.ok) {
       if (admitted.reason === "full") {
         await enqueueWaitlistUser(tx, game.id, args.userId);
-        return { ok: true as const, waitlisted: true as const };
+        return {
+          ok: true as const,
+          waitlisted: true as const,
+          requested: false as const,
+        };
       }
       throwIfAdmitRefused(admitted, locale);
     }
@@ -141,7 +164,11 @@ export async function register(
           ),
         );
     }
-    return { ok: true as const, waitlisted: false as const };
+    return {
+      ok: true as const,
+      waitlisted: false as const,
+      requested: false as const,
+    };
   });
 }
 

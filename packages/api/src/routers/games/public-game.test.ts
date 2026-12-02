@@ -265,7 +265,11 @@ describe("Public Game join", () => {
           sideIndex: 1,
           position: "left",
         }),
-      ).resolves.toEqual({ ok: true, waitlisted: false });
+      ).resolves.toEqual({
+        ok: true,
+        waitlisted: false,
+        requested: false,
+      });
       expect(await db.query.groupMembers.findMany()).toHaveLength(0);
 
       const after = await listPublicHubRows(db, player.id);

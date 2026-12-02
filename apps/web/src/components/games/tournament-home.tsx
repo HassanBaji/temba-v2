@@ -1,5 +1,6 @@
 "use client";
 
+import { joinActionLabel } from "@repo/domain/game-join-settings";
 import { gamePaymentsTracked } from "@repo/domain/game-payments";
 import { GameTvCardSlot } from "~/components/live-board/game-tv";
 import { GamePaymentsSection } from "~/components/game-payments/game-payments-section";
@@ -554,6 +555,7 @@ export function TournamentHome({
               name={view.hero.name}
               eyebrow={view.hero.eyebrow}
               genderTag={view.hero.genderTag}
+              joinSettings={data}
               startLine={view.hero.startLine}
               sizeLine={view.hero.sizeLine}
               statusLine={view.hero.statusLine}
@@ -687,6 +689,7 @@ export function TournamentHome({
         {showJoinBar ? (
           <TournamentJoinBar
             pending={joinPending}
+            viewerNeedsApproval={data.viewerNeedsApproval ?? false}
             onJoin={canJoin && onJoin ? () => onJoin() : undefined}
             onJoinWaitlist={canJoinWaitlist ? onJoinWaitlist : undefined}
           />
@@ -1051,14 +1054,18 @@ function TournamentStandingsTree({
 
 function TournamentJoinBar({
   pending,
+  viewerNeedsApproval,
   onJoin,
   onJoinWaitlist,
 }: {
   pending: boolean;
+  viewerNeedsApproval: boolean;
   onJoin?: () => void;
   onJoinWaitlist?: () => void;
 }) {
   const m = useMessages();
+  const locale = useLocale();
+  const game = { viewerNeedsApproval };
   return (
     <div
       data-slot="tournament-join-bar"
@@ -1078,7 +1085,7 @@ function TournamentJoinBar({
           disabled={pending}
           onClick={onJoin}
         >
-          {m.game.cta.join}
+          {joinActionLabel(game, m.game.cta.join, locale)}
         </Button>
       ) : null}
       {onJoinWaitlist ? (
@@ -1088,7 +1095,7 @@ function TournamentJoinBar({
           disabled={pending}
           onClick={onJoinWaitlist}
         >
-          {m.game.cta.joinWaitlist}
+          {joinActionLabel(game, m.game.cta.joinWaitlist, locale)}
         </Button>
       ) : null}
     </div>

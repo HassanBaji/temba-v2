@@ -204,7 +204,11 @@ describe("register on an americano", () => {
       gameId,
       userId: players[8]!.id,
     });
-    expect(ninth).toEqual({ ok: true, waitlisted: true });
+    expect(ninth).toEqual({
+      ok: true,
+      waitlisted: true,
+      requested: false,
+    });
     const seated = await database.query.gamePlayers.findMany({
       where: eq(gamePlayers.gameId, gameId),
     });

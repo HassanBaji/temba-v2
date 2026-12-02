@@ -6,6 +6,7 @@ import * as React from "react";
 import { GameLevelBandSelect } from "~/components/games/game-level-band-select";
 import { GameWindowFields } from "~/components/games/game-window-fields";
 import { GenderTagChoices } from "~/components/games/gender-tag";
+import { JoinSettingsSwitches } from "~/components/games/join-settings-switches";
 import { RoundCountField } from "~/components/games/round-count-field";
 import { MvpModeChoices } from "~/components/marks/mvp-mode-choices";
 import { SeriesBadge } from "~/components/series/series-badge";
@@ -1476,6 +1477,33 @@ export function GameEditDialog({
                   </FieldDescription>
                   <FieldError id="edit-gender-tag-error">
                     {errorFor("genderTag")}
+                  </FieldError>
+                </section>
+              ) : null}
+              {sections.approval || sections.hidden ? (
+                <section className="space-y-3">
+                  <SectionHead
+                    title={m.webGame.edit.stepLabel.joinSettings}
+                    titleId="edit-join-settings-label"
+                  />
+                  <JoinSettingsSwitches
+                    idPrefix="edit"
+                    labelledBy="edit-join-settings-label"
+                    requiresApproval={draft.requiresApproval}
+                    onRequiresApproval={
+                      sections.approval
+                        ? (requiresApproval) => update({ requiresApproval })
+                        : undefined
+                    }
+                    isHidden={draft.isHidden}
+                    onIsHidden={
+                      sections.hidden
+                        ? (isHidden) => update({ isHidden })
+                        : undefined
+                    }
+                  />
+                  <FieldError id="edit-join-settings-error">
+                    {errorFor("joinSettings")}
                   </FieldError>
                 </section>
               ) : null}

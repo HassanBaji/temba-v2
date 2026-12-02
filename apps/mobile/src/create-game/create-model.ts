@@ -85,6 +85,8 @@ export type CreateAction =
   | { kind: "setTrackPayments"; trackPayments: boolean }
   | { kind: "setKeepersPlayFree"; keepersPlayFree: boolean }
   | { kind: "setGenderTag"; genderTag: GameGenderTag | null }
+  | { kind: "setRequiresApproval"; requiresApproval: boolean }
+  | { kind: "setHidden"; isHidden: boolean }
   | { kind: "setSize"; size: number; venueCourtCount: number }
   | {
       kind: "setShape";
@@ -113,6 +115,21 @@ export function howPeopleJoin(
     return "alone";
   }
   return draft.allowSoloRegister ? "solo" : "pair";
+}
+
+export type JoinSettingsDraft = Pick<
+  CreateGameDraft,
+  "groupId" | "isPublic" | "requiresApproval" | "isHidden"
+>;
+
+/** The join settings as the draft may send them: only a Group's Game can be a Hidden Game (ADR-0121). */
+export function createJoinSettings(draft: JoinSettingsDraft) {
+  const hiddenOffered = !isPublicGameDraft(draft);
+  return {
+    hiddenOffered,
+    requiresApproval: draft.requiresApproval,
+    isHidden: hiddenOffered && draft.isHidden,
+  };
 }
 
 export function initialCreateState(
@@ -299,6 +316,10 @@ export function createReducer(
       return patch(state, { keepersPlayFree: action.keepersPlayFree });
     case "setGenderTag":
       return patch(state, { genderTag: action.genderTag });
+    case "setRequiresApproval":
+      return patch(state, { requiresApproval: action.requiresApproval });
+    case "setHidden":
+      return patch(state, { isHidden: action.isHidden });
     case "setSize":
       return patch(
         state,

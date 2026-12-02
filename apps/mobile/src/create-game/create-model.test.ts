@@ -12,6 +12,7 @@ import { describe, expect, it } from "vitest";
 import {
   advance,
   continueBlocked,
+  createJoinSettings,
   createReducer,
   createWindowStart,
   howPeopleJoin,
@@ -660,6 +661,99 @@ describe("submitRequest", () => {
       expect(unsent.ok && "genderTag" in unsent.request.input).toBe(false);
     },
   );
+
+  it.each(["friendly_game", "friendly_tournament"] as const)(
+    "sends the join settings of a %s only once they are switched on",
+    (type) => {
+      const draft =
+        type === "friendly_game"
+          ? fixtures.drafts.gameReview
+          : fixtures.drafts.tournamentGroupsOnly;
+      const untouched = stateAt(4, type, draft);
+      expect(untouched.draft.requiresApproval).toBe(false);
+      expect(untouched.draft.isHidden).toBe(false);
+      const unsent = submitRequest(untouched, NOW, false);
+      expect(unsent.ok && "requiresApproval" in unsent.request.input).toBe(
+        false,
+      );
+      expect(unsent.ok && "isHidden" in unsent.request.input).toBe(false);
+
+      const switched = createReducer(
+        createReducer(untouched, {
+          kind: "setRequiresApproval",
+          requiresApproval: true,
+        }),
+        { kind: "setHidden", isHidden: true },
+      );
+      const sent = submitRequest(switched, NOW, false);
+      expect(sent.ok && sent.request.input.requiresApproval).toBe(true);
+      expect(sent.ok && sent.request.input.isHidden).toBe(true);
+
+      const off = createReducer(switched, {
+        kind: "setRequiresApproval",
+        requiresApproval: false,
+      });
+      const hiddenOnly = submitRequest(off, NOW, false);
+      expect(
+        hiddenOnly.ok && "requiresApproval" in hiddenOnly.request.input,
+      ).toBe(false);
+      expect(hiddenOnly.ok && hiddenOnly.request.input.isHidden).toBe(true);
+    },
+  );
+
+  it("sends the join settings with a football Game", () => {
+    const state = createReducer(
+      createReducer(
+        {
+          ...stateAt(4, "friendly_game", fixtures.drafts.gameReview),
+          sport: "football",
+        },
+        { kind: "setRequiresApproval", requiresApproval: true },
+      ),
+      { kind: "setHidden", isHidden: true },
+    );
+    const sent = submitRequest(state, NOW, false);
+    expect(sent.ok && sent.request.kind).toBe("football_game");
+    expect(sent.ok && sent.request.input.requiresApproval).toBe(true);
+    expect(sent.ok && sent.request.input.isHidden).toBe(true);
+  });
+
+  it("offers Hidden only on a Group's Game", () => {
+    const draft = {
+      ...fixtures.drafts.gameReview,
+      requiresApproval: true,
+      isHidden: true,
+    };
+    expect(createJoinSettings(draft)).toEqual({
+      hiddenOffered: true,
+      requiresApproval: true,
+      isHidden: true,
+    });
+    expect(
+      createJoinSettings({ ...draft, groupId: "", isPublic: true }),
+    ).toEqual({
+      hiddenOffered: false,
+      requiresApproval: true,
+      isHidden: false,
+    });
+  });
+
+  it("never sends Hidden with a Public Game", () => {
+    const hidden = createReducer(
+      createReducer(stateAt(4, "friendly_game", fixtures.drafts.gameReview), {
+        kind: "setRequiresApproval",
+        requiresApproval: true,
+      }),
+      { kind: "setHidden", isHidden: true },
+    );
+    const publicGame = {
+      ...hidden,
+      draft: { ...hidden.draft, groupId: "", isPublic: true },
+    };
+    const sent = submitRequest(publicGame, NOW, false);
+    expect(sent.ok && sent.request.input.requiresApproval).toBe(true);
+    expect(sent.ok && "isHidden" in sent.request.input).toBe(false);
+  });
 
   it("sends Track payments only once the Game has a price", () => {
     const priced = createReducer(

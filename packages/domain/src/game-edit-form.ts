@@ -82,6 +82,8 @@ export type GameEditDraft = {
   /** A Social's Game length, or null for "Not set". */
   matchMinutes: number | null;
   genderTag: GameGenderTag | null;
+  requiresApproval: boolean;
+  isHidden: boolean;
 };
 
 export type GameEditSource = {
@@ -98,6 +100,8 @@ export type GameEditSource = {
   levelMinTenths: number | null;
   levelMaxTenths: number | null;
   genderTag?: string | null;
+  requiresApproval?: boolean | null;
+  isHidden?: boolean | null;
   roundCount: number | null;
   seasonId: string | null;
   series?: { id: string } | null;
@@ -201,6 +205,8 @@ export function gameEditDraftFrom(game: GameEditSource): GameEditDraft {
     courtIds: sortedCourtIds(game.recordedCourts?.map((court) => court.id)),
     matchMinutes: game.matchMinutes ?? null,
     genderTag: isGameGenderTag(game.genderTag) ? game.genderTag : null,
+    requiresApproval: game.requiresApproval ?? false,
+    isHidden: game.isHidden ?? false,
   };
 }
 
@@ -216,6 +222,8 @@ export const GAME_EDIT_SECTION_KEYS = [
   "price",
   "level",
   "genderTag",
+  "approval",
+  "hidden",
   "rounds",
   "season",
   "series",
@@ -270,6 +278,9 @@ export function gameEditSectionsFor(game: {
     level: !football,
     // Nobody joins a Challenge Game, so it has nobody to tell who it is for.
     genderTag: !game.challenge,
+    // The join settings need someone joining, and a Hidden Game a Group to be left off (ADR-0121).
+    approval: !game.challenge,
+    hidden: !game.challenge && game.groupId != null,
     rounds: game.tournamentRounds && !game.americano,
     season: game.groupId != null,
     series: game.series === true,
@@ -304,6 +315,7 @@ export type GameEditStep =
       levelMaxTenths: number | null;
     }
   | { kind: "genderTag"; genderTag: GameGenderTag | null }
+  | { kind: "joinSettings"; requiresApproval?: boolean; isHidden?: boolean }
   | { kind: "rounds"; roundCount: number | null }
   | { kind: "season"; seasonId: string | null }
   | { kind: "series"; seriesId: string | null };
@@ -385,6 +397,12 @@ export function gameEditChangedSections(
   }
   if (sections.genderTag && saved.genderTag !== draft.genderTag) {
     changed.push("genderTag");
+  }
+  if (sections.approval && saved.requiresApproval !== draft.requiresApproval) {
+    changed.push("approval");
+  }
+  if (sections.hidden && saved.isHidden !== draft.isHidden) {
+    changed.push("hidden");
   }
   if (sections.rounds && saved.roundCount !== draft.roundCount) {
     changed.push("rounds");
@@ -501,6 +519,13 @@ export function gameEditPlan(
   if (has("genderTag")) {
     steps.push({ kind: "genderTag", genderTag: draft.genderTag });
   }
+  if (has("approval") || has("hidden")) {
+    steps.push({
+      kind: "joinSettings",
+      ...(has("approval") ? { requiresApproval: draft.requiresApproval } : {}),
+      ...(has("hidden") ? { isHidden: draft.isHidden } : {}),
+    });
+  }
   if (has("rounds")) {
     steps.push({ kind: "rounds", roundCount: draft.roundCount });
   }
@@ -554,6 +579,10 @@ function changePhrase(
       return [m.levelRange];
     case "genderTag":
       return [m.genderTag];
+    case "approval":
+      return [m.approval];
+    case "hidden":
+      return [m.hidden];
     case "rounds":
       return [m.rounds];
     case "season":

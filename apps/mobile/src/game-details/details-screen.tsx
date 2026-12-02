@@ -23,7 +23,7 @@ import {
   partnerVacantSideRaceRecovery,
 } from "@repo/domain/friendly-game-partner";
 import {
-  gameJoinToast,
+  gameJoinResultToast,
   gameToast,
   leaveGameAction,
   leaveGameOrganizerConsequence,
@@ -32,6 +32,10 @@ import {
   teamRegisterToast,
 } from "@repo/domain/game-copy";
 import { scoreIncompleteMessage } from "@repo/domain/friendly-game-score";
+import {
+  gameOrganizerRequests,
+  gameRequestsVisible,
+} from "@repo/domain/game-requests";
 import type { ScoreChangeReason } from "@repo/domain/score-review";
 import { isNotFoundError } from "@repo/domain/is-not-found-error";
 import { isDrawnTournamentDetails } from "@repo/domain/tournament-details";
@@ -107,6 +111,7 @@ import { FootballGameDetails } from "./football-details-screen";
 import { GameHero } from "./game-hero";
 import { ChallengeDetailsCard } from "./challenge-details-card";
 import { gameMenuItems } from "./game-menu";
+import { RequestsSection } from "./organizer-card";
 import { OrganizerSheets } from "./organizer-sheets";
 import { useOrganizerActions } from "./use-organizer-actions";
 import { useScoreReview } from "./use-score-review";
@@ -267,7 +272,7 @@ export function GameDetailsScreen({
 
   const registerSeat = api.games.registerSeat.useMutation({
     onSuccess: (result) => {
-      toast.show(gameJoinToast(result.waitlisted, locale));
+      toast.show(gameJoinResultToast(result, locale));
       setJoinOpen(false);
     },
     onError: (error) =>
@@ -276,7 +281,7 @@ export function GameDetailsScreen({
   });
   const registerWithPartner = api.games.registerWithPartner.useMutation({
     onSuccess: (result) => {
-      toast.show(gameJoinToast(result.waitlisted, locale));
+      toast.show(gameJoinResultToast(result, locale));
       setJoinOpen(false);
       setPartnerQuery("");
     },
@@ -305,7 +310,7 @@ export function GameDetailsScreen({
   });
   const registerAlone = api.games.register.useMutation({
     onSuccess: (result) => {
-      toast.show(gameJoinToast(result.waitlisted, locale));
+      toast.show(gameJoinResultToast(result, locale));
       setAloneJoinOpen(false);
     },
     onError: (error) =>
@@ -590,6 +595,7 @@ export function GameDetailsScreen({
             levelMaxTenths: data.levelMaxTenths,
             offersPartner,
             partnerRequired: isPartnerRequiredGame(data),
+            needsApproval: data.viewerNeedsApproval,
           }}
           preferredPosition={onboarding.data?.preferredPosition ?? null}
           seatPending={registerSeat.isPending}
@@ -764,6 +770,14 @@ export function GameDetailsScreen({
           }}
         >
           {inviteEntry}
+          {gameRequestsVisible(details) && !details.cancelledAt ? (
+            <RequestsSection
+              gameId={gameId}
+              groupName={details.groupName}
+              requests={gameOrganizerRequests(details, locale, now)}
+              decisions={organizer.handlers}
+            />
+          ) : null}
           <GamePaymentsSection
             gameId={gameId}
             tracked={gamePaymentsTracked(data)}
@@ -834,6 +848,7 @@ export function GameDetailsScreen({
             visible={aloneJoinOpen}
             preferredPosition={onboarding.data?.preferredPosition ?? null}
             pricePerPlayerFils={details.pricePerPlayerFils}
+            needsApproval={details.viewerNeedsApproval === true}
             pending={registerAlone.isPending}
             error={joinError}
             onClose={() => setAloneJoinOpen(false)}
@@ -1107,6 +1122,7 @@ export function GameDetailsScreen({
                   series={data.series}
                   tag={data.challenge ? m.challenge.gameDetails.tag : undefined}
                   genderTag={data.genderTag}
+                  joinSettings={data}
                   onShare={
                     shareLink === "result"
                       ? () => router.push(sharePath(gameId))

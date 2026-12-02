@@ -10,6 +10,10 @@ import {
   type FootballBib,
 } from "@repo/domain/football-lineup";
 import { gameCustomName } from "@repo/domain/game-custom-name";
+import {
+  joinActionLabel,
+  joinRequestIsPending,
+} from "@repo/domain/game-join-settings";
 import { gameCardRatingTag } from "@repo/domain/game-rating-impact";
 import { isPublicGame } from "@repo/domain/game-rating-scope";
 import { sideSizeLabel } from "@repo/domain/game-shape";
@@ -32,6 +36,11 @@ import { Text } from "../primitives/text";
 import { useColors } from "../theme/theme-provider";
 import { CardFooter, CardShell, ChallengeMarker } from "./card-parts";
 import { GenderTag } from "./gender-tag";
+import {
+  hasJoinSettingsTags,
+  JoinSettingsTags,
+  RequestedMark,
+} from "./join-settings-tags";
 import { useNow } from "./use-now";
 
 export type FootballCardActions = {
@@ -232,7 +241,7 @@ function ScopeLine({ game }: { game: HubGameRow }) {
     locale,
     game.sport,
   );
-  if (!tag && !range && !game.genderTag) {
+  if (!tag && !range && !game.genderTag && !hasJoinSettingsTags(game)) {
     return null;
   }
   return (
@@ -260,6 +269,7 @@ function ScopeLine({ game }: { game: HubGameRow }) {
           </Text>
         ) : null}
         <GenderTag genderTag={game.genderTag} />
+        <JoinSettingsTags game={game} />
       </View>
       {range ? (
         <Text size="meta" tone="muted" numberOfLines={1}>
@@ -390,15 +400,17 @@ export function FootballGameCard({
       </CardFooter>
     );
   } else if (section === "open" || section === "full") {
-    const action = game.canRegister ? (
+    const action = joinRequestIsPending(game) ? (
+      <RequestedMark />
+    ) : game.canRegister ? (
       <Button
-        label={messages.game.cta.join}
+        label={joinActionLabel(game, messages.game.cta.join, locale)}
         size="sm"
         onPress={() => actions.onJoin(game.id)}
       />
     ) : game.canWaitlist ? (
       <Button
-        label={messages.game.cta.joinWaitlist}
+        label={joinActionLabel(game, messages.game.cta.joinWaitlist, locale)}
         size="sm"
         variant="outline"
         pending={pending}

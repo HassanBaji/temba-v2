@@ -50,6 +50,7 @@ export * from "./game-member-invites";
 export * from "./game-invite-links";
 export * from "./game-invite-link-consents";
 export * from "./game-level-range-requests";
+export * from "./game-join-requests";
 export * from "./live-boards";
 export * from "./football-lineup-drafts";
 export * from "./group-enums";

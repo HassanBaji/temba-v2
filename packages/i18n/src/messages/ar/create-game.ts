@@ -137,6 +137,23 @@ export const createGame = {
     mixed: "مختلط",
     help: "تظهر كوسم فقط، ولا تمنع أحدًا من الانضمام.",
   },
+  joinSettings: {
+    title: "الانضمام",
+    approval: {
+      label: "اشتراط الموافقة",
+      help: "يوافق المنظّم على كل لاعب يطلب الانضمام. من يدعوه المنظّم أو يضيفه ينضم مباشرة.",
+    },
+    hidden: {
+      label: "إخفاء من قائمة المباريات",
+      help: "لن تظهر ضمن مباريات المجموعة. ينضم اللاعبون عبر رابط دعوة أو دعوة من المنظّم أو حين يضيفهم المنظّم.",
+    },
+    review: {
+      label: "الانضمام",
+      approval: "بموافقة المنظّم",
+      hidden: "مخفية",
+      both: "بموافقة المنظّم، مخفية",
+    },
+  },
   tournament: {
     defaultName: (day: string) => `سوشيال، ${day}`,
     defaultNameNoDay: "سوشيال",
@@ -259,6 +276,8 @@ export const createGame = {
       price: "السعر",
       levelRange: "نطاق المستوى",
       genderTag: "الفئة",
+      approval: "الموافقة",
+      hidden: "الظهور",
       rounds: "الجولات",
       teams: "الفرق",
       courts: "الملاعب",

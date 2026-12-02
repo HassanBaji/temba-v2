@@ -9,7 +9,7 @@ import { gamePaymentsTracked } from "@repo/domain/game-payments";
 import { formatAbsoluteDay } from "@repo/domain/format-game-start";
 import { shortPlayerName } from "@repo/domain/player-name";
 import { filsToMajorInput } from "@repo/domain/price-per-player";
-import { hubRegisterToast } from "@repo/domain/game-card";
+import { joinActionLabel } from "@repo/domain/game-join-settings";
 import { americanoPlannedRounds } from "@repo/domain/social-estimate";
 import {
   AMERICANO_PLAYER_MIN,
@@ -46,6 +46,7 @@ import { ShareButton } from "~/components/ui/nav-icon-button";
 import { Surface } from "~/components/ui/surface";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs";
 import { useLocale, useMessages } from "~/components/locale-provider";
+import { registerResultToast } from "~/lib/register-result-toast";
 import { playerProfilePath } from "~/lib/dashboard-paths";
 import { pageBleed } from "~/lib/page-layout";
 import { cn } from "~/lib/utils";
@@ -181,7 +182,7 @@ export function TournamentAmericanoHome({
   }
   const register = api.games.register.useMutation({
     onSuccess: async (result) => {
-      toast.success(hubRegisterToast(result.waitlisted, locale));
+      toast.success(registerResultToast(result, locale));
       await refresh();
     },
     onError: (error) => toast.error(error.message),
@@ -456,6 +457,7 @@ function AmericanoPredraw({
         name={view.hero.name}
         eyebrow={view.hero.eyebrow}
         genderTag={view.hero.genderTag}
+        joinSettings={data}
         startLine={view.hero.startLine}
         sizeLine={sizeLine}
         statusLine={`${m.hero.seats(taken, seatCount)}, ${
@@ -604,9 +606,11 @@ function AmericanoPredraw({
             >
               {joinPending
                 ? m.join.taking
-                : data.canRegister
-                  ? m.join.takeSeat
-                  : m.join.joinWaitlist}
+                : joinActionLabel(
+                    data,
+                    data.canRegister ? m.join.takeSeat : m.join.joinWaitlist,
+                    locale,
+                  )}
             </Button>
           </div>
         </div>

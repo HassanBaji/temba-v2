@@ -799,6 +799,45 @@ export function notificationCopy(
       subline: null,
     };
   }
+  if (
+    item.type === "game_join_requested" &&
+    item.audience === "admin" &&
+    item.game
+  ) {
+    return {
+      title: m.gameJoinRequested(
+        actorName(item.actor, locale),
+        notificationGameName(item.game, locale),
+      ),
+      subline: sub.decideOnGame,
+    };
+  }
+  if (
+    item.type === "game_join_approved" &&
+    item.audience === "player" &&
+    item.game
+  ) {
+    return {
+      title: m.gameJoinApproved(
+        actorName(item.actor, locale),
+        notificationGameName(item.game, locale),
+      ),
+      subline: null,
+    };
+  }
+  if (
+    item.type === "game_join_declined" &&
+    item.audience === "player" &&
+    item.game
+  ) {
+    return {
+      title: m.gameJoinDeclined(
+        actorName(item.actor, locale),
+        notificationGameName(item.game, locale),
+      ),
+      subline: null,
+    };
+  }
   if (item.type === "team_invite_received" && item.audience === "player") {
     const actor = actorName(item.actor, locale);
     return {

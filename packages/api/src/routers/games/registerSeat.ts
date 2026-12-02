@@ -11,6 +11,7 @@ import { resolveAppUser } from "#src/auth/resolve-app-user";
 import { type db } from "#src/db";
 import {
   assertGameNotFrozen,
+  assertMayRegisterOnHiddenGame,
   assertRegistrationOpen,
   assertUserPassesJoinGate,
   lockGameForAdmit,
@@ -19,6 +20,7 @@ import {
 } from "#src/games/access";
 import { assertPoolDrawNotPosted } from "#src/games/assert-pool-draw-not-posted";
 import { admit } from "#src/games/admit";
+import { askToJoinIfApprovalRequired } from "#src/games/join-requests";
 import { throwIfAdmitRefused } from "#src/games/helpers/throw-if-admit-refused";
 import { userAlreadyWaitlisted } from "#src/games/helpers/user-already-waitlisted";
 import {
@@ -105,8 +107,14 @@ export async function registerSeat(
         locale,
       );
     });
-    return { ok: true as const, waitlisted: false as const };
+    return {
+      ok: true as const,
+      waitlisted: false as const,
+      requested: false as const,
+    };
   }
+
+  await assertMayRegisterOnHiddenGame(database, game, args.userId, locale);
 
   if (await userAlreadyWaitlisted(database, game.id, args.userId)) {
     throw new TRPCError({
@@ -117,6 +125,28 @@ export async function registerSeat(
 
   return database.transaction(async (tx) => {
     const locked = await lockGameForAdmit(tx, game.id, locale);
+    const requested = await askToJoinIfApprovalRequired(tx, {
+      game: locked,
+      userId: args.userId,
+      ask: {
+        heldSeat:
+          args.sideIndex != null && args.position != null
+            ? {
+                kind: "position",
+                sideIndex: args.sideIndex,
+                position: args.position,
+              }
+            : null,
+      },
+      locale,
+    });
+    if (requested) {
+      return {
+        ok: true as const,
+        waitlisted: false as const,
+        requested: true as const,
+      };
+    }
     if ((await remainingCapacity(tx, locked)) <= 0) {
       if (!(await userAllowedByLevelRange(tx, locked, args.userId))) {
         throw new TRPCError({
@@ -125,7 +155,11 @@ export async function registerSeat(
         });
       }
       await enqueueWaitlistUser(tx, locked.id, args.userId);
-      return { ok: true as const, waitlisted: true as const };
+      return {
+        ok: true as const,
+        waitlisted: true as const,
+        requested: false as const,
+      };
     }
 
     if (args.sideIndex == null || args.position == null) {
@@ -148,7 +182,11 @@ export async function registerSeat(
       }),
       locale,
     );
-    return { ok: true as const, waitlisted: false as const };
+    return {
+      ok: true as const,
+      waitlisted: false as const,
+      requested: false as const,
+    };
   });
 }
 

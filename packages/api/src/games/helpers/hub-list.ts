@@ -1,14 +1,19 @@
 import type { DbClient } from "@repo/db";
 import { type Locale } from "@repo/i18n/locale";
 import { messagesFor } from "@repo/i18n/messages";
-import { asc, eq, inArray, or, type SQL } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, or, type SQL } from "drizzle-orm";
 
 import { awaitsOrganizerTeams } from "@repo/domain/alone-teams";
 import { isAmericano } from "@repo/domain/tournament-americano";
 import {
+  gameJoinRequests,
+  gameLevelRangeRequests,
+  GameLevelRangeRequestStatusEnum,
+  gameMemberInvites,
   gamePlayers,
   gameWaitlist,
   groupMembers,
+  groups,
   matchResultConfirmations,
   matchSets,
   teamMembers,
@@ -42,6 +47,7 @@ import {
   type ViewerRoundResult,
 } from "@repo/domain/pool-table";
 import { registrationStatusFromState } from "#src/games/access";
+import { appointedOrganizerGroupIds } from "#src/groups/helpers/appointed-organizers";
 import { gameListTime } from "#src/home/upcoming-games";
 import type {
   HubListFootball,
@@ -99,6 +105,8 @@ export const hubListColumns = {
   sideSize: true,
   challengeId: true,
   courtCount: true,
+  requiresApproval: true,
+  isHidden: true,
 } as const;
 
 export const hubListWith = {
@@ -282,6 +290,8 @@ export type HubQueryRow = {
   finalOrderPostedAt: Date | null;
   sideSize: number | null;
   challengeId: string | null;
+  requiresApproval?: boolean;
+  isHidden?: boolean;
   /** A Social's Court count; absent or null on a row from before it was stored (ADR-0117). */
   courtCount?: number | null;
   /** The Courts a Social names. */
@@ -342,7 +352,62 @@ export type HubViewer = {
   memberGroupIds: ReadonlySet<string>;
   myTeamIds: ReadonlySet<string>;
   locale: Locale;
+  /** Groups whose Games the viewer organizes: created, or organized by appointment. */
+  organizedGroupIds?: ReadonlySet<string>;
+  /** Games an Organizer already chose the viewer for (ADR-0121). */
+  chosenGameIds?: ReadonlySet<string>;
+  /** Games whose join request by the viewer still waits. */
+  pendingJoinRequestGameIds?: ReadonlySet<string>;
 };
+
+/** What the two join settings need to know about the viewer, across every Game at once (ADR-0121). */
+async function viewerJoinSettingsContext(database: HubListDb, userId: string) {
+  const [created, appointed, joinRequests, waivers, invites] =
+    await Promise.all([
+      database.query.groups.findMany({
+        where: eq(groups.createdBy, userId),
+        columns: { id: true },
+      }),
+      appointedOrganizerGroupIds(database, userId),
+      database.query.gameJoinRequests.findMany({
+        where: eq(gameJoinRequests.userId, userId),
+        columns: { gameId: true, status: true },
+      }),
+      database.query.gameLevelRangeRequests.findMany({
+        where: and(
+          eq(gameLevelRangeRequests.userId, userId),
+          eq(
+            gameLevelRangeRequests.status,
+            GameLevelRangeRequestStatusEnum.APPROVED,
+          ),
+        ),
+        columns: { gameId: true },
+      }),
+      database.query.gameMemberInvites.findMany({
+        where: and(
+          eq(gameMemberInvites.userId, userId),
+          isNull(gameMemberInvites.acceptedAt),
+          isNull(gameMemberInvites.revokedAt),
+        ),
+        columns: { gameId: true },
+      }),
+    ]);
+  return {
+    organizedGroupIds: new Set([...created.map((row) => row.id), ...appointed]),
+    chosenGameIds: new Set([
+      ...joinRequests
+        .filter((row) => row.status === "approved")
+        .map((row) => row.gameId),
+      ...waivers.map((row) => row.gameId),
+      ...invites.map((row) => row.gameId),
+    ]),
+    pendingJoinRequestGameIds: new Set(
+      joinRequests
+        .filter((row) => row.status === "pending")
+        .map((row) => row.gameId),
+    ),
+  };
+}
 
 export async function viewerHubContext(
   database: HubListDb,
@@ -362,7 +427,42 @@ export async function viewerHubContext(
     memberGroupIds: new Set(memberships.map((row) => row.groupId)),
     myTeamIds: new Set(teams.map((row) => row.teamId)),
     locale,
+    ...(await viewerJoinSettingsContext(database, userId)),
   };
+}
+
+type JoinSettingsRow = Pick<
+  HubQueryRow,
+  "id" | "groupId" | "createdBy" | "challengeId"
+>;
+
+function viewerOrganizesRow(row: JoinSettingsRow, viewer: HubViewer) {
+  if (row.challengeId) {
+    return false;
+  }
+  return row.groupId
+    ? (viewer.organizedGroupIds?.has(row.groupId) ?? false)
+    : row.createdBy === viewer.userId;
+}
+
+/** The viewer organizes the Game, or one of its Organizers already chose them. */
+function viewerClearedOnRow(row: JoinSettingsRow, viewer: HubViewer) {
+  return (
+    viewerOrganizesRow(row, viewer) ||
+    (viewer.chosenGameIds?.has(row.id) ?? false)
+  );
+}
+
+/**
+ * A Hidden Game is listed only for its Organizers and for whoever holds a
+ * seat or a Waitlist place on it (ADR-0121).
+ */
+export function hubRowListedForViewer(row: HubQueryRow, viewer: HubViewer) {
+  return (
+    !row.isHidden ||
+    viewerOrganizesRow(row, viewer) ||
+    viewerIsParticipantOnRow(row, viewer)
+  );
 }
 
 function occupantFromLink(
@@ -767,6 +867,11 @@ export function toHubListRow(
     viewer.userId,
     viewer.memberGroupIds,
   );
+  const cleared = viewerClearedOnRow(row, viewer);
+  const joinRequestPending =
+    (row.requiresApproval ?? false) &&
+    (viewer.pendingJoinRequestGameIds?.has(row.id) ?? false);
+  const mayAskForSeat = (!row.isHidden || cleared) && !joinRequestPending;
   const candidate = {
     id: row.id,
     groupId: row.groupId,
@@ -819,12 +924,14 @@ export function toHubListRow(
     canRegister:
       registrationStatus === "open" &&
       passesGate &&
+      mayAskForSeat &&
       !isRegistered &&
       !isWaitlisted,
     canWaitlist:
       !isPartnerRequiredGame(row) &&
       registrationStatus === "full" &&
       passesGate &&
+      mayAskForSeat &&
       !isRegistered &&
       !isWaitlisted,
     sides: sidesFromRow(row, viewer.userId),
@@ -840,6 +947,11 @@ export function toHubListRow(
     myTournament: myTournamentFromRow(row, viewer.userId, viewer.locale),
     football: footballFromRow(row, viewer.userId),
     challenge: row.challengeId != null,
+    requiresApproval: row.requiresApproval ?? false,
+    isHidden: row.isHidden ?? false,
+    viewerNeedsApproval:
+      (row.requiresApproval ?? false) && !cleared && !isRegistered,
+    joinRequestPending,
   };
 }
 

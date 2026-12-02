@@ -149,6 +149,14 @@ export type FriendlyGameDetails = {
   viewerLevelTenths: number | null;
   canRequestLevelRange: boolean;
   levelRangeRequest: FriendlyGameDetailsLevelRangeRequest | null;
+  /** Organizers approve who joins (ADR-0121). */
+  requiresApproval?: boolean;
+  /** A Hidden Game: listed only for its Organizers and the players on it. */
+  isHidden?: boolean;
+  /** Joining sends a Game join request instead of taking the seat. */
+  viewerNeedsApproval?: boolean;
+  /** The viewer's own Game join request, while it waits or after a decline. */
+  joinRequest?: { id: string; status: string } | null;
   matches: FriendlyGameDetailsMatch[];
   sides: FriendlyGameDetailsSide[];
   phase: FriendlyGameCtaPhase | null;

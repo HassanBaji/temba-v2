@@ -1179,6 +1179,44 @@ describe("request notifications", () => {
     );
   });
 
+  it("tells both sides of a Game join request", () => {
+    const titleOf = (
+      type: "game_join_requested" | "game_join_approved" | "game_join_declined",
+      audience: "admin" | "player",
+    ) =>
+      notificationCopy(
+        { type, audience, actor: { name: "Omar T" }, group: null, game },
+        "en",
+      )
+        ?.title.map((part) => part.text)
+        .join("");
+    assert.equal(
+      titleOf("game_join_requested", "admin"),
+      "Omar T asked to join Friendly game · Wed 11 Nov",
+    );
+    assert.equal(
+      titleOf("game_join_approved", "player"),
+      "Omar T approved your request to join Friendly game · Wed 11 Nov",
+    );
+    assert.equal(
+      titleOf("game_join_declined", "player"),
+      "Omar T declined your request to join Friendly game · Wed 11 Nov",
+    );
+    assert.equal(
+      notificationCopy(
+        {
+          type: "game_join_requested",
+          audience: "admin",
+          actor: { name: "Omar T" },
+          group: null,
+          game,
+        },
+        "en",
+      )?.subline,
+      "Approve or decline on the Game.",
+    );
+  });
+
   it("tells the player who decided", () => {
     assert.equal(
       notificationCopy(

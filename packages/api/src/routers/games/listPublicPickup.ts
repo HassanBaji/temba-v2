@@ -29,6 +29,7 @@ export async function listPublicHubRows(
     database,
     and(
       eq(games.isPublic, true),
+      eq(games.isHidden, false),
       isNull(games.cancelledAt),
       hubGameMayBeLive(database, now),
     ),

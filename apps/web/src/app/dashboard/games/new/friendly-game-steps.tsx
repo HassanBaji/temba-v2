@@ -10,6 +10,7 @@ import {
 } from "~/app/dashboard/games/new/_parts/group-field";
 import { LevelBandRow } from "~/app/dashboard/games/new/_parts/level-band-row";
 import { GenderTagField } from "~/app/dashboard/games/new/_parts/gender-tag-field";
+import { JoinSettingsField } from "~/app/dashboard/games/new/_parts/join-settings-field";
 import { MvpModeField } from "~/app/dashboard/games/new/_parts/mvp-mode-field";
 import {
   PaymentTrackingField,
@@ -76,6 +77,7 @@ import {
   gameGenderTagLabel,
   type GameGenderTag,
 } from "@repo/domain/game-gender-tag";
+import { joinSettingsSummary } from "@repo/domain/game-join-settings";
 import { mvpModeCopy, type MvpMode } from "@repo/domain/marks";
 import { DEFAULT_SPORT, type Sport } from "@repo/domain/sport";
 
@@ -143,6 +145,10 @@ export function FriendlyGameSteps({
   seriesReview,
   genderTag,
   onGenderTag,
+  requiresApproval,
+  onRequiresApproval,
+  isHidden,
+  onIsHidden,
 }: {
   sport?: Sport;
   sideSize: number;
@@ -209,6 +215,10 @@ export function FriendlyGameSteps({
   seriesReview: string | null;
   genderTag: GameGenderTag | null;
   onGenderTag: (genderTag: GameGenderTag | null) => void;
+  requiresApproval: boolean;
+  onRequiresApproval: (requiresApproval: boolean) => void;
+  isHidden: boolean;
+  onIsHidden: (isHidden: boolean) => void;
 }) {
   const m = useMessages();
   const locale = useLocale();
@@ -262,6 +272,10 @@ export function FriendlyGameSteps({
     return ovr == null ? c.openBound : m.level.ovr(ovr);
   };
   const publicGame = publicChoice?.selected === true;
+  const joinReview = joinSettingsSummary(
+    { requiresApproval, isHidden: isHidden && !publicGame },
+    locale,
+  );
   const levelRangeShown = createLevelRangeShown({
     sport,
     hasGroup: Boolean(selectedGroupId),
@@ -790,6 +804,15 @@ export function FriendlyGameSteps({
             onGenderTag={onGenderTag}
           />
 
+          <JoinSettingsField
+            idPrefix="game"
+            requiresApproval={requiresApproval}
+            onRequiresApproval={onRequiresApproval}
+            isHidden={isHidden}
+            onIsHidden={onIsHidden}
+            canHide={!publicGame}
+          />
+
           <MvpModeField idPrefix="game" mode={mvpMode} onMode={onMvpMode} />
 
           {ratingShown ? (
@@ -837,6 +860,12 @@ export function FriendlyGameSteps({
               <ReviewRow
                 label={m.createGame.genderTag.title}
                 value={gameGenderTagLabel(genderTag, locale) ?? ""}
+              />
+            ) : null}
+            {joinReview ? (
+              <ReviewRow
+                label={m.createGame.joinSettings.review.label}
+                value={joinReview}
               />
             ) : null}
             <ReviewRow

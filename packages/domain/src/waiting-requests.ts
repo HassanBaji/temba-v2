@@ -32,9 +32,9 @@ type WaitingRequestBase = {
 
 /**
  * A request waiting on the viewer as an Organizer or Group approver: a Game
- * Level range request, a Group join request with a live Seat hold, or a Group
- * join request without one. Home, Notifications and All requests read it as
- * one card.
+ * Level range request, a Game join request, a Group join request with a live
+ * Seat hold, or a Group join request without one. Home, Notifications and All
+ * requests read it as one card.
  */
 export type WaitingRequest =
   | (WaitingRequestBase & {
@@ -43,6 +43,16 @@ export type WaitingRequest =
       requesterInGroup: boolean;
       /** They picked a seat while asking, so approval seats them; without one it only waives the Level range. */
       pickedSeat: boolean;
+    })
+  | (WaitingRequestBase & {
+      kind: "game_join";
+      game: WaitingRequestGame;
+      requesterInGroup: boolean;
+      /** Partner registration: who they asked to play with. */
+      partnerName: string | null;
+      /** Set when the request came through the Game's Invite link. */
+      invitedBy: { id: string; name: string | null } | null;
+      invitedByViewer: boolean;
     })
   | (WaitingRequestBase & {
       kind: "seat_hold";
@@ -89,7 +99,10 @@ export function waitingRequestDeadline(request: WaitingRequest): number | null {
   if (request.kind === "seat_hold") {
     return millisOf(request.seatHeldUntil);
   }
-  if (request.kind === "level_range" && request.game.startsAt) {
+  if (
+    (request.kind === "level_range" || request.kind === "game_join") &&
+    request.game.startsAt
+  ) {
     return millisOf(request.game.startsAt);
   }
   return null;
@@ -218,9 +231,44 @@ function linkSentence(
   return request.source === "invite_link" ? m.inviteLink : null;
 }
 
+/** Whether they are in the Game's Group, how they got there, and who they asked to play with. */
+function gameJoinSentence(
+  request: Extract<WaitingRequest, { kind: "game_join" }>,
+  locale: Locale,
+) {
+  const m = messagesFor(locale).requests.context;
+  const { game } = request;
+  const membership = !game.groupId
+    ? null
+    : request.requesterInGroup
+      ? game.groupName
+        ? m.member(game.groupName)
+        : null
+      : request.invitedBy
+        ? `${
+            request.invitedByViewer
+              ? m.notInGroupYourLink(groupNameOf(game.groupName, locale))
+              : request.invitedBy.name
+                ? m.notInGroupLinkFrom(
+                    groupNameOf(game.groupName, locale),
+                    request.invitedBy.name,
+                  )
+                : m.notInGroupLink(groupNameOf(game.groupName, locale))
+          } ${m.addsToGroup}`
+        : null;
+  const partner = nonBlank(request.partnerName);
+  const parts = [membership, partner ? m.withPartner(partner) : null].filter(
+    (part) => part != null,
+  );
+  return parts.length > 0 ? parts.join(" ") : m.asksToJoin;
+}
+
 /** Why it reached the viewer, and what Approve does beyond the obvious. */
 export function waitingRequestContext(request: WaitingRequest, locale: Locale) {
   const m = messagesFor(locale).requests.context;
+  if (request.kind === "game_join") {
+    return gameJoinSentence(request, locale);
+  }
   if (request.kind === "level_range") {
     const member =
       request.requesterInGroup && request.game.groupName
@@ -285,7 +333,10 @@ export function waitingRequestClock(
       ),
     };
   }
-  if (request.kind === "level_range" && request.game.startsAt) {
+  if (
+    (request.kind === "level_range" || request.kind === "game_join") &&
+    request.game.startsAt
+  ) {
     return {
       label: m.starts,
       value: durationLabel(
@@ -351,10 +402,11 @@ export function waitingRequestCard(
 /** What approving did, or will do, about a seat: null when it seats nobody. */
 export type SeatOutcome = "registered" | "waitlisted" | "lapsed" | null;
 
-/** Approval seats the requester: a Seat hold, or a Level range request whose asker picked a seat. */
+/** Approval seats the requester: a Seat hold, a Game join request, or a Level range request whose asker picked a seat. */
 export function approvalSeats(request: WaitingRequest) {
   return (
     request.kind === "seat_hold" ||
+    request.kind === "game_join" ||
     (request.kind === "level_range" && request.pickedSeat)
   );
 }

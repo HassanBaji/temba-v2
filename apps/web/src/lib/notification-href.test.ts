@@ -37,6 +37,19 @@ describe("notificationHref", () => {
     );
   });
 
+  it("opens the Game a Game join request is about, asked or answered", () => {
+    for (const type of [
+      "game_join_requested",
+      "game_join_approved",
+      "game_join_declined",
+    ]) {
+      assert.equal(
+        notificationHref({ type, group: null, game: { id: "x1" } }),
+        "/dashboard/games/x1",
+      );
+    }
+  });
+
   it("opens the King of the court Game a Place award came from", () => {
     assert.equal(
       notificationHref({

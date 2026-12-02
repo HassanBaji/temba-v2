@@ -287,7 +287,10 @@ export function FriendlyGamePartnerPicker({
   onClose,
   onContinue,
   notice,
+  viewerNeedsApproval = false,
 }: {
+  /** Registering sends a Game join request for both players (ADR-0121). */
+  viewerNeedsApproval?: boolean;
   gameId: string;
   vacantSeatCount: number;
   windowStart?: Date | string | null;
@@ -375,7 +378,9 @@ export function FriendlyGamePartnerPicker({
             {m.game.joinSheet.partnerPicker.title}
           </h2>
           <p className="text-meta mt-2 leading-relaxed">
-            {m.game.joinSheet.partnerPicker.description}
+            {viewerNeedsApproval
+              ? m.game.joinApproval.partnerPickerDescription
+              : m.game.joinSheet.partnerPicker.description}
           </p>
         </div>
 

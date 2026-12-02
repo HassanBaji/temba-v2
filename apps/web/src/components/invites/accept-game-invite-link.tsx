@@ -44,6 +44,10 @@ import {
   inviteJoinSheetAlone,
   type InviteSeatPick,
 } from "@repo/domain/game-invite-join-sheet";
+import {
+  joinActionLabel,
+  joinApprovalNotice,
+} from "@repo/domain/game-join-settings";
 import { groupDisplayName } from "@repo/domain/group-join";
 import {
   gameInviteGroupGate,
@@ -53,6 +57,7 @@ import {
   gameInviteSeatState,
   gameInviteUsesGameJoinSheet,
   inviteLinkAcceptToast,
+  inviteLinkJoinLabel,
   levelRangeGateAction,
 } from "@repo/domain/invites";
 import { authCrossLinkUrl } from "~/lib/auth-redirect";
@@ -82,6 +87,7 @@ export function AcceptGameInviteLink({
   const [justJoinedGroup, setJustJoinedGroup] = React.useState(false);
   // A Level request that waits for the Group join to land first.
   const levelAfterJoin = React.useRef<InviteJoinChoice | null>(null);
+  const utils = api.useUtils();
   const preview = api.games.previewInviteLink.useQuery({ token });
 
   const ready = preview.data?.status === "ready" ? preview.data : undefined;
@@ -125,10 +131,29 @@ export function AcceptGameInviteLink({
       if (result.outcome === "waiting_for_partner") {
         return;
       }
+      if (result.outcome === "requested") {
+        closeSheet();
+        void preview.refetch();
+        return;
+      }
       router.replace(`/dashboard/games/${result.gameId}`);
     },
     onError: () => {
       void preview.refetch();
+    },
+  });
+  const withdrawJoinRequest = api.games.withdrawJoinRequest.useMutation({
+    onSuccess: async () => {
+      toast.success(m.game.joinApproval.withdrawn);
+      await Promise.all([
+        preview.refetch(),
+        utils.games.byId.invalidate(),
+        utils.games.listMyGames.invalidate(),
+        utils.users.home.invalidate(),
+      ]);
+    },
+    onError: (error) => {
+      toastGlobalFormError(error);
     },
   });
   const joinGroup = api.games.joinGroupFromInviteLink.useMutation({
@@ -375,12 +400,32 @@ export function AcceptGameInviteLink({
   );
 
   const requestedGate = isSignedIn && groupGate === "requested";
+  const joinNotice = isSignedIn
+    ? joinApprovalNotice(
+        {
+          requiresApproval: ready.requiresApproval,
+          viewerNeedsApproval: ready.viewerNeedsApproval,
+          joinRequest: ready.joinRequest,
+          isRegistered: viewerOnGame,
+          canRegister: !joinFrozen,
+        },
+        locale,
+      )
+    : null;
+  const joinRequestPending = joinNotice?.state === "pending";
+  const joinNote =
+    joinNotice && !joinRequestPending && !joinFrozen ? (
+      <p role="note" className="text-meta text-dim">
+        {joinNotice.body}
+      </p>
+    ) : null;
   const canSit =
     !viewerOnGame &&
     !partnerRequiredJoin &&
     !joinFrozen &&
     !requestedGate &&
-    !levelPending;
+    !levelPending &&
+    !joinRequestPending;
   const onSit = !canSit
     ? null
     : isSignedIn
@@ -423,57 +468,60 @@ export function AcceptGameInviteLink({
         }
       />
     ) : null;
-  const joinSheet = socialJoin && !viewerOnGame ? (
-    <GameLinkSocialJoinSheet
-      gameId={ready.gameId}
-      open={sheet.open}
-      onOpenChange={(open) => setSheet((current) => ({ ...current, open }))}
-      initialSeat={
-        sheet.picked && sheet.picked.position !== "either"
-          ? {
-              sideIndex: sheet.picked.sideIndex,
-              position: sheet.picked.position,
-            }
-          : null
-      }
-      pending={accept.isPending}
-      onPickSeat={(sideIndex, position) =>
-        accept.mutateAsync({ token, sideIndex, position })
-      }
-    />
-  ) : isSignedIn &&
-    (seatGame || football || asksForSide || groupGate !== "none") ? (
-    <InviteJoinSheet
-      open={sheet.open}
-      onOpenChange={(open) => setSheet((current) => ({ ...current, open }))}
-      input={{
-        kind: football ? "football" : "padel",
-        sides,
-        picked: sheet.picked,
-        usualSide: null,
-        teamsMadeAt: null,
-        group,
-        gate: groupGate,
-        gamePublic: ready.isPublic ?? false,
-        levelBlocked,
-        asksForSide: ready.asksForSide === true,
-        locale,
-      }}
-      football={
-        football
-          ? { players: football.players, preferred: football.preferred }
-          : null
-      }
-      pending={joinPending}
-      error={
-        accept.error?.message ??
-        joinGroup.error?.message ??
-        requestLevelRange.error?.message ??
-        null
-      }
-      onSubmit={submit}
-    />
-  ) : null;
+  const joinSheet =
+    socialJoin && !viewerOnGame ? (
+      <GameLinkSocialJoinSheet
+        gameId={ready.gameId}
+        token={token}
+        open={sheet.open}
+        onOpenChange={(open) => setSheet((current) => ({ ...current, open }))}
+        initialSeat={
+          sheet.picked && sheet.picked.position !== "either"
+            ? {
+                sideIndex: sheet.picked.sideIndex,
+                position: sheet.picked.position,
+              }
+            : null
+        }
+        pending={accept.isPending}
+        onPickSeat={(sideIndex, position) =>
+          accept.mutateAsync({ token, sideIndex, position })
+        }
+      />
+    ) : isSignedIn &&
+      (seatGame || football || asksForSide || groupGate !== "none") ? (
+      <InviteJoinSheet
+        open={sheet.open}
+        onOpenChange={(open) => setSheet((current) => ({ ...current, open }))}
+        input={{
+          kind: football ? "football" : "padel",
+          sides,
+          picked: sheet.picked,
+          usualSide: null,
+          teamsMadeAt: null,
+          group,
+          gate: groupGate,
+          gamePublic: ready.isPublic ?? false,
+          levelBlocked,
+          asksForSide: ready.asksForSide === true,
+          locale,
+        }}
+        football={
+          football
+            ? { players: football.players, preferred: football.preferred }
+            : null
+        }
+        pending={joinPending}
+        error={
+          accept.error?.message ??
+          joinGroup.error?.message ??
+          requestLevelRange.error?.message ??
+          null
+        }
+        viewerNeedsApproval={ready.viewerNeedsApproval}
+        onSubmit={submit}
+      />
+    ) : null;
 
   function page(args: { content?: React.ReactNode; bar: React.ReactNode }) {
     return (
@@ -522,6 +570,31 @@ export function AcceptGameInviteLink({
     });
   }
 
+  if (joinNotice && joinRequestPending) {
+    return page({
+      content: (
+        <GameInviteRequestCard
+          title={joinNotice.title ?? m.game.joinApproval.pendingTitle}
+          description={joinNotice.body}
+          sharedBy={null}
+          withdraw={
+            <button
+              type="button"
+              className="text-meta text-dim hover:text-on-focus min-h-11 w-full py-3 disabled:opacity-60"
+              disabled={withdrawJoinRequest.isPending}
+              onClick={() =>
+                withdrawJoinRequest.mutate({ gameId: ready.gameId })
+              }
+            >
+              {m.game.joinApproval.withdraw}
+            </button>
+          }
+        />
+      ),
+      bar: <GameInviteBar title={joinNotice.title} subline={null} />,
+    });
+  }
+
   if (requestedGate && group) {
     const request = group.pendingRequest;
     const heldLabel = request?.seatHeldUntil
@@ -559,9 +632,12 @@ export function AcceptGameInviteLink({
   if (partnerRequiredJoin) {
     return page({
       content: (
-        <p className="text-body text-dim">
-          {m.tournament.join.partnerInviteLanding}
-        </p>
+        <>
+          <p className="text-body text-dim">
+            {m.tournament.join.partnerInviteLanding}
+          </p>
+          {joinNote}
+        </>
       ),
       bar: (
         <GameInviteBar
@@ -601,9 +677,17 @@ export function AcceptGameInviteLink({
     });
   }
 
+  const joinContent = (
+    <>
+      {joinedNotice}
+      {joinNote}
+    </>
+  );
+  const approval = { viewerNeedsApproval: ready.viewerNeedsApproval };
+
   if (waitlistOnly && !levelBlocked && groupGate === "none") {
     return page({
-      content: joinedNotice,
+      content: joinContent,
       bar: (
         <GameInviteBar
           title={null}
@@ -618,7 +702,11 @@ export function AcceptGameInviteLink({
             >
               {joinPending
                 ? m.webAuth.invites.joiningShort
-                : m.invite.inbox.joinWaitlistLabel}
+                : joinActionLabel(
+                    approval,
+                    m.invite.inbox.joinWaitlistLabel,
+                    locale,
+                  )}
             </Button>
           }
         />
@@ -639,7 +727,7 @@ export function AcceptGameInviteLink({
           : null;
   if (opensSheet && !joinFrozen) {
     return page({
-      content: joinedNotice,
+      content: joinContent,
       bar: (
         <GameInviteBar
           title={seatsTitle}
@@ -651,7 +739,7 @@ export function AcceptGameInviteLink({
               disabled={joinPending}
               onClick={() => openSheet(null)}
             >
-              {groupCopy.joinGame}
+              {joinActionLabel(approval, groupCopy.joinGame, locale)}
             </Button>
           }
         />
@@ -668,7 +756,7 @@ export function AcceptGameInviteLink({
   }
 
   return page({
-    content: joinedNotice,
+    content: joinContent,
     bar: (
       <GameInviteBar
         title={seatsTitle}
@@ -683,7 +771,11 @@ export function AcceptGameInviteLink({
           >
             {accept.isPending
               ? m.webAuth.invites.joining(gameName)
-              : m.invite.link.joinLabel(gameName)}
+              : inviteLinkJoinLabel(
+                  gameName,
+                  locale,
+                  ready.viewerNeedsApproval,
+                )}
           </Button>
         }
       />
