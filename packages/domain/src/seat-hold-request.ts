@@ -57,7 +57,13 @@ export type SeatHoldRequestRow = {
   levelTenths: number | null;
   provisional: boolean;
   heldSeat?: HeldSeat | null;
+  /** `public_game` when the request came from the Game's Public listing (ADR-0122). */
+  source?: string | null;
 };
+
+function fromPublic(request: Pick<SeatHoldRequestRow, "source">) {
+  return request.source === "public_game";
+}
 
 const MS_PER_MINUTE = 60 * 1000;
 
@@ -92,6 +98,20 @@ function askOf(
   return request.seatHeldUntil ? m.seatAndGroup(group) : m.groupOnly(group);
 }
 
+/** How the request reached the Game: its Public listing, or an Invite link. */
+function cameThrough(
+  request: Pick<SeatHoldRequestRow, "invitedBy" | "source">,
+  locale: Locale,
+) {
+  const m = messagesFor(locale);
+  if (fromPublic(request)) {
+    return m.publicGames.requests.fromPublic;
+  }
+  return request.invitedBy?.name
+    ? m.game.requests.viaLinkFrom(request.invitedBy.name)
+    : m.game.requests.viaLink;
+}
+
 /** `C− · Wants the seat and to join Gooz of Arad · Came through Yousif's link · held 21h · Requested today`. */
 export function seatHoldRequestRowMeta(
   request: SeatHoldRequestRow,
@@ -106,9 +126,7 @@ export function seatHoldRequestRowMeta(
       formatLevelTenths(request.levelTenths) ?? m.level.request.noLevel,
       request.provisional ? m.level.request.provisional : null,
       askOf(request, locale),
-      request.invitedBy?.name
-        ? m.game.requests.viaLinkFrom(request.invitedBy.name)
-        : m.game.requests.viaLink,
+      cameThrough(request, locale),
       seatHoldRemainingLabel(request.seatHeldUntil, locale, now),
     ],
     now,
@@ -119,7 +137,7 @@ export function seatHoldRequestRowMeta(
 export function seatHoldRequestDetail(
   request: Pick<
     SeatHoldRequestRow,
-    "groupName" | "invitedBy" | "seatHeldUntil" | "heldSeat"
+    "groupName" | "invitedBy" | "seatHeldUntil" | "heldSeat" | "source"
   >,
   locale: Locale,
 ) {
@@ -129,7 +147,7 @@ export function seatHoldRequestDetail(
     : null;
   return [
     seat ? `${askOf(request, locale)} (${seat})` : askOf(request, locale),
-    request.invitedBy?.name ? m.viaLinkFrom(request.invitedBy.name) : m.viaLink,
+    cameThrough(request, locale),
   ]
     .map((sentence) => m.sentence(sentence))
     .join(" ");

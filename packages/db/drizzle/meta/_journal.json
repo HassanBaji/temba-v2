@@ -1030,6 +1030,13 @@
       "when": 1796125472132,
       "tag": "0146_game_join_approval_and_hidden",
       "breakpoints": true
+    },
+    {
+      "idx": 147,
+      "version": "7",
+      "when": 1796213973656,
+      "tag": "0147_group_games_shown_in_public",
+      "breakpoints": true
     }
   ]
 }

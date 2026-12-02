@@ -1,4 +1,5 @@
 import { radii, spacing } from "@repo/design-tokens";
+import { publicGameSettingsRows } from "@repo/domain/game-audience";
 import { kickAction } from "@repo/domain/game-copy";
 import type { FriendlyGameOrganizerPlan } from "@repo/domain/friendly-game-organizer";
 import {
@@ -9,6 +10,7 @@ import { requestsQueueHeading } from "@repo/domain/seat-hold-request";
 import { Fragment } from "react";
 import { View } from "react-native";
 
+import { ReviewCard } from "../create-game/review-card";
 import { useNow } from "../games/use-now";
 import { Card } from "../home/card";
 import { useLocale, useMessages } from "../i18n/locale-provider";
@@ -164,11 +166,18 @@ export function RequestsSection({
   groupName,
   requests,
   decisions,
+  game,
 }: {
   gameId: string;
   groupName: string | null;
   requests: readonly OrganizerRequest[];
   decisions: RequestDecisions;
+  /** Given on a Game's own screen, so a Game shown in Public says how new players get in. */
+  game?: {
+    groupId: string | null;
+    isPublic?: boolean | null;
+    newPlayersAsk?: boolean | null;
+  };
 }) {
   const m = useMessages();
   const locale = useLocale();
@@ -183,6 +192,9 @@ export function RequestsSection({
     levelRange: waiting.levelRange + ownCounts.levelRange,
     seatHolds: waiting.seatHolds + ownCounts.seatHolds,
   };
+  const settings = game
+    ? publicGameSettingsRows(game, counts.seatHolds, locale)
+    : [];
   return (
     <View style={{ gap: 10 }}>
       <View
@@ -225,6 +237,7 @@ export function RequestsSection({
           </Text>
         </>
       ) : null}
+      {settings.length > 0 ? <ReviewCard rows={settings} /> : null}
     </View>
   );
 }

@@ -84,6 +84,7 @@ import type { WithGameSeries } from "../series/series-hero-line";
 import { AloneJoinSheet } from "../tournament/alone-join-sheet";
 import type { AloneSocialHandlers } from "../tournament/alone-social";
 import { TournamentBar } from "../tournament/tournament-bar";
+import { PublicDoorBar } from "./public-door";
 import { OrganizerSheets as TournamentOrganizerSheets } from "../tournament/organizer-sheets";
 import { TournamentAlbum } from "../tournament/tournament-album";
 import { TournamentContent } from "../tournament/tournament-content";
@@ -776,6 +777,7 @@ export function GameDetailsScreen({
               groupName={details.groupName}
               requests={gameOrganizerRequests(details, locale, now)}
               decisions={organizer.handlers}
+              game={details}
             />
           ) : null}
           <GamePaymentsSection
@@ -827,21 +829,25 @@ export function GameDetailsScreen({
             }}
           />
         </Screen>
-        <TournamentBar
-          game={details}
-          handlers={{
-            joinPending: awaitingTeams
-              ? registerAlone.isPending && !aloneJoinOpen
-              : registerSeat.isPending && !joinOpen,
-            leaveWaitlistPending: leaveWaitlist.isPending,
-            onJoin: awaitingTeams ? openAloneJoin : () => openJoin(),
-            onJoinWaitlist: () =>
-              awaitingTeams
-                ? registerAlone.mutate({ gameId })
-                : registerSeat.mutate({ gameId }),
-            onLeaveWaitlist: askLeaveWaitlist,
-          }}
-        />
+        {details.publicDoor ? (
+          <PublicDoorBar door={details.publicDoor} game={details} />
+        ) : (
+          <TournamentBar
+            game={details}
+            handlers={{
+              joinPending: awaitingTeams
+                ? registerAlone.isPending && !aloneJoinOpen
+                : registerSeat.isPending && !joinOpen,
+              leaveWaitlistPending: leaveWaitlist.isPending,
+              onJoin: awaitingTeams ? openAloneJoin : () => openJoin(),
+              onJoinWaitlist: () =>
+                awaitingTeams
+                  ? registerAlone.mutate({ gameId })
+                  : registerSeat.mutate({ gameId }),
+              onLeaveWaitlist: askLeaveWaitlist,
+            }}
+          />
+        )}
         {sheets}
         {awaitingTeams ? (
           <AloneJoinSheet

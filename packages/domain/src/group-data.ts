@@ -253,7 +253,10 @@ export type GroupHomeData = {
   canCreateTeam: boolean;
 };
 
-export type GroupJoinRequestSource = "invite_link" | "group_page";
+export type GroupJoinRequestSource =
+  | "invite_link"
+  | "group_page"
+  | "public_game";
 
 export type GroupJoinRequestData = {
   id: string;

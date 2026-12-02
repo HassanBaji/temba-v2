@@ -10,11 +10,15 @@ import {
   priceChipIsSelected,
 } from "@repo/domain/create-game-flow";
 import type { CreateVenuePicker } from "@repo/domain/create-game-flow";
+import {
+  audienceReviewRows,
+  createDraftAudience,
+  draftRatedRange,
+} from "@repo/domain/game-audience";
 import { gameGenderTagLabel } from "@repo/domain/game-gender-tag";
 import { joinSettingsSummary } from "@repo/domain/game-join-settings";
 import { PADEL_FRIENDLY_GAME_PLAYERS } from "@repo/domain/game-payments";
 import { unratedLabel } from "@repo/domain/game-rating-impact";
-import { gameRatingScopeLabel } from "@repo/domain/game-rating-scope";
 import { LEVEL_BAND_SELECT_NONE } from "@repo/domain/level-range";
 import { mvpModeCopy, type MvpMode } from "@repo/domain/marks";
 import type { Sport } from "@repo/domain/sport";
@@ -40,6 +44,7 @@ import {
   levelRangeEntryValue,
   priceEntryValue,
   socialReviewRows,
+  socialWhenValue,
 } from "./create-summary";
 import { FootballSizeFields } from "./football-size-fields";
 import {
@@ -249,7 +254,12 @@ export function FootballDetailsStep(props: DetailsProps) {
     draft.courtId === "none"
       ? undefined
       : venue?.courts.find((item) => item.id === draft.courtId);
-  const venueName = venue?.name ?? review.venue;
+  const audienceRows = createAudienceReview(
+    props,
+    venue ?? null,
+    "football",
+    locale,
+  );
 
   return (
     <View style={{ gap: spacing.section }}>
@@ -258,7 +268,7 @@ export function FootballDetailsStep(props: DetailsProps) {
       {ratingShown ? <DetailsRatingField {...props} sport="football" /> : null}
       <SeriesSection {...props} />
       {levelRangeShown ? (
-        <LevelRangeField {...props} sport="football" encouraged={publicGame} />
+        <LevelRangeField {...props} sport="football" required={publicGame} />
       ) : null}
       <PriceField {...props} />
       <PaymentTrackingField
@@ -272,24 +282,24 @@ export function FootballDetailsStep(props: DetailsProps) {
       <ReviewCard
         rows={[
           ...customNameReviewRows(draft.customName, locale),
-          { label: review.group, value: groupName ?? review.group },
+          ...audienceRows.lead,
           { label: review.sport, value: m.common.football },
           {
             label: review.venue,
             value: pitch
-              ? review.venueAndCourt(venueName, pitch.name)
-              : venueName,
+              ? review.venueAndCourt(audienceRows.venueName, pitch.name)
+              : audienceRows.venueName,
           },
+          ...audienceRows.when,
           {
             label: review.size,
             value: createFlowSeatsLabel("football", draft, locale),
           },
           ...seriesReviewRows(props.series, locale),
-          publicGame
-            ? publicGameRatingReviewRow(locale, "football")
-            : ratingShown
+          audienceRows.countsToward ??
+            (ratingShown
               ? ratingReviewRow(props, locale, "football")
-              : { label: review.rating, value: unratedLabel(locale) },
+              : { label: review.rating, value: unratedLabel(locale) }),
           ...optionalRow(paymentReviewValue(draft, true, m, locale)),
           ...genderTagReviewRows(draft.genderTag, locale),
           ...joinSettingsReviewRows(draft, locale),
@@ -316,11 +326,51 @@ function DetailsRatingField({
   );
 }
 
-/** A Public Game counts for Temba Level once both sides confirm (ADR-0071). */
-function publicGameRatingReviewRow(locale: Locale, sport: Sport): ReviewRow {
+/**
+ * The review rows that follow from who the Game is for (ADR-0122). A Group's
+ * Game keeps its Group row and its own rating row; a Public Game reads Open
+ * to, Shown in and what it counts toward, which its Venue decides.
+ */
+function createAudienceReview(
+  { state, groupName }: DetailsProps,
+  venue: CreateVenuePicker["venues"][number] | null,
+  sport: Sport,
+  locale: Locale,
+): {
+  lead: ReviewRow[];
+  venueName: string;
+  when: ReviewRow[];
+  countsToward: ReviewRow | null;
+} {
+  const { draft } = state;
+  const m = messagesFor(locale);
+  const review = m.mobileCreateGame.review;
+  const audience = createDraftAudience(draft);
+  const publicGame = audience === "public";
+  const rows = audienceReviewRows(
+    {
+      audience,
+      ratedRange: draftRatedRange(draft, locale, sport),
+      partnerVenue: publicGame ? (venue?.isPartner ?? null) : null,
+    },
+    locale,
+  );
+  const when = socialWhenValue(draft, locale);
+  const venueName = venue?.name ?? review.venue;
   return {
-    label: messagesFor(locale).mobileCreateGame.review.rating,
-    value: gameRatingScopeLabel("temba", locale, sport),
+    lead: [
+      ...(publicGame
+        ? []
+        : [{ label: review.group, value: groupName ?? review.group }]),
+      rows.openTo,
+      rows.shownIn,
+    ],
+    venueName:
+      publicGame && venue?.isPartner
+        ? m.publicGames.review.venueVerified(venueName)
+        : venueName,
+    when: when ? [{ label: m.socialCreate.review.when, value: when }] : [],
+    countsToward: publicGame ? rows.countsToward : null,
   };
 }
 
@@ -352,13 +402,19 @@ export function GameDetailsStep(props: DetailsProps) {
     draft.courtId === "none"
       ? undefined
       : venue?.courts.find((item) => item.id === draft.courtId);
-  const venueName = venue?.name ?? review.venue;
+  const publicGame = isPublicGameDraft(draft);
+  const audienceRows = createAudienceReview(
+    props,
+    venue ?? null,
+    "padel",
+    locale,
+  );
 
   return (
     <View style={{ gap: spacing.section }}>
       <CustomNameField {...props} />
       <SeriesSection {...props} />
-      <LevelRangeField {...props} encouraged={isPublicGameDraft(draft)} />
+      <LevelRangeField {...props} required={publicGame} />
       <PriceField {...props} />
       <PaymentTrackingField
         {...props}
@@ -367,25 +423,24 @@ export function GameDetailsStep(props: DetailsProps) {
       <GenderTagField {...props} />
       <JoinSettingsField {...props} />
       <FriendlyMvpField {...props} />
-      <DetailsRatingField {...props} />
+      {publicGame ? null : <DetailsRatingField {...props} />}
       <ReviewCard
         rows={[
           ...customNameReviewRows(draft.customName, locale),
-          { label: review.group, value: groupName ?? review.group },
+          ...audienceRows.lead,
           {
             label: review.venue,
             value: court
-              ? review.venueAndCourt(venueName, court.name)
-              : venueName,
+              ? review.venueAndCourt(audienceRows.venueName, court.name)
+              : audienceRows.venueName,
           },
+          ...audienceRows.when,
           {
             label: review.seats,
             value: createFlowSeatsLabel("padel", draft, locale),
           },
           ...seriesReviewRows(props.series, locale),
-          isPublicGameDraft(draft)
-            ? publicGameRatingReviewRow(locale, "padel")
-            : ratingReviewRow(props, locale),
+          audienceRows.countsToward ?? ratingReviewRow(props, locale),
           ...optionalRow(paymentReviewValue(draft, false, m, locale)),
           ...genderTagReviewRows(draft.genderTag, locale),
           ...joinSettingsReviewRows(draft, locale),
@@ -478,7 +533,6 @@ type EntryKey =
   | "payments"
   | "genderTag"
   | "joining"
-  | "seat"
   | "join"
   | "rating"
   | "series";
@@ -579,29 +633,6 @@ function EntryRows(props: DetailsProps) {
           {...row("joining")}
         >
           <JoinSettingsControls {...props} />
-        </OptionRow>,
-        <OptionRow
-          key="seat"
-          label={copy.whoCanTakeASeat}
-          value={draft.isPublic && groupVerified ? copy.anyoneWithLink : group}
-          {...row("seat")}
-        >
-          <ChipGrid
-            label={copy.whoCanTakeASeat}
-            columns={SEGMENT_COLUMNS}
-            chips={[
-              { value: "group", label: group },
-              ...(groupVerified
-                ? [{ value: "public", label: copy.anyoneWithLink }]
-                : []),
-            ]}
-            isSelected={(value) =>
-              (value === "public") === (draft.isPublic && groupVerified)
-            }
-            onSelect={(value) =>
-              dispatch({ kind: "setPublic", isPublic: value === "public" })
-            }
-          />
         </OptionRow>,
         <OptionRow
           key="join"

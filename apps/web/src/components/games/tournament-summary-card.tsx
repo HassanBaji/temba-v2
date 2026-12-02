@@ -15,6 +15,10 @@ import {
   SummaryCardShell,
 } from "~/components/games/summary-card-shell";
 import { JoinSettingsBadges } from "~/components/games/join-settings-tags";
+import {
+  PublicListingLines,
+  PublicOriginLine,
+} from "~/components/games/public-listing";
 import { GenderTagBadge } from "~/components/games/gender-tag";
 import { SeriesHeroLine } from "~/components/series/series-hero-line";
 import { GameStatusBadge } from "~/components/temba/game-status-badge";
@@ -30,6 +34,7 @@ import {
   formatHomeCountdown,
   formatHomeKickoff,
 } from "@repo/domain/home-countdown";
+import type { PublicListing } from "@repo/domain/game-audience";
 import { gameCardRatingTag } from "@repo/domain/game-rating-impact";
 import {
   joinActionLabel,
@@ -312,6 +317,7 @@ export function TournamentSummaryCard({
   game,
   href,
   groupName,
+  listing = null,
   actionPending = false,
   onJoinSeat,
   onJoinWaitlist,
@@ -320,6 +326,8 @@ export function TournamentSummaryCard({
   game: TournamentCardGame;
   href: string;
   groupName?: string | null;
+  /** On the Public tab: where the Social comes from and how a new player gets in. */
+  listing?: PublicListing | null;
   actionPending?: boolean;
   onJoinSeat: (sideIndex: number, position: "left" | "right") => void;
   onJoinWaitlist: () => void;
@@ -366,9 +374,15 @@ export function TournamentSummaryCard({
     game.levelMaxTenths,
     locale,
   );
+  const listedPrice = listing
+    ? formatPricePerPlayerFils(game.pricePerPlayerFils, locale)
+    : null;
   const subLine = [
     game.venue?.name,
     levelLabel ? m.webTournament.card.levelMeta(levelLabel) : null,
+    listedPrice && listedPrice !== m.createGame.price.free
+      ? m.game.partner.priceEach(listedPrice)
+      : listedPrice,
   ]
     .filter(Boolean)
     .join(m.tournament.listSeparator);
@@ -400,6 +414,9 @@ export function TournamentSummaryCard({
         />
 
         <SummaryCardBody>
+          {listing ? (
+            <PublicOriginLine origin={listing.origin} className="mb-3" />
+          ) : null}
           <div className="text-body flex items-center justify-between gap-2.5">
             <span className="text-muted-foreground min-w-0 truncate">
               {game.windowStart
@@ -472,7 +489,11 @@ export function TournamentSummaryCard({
         </SummaryCardBody>
 
         <SummaryCardFooter>
-          <PriceLine fils={game.pricePerPlayerFils} />
+          {listing ? (
+            <PublicListingLines listing={listing} />
+          ) : (
+            <PriceLine fils={game.pricePerPlayerFils} />
+          )}
           {interactive ? (
             <Button
               type="button"

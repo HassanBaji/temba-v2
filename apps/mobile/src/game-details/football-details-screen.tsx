@@ -123,6 +123,7 @@ import { RatingSummaryCard } from "./rating-summary-card";
 import { GameEditSheet } from "./game-edit-sheet";
 import { useGameEditSeries } from "./use-game-edit-series";
 import { JoinNoticeCard } from "./join-notice-card";
+import { PublicDoorBar, PublicDoorCard } from "./public-door";
 import { LevelRequestCard } from "./level-request-card";
 import { challengeInfoRows } from "./challenge-details-card";
 import { NameSquadSheet } from "./name-squad-sheet";
@@ -917,6 +918,7 @@ export function FootballGameDetails({
             groupName={game.groupName}
             requests={requests}
             decisions={decisions}
+            game={game}
           />
         ) : null}
         {levelCard ? (
@@ -926,7 +928,11 @@ export function FootballGameDetails({
             onRequest={() => requestLevel.mutate({ gameId })}
           />
         ) : null}
-        <JoinNoticeCard gameId={gameId} game={game} />
+        {game.publicDoor ? (
+          <PublicDoorCard door={game.publicDoor} game={game} />
+        ) : (
+          <JoinNoticeCard gameId={gameId} game={game} />
+        )}
         {board.error ? (
           <Surface accessibilityRole="alert" style={{ gap: 8 }}>
             <Text weight="semibold">{copy.football.lineupLoadFailed}</Text>
@@ -1130,7 +1136,9 @@ export function FootballGameDetails({
   return (
     <View style={{ flex: 1 }}>
       {screen}
-      {joinFamily && !playedModel ? (
+      {game.publicDoor && !playedModel ? (
+        <PublicDoorBar door={game.publicDoor} game={game} />
+      ) : joinFamily && !playedModel ? (
         <BottomBar
           family={joinFamily}
           needsApproval={game.viewerNeedsApproval === true}

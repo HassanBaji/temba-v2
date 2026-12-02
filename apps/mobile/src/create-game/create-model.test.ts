@@ -1156,7 +1156,23 @@ describe("Public game create flow", () => {
       kind: "setVenue",
       venueId: "venue-partner",
     });
-    const result = submitRequest(placed, NOW, false);
+    const open = submitRequest(
+      createReducer(placed, { kind: "openLevelRange" }),
+      NOW,
+      false,
+    );
+    expect(open.ok).toBe(false);
+    if (!open.ok) {
+      expect(open.step).toBe(4);
+      expect(Object.keys(open.errors)).toEqual(["levelMinTenths"]);
+    }
+    const ranged = (
+      [
+        { kind: "setLevelBound", bound: "min", value: "C" },
+        { kind: "setLevelBound", bound: "max", value: "B" },
+      ] as const
+    ).reduce(createReducer, placed);
+    const result = submitRequest(ranged, NOW, false);
     expect(result.ok && result.request.kind).toBe("friendly_game");
     if (result.ok && result.request.kind === "friendly_game") {
       expect(result.request.input.isPublic).toBe(true);
@@ -1170,6 +1186,75 @@ describe("Public game create flow", () => {
       sport: "padel",
     });
     expect(grouped.draft.isPublic).toBe(false);
+  });
+
+  it("goes back to a Group's Game from the Who it is for choice", () => {
+    const chosen = createReducer(
+      stateAt(2, "friendly_game", fixtures.drafts.gameReview),
+      { kind: "choosePublic" },
+    );
+    const back = createReducer(chosen, { kind: "chooseGroupGame" });
+    expect(back.draft.isPublic).toBe(false);
+    expect(back.draft.groupId).toBe("");
+    expect(continueBlocked(back)).toBe(true);
+
+    const grouped = stateAt(2, "friendly_game", fixtures.drafts.gameReview);
+    expect(createReducer(grouped, { kind: "chooseGroupGame" })).toBe(grouped);
+  });
+});
+
+describe("a Group's Game shown in Public", () => {
+  const grouped = stateAt(4, "friendly_game", fixtures.drafts.gameReview);
+
+  it("switches on with the Group kept, asks new players first and is never hidden", () => {
+    const hidden = createReducer(grouped, {
+      kind: "setHidden",
+      isHidden: true,
+    });
+    const shown = createReducer(hidden, { kind: "showInPublic", shown: true });
+    expect(shown.draft.groupId).toBe(grouped.draft.groupId);
+    expect(shown.draft.isPublic).toBe(true);
+    expect(shown.draft.isHidden).toBe(false);
+    expect(shown.draft.newPlayersAsk).toBe(true);
+    expect(createJoinSettings(shown.draft).hiddenOffered).toBe(false);
+
+    const result = submitRequest(shown, NOW, true);
+    expect(result.ok && result.request.input.isPublic).toBe(true);
+    expect(result.ok && "newPlayersAsk" in result.request.input).toBe(false);
+    expect(result.ok && "isHidden" in result.request.input).toBe(false);
+  });
+
+  it("sends Join straight away once picked", () => {
+    const open = (
+      [
+        { kind: "showInPublic", shown: true },
+        { kind: "setNewPlayersAsk", asks: false },
+      ] as const
+    ).reduce(createReducer, grouped);
+    const result = submitRequest(open, NOW, true);
+    expect(result.ok && result.request.input.newPlayersAsk).toBe(false);
+  });
+
+  it("stays with the Group when its Group is not Verified", () => {
+    const shown = createReducer(grouped, { kind: "showInPublic", shown: true });
+    const result = submitRequest(shown, NOW, false);
+    expect(result.ok && result.request.input.isPublic).toBe(false);
+  });
+
+  it("goes back to the Group only when another Group is picked", () => {
+    const shown = (
+      [
+        { kind: "showInPublic", shown: true },
+        { kind: "setNewPlayersAsk", asks: false },
+      ] as const
+    ).reduce(createReducer, grouped);
+    const other = createReducer(shown, {
+      kind: "setGroup",
+      groupId: "group-other",
+      sport: "padel",
+    });
+    expect(other.draft.isPublic).toBe(false);
+    expect(other.draft.newPlayersAsk).toBe(true);
   });
 });
 
@@ -1194,6 +1279,7 @@ describe("football Public game create flow", () => {
     const ready = [
       { kind: "setVenue", venueId: "venue-pitch" },
       { kind: "setLevelBound", bound: "min", value: "C+" },
+      { kind: "setLevelBound", bound: "max", value: "B" },
       { kind: "setStep", step: 4 },
     ] as const;
     const state = ready.reduce(createReducer, football);

@@ -3,6 +3,10 @@ import {
   type CreateGroupOption,
   type CreateVenuePicker,
 } from "@repo/domain/create-game-flow";
+import {
+  createAudienceHeading,
+  createDraftAudience,
+} from "@repo/domain/game-audience";
 import type { Locale } from "@repo/i18n/locale";
 import { View } from "react-native";
 
@@ -43,6 +47,10 @@ export type CreateViewProps = {
   picker: Slot<CreateVenuePicker> | null;
   series: CreateSeries;
   pending: boolean;
+  /** Only an Operator is offered a Public Game (ADR-0122). */
+  operator?: boolean;
+  /** The Group the flow was started inside, when it was. */
+  fromGroupId?: string;
   dispatch: (action: CreateAction) => void;
   onBack: () => void;
   onContinue: () => void;
@@ -56,6 +64,7 @@ export type CreateViewProps = {
 
 function laterStepHeader({
   state,
+  audienceTitle,
   groupName,
   venueName,
   courtName,
@@ -63,6 +72,7 @@ function laterStepHeader({
   locale,
 }: {
   state: CreateState;
+  audienceTitle: string;
   groupName: string | null;
   venueName: string | null;
   courtName: string | null;
@@ -78,6 +88,7 @@ function laterStepHeader({
       groupName,
       venueName,
       courtName,
+      audienceTitle,
       locale,
     });
   }
@@ -104,6 +115,7 @@ export function CreateView(props: CreateViewProps) {
     onRefresh: props.onRefresh,
   };
   const publicGame = isPublicGameDraft(draft);
+  const operator = props.operator ?? false;
 
   if (groups.status !== "ready" || (groups.value.length === 0 && !publicGame)) {
     return (
@@ -137,14 +149,16 @@ export function CreateView(props: CreateViewProps) {
             <Text size="meta" tone="muted">
               {copy.group.noneBody}
             </Text>
-            <Button
-              label={m.rating.publicGame.createAction}
-              onPress={() => {
-                props.dispatch({ kind: "selectType", type: "friendly_game" });
-                props.dispatch({ kind: "choosePublic" });
-                props.dispatch({ kind: "setStep", step: 2 });
-              }}
-            />
+            {operator ? (
+              <Button
+                label={m.rating.publicGame.createAction}
+                onPress={() => {
+                  props.dispatch({ kind: "selectType", type: "friendly_game" });
+                  props.dispatch({ kind: "choosePublic" });
+                  props.dispatch({ kind: "setStep", step: 2 });
+                }}
+              />
+            ) : null}
             <Button
               label={m.common.back}
               variant="outline"
@@ -165,6 +179,18 @@ export function CreateView(props: CreateViewProps) {
       ? m.rating.publicGame.label
       : null;
   const groupVerified = selectedGroup?.verified ?? false;
+  const fromGroup =
+    selectedGroup !== undefined && selectedGroup.id === props.fromGroupId;
+  const heading = createAudienceHeading(
+    {
+      audience: createDraftAudience(draft),
+      fromGroup:
+        fromGroup && groupName
+          ? { name: groupName, venueName: selectedGroup.venueName }
+          : null,
+    },
+    locale,
+  );
   const pickerData = picker?.status === "ready" ? picker.value : null;
   const venue = pickerData?.venues.find((item) => item.id === draft.venueId);
   const courtName =
@@ -186,25 +212,17 @@ export function CreateView(props: CreateViewProps) {
     props.formMessage ??
     (emptyCatalog
       ? publicGame
-        ? state.sport === "football"
-          ? m.rating.publicGame.noPartnerPitches
-          : m.rating.publicGame.noPartnerVenues
+        ? m.publicGames.venue.noneForSport(
+            m.common[state.sport].toLocaleLowerCase(locale),
+          )
         : copy.venue.noneLive
       : null) ??
     (picker?.status === "error" ? picker.message : null);
   const header =
-    stepHeader(
-      state,
-      {
-        groupName,
-        venues: pickerData
-          ? { locked: pickerData.locked, count: pickerData.venues.length }
-          : null,
-      },
-      locale,
-    ) ??
+    stepHeader(state, { heading }, locale) ??
     laterStepHeader({
       state,
+      audienceTitle: heading.title,
       groupName,
       venueName: venue?.name ?? null,
       courtName,
@@ -237,6 +255,8 @@ export function CreateView(props: CreateViewProps) {
           {...step}
           groups={groups.value}
           picker={picker}
+          operator={operator}
+          fromGroupId={props.fromGroupId}
           initialVenueSheetQuery={props.initialVenueSheetQuery}
         />
       ) : null}

@@ -1,3 +1,4 @@
+import type { PublicGameDoor } from "./game-audience";
 import { messagesFor } from "@repo/i18n/messages";
 import type { Locale } from "@repo/i18n/locale";
 
@@ -226,6 +227,10 @@ export type TournamentDetails = {
   isHidden?: boolean;
   /** Joining sends a Game join request instead of taking the seat. */
   viewerNeedsApproval?: boolean;
+  /** The Group door of a Group's Game shown in Public, for a viewer who is not a member (ADR-0122). */
+  publicDoor?: PublicGameDoor | null;
+  /** On a Group's Game shown in Public: a new player asks the Group first (ADR-0122). */
+  newPlayersAsk?: boolean;
   /** The viewer's own Game join request, while it waits or after a decline. */
   joinRequest?: { id: string; status: string } | null;
   canRequestLevelRange: boolean;

@@ -2,9 +2,12 @@
 
 import { toast } from "sonner";
 
+import { FootballInfoRows } from "~/components/games/football-info-rows";
 import { GameJoinNotice } from "~/components/games/game-join-notice";
+import { PublicGameDoorPanel } from "~/components/games/public-game-door";
 import { useRequestAnswers } from "~/components/requests/request-answers-provider";
 import {
+  isRequestFromPublic,
   RequestList,
   RequestRowItem,
   RequestsFootnote,
@@ -12,6 +15,7 @@ import {
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { Card } from "~/components/ui/card";
+import { publicGameSettingsRows } from "@repo/domain/game-audience";
 import { joinApprovalNotice } from "@repo/domain/game-join-settings";
 import { gameRequestsVisible } from "@repo/domain/game-requests";
 import { levelRangeRequestCard } from "@repo/domain/level-range-request";
@@ -23,6 +27,7 @@ import type { TournamentDetails } from "@repo/domain/tournament-details";
 import {
   gameRequestRows,
   waitingQueueCounts,
+  waitingRequestsOf,
 } from "@repo/domain/request-answers";
 import { isSeatRequest } from "@repo/domain/waiting-requests";
 
@@ -47,6 +52,10 @@ type GameDetail = Pick<
   | "isHidden"
   | "viewerNeedsApproval"
   | "joinRequest"
+  | "isPublic"
+  | "groupId"
+  | "publicDoor"
+  | "newPlayersAsk"
 >;
 
 export function GameLevelRangePanel({ game }: { game: GameDetail }) {
@@ -66,21 +75,39 @@ export function GameLevelRangePanel({ game }: { game: GameDetail }) {
   const { rows } = useRequestAnswers();
   const gameRows = game.isOrganizer ? gameRequestRows(rows, game.id) : [];
   const showOrganizerQueue = gameRequestsVisible(game) || gameRows.length > 0;
-  const queueHeading = requestsQueueHeading(
-    waitingQueueCounts(gameRows),
-    locale,
-  );
+  const queueCounts = waitingQueueCounts(gameRows);
+  const queueHeading = requestsQueueHeading(queueCounts, locale);
   const first = gameRows[0]?.request;
   const groupName = first && isSeatRequest(first) ? first.game.groupName : null;
 
   const showJoinNotice = joinApprovalNotice(game, locale) != null;
+  const door = game.publicDoor ?? null;
+  const seatHeldFromPublic =
+    waitingRequestsOf(gameRows).some(isRequestFromPublic);
+  const publicSettings =
+    game.isOrganizer && !game.cancelledAt
+      ? publicGameSettingsRows(game, queueCounts.seatHolds, locale)
+      : [];
 
-  if (!requestCard && !showOrganizerQueue && !showJoinNotice) {
+  if (
+    !requestCard &&
+    !showOrganizerQueue &&
+    !showJoinNotice &&
+    !door &&
+    publicSettings.length === 0
+  ) {
     return null;
   }
 
   return (
     <div className="space-y-6">
+      {door ? (
+        <PublicGameDoorPanel
+          gameId={game.id}
+          door={door}
+          registrationStatus={game.registrationStatus}
+        />
+      ) : null}
       {showJoinNotice ? <GameJoinNotice gameId={game.id} game={game} /> : null}
       {requestCard ? (
         <Card variant="outlined" className="space-y-3">
@@ -131,6 +158,11 @@ export function GameLevelRangePanel({ game }: { game: GameDetail }) {
                   <RequestRowItem key={row.request.id} row={row} />
                 ))}
               </RequestList>
+              {seatHeldFromPublic ? (
+                <RequestsFootnote>
+                  {m.publicGames.requests.approveNote}
+                </RequestsFootnote>
+              ) : null}
               <RequestsFootnote>
                 {groupName
                   ? m.requests.gameNote(groupName)
@@ -139,6 +171,12 @@ export function GameLevelRangePanel({ game }: { game: GameDetail }) {
             </>
           ) : null}
         </section>
+      ) : null}
+
+      {publicSettings.length > 0 ? (
+        <div data-slot="game-public-settings">
+          <FootballInfoRows rows={publicSettings} />
+        </div>
       ) : null}
     </div>
   );

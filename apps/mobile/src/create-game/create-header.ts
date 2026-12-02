@@ -53,23 +53,12 @@ export function createEntryHeader(locale: Locale): StepHeaderText {
 }
 
 export type StepHeaderContext = {
-  groupName: string | null;
-  venues: { locked: boolean; count: number } | null;
+  /** Group game or Public game, and the line under it (ADR-0122). */
+  heading: { title: string; subtitle: string };
 };
 
-function venueCountPart(
-  venues: { locked: boolean; count: number },
-  locale: Locale,
-) {
-  const m = messagesFor(locale).mobileCreateGame.header;
-  if (venues.locked) {
-    return m.linkedVenue;
-  }
-  return m.venueCount(venues.count);
-}
-
 export function stepHeader(
-  state: Pick<CreateState, "type" | "step"> & { sport?: Sport },
+  state: Pick<CreateState, "type" | "step">,
   context: StepHeaderContext,
   locale: Locale,
 ): StepHeaderText | null {
@@ -92,28 +81,10 @@ export function stepHeader(
       context: null,
     };
   }
-  if (!context.groupName) {
-    return {
-      title: titleLines(m.gameTitle),
-      subtitle: m.startWithGroup,
-      context: null,
-    };
-  }
-  const sportPart =
-    state.sport === "football" ? [messages.common.football] : [];
   return {
-    title: titleLines(m.gameTitle),
-    subtitle: null,
-    context: {
-      icon: "users",
-      parts: context.venues
-        ? [
-            context.groupName,
-            ...sportPart,
-            venueCountPart(context.venues, locale),
-          ]
-        : [context.groupName, ...sportPart],
-    },
+    title: [context.heading.title],
+    subtitle: context.heading.subtitle,
+    context: null,
   };
 }
 
@@ -161,6 +132,8 @@ export function friendlyGameTimeHeader(input: {
   groupName: string | null;
   venueName: string | null;
   courtName: string | null;
+  /** Group game or Public game, said before the day. */
+  audienceTitle?: string | null;
   locale: Locale;
 }): StepHeaderText {
   const { locale } = input;
@@ -175,10 +148,11 @@ export function friendlyGameTimeHeader(input: {
     input.venueName ?? input.groupName,
     input.courtName,
   ]).join(m.listSeparator);
-  const parts = presentParts([
+  const day = presentParts([
+    input.audienceTitle ?? null,
     input.day ? formatDayLabel(input.day, locale) : null,
-    place || null,
-  ]);
+  ]).join(m.listSeparator);
+  const parts = presentParts([day || null, place || null]);
   return {
     title: hero ? [] : [m.header.pickTime],
     ...(hero ? { hero } : {}),
