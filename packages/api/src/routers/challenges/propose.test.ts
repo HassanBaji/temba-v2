@@ -254,7 +254,7 @@ describe("challenges.propose", () => {
       ).toEqual({ code: "BAD_REQUEST", message: "Pick a time within 30 days" });
       expect(await refusal(send({ venueId: pitch.id }))).toEqual({
         code: "BAD_REQUEST",
-        message: "Pick venues with a padel court",
+        message: "Pick venues that offer padel",
       });
       expect(
         await refusal(

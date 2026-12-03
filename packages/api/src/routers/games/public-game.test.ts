@@ -48,6 +48,7 @@ async function insertVenue(
       city: "Manama",
       country: "BH",
       partnerAt: args.partner ? new Date("2026-11-01T10:00:00.000Z") : null,
+      sports: [args.sport ?? "padel"],
     })
     .returning({ id: venues.id });
   if (!venue) {
@@ -151,7 +152,7 @@ describe("Public Game create", () => {
     }
   });
 
-  it("refuses a partner Venue with no padel Court", async () => {
+  it("refuses a partner Venue that does not offer padel", async () => {
     const { db, close } = await createPgliteDb();
     try {
       const creator = await insertUser(db, "public-football@example.com");

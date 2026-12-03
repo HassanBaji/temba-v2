@@ -19,12 +19,24 @@ import {
 import { FormErrorSummary } from "~/components/ui/form-error-summary";
 import { Input } from "~/components/ui/input";
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "~/components/ui/select";
+import {
   fieldErrorMessage,
   focusFormFailure,
   globalFormErrorMessage,
   toastGlobalFormError,
 } from "~/lib/form-mutation-error";
 import { parseOptionalCoord } from "@repo/domain/parse-optional-coord";
+import {
+  VENUE_SPORTS_CHOICES,
+  venueSportsOfChoice,
+  type VenueSportsChoice,
+} from "@repo/domain/venue-sports";
 import { api } from "~/trpc/react";
 
 const FIELD_IDS = {
@@ -46,6 +58,7 @@ export default function NewVenuePage() {
   const [country, setCountry] = React.useState("");
   const [latitude, setLatitude] = React.useState("");
   const [longitude, setLongitude] = React.useState("");
+  const [sports, setSports] = React.useState<VenueSportsChoice>("padel");
 
   const createVenue = api.venues.create.useMutation({
     onSuccess: async (venue) => {
@@ -70,6 +83,7 @@ export default function NewVenuePage() {
       country,
       latitude: parseOptionalCoord(latitude),
       longitude: parseOptionalCoord(longitude),
+      sports: venueSportsOfChoice(sports),
     });
   }
 
@@ -148,6 +162,32 @@ export default function NewVenuePage() {
               <FieldError id="venue-country-error">
                 {fieldErrorMessage(error, "country")}
               </FieldError>
+            </Field>
+
+            <Field>
+              <FieldLabel htmlFor="venue-sports">{v.new.sports}</FieldLabel>
+              <Select
+                value={sports}
+                onValueChange={(next) => setSports(next as VenueSportsChoice)}
+              >
+                <SelectTrigger
+                  id="venue-sports"
+                  className="w-full"
+                  aria-describedby="venue-sports-help"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {VENUE_SPORTS_CHOICES.map((choice) => (
+                    <SelectItem key={choice} value={choice}>
+                      {m.venue.sports[choice]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <FieldDescription id="venue-sports-help">
+                {v.new.sportsHelp}
+              </FieldDescription>
             </Field>
 
             <Field>

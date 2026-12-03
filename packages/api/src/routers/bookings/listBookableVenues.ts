@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, arrayContains, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { courts, venueOpeningHours, venuePricingRules, venues } from "@repo/db";
@@ -34,6 +34,7 @@ export async function listBookableVenues(
       and(
         eq(venues.acceptingBookings, true),
         isNull(venues.archivedAt),
+        args.sport ? arrayContains(venues.sports, [args.sport]) : undefined,
         city ? sql`lower(btrim(${venues.city})) = lower(${city})` : undefined,
       ),
     )

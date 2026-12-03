@@ -71,6 +71,7 @@ async function insertVenue(
       city: "Manama",
       country: "BH",
       partnerAt: args.partner ? new Date("2026-11-01T10:00:00.000Z") : null,
+      sports: [args.sport],
     })
     .returning({ id: venues.id });
   const [court] = await db
@@ -197,7 +198,7 @@ describe("Football Public Game create (ADR-0071)", () => {
     });
   });
 
-  it("refuses a partner Venue with no football pitch, and a Venue that is not a partner", async () => {
+  it("refuses a partner Venue that does not offer football, and a Venue that is not a partner", async () => {
     await withDb(async (db) => {
       const creator = await insertUser(db, "creator");
       const padel = await insertVenue(db, { partner: true, sport: "padel" });
@@ -233,7 +234,7 @@ describe("Football Public Game create (ADR-0071)", () => {
     ).toEqual([errors.publicGameSportOnly]);
   });
 
-  it("lists only partner Venues with a football pitch for a football Public Game", async () => {
+  it("lists only partner Venues that offer football for a football Public Game", async () => {
     await withDb(async (db) => {
       const creator = await insertUser(db, "creator");
       const football = await insertVenue(db, {

@@ -13,6 +13,7 @@ import {
 } from "#src/bookings/booking.test-support";
 import { bookingById } from "#src/routers/bookings/byId";
 import { setCourtSport } from "#src/routers/venues/setCourtSport";
+import { setVenueSports } from "#src/routers/venues/setSports";
 
 const policy = {
   tiers: [
@@ -45,6 +46,10 @@ describe("bookings.byId", () => {
       });
       expect(padel.court.sport).toBe("padel");
 
+      await setVenueSports(db, {
+        venueId: f.venueId,
+        sports: ["padel", "football"],
+      });
       await setCourtSport(db, {
         courtId: booking.courtId,
         sport: "football",

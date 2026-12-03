@@ -33,12 +33,20 @@ export async function addCourt(
   },
 ) {
   const locale = args.locale ?? DEFAULT_LOCALE;
-  await requireVenue(database, args.venueId, locale);
+  const venue = await requireVenue(database, args.venueId, locale);
   await requireVenueManager(database, {
     venueId: args.venueId,
     ...args.actor,
     locale,
   });
+
+  const sport = args.sport ?? venue.sports[0];
+  if (sport && !venue.sports.includes(sport)) {
+    throw new TRPCError({
+      code: "BAD_REQUEST",
+      message: messagesFor(locale).venue.errors.courtSportNotOffered[sport],
+    });
+  }
 
   if (await courtNameTaken(database, args.venueId, args.name)) {
     throw new TRPCError({
@@ -53,7 +61,7 @@ export async function addCourt(
       .values({
         venueId: args.venueId,
         name: args.name,
-        sport: args.sport,
+        sport,
       })
       .returning({
         id: courts.id,
@@ -88,7 +96,8 @@ export const addCourtProcedure = protectedProcedure
     z.object({
       venueId: z.string().uuid(),
       name: z.string().trim().min(1).max(255),
-      sport: sportSchema.default("padel"),
+      /** Omitted = the Venue's first sport. */
+      sport: sportSchema.optional(),
     }),
   )
   .mutation(async ({ ctx, input }) => {

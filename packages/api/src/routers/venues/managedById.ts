@@ -57,6 +57,7 @@ export async function managedVenueById(
       minLeadMinutes: true,
       payAtVenueAllowed: true,
       cancellationPolicy: true,
+      sports: true,
       archivedAt: true,
       createdAt: true,
       updatedAt: true,
