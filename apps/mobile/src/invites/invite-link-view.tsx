@@ -1,6 +1,11 @@
 import { radii, sizes, spacing } from "@repo/design-tokens";
 import { gameDisplayName } from "@repo/domain/game-custom-name";
 import {
+  joinActionLabel,
+  joinRequestIsPending,
+  type JoinApprovalInput,
+} from "@repo/domain/game-join-settings";
+import {
   gameInviteHeroModel,
   gameInviteInfoRows,
   gameInviteLevelFit,
@@ -44,6 +49,7 @@ import { Pressable, View } from "react-native";
 
 import { relativeDay } from "../booking/booking-model";
 import { InfoRows } from "../football/info-rows";
+import { JoinNoticeCard } from "../game-details/join-notice-card";
 import { useNow } from "../games/use-now";
 import { Notice } from "../groups/notice";
 import type { Slot } from "../home/home-model";
@@ -84,6 +90,8 @@ export type InviteLinkViewProps = {
   onOpenSheet: (picked: InviteSeatPick | null) => void;
   onCloseSheet: () => void;
   onSubmitJoin: (choice: InviteJoinChoice) => void;
+  /** A Game link's join settings as the viewer stands to them (ADR-0121). */
+  gameJoinApproval?: JoinApprovalInput | null;
   /** A Social a member may open: the Game screen's join sheet, in place of the link's. */
   socialJoinSheet?: React.ReactNode;
   /** "Join group" on its own, from the landing note. */
@@ -542,11 +550,26 @@ function useGameLayout(
       kind: football ? "football" : "padel",
       sides: game.sides,
     });
+  const approval = props.gameJoinApproval ?? null;
+  const joinPending = approval != null && joinRequestIsPending(approval);
+  // Outside the Level range the ask is a Level range request, which clears approval too.
+  const needsApproval = approval?.viewerNeedsApproval === true && !levelBlocked;
   const canSit =
     stage !== "partner" &&
     !seatState.joinFrozen &&
     !requestedGate &&
-    !levelPending;
+    !levelPending &&
+    !joinPending;
+  const joinNotice = approval ? (
+    <JoinNoticeCard
+      gameId={game.gameId}
+      game={{
+        ...approval,
+        canRegister: canSit && !levelBlocked,
+        registrationStatus: game.registrationStatus,
+      }}
+    />
+  ) : null;
   const court = seatGame ? gameInviteSeatCourt(game.sides, locale) : null;
   const seats = court ? (
     <InviteSeatCourt
@@ -592,6 +615,7 @@ function useGameLayout(
             ? { players: football.players, preferred: football.preferred }
             : null
         }
+        needsApproval={needsApproval}
         pending={props.acceptPending}
         error={props.acceptError}
         onSubmit={props.onSubmitJoin}
@@ -620,6 +644,26 @@ function useGameLayout(
         </>
       ),
       bar: <Bar title={copy.barTitle} subline={copy.barSubline} />,
+    };
+  }
+
+  if (joinPending) {
+    const pendingCopy = m.game.joinApproval;
+    return {
+      ...head,
+      note: memberNote,
+      body: (
+        <>
+          {joinNotice}
+          {info}
+        </>
+      ),
+      bar: (
+        <Bar
+          title={pendingCopy.pendingTitle}
+          subline={pendingCopy.pendingBody}
+        />
+      ),
     };
   }
 
@@ -679,6 +723,7 @@ function useGameLayout(
           </Text>
         </Surface>
       ) : null}
+      {joinNotice}
       {info}
       {landingNote ? (
         <GroupOnlyNote
@@ -734,7 +779,11 @@ function useGameLayout(
           subline={null}
           action={
             <Button
-              label={m.invite.inbox.joinWaitlistLabel}
+              label={joinActionLabel(
+                { viewerNeedsApproval: needsApproval },
+                m.invite.inbox.joinWaitlistLabel,
+                locale,
+              )}
               size="lg"
               pending={props.acceptPending}
               onPress={() => props.onAccept()}
@@ -769,7 +818,13 @@ function useGameLayout(
         action={
           <Button
             label={
-              opensSheet ? groupCopy.joinGame : m.invite.link.joinLabel(name)
+              opensSheet
+                ? joinActionLabel(
+                    { viewerNeedsApproval: needsApproval },
+                    groupCopy.joinGame,
+                    locale,
+                  )
+                : inviteLinkJoinLabel(name, locale, needsApproval)
             }
             size="lg"
             pending={!opensSheet && props.acceptPending}
@@ -835,18 +890,36 @@ function GameReadyWithoutHero({
     locale,
     game.football ? "football" : null,
   );
+  const approval = props.gameJoinApproval ?? null;
+  const joinPending = approval != null && joinRequestIsPending(approval);
   return (
     <PlainScreen props={props}>
       <View style={{ gap: spacing.compact }}>
         <Hero kind="game" name={name} note={rangeLabel} />
-        <View style={{ flexDirection: "row" }}>
-          <Button
-            label={inviteLinkJoinLabel(name, locale)}
-            size="lg"
-            pending={props.acceptPending}
-            onPress={() => props.onAccept()}
+        {approval ? (
+          <JoinNoticeCard
+            gameId={game.gameId}
+            game={{
+              ...approval,
+              canRegister: !joinPending,
+              registrationStatus: game.registrationStatus,
+            }}
           />
-        </View>
+        ) : null}
+        {joinPending ? null : (
+          <View style={{ flexDirection: "row" }}>
+            <Button
+              label={inviteLinkJoinLabel(
+                name,
+                locale,
+                approval?.viewerNeedsApproval === true,
+              )}
+              size="lg"
+              pending={props.acceptPending}
+              onPress={() => props.onAccept()}
+            />
+          </View>
+        )}
       </View>
     </PlainScreen>
   );

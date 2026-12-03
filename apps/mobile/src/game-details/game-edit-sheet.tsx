@@ -1,5 +1,8 @@
 import { radii, sizes, spacing } from "@repo/design-tokens";
-import { isLevelBoundDisabled } from "@repo/domain/create-game-flow";
+import {
+  CREATE_FLOW_MATCH_MINUTES_START,
+  isLevelBoundDisabled,
+} from "@repo/domain/create-game-flow";
 import {
   GAME_CUSTOM_NAME_MAX_LENGTH,
   SOCIAL_NAME_MAX_LENGTH,
@@ -35,6 +38,12 @@ import {
 } from "@repo/domain/tournament-americano";
 import { matchMinutesStep } from "@repo/domain/match-minutes";
 import {
+  namedCourtsNote,
+  namedCourtsValue,
+  toggleNamedCourt,
+} from "@repo/domain/social-courts";
+import { gameLengthLabel } from "@repo/domain/social-estimate";
+import {
   tournamentTeamCountStep,
   type TournamentResizeShape,
 } from "@repo/domain/tournament-resize";
@@ -63,7 +72,9 @@ import { useEffect, useState } from "react";
 import { Pressable, View } from "react-native";
 
 import { ChipGrid, FieldError, StepperButton } from "../create-game/chips";
+import { GameLengthChips } from "../create-game/game-length-field";
 import { GenderTagChoices } from "../create-game/gender-tag-field";
+import { JoinSettingsSwitches } from "../create-game/join-settings-field";
 import { MvpModeChoices } from "../create-game/mvp-mode-field";
 import { useLocale, useMessages } from "../i18n/locale-provider";
 import { mirrorInRtl } from "../i18n/rtl";
@@ -409,6 +420,10 @@ function AmericanoPlayersSection({
   );
 }
 
+/**
+ * A Social's optional Game length: it only runs the Live board's Round clock
+ * and the estimate, so it may be set, changed or cleared after the draw too.
+ */
 function MatchLengthSection({
   edit,
   error,
@@ -417,22 +432,31 @@ function MatchLengthSection({
   error: string | undefined;
 }) {
   const m = useMessages();
-  const copy = m.createGame.edit.matchLength;
+  const locale = useLocale();
+  const copy = m.socialCreate.gameLength;
   const { draft, update } = edit;
-  if (draft.matchMinutes == null) {
-    return null;
-  }
   const minutes = draft.matchMinutes;
-  const shorter = matchMinutesStep(minutes, -1);
-  const longer = matchMinutesStep(minutes, 1);
+  const shorter =
+    minutes == null
+      ? CREATE_FLOW_MATCH_MINUTES_START
+      : matchMinutesStep(minutes, -1);
+  const longer =
+    minutes == null
+      ? CREATE_FLOW_MATCH_MINUTES_START
+      : matchMinutesStep(minutes, 1);
+  const value = gameLengthLabel(minutes, locale);
   return (
     <View style={{ gap: SECTION_GAP }}>
-      <SectionHead title={copy.title} />
+      <SectionHead title={copy.title} meta={copy.optional} />
+      <GameLengthChips
+        minutes={minutes}
+        onSelect={(matchMinutes) => update({ matchMinutes })}
+      />
       <View style={{ flexDirection: "row" }}>
         <ValueStepper
-          label={copy.label}
-          display={m.dates.minutes(minutes)}
-          accessibilityValue={m.dates.minutes(minutes)}
+          label={m.createGame.edit.matchLength.label}
+          display={value}
+          accessibilityValue={value}
           canDecrease={shorter != null}
           canIncrease={longer != null}
           onDecrease={() => {
@@ -450,7 +474,7 @@ function MatchLengthSection({
         />
       </View>
       <FieldError message={error} />
-      <Hint>{copy.hint}</Hint>
+      <Hint>{copy.boardHint}</Hint>
     </View>
   );
 }
@@ -509,6 +533,10 @@ function TeamsSection({
   );
 }
 
+/**
+ * Naming a Social's Courts: optional, never more than its Court count, and
+ * it may be saved with none named (ADR-0117).
+ */
 function CourtsSection({
   edit,
   error,
@@ -516,21 +544,18 @@ function CourtsSection({
   edit: GameEditController;
   error: string | undefined;
 }) {
-  const copy = useMessages().createGame.edit.courts;
-  const { draft, update, courts } = edit;
-  const picked = new Set(draft.courtIds);
-  function toggle(courtId: string) {
-    const next = new Set(picked);
-    if (next.has(courtId)) {
-      next.delete(courtId);
-    } else {
-      next.add(courtId);
-    }
-    update({ courtIds: [...next] });
-  }
+  const m = useMessages();
+  const locale = useLocale();
+  const copy = m.createGame.edit.courts;
+  const { draft, update, courts, courtCount } = edit;
+  const named = draft.courtIds.length;
+  const full = named >= courtCount;
   return (
     <View style={{ gap: SECTION_GAP }}>
-      <SectionHead title={copy.title} />
+      <SectionHead
+        title={m.socialCreate.courts.name}
+        meta={namedCourtsValue(named, courtCount, locale)}
+      />
       {courts.status === "loading" ? (
         <Text tone="muted">{copy.loading}</Text>
       ) : courts.status === "error" ? (
@@ -538,20 +563,27 @@ function CourtsSection({
       ) : courts.value.length === 0 ? (
         <Hint>{copy.none}</Hint>
       ) : (
-        <ChipGrid
-          label={copy.title}
-          multiple
-          check
-          chips={courts.value.map((court) => ({
-            value: court.id,
-            label: court.name,
-          }))}
-          isSelected={(value) => picked.has(value)}
-          onSelect={toggle}
-        />
+        <>
+          <ChipGrid
+            label={m.socialCreate.courts.name}
+            multiple
+            check
+            chips={courts.value.map((court) => ({
+              value: court.id,
+              label: court.name,
+              disabled: full && !draft.courtIds.includes(court.id),
+            }))}
+            isSelected={(value) => draft.courtIds.includes(value)}
+            onSelect={(courtId) =>
+              update({
+                courtIds: toggleNamedCourt(draft.courtIds, courtId, courtCount),
+              })
+            }
+          />
+          <Hint>{namedCourtsNote(named, courtCount, locale)}</Hint>
+        </>
       )}
       <FieldError message={error} />
-      <Hint>{copy.hint}</Hint>
     </View>
   );
 }
@@ -1344,6 +1376,25 @@ export function GameEditSheet({
               />
               <Hint>{m.createGame.genderTag.help}</Hint>
               <FieldError message={errorFor("genderTag")} />
+            </View>
+          ) : null}
+          {sections.approval || sections.hidden ? (
+            <View style={{ gap: SECTION_GAP }}>
+              <SectionHead
+                title={m.createGame.joinSettings.title}
+                meta={m.common.optional}
+              />
+              <JoinSettingsSwitches
+                requiresApproval={
+                  sections.approval ? draft.requiresApproval : null
+                }
+                isHidden={sections.hidden ? draft.isHidden : null}
+                onRequiresApproval={(requiresApproval) =>
+                  update({ requiresApproval })
+                }
+                onHidden={(isHidden) => update({ isHidden })}
+              />
+              <FieldError message={errorFor("joinSettings")} />
             </View>
           ) : null}
           {edit.mvp ? (

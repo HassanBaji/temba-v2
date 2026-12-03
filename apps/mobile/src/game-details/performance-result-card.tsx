@@ -22,17 +22,16 @@ import { ImpactRow } from "./impact-row";
 
 type RatingWindow = RouterOutputs["games"]["byId"]["ratingWindow"];
 type SettledView = Extract<PerformanceResultView, { kind: "settled" }>;
-type ReliabilityView = Extract<PerformanceResultView, { kind: "reliability" }>;
+type LevelCheckView = Extract<PerformanceResultView, { kind: "levelCheck" }>;
 
 const MVP_TILE = 36;
 const MVP_ICON = 16;
 const REFETCH_ON_FOREGROUND = { refetchOnWindowFocus: "always" as const };
 
 /**
- * On a played Game, once the Rating window closes: the viewer's rating and
- * what it did to their tier points, or on a Match that counts for Temba Level
- * to their Reliability, with a padel Match's Level check; before that, when
- * it arrives.
+ * On a played Game, once the Rating window closes: what the viewer's ratings
+ * did to their tier points, or a padel Match's Level check; before that, when
+ * it arrives. The rating itself and Reliability are never shown.
  */
 export function PerformanceResultCard({
   gameId,
@@ -77,79 +76,29 @@ export function PerformanceResultCard({
       </Surface>
     );
   }
-  if (view.kind === "reliability") {
-    return <ReliabilityResult view={view} />;
+  if (view.kind === "levelCheck") {
+    return <LevelCheckResult view={view} />;
   }
   return <SettledResult view={view} />;
 }
 
-function ReliabilityResult({ view }: { view: ReliabilityView }) {
+function LevelCheckResult({ view }: { view: LevelCheckView }) {
+  const { levelCheck } = view;
   return (
-    <Surface style={{ gap: 10 }}>
+    <Surface accessible style={{ gap: 2 }}>
       <Text size="meta" tone="muted" accessibilityRole="header">
-        {view.title}
+        {levelCheck.title}
       </Text>
-      {view.rating ? (
-        <>
-          <View
-            accessible
-            accessibilityLabel={view.rating.spoken}
-            style={{ flexDirection: "row", alignItems: "baseline", gap: 4 }}
-          >
-            <Text size="record" weight="bold" width="expanded">
-              {view.rating.value}
-            </Text>
-            <Text tone="muted">{view.rating.ofTen}</Text>
-          </View>
-          <Text size="meta" tone="muted">
-            {view.rating.note}
-          </Text>
-        </>
-      ) : (
-        <Text size="meta">{view.noRating}</Text>
-      )}
-      <Hairline />
-      <View
-        accessible
-        accessibilityLabel={view.reliability.spoken}
-        style={{
-          flexDirection: "row",
-          alignItems: "baseline",
-          justifyContent: "space-between",
-          gap: 12,
-        }}
-      >
-        <Text weight="semibold">{view.reliability.title}</Text>
-        <View style={{ flexDirection: "row", alignItems: "baseline", gap: 8 }}>
-          {view.reliability.delta ? (
-            <Text size="meta" tone="muted">
-              {view.reliability.delta}
-            </Text>
-          ) : null}
-          <Text weight="semibold">{view.reliability.value}</Text>
-        </View>
-      </View>
-      <Text size="meta" tone="muted">
-        {view.reliability.line}
-      </Text>
-      <Text size="meta" tone="muted">
-        {view.footnote}
-      </Text>
-      {view.levelCheck ? (
-        <>
-          <Hairline />
-          <View accessible style={{ gap: 2 }}>
-            <Text size="meta" tone="muted">
-              {view.levelCheck.title}
-            </Text>
-            <Text weight="semibold">{view.levelCheck.headline}</Text>
-            {view.levelCheck.line ? (
-              <Text size="meta" tone="muted">
-                {view.levelCheck.line}
-              </Text>
-            ) : null}
-          </View>
-        </>
+      <Text weight="semibold">{levelCheck.headline}</Text>
+      {levelCheck.line ? (
+        <Text size="meta" tone="muted">
+          {levelCheck.line}
+        </Text>
+      ) : null}
+      {levelCheck.held ? (
+        <Text size="meta" tone="muted">
+          {levelCheck.held}
+        </Text>
       ) : null}
     </Surface>
   );
@@ -175,24 +124,6 @@ function SettledResult({ view }: { view: SettledView }) {
             </Text>
           ) : null}
         </View>
-        {view.rating ? (
-          <>
-            <View
-              accessible
-              accessibilityLabel={view.rating.spoken}
-              style={{ flexDirection: "row", alignItems: "baseline", gap: 4 }}
-            >
-              <Text size="record" weight="bold" width="expanded">
-                {view.rating.value}
-              </Text>
-              <Text tone="muted">{view.rating.ofTen}</Text>
-            </View>
-            <Hairline />
-            <Text size="meta" tone="muted">
-              {view.rating.note}
-            </Text>
-          </>
-        ) : null}
       </Surface>
 
       <Section title={view.points.title} aside={view.points.aside}>

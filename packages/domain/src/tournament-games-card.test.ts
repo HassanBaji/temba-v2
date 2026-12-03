@@ -11,6 +11,7 @@ import {
   tournamentGamesCardModel,
   tournamentPlayedCardModel,
 } from "./tournament-games-card";
+import { createTournamentGamesCardFixtures } from "./tournament-games-card-fixtures";
 
 function occupant(name: string, isViewer = false) {
   return {
@@ -36,7 +37,6 @@ function round(
   return {
     matchId: `m${roundNumber}`,
     roundNumber,
-    startTime: new Date(START.getTime() + (roundNumber - 1) * 30 * 60_000),
     courtName: `Court ${roundNumber}`,
     completed: false,
     cancelled: false,
@@ -59,6 +59,7 @@ function tournament(overrides: Partial<MyTournament> = {}): MyTournament {
     viewerPosition: null,
     poolFinished: false,
     winner: null,
+    roundOnCourt: 1,
     rounds: [
       round(1, pair("Layla Hassan", "Mariam Zayed")),
       round(2, pair("Omar Tariq", "Sara Mansoor")),
@@ -150,6 +151,7 @@ describe("tournamentGamesCardModel", () => {
     const base = tournament({ viewerPosition: 2 });
     const live = {
       ...base,
+      roundOnCourt: 2,
       rounds: base.rounds.map((item) =>
         item.roundNumber === 1 ? { ...item, ...won([[6, 2]]) } : item,
       ),
@@ -185,6 +187,82 @@ describe("tournamentGamesCardModel", () => {
     });
   });
 
+  it("puts Round 1 on court from the Social's start, with no clock time of its own", () => {
+    const model = tournamentGamesCardModel(
+      game(tournament()),
+      bahrainDate(2026, 10, 11, 23, 0),
+      "en",
+    );
+    expect(model.status).toBe("round 1 of 4");
+    expect(model.cells.map((cell) => cell.state)).toEqual([
+      "on_court",
+      "next",
+      "later",
+      "later",
+    ]);
+    expect(model.primary).toEqual({ label: "Enter score", target: "results" });
+  });
+
+  it("keeps the next Round waiting while the Round before it is unsettled on another Court", () => {
+    const base = tournament({ roundOnCourt: 1 });
+    const model = tournamentGamesCardModel(
+      game({
+        ...base,
+        rounds: base.rounds.map((item) =>
+          item.roundNumber === 1 ? { ...item, ...won([[6, 2]]) } : item,
+        ),
+      }),
+      bahrainDate(2026, 10, 12, 0, 40),
+      "en",
+    );
+    expect(model.status).toBe("round 2 of 4");
+    expect(model.cells.map((cell) => cell.state)).toEqual([
+      "won",
+      "next",
+      "later",
+      "later",
+    ]);
+    expect(model.step?.kind).toBe("next");
+    expect(model.step?.title).toBe("Next: Omar T and Sara M, Court 2");
+    expect(model.scoring).toBe(false);
+  });
+
+  it("stays on a Round until its score is in, however late it gets", () => {
+    const model = tournamentGamesCardModel(
+      game(tournament({ roundOnCourt: 1 })),
+      bahrainDate(2026, 10, 12, 0, 55),
+      "en",
+    );
+    expect(model.cells.map((cell) => cell.state)).toEqual([
+      "on_court",
+      "next",
+      "later",
+      "later",
+    ]);
+  });
+
+  it("orders the cells by Round number", () => {
+    const base = tournament({ roundOnCourt: 2 });
+    const model = tournamentGamesCardModel(
+      game({
+        ...base,
+        rounds: [...base.rounds]
+          .reverse()
+          .map((item) =>
+            item.roundNumber === 1 ? { ...item, ...won([[6, 2]]) } : item,
+          ),
+      }),
+      bahrainDate(2026, 10, 11, 23, 40),
+      "en",
+    );
+    expect(model.cells.map((cell) => [cell.label, cell.state])).toEqual([
+      ["R1", "won"],
+      ["R2", "on_court"],
+      ["R3", "next"],
+      ["R4", "later"],
+    ]);
+  });
+
   it("names the one court when every Round is on it", () => {
     const base = tournament();
     const model = tournamentGamesCardModel(
@@ -207,6 +285,48 @@ describe("tournamentGamesCardModel", () => {
     expect(model.cells[0]?.label).toBe("ج1");
     expect(model.cells[0]?.stateLine).toBe("التالية");
     expect(model.roundsTitle).toBe("جولاتك");
+  });
+});
+
+describe("createTournamentGamesCardFixtures", () => {
+  const now = bahrainDate(2026, 10, 11, 20, 0);
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(now);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("puts the first Round without a result on court, by Round order", () => {
+    const fixtures = createTournamentGamesCardFixtures(now);
+    expect(fixtures.upcoming.myTournament.roundOnCourt).toBe(1);
+    expect(fixtures.live.myTournament.roundOnCourt).toBe(2);
+    expect(fixtures.played.myTournament.roundOnCourt).toBeNull();
+    expect(fixtures.playedMissing.myTournament.roundOnCourt).toBe(4);
+    for (const fixture of Object.values(fixtures)) {
+      for (const item of fixture.myTournament.rounds) {
+        expect("startTime" in item).toBe(false);
+      }
+    }
+  });
+
+  it("reads as upcoming before the start and live once a Round is on court", () => {
+    const fixtures = createTournamentGamesCardFixtures(now);
+    expect(
+      tournamentGamesCardModel(fixtures.upcoming, now, "en").cells.map(
+        (cell) => cell.state,
+      ),
+    ).toEqual(["next", "later", "later", "later"]);
+    const live = tournamentGamesCardModel(fixtures.live, now, "en");
+    expect(live.status).toBe("round 2 of 4");
+    expect(live.cells.map((cell) => cell.state)).toEqual([
+      "won",
+      "on_court",
+      "next",
+      "later",
+    ]);
   });
 });
 

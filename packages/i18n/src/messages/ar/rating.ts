@@ -86,6 +86,7 @@ export const rating = {
       nextBand: "الفئة التالية",
       ofTheWay: (percent: number) => `، ${percent}% من الطريق`,
       topBand: "أعلى فئة",
+      ceilingReached: (band: string) => `أعلى ${isolate(band)}`,
       toConfirm: "حتى التأكيد",
       confirmCount: (done: number, total: number) =>
         plural("ar", total, {
@@ -98,8 +99,6 @@ export const rating = {
       noLevel: "لا يوجد مستوى بعد",
       noLevelFootball: "العب مباراة تُحتسب لمستوى Temba لتحصل على OVR.",
       noLevelPadel: "العب مباراة تُحتسب لمستوى Temba لتحصل على مستوى.",
-      reliability: (value: string, extra: number) =>
-        `الموثوقية ${isolate(value)}: الخسارة أغلى بنسبة ${isolate(`${extra}%`)} إلى أن يقيّمك اللاعبون بمباراة عادية أو أفضل.`,
       noteFootball:
         "مدى جودتك، في المباريات الموثّقة فقط. يمتد OVR من 40 إلى 99 ولا يُعاد ضبطه أبدًا.",
       notePadel:
@@ -169,15 +168,7 @@ export const rating = {
     },
     spoken: (title: string, delta: string) => `${title}، ${isolate(delta)} OVR`,
     ratings: (percent: number) => `تقييمات اللاعبين ${percent}%`,
-    ratingFrom: (rating: string, ballots: number) =>
-      plural("ar", ballots, {
-        zero: `${isolate(rating)} بلا تقييمات من الزملاء والمنافسين`,
-        one: `${isolate(rating)} من زميل أو منافس واحد`,
-        two: `${isolate(rating)} من زميلين أو منافسين`,
-        few: `${isolate(rating)} من {n} زملاء ومنافسين`,
-        many: `${isolate(rating)} من {n} زميلًا ومنافسًا`,
-        other: `${isolate(rating)} من {n} زميل ومنافس`,
-      }),
+    rated: "من تقييم زملائك ومنافسيك لك",
     noRating: (min: number) =>
       plural("ar", min, {
         one: "أقل من تقييم واحد هذه المرة، لذا هذا الجزء صفر",
@@ -193,8 +184,6 @@ export const rating = {
     mvpYou: "اختارك اللاعبون نجمًا للمباراة",
     mvpOther: "ليس هذه المرة. الأوسمة الأخرى لا تحرّك OVR",
     mvpNone: "لم يُصوَّت لنجم المباراة. وحده النجم المختار بالتصويت يحرّك OVR",
-    reliability: "الموثوقية",
-    reliabilityLine: "كانت موثوقيتك تحت 100%، فصارت الخسارة أغلى",
     heldAt: (bound: string) => `ثابت عند ${isolate(bound)}`,
     heldFloor: (bound: string) =>
       `لا ينزل OVR عن ${isolate(bound)}، لذا لم يُخصم باقي هذا الهبوط`,
@@ -435,8 +424,6 @@ export const rating = {
       drew: (score: string) => `تعادل ${isolate(score)}`,
       lost: (score: string) => `خسارة ${isolate(score)}`,
       played: "مباراة في المجموعة",
-      rated: (title: string, rating: string) =>
-        `${title}، التقييم ${isolate(rating)}`,
       parts: (date: string, result: string, performance: string) =>
         `${date}. النتيجة ${isolate(result)}، الأداء ${isolate(performance)}`,
       resultOnly: (date: string, result: string) =>
@@ -482,7 +469,7 @@ export const rating = {
       detail: (result: string, venue: string) => `${result}، ${venue}`,
       withParts: (detail: string, parts: string) => `${detail}. ${parts}`,
       result: "النتيجة",
-      ratings: (rating: string) => `التقييمات ${isolate(rating)}`,
+      ratings: "التقييمات",
       goals: (n: number) =>
         plural("ar", n, {
           zero: "لا أهداف",
@@ -493,6 +480,9 @@ export const rating = {
           other: "{n} هدف",
         }),
       mvp: "أفضل لاعب",
+      lowerBandWin: "زوج أدنى بمستوى، لذا حُسب الفوز بربع قيمته",
+      lowerBandLoss: "زوج أدنى بمستوى، لذا حُسبت الخسارة مرة ونصفًا",
+      heldAt: (band: string) => `ثُبّت عند أعلى ${isolate(band)}`,
     },
     kingPlace: {
       title: "المستوى، ملك الملعب",
@@ -573,8 +563,7 @@ export const rating = {
     },
     padel: {
       heading: "شريكك",
-      footnote:
-        "6 مباراة عادية. التقييمات المنخفضة من عدّة لاعبين تُنزل الموثوقية، فتصير الخسارة أغلى.",
+      footnote: "6 مباراة عادية.",
       closed: {
         title: "أُغلقت التقييمات",
         description: "وصلت تقييمات هذه المباراة. لا شيء آخر لتقييمه.",
@@ -668,38 +657,20 @@ export const rating = {
     },
     result: {
       pending: {
-        title: "تقييمك في الطريق",
+        title: "نتيجتك في الطريق",
         everyone: (closes: string) =>
-          `${closes}. بعدها ترى تقييمك وما فعله بنقاط فئتك.`,
+          `${closes}. بعدها ترى ما فعلته بنقاط فئتك.`,
         everyoneOvr: (closes: string) =>
-          `${closes}. بعدها ترى تقييمك وما الذي حرّك OVR الخاص بك.`,
-        everyoneReliability: (closes: string) =>
-          `${closes}. بعدها ترى تقييمك وما فعله بموثوقيتك.`,
+          `${closes}. بعدها ترى ما الذي حرّك OVR الخاص بك.`,
+        everyoneLevelCheck: (closes: string) =>
+          `${closes}. بعدها ترى أين وضع اللاعبون مستواك.`,
         organizer: (closes: string) =>
-          `المنظّم يقيّم الجميع. ترى تقييمك وما فعله بنقاط فئتك حين يرسل تقييماته، وفي موعد أقصاه ${isolate(closes)}.`,
+          `المنظّم يقيّم الجميع. ترى ما فعله بنقاط فئتك حين يرسل تقييماته، وفي موعد أقصاه ${isolate(closes)}.`,
       },
       game: "مباراتك",
       gameOn: (day: string) => `مباراتك، ${day}`,
       score: (slot1: string, score: string, slot2: string) =>
         `${slot1} ${isolate(score)} ${slot2}`,
-      rating: {
-        ofTen: "من 10",
-        spoken: (rating: string) => `تقييمك ${isolate(rating)} من 10`,
-        from: (n: number) =>
-          plural("ar", n, {
-            zero: "من دون تقييمات.",
-            one: "من تقييم واحد.",
-            two: "من تقييمين.",
-            few: "من {n} تقييمات.",
-            many: "من {n} تقييمًا.",
-            other: "من {n} تقييم.",
-          }),
-        trimmed: "استُبعد الأعلى والأدنى.",
-        double: "واحتُسب تقييم المنظّم مرّتين.",
-        trimmedAndDouble:
-          "استُبعد الأعلى والأدنى، واحتُسب تقييم المنظّم مرّتين.",
-        average: (rating: string) => `متوسط المباراة ${isolate(rating)}.`,
-      },
       outcome: {
         won: (score: string) => `فوز ${isolate(score)}`,
         drew: (score: string) => `تعادل ${isolate(score)}`,
@@ -716,9 +687,8 @@ export const rating = {
         title: "ما فعله بنقاطك",
         result: "النتيجة",
         performance: "كيف لعبت",
-        againstUsual: (rating: string, usual: string) =>
-          `${isolate(rating)} مقابل معدّلك ${isolate(usual)}`,
-        rated: (rating: string) => `تقييمك ${isolate(rating)}`,
+        ratedByPlayers: "من تقييم اللاعبين لك",
+        ratedByOrganizer: "من تقييم المنظّم لك",
         total: (before: string, after: string) =>
           `من ${isolate(before)} إلى ${isolate(after)}`,
         weight: (weight: number) =>
@@ -726,44 +696,11 @@ export const rating = {
         spoken: (title: string, delta: string, count: number) =>
           `${title}، ${pointsMoved(delta, count)}`,
       },
-      reliability: {
-        cardTitle: "تقييمك",
-        title: "الموثوقية",
-        spoken: (value: string) => `الموثوقية ${isolate(value)}`,
-        spokenMoved: (value: string, delta: string) =>
-          `الموثوقية ${isolate(value)}، ${isolate(delta)}`,
-        full: "عند 100% تكلّفك الخسارة ما تقوله النتيجة فقط.",
-        low: (extra: number) =>
-          `تحت 100% تصير الخسارة أغلى. عند موثوقيتك أغلى بنسبة ${isolate(`${extra}%`)}.`,
-        nobody: (min: number) =>
-          `لم يقيّمك أحد، ويلزم ${min}. تبقى موثوقيتك كما كانت.`,
-        tooFew: (n: number, min: number) =>
-          plural("ar", n, {
-            zero: `لم يقيّمك أحد، ويلزم ${min}. تبقى موثوقيتك كما كانت.`,
-            one: `قيّمك لاعب واحد فقط، ويلزم ${min}. تبقى موثوقيتك كما كانت.`,
-            two: `قيّمك لاعبان فقط، ويلزم ${min}. تبقى موثوقيتك كما كانت.`,
-            few: `قيّمك {n} لاعبين فقط، ويلزم ${min}. تبقى موثوقيتك كما كانت.`,
-            many: `قيّمك {n} لاعبًا فقط، ويلزم ${min}. تبقى موثوقيتك كما كانت.`,
-            other: `قيّمك {n} لاعب فقط، ويلزم ${min}. تبقى موثوقيتك كما كانت.`,
-          }),
-        footnote:
-          "التقييمات المنخفضة من عدّة لاعبين تُنزلها. مباراة عادية أو أفضل تعيدها.",
-      },
       noRating: {
         organizerRated: "قيّمت هذه المباراة، فتحرّكت نقاطك على النتيجة وحدها.",
         organizerDidNotRate:
           "لم يقيّمك المنظّم، فتحرّكت نقاطك على النتيجة وحدها.",
-        nobody: (min: number) =>
-          `لم يقيّمك أحد، ويلزم ${min}. تحرّكت نقاطك على النتيجة وحدها.`,
-        tooFew: (n: number, min: number) =>
-          plural("ar", n, {
-            zero: `لم يقيّمك أحد، ويلزم ${min}. تحرّكت نقاطك على النتيجة وحدها.`,
-            one: `قيّمك لاعب واحد فقط، ويلزم ${min}. تحرّكت نقاطك على النتيجة وحدها.`,
-            two: `قيّمك لاعبان فقط، ويلزم ${min}. تحرّكت نقاطك على النتيجة وحدها.`,
-            few: `قيّمك {n} لاعبين فقط، ويلزم ${min}. تحرّكت نقاطك على النتيجة وحدها.`,
-            many: `قيّمك {n} لاعبًا فقط، ويلزم ${min}. تحرّكت نقاطك على النتيجة وحدها.`,
-            other: `قيّمك {n} لاعب فقط، ويلزم ${min}. تحرّكت نقاطك على النتيجة وحدها.`,
-          }),
+        tooFew: "قيّمك عدد قليل من اللاعبين، فتحرّكت نقاطك على النتيجة وحدها.",
       },
       tier: {
         title: "فئتك",
@@ -795,8 +732,6 @@ export const rating = {
           }),
         picked: "اختاره المنظّم",
         tieBreak: "اختاره المنظّم بعد تعادل في التصويت",
-        rated: (how: string, rating: string) =>
-          `${how}، تقييمه ${isolate(rating)}`,
       },
       footnote:
         "مباراة مجموعة. حرّكت نقاط فئتك هنا ولا شيء غيرها: لا مستواك في Temba، ولا أي رتبة.",
@@ -1051,15 +986,7 @@ export const rating = {
   },
   publicGame: {
     label: "مباراة عامة",
-    createNote:
-      "بلا مجموعة. يستطيع الانضمام كل من يقع ضمن نطاق مستواها، في نادٍ شريك.",
     createAction: "أنشئ مباراة عامة",
-    levelRangeNote: "يُنصح به",
-    levelRangeHint:
-      "ينضم غرباء إلى المباراة العامة. نطاق المستوى يُبقيها متكافئة.",
-    noPartnerVenues: "لا نوادٍ شريكة بعد، لذا لا يمكن إنشاء مباراة عامة.",
-    noPartnerPitches:
-      "لا نوادٍ شريكة فيها ملعب كرة قدم بعد، لذا لا يمكن إنشاء مباراة كرة قدم عامة.",
     sport: "الرياضة",
     countsNote:
       "يؤكد الفريقان النتيجة خلال 24 ساعة. وإن لم يحدث، تبقى النتيجة ولا تُحتسب.",
@@ -1090,14 +1017,24 @@ export const rating = {
     hub: {
       emptyTitle: "لا مباريات عامة الآن",
       emptyLine:
-        "تظهر هنا المباريات العامة في النوادي الشريكة. أنشئ واحدة ويستطيع الانضمام كل من يقع ضمن نطاق مستواها.",
+        "تظهر هنا المباريات العامة والمباريات التي تعرضها المجموعات الموثّقة في العامة.",
       emptySportLine: (sport: string) =>
-        `تظهر هنا مباريات ${sport} العامة في النوادي الشريكة. أنشئ واحدة ويستطيع الانضمام كل من يقع ضمن نطاق مستواها.`,
+        `تظهر هنا مباريات ${sport} العامة والمباريات التي تعرضها المجموعات الموثّقة في العامة.`,
     },
   },
   proveIt: {
     line: (band: string) =>
       `حدّدت مستواك ${isolate(band)} وخسرت أمام زوج في مستواك، لذا حُسبت هذه الخسارة مرة ونصفًا.`,
+  },
+  ceiling: {
+    held: (band: string) => `ثُبّت مستواك عند أعلى ${isolate(band)}.`,
+    next: (band: string) => `الفئة ${isolate(band)} تأتي مع البطولات الرسمية.`,
+  },
+  lowerBand: {
+    win: (band: string) =>
+      `كان الزوج الآخر أدنى من ${isolate(band)} بمستوى، لذا حُسب هذا الفوز بربع قيمته.`,
+    loss: (band: string) =>
+      `كان الزوج الآخر أدنى من ${isolate(band)} بمستوى، لذا حُسبت هذه الخسارة مرة ونصفًا.`,
   },
   levelCheck: {
     question: (name: string) => `بأي مستوى لعب ${name}؟`,

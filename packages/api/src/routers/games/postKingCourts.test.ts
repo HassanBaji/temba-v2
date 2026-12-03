@@ -26,7 +26,7 @@ import { kick } from "#src/routers/games/kick";
 import { postKingCourts } from "#src/routers/games/postKingCourts";
 import { postKingFinalOrder } from "#src/routers/games/postKingFinalOrder";
 import { postPoolDraw } from "#src/routers/games/postPoolDraw";
-import { registerSeat } from "#src/routers/games/registerSeat";
+import { registerSeat } from "#src/games/new-player-registers.test-support";
 import { undoPoolDraw } from "#src/routers/games/undoPoolDraw";
 
 const START = new Date("2026-09-25T09:00:00");

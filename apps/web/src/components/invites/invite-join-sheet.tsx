@@ -35,6 +35,7 @@ import {
   type InviteSeatPick,
   type SeatSideChoice,
 } from "@repo/domain/game-invite-join-sheet";
+import { joinActionLabel } from "@repo/domain/game-join-settings";
 import { cn } from "~/lib/utils";
 
 export type InviteJoinChoice = {
@@ -116,6 +117,7 @@ export function InviteJoinSheet({
   football,
   pending,
   error,
+  viewerNeedsApproval = false,
   onSubmit,
 }: {
   open: boolean;
@@ -127,6 +129,8 @@ export function InviteJoinSheet({
   } | null;
   pending: boolean;
   error: string | null;
+  /** Taking the seat sends a Game join request (ADR-0121). */
+  viewerNeedsApproval?: boolean;
   onSubmit: (choice: InviteJoinChoice) => void;
 }) {
   const m = useMessages();
@@ -166,15 +170,14 @@ export function InviteJoinSheet({
   const team =
     copy.teams.find((entry) => entry.sideIndex === sideIndex) ?? null;
   const groupOn = copy.groupToggle?.locked ? true : joinGroup;
+  const takesSeat =
+    inviteJoinDoor({
+      gate: input.gate,
+      joinGroup: groupOn,
+      levelBlocked: input.levelBlocked,
+    }) === "accept";
   // Only a seat taken now keeps a side; a hold or a Level request has none.
-  const showSide =
-    copy.showsSide &&
-    (!copy.alone ||
-      inviteJoinDoor({
-        gate: input.gate,
-        joinGroup: groupOn,
-        levelBlocked: input.levelBlocked,
-      }) === "accept");
+  const showSide = copy.showsSide && (!copy.alone || takesSeat);
   const choice: InviteJoinChoice =
     input.kind === "football"
       ? {
@@ -353,7 +356,11 @@ export function InviteJoinSheet({
             pending={pending}
             onClick={() => onSubmit(choice)}
           >
-            {copy.cta(choice)}
+            {joinActionLabel(
+              { viewerNeedsApproval: viewerNeedsApproval && takesSeat },
+              copy.cta(choice),
+              locale,
+            )}
           </Button>
         </div>
       </ResponsiveDialogContent>

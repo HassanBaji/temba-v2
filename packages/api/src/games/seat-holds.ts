@@ -91,6 +91,8 @@ export async function listGameSeatHolds(
         heldSeat: row.heldSeat,
         user: row.user,
         invitedBy: row.invitedBy,
+        /** `public_game` when the request came from the Game's Public listing (ADR-0122). */
+        source: row.source,
         groupName: group.name,
         levelTenths: await displayedLevelTenthsForUser(
           database,
@@ -134,6 +136,8 @@ export async function seatRequesterOnGame(
     gameId: string;
     userId: string;
     heldSeat: GroupJoinRequestHeldSeat | null;
+    /** Alone only: the side asked for. */
+    preferredSide?: "left" | "right" | null;
     approverUserId: string;
     locale: Locale;
     now: Date;
@@ -174,12 +178,21 @@ export async function seatRequesterOnGame(
         now,
         seat,
       );
-      if (held?.kind === "football" && !admitted.waitlisted) {
+      const football = held?.kind === "football" ? held : null;
+      const preferredSide = game.organizerMakesTeams
+        ? (args.preferredSide ?? null)
+        : null;
+      if ((football || preferredSide) && !admitted.waitlisted) {
         await savepoint
           .update(gamePlayers)
           .set({
-            footballRole: held.role,
-            footballPosition: held.position,
+            ...(football
+              ? {
+                  footballRole: football.role,
+                  footballPosition: football.position,
+                }
+              : {}),
+            ...(preferredSide ? { preferredSide } : {}),
             updatedAt: now,
           })
           .where(

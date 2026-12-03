@@ -65,6 +65,16 @@ async function sendAnswer(
         OUTLIVES_PAGE,
       );
       return null;
+    case "approveGameJoin": {
+      const result = await utils.client.games.approveJoinRequest.mutate(
+        input,
+        OUTLIVES_PAGE,
+      );
+      return result.seated;
+    }
+    case "rejectGameJoin":
+      await utils.client.games.rejectJoinRequest.mutate(input, OUTLIVES_PAGE);
+      return null;
     case "approveJoin": {
       const result = await utils.client.groups.approveJoinRequest.mutate(
         input,

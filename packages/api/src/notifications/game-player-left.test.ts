@@ -20,8 +20,8 @@ import type { GameRow } from "#src/games/access";
 import { kick } from "#src/routers/games/kick";
 import { leaveGame } from "#src/routers/games/leave";
 import { leaveWaitlist } from "#src/routers/games/leaveWaitlist";
-import { registerSeat } from "#src/routers/games/registerSeat";
-import { registerWithPartner } from "#src/routers/games/registerWithPartner";
+import { registerSeat } from "#src/games/new-player-registers.test-support";
+import { registerWithPartner } from "#src/games/new-player-registers.test-support";
 import { setOrganizer } from "#src/routers/groups/setOrganizer";
 import { createPgliteDb, type TestDatabase } from "@repo/db/testing";
 

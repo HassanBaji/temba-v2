@@ -1,3 +1,4 @@
+import type { PublicGameDoor } from "./game-audience";
 import {
   friendlyGameCanMintInvite,
   friendlyGameCtaFamily,
@@ -9,7 +10,7 @@ import {
   type FriendlyGameOverflowItem,
 } from "./friendly-game-cta";
 import { viewerSidePartnerName } from "./friendly-game-partner";
-import type { ProveItImpact } from "./game-rating-impact";
+import type { LowerBandImpact, ProveItImpact } from "./game-rating-impact";
 import type { ScoreEntry } from "./score-review";
 import type { GameRatingScope } from "./game-rating-scope";
 import type { LevelBand } from "./level-bands";
@@ -94,6 +95,8 @@ export type FriendlyGameDetailsRatingImpact = {
   isProvisional: boolean;
   ratedMatchesRemainingToConfirm: number | null;
   proveIt?: ProveItImpact | null;
+  lowerBand?: LowerBandImpact | null;
+  heldAt?: LevelBand | null;
 };
 
 export type FriendlyGameDetailsLevelRangeRequest = {
@@ -147,6 +150,18 @@ export type FriendlyGameDetails = {
   viewerLevelTenths: number | null;
   canRequestLevelRange: boolean;
   levelRangeRequest: FriendlyGameDetailsLevelRangeRequest | null;
+  /** Organizers approve who joins (ADR-0121). */
+  requiresApproval?: boolean;
+  /** A Hidden Game: listed only for its Organizers and the players on it. */
+  isHidden?: boolean;
+  /** Joining sends a Game join request instead of taking the seat. */
+  viewerNeedsApproval?: boolean;
+  /** The Group door of a Group's Game shown in Public, for a viewer who is not a member (ADR-0122). */
+  publicDoor?: PublicGameDoor | null;
+  /** On a Group's Game shown in Public: a new player asks the Group first (ADR-0122). */
+  newPlayersAsk?: boolean;
+  /** The viewer's own Game join request, while it waits or after a decline. */
+  joinRequest?: { id: string; status: string } | null;
   matches: FriendlyGameDetailsMatch[];
   sides: FriendlyGameDetailsSide[];
   phase: FriendlyGameCtaPhase | null;

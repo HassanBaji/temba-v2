@@ -31,7 +31,8 @@ type DbClient = typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
  * An Operator sets any User's Level in either sport, their own included, with
  * no Group in between (ADR-0077), and a reason the player is told at once
  * (ADR-0073). Football may be set as an OVR. The override is recorded with no
- * Group.
+ * Group. A padel Level above B- is a Placement (ADR-0118): the result's
+ * `ceilingBand` is the ceiling it left, null for the default.
  */
 export async function setLevelAsOperator(
   database: DbClient,
@@ -71,6 +72,7 @@ export async function setLevelAsOperator(
       level,
       reason,
       note: args.note,
+      mayPlace: true,
       locale,
     });
     await notify(tx, {

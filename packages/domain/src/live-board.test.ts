@@ -23,7 +23,9 @@ import {
   padelScoreboardSets,
   padelScoreboardSetsWon,
   parseBoardCode,
-  ROUND_CLOCK_ON_SCHEDULE,
+  isRoundClockStartedFor,
+  ROUND_CLOCK_ACTIONS,
+  ROUND_CLOCK_IDLE,
   socialBoardView,
   type LiveBoardMatch,
   type LiveBoardRound,
@@ -307,7 +309,6 @@ function match(overrides: Partial<LiveBoardMatch> = {}): LiveBoardMatch {
   return {
     id: "m",
     courtName: "Court 1",
-    startTime: START,
     state: "on_court",
     side1: { id: "a", players: ["Layla A", "Nora B"] },
     side2: { id: "b", players: ["Sara C", "Mariam D"] },
@@ -320,26 +321,26 @@ function match(overrides: Partial<LiveBoardMatch> = {}): LiveBoardMatch {
 function round(
   roundNumber: number,
   state: LiveBoardRound["state"],
-  minutesAfterStart: number,
   matches = 1,
 ): LiveBoardRound {
-  const startTime = new Date(START.getTime() + minutesAfterStart * 60_000);
   return {
     roundNumber,
     state,
-    startTime,
     matches: Array.from({ length: matches }, (_, index) =>
-      match({ id: `r${roundNumber}m${index}`, startTime }),
+      match({ id: `r${roundNumber}m${index}` }),
     ),
   };
 }
 
-function social(rounds: LiveBoardRound[]): SocialBoardContent {
+function social(
+  rounds: LiveBoardRound[],
+  matchMinutes: number | null = 30,
+): SocialBoardContent {
   return {
     kind: "social",
     ranks: "teams",
     roundCount: rounds.length,
-    matchMinutes: 30,
+    matchMinutes,
     rounds,
     tables: [],
     finished: false,
@@ -347,10 +348,16 @@ function social(rounds: LiveBoardRound[]): SocialBoardContent {
   };
 }
 
+const after = (minutes: number) => new Date(START.getTime() + minutes * 60_000);
+
+function startedFor(roundNumber: number, at: Date): LiveBoardRoundClock {
+  return { roundNumber, startedAt: at, runningSince: at, elapsedMs: 0 };
+}
+
 describe("socialBoardView", () => {
   it("waits while no Round is posted", () => {
     const view = socialBoardView(
-      social([round(1, "not_made", 0, 0), round(2, "not_made", 30, 0)]),
+      social([round(1, "not_made", 0), round(2, "not_made", 0)]),
       START,
     );
     assert.equal(view.phase, "waiting");
@@ -359,16 +366,14 @@ describe("socialBoardView", () => {
   });
 
   it("shows the Round on court, the next two and the Round the table is after", () => {
-    const view = socialBoardView(
-      social([
-        round(1, "played", 0),
-        round(2, "played", 30),
-        round(3, "on_court", 60),
-        round(4, "scheduled", 90),
-        round(5, "not_made", 120, 0),
-      ]),
-      new Date(START.getTime() + 72 * 60_000),
-    );
+    const content = social([
+      round(1, "played"),
+      round(2, "played"),
+      round(3, "on_court"),
+      round(4, "scheduled"),
+      round(5, "not_made", 0),
+    ]);
+    const view = socialBoardView(content, after(72), startedFor(3, after(60)));
     assert.equal(view.phase, "live");
     assert.equal(view.current?.roundNumber, 3);
     assert.equal(view.next?.roundNumber, 4);
@@ -378,28 +383,77 @@ describe("socialBoardView", () => {
     assert.deepEqual(view.screens, ["on_court", "table", "next_up"]);
   });
 
-  it("counts down to the first Round before it starts", () => {
+  it("takes the Round on court by Round order, whatever order the Rounds come in", () => {
     const view = socialBoardView(
-      social([round(1, "scheduled", 0), round(2, "scheduled", 30)]),
-      new Date(START.getTime() - 5 * 60_000),
+      social([
+        round(4, "scheduled"),
+        round(2, "on_court"),
+        round(1, "played"),
+        round(3, "scheduled"),
+      ]),
+      START,
     );
-    assert.equal(view.current?.roundNumber, 1);
-    assert.deepEqual(view.clock, { kind: "starts", seconds: 300 });
+    assert.equal(view.current?.roundNumber, 2);
+    assert.equal(view.next?.roundNumber, 3);
+    assert.equal(view.then?.roundNumber, 4);
+    assert.equal(view.tableAfterRound, 1);
   });
 
-  it("runs the clock to the end of a Round played over two slots", () => {
-    const twoSlots = round(1, "on_court", 0, 2);
-    twoSlots.matches[1]!.startTime = new Date(START.getTime() + 30 * 60_000);
-    const view = socialBoardView(social([twoSlots]), START);
-    assert.deepEqual(view.clock, { kind: "left", seconds: 60 * 60 });
+  it("stays on a Round until it is settled, though a later Round already has a score", () => {
+    const scored = round(2, "on_court");
+    scored.matches[0]!.state = "awaiting_confirmation";
+    const view = socialBoardView(
+      social([round(1, "on_court"), scored, round(3, "scheduled")]),
+      after(200),
+    );
+    assert.equal(view.current?.roundNumber, 1);
+    assert.equal(view.next?.roundNumber, 2);
+    assert.equal(view.tableAfterRound, 0);
+  });
+
+  it("holds the Round on court ready until the Organizer starts it, whatever the time", () => {
+    const content = social([round(1, "scheduled"), round(2, "scheduled")]);
+    for (const now of [after(-5), START, after(50)]) {
+      const view = socialBoardView(content, now);
+      assert.equal(view.current?.roundNumber, 1);
+      assert.deepEqual(view.clock, { kind: "ready", seconds: 30 * 60 });
+    }
+    assert.deepEqual(socialBoardView(content, START, ROUND_CLOCK_IDLE).clock, {
+      kind: "ready",
+      seconds: 30 * 60,
+    });
+  });
+
+  it("counts a Round down from one Game length, however many Matches it has", () => {
+    const content = social([round(1, "on_court", 6)]);
+    assert.deepEqual(socialBoardView(content, START).clock, {
+      kind: "ready",
+      seconds: 30 * 60,
+    });
+    assert.deepEqual(
+      socialBoardView(content, after(10), startedFor(1, START)).clock,
+      { kind: "left", seconds: 20 * 60 },
+    );
+  });
+
+  it("counts up from Start when the Social has no Game length", () => {
+    const content = social([round(1, "on_court"), round(2, "scheduled")], null);
+    assert.deepEqual(socialBoardView(content, after(12)).clock, {
+      kind: "ready",
+      seconds: 0,
+    });
+    assert.deepEqual(
+      socialBoardView(content, after(12), startedFor(1, START)).clock,
+      { kind: "elapsed", seconds: 12 * 60 },
+    );
   });
 
   it("skips a cancelled Round when naming the next one", () => {
     const view = socialBoardView(
       social([
-        round(1, "on_court", 0),
-        round(2, "cancelled", 30),
-        round(3, "scheduled", 60),
+        round(1, "on_court"),
+        round(2, "cancelled"),
+        round(3, "scheduled"),
       ]),
       START,
     );
@@ -410,7 +464,7 @@ describe("socialBoardView", () => {
 
   it("drops Next up from the rotation while no next Round is posted", () => {
     const view = socialBoardView(
-      social([round(1, "on_court", 0), round(2, "not_made", 30, 0)]),
+      social([round(1, "on_court"), round(2, "not_made", 0)]),
       START,
     );
     assert.deepEqual(view.screens, ["on_court", "table"]);
@@ -418,19 +472,28 @@ describe("socialBoardView", () => {
 
   it("stops the clock at zero when a Round runs over", () => {
     const view = socialBoardView(
-      social([round(1, "on_court", 0)]),
-      new Date(START.getTime() + 45 * 60_000),
+      social([round(1, "on_court")]),
+      after(45),
+      startedFor(1, START),
     );
     assert.deepEqual(view.clock, { kind: "left", seconds: 0 });
+  });
+
+  it("has no clock once the Round on show is settled", () => {
+    const content = social([round(1, "played"), round(2, "not_made", 0)]);
+    const view = socialBoardView(content, after(40), startedFor(1, START));
+    assert.equal(view.phase, "live");
+    assert.equal(view.current?.roundNumber, 1);
+    assert.equal(view.clock, null);
   });
 
   it("is final once the Social has finished", () => {
     const view = socialBoardView(
       {
-        ...social([round(1, "played", 0), round(2, "played", 30)]),
+        ...social([round(1, "played"), round(2, "played")]),
         finished: true,
       },
-      new Date(START.getTime() + 90 * 60_000),
+      after(90),
     );
     assert.equal(view.phase, "final");
     assert.equal(view.tableAfterRound, 2);
@@ -439,180 +502,235 @@ describe("socialBoardView", () => {
 });
 
 describe("the Round clock run by the Organizer", () => {
-  const after = (minutes: number) =>
-    new Date(START.getTime() + minutes * 60_000);
-  const onCourt = boardClockRound(round(1, "on_court", 0), 30);
-  const notYet = boardClockRound(round(1, "scheduled", 10), 30);
+  const timed = boardClockRound(round(1, "on_court"), 30);
+  const untimed = boardClockRound(round(1, "on_court"), null);
 
   function tap(
     clock: LiveBoardRoundClock,
     action: Parameters<typeof changeRoundClock>[1],
     at: Date,
-    clockRound = onCourt,
+    clockRound = timed,
   ) {
     const next = changeRoundClock(clock, action, clockRound, at);
     assert.ok(next, `${action} changed nothing`);
     return next;
   }
 
-  it("follows the schedule until the Organizer takes it", () => {
-    assert.deepEqual(
-      boardRoundClock(ROUND_CLOCK_ON_SCHEDULE, onCourt, after(12)),
-      { kind: "left", seconds: 18 * 60 },
-    );
-    assert.deepEqual(
-      boardRoundClock(ROUND_CLOCK_ON_SCHEDULE, notYet, after(4)),
-      { kind: "starts", seconds: 6 * 60 },
-    );
+  it("offers start, pause and resume, and nothing that follows a schedule", () => {
+    assert.deepEqual(ROUND_CLOCK_ACTIONS, ["start", "pause", "resume"]);
+    assert.deepEqual(ROUND_CLOCK_IDLE, {
+      roundNumber: null,
+      startedAt: null,
+      runningSince: null,
+      elapsedMs: 0,
+    });
   });
 
-  it("starts a Round from its full length when the Organizer says, whatever its posted time", () => {
-    const late = tap(ROUND_CLOCK_ON_SCHEDULE, "start", after(7));
-    assert.equal(late.byHand, true);
-    assert.deepEqual(boardRoundClock(late, onCourt, after(7)), {
+  it("reads a Round's length from the Game length, or none without one", () => {
+    assert.deepEqual(timed, { roundNumber: 1, lengthSeconds: 30 * 60 });
+    assert.deepEqual(untimed, { roundNumber: 1, lengthSeconds: null });
+    assert.deepEqual(boardClockRound(round(4, "scheduled"), 45), {
+      roundNumber: 4,
+      lengthSeconds: 45 * 60,
+    });
+  });
+
+  it("is ready at the full length until the Organizer starts the Round", () => {
+    for (const now of [after(-10), START, after(12), after(90)]) {
+      assert.deepEqual(boardRoundClock(ROUND_CLOCK_IDLE, timed, now), {
+        kind: "ready",
+        seconds: 30 * 60,
+      });
+    }
+  });
+
+  it("is ready at zero with no Game length", () => {
+    assert.deepEqual(boardRoundClock(ROUND_CLOCK_IDLE, untimed, after(12)), {
+      kind: "ready",
+      seconds: 0,
+    });
+  });
+
+  it("counts down from the Game length once started", () => {
+    const started = tap(ROUND_CLOCK_IDLE, "start", after(7));
+    assert.deepEqual(started, {
+      roundNumber: 1,
+      startedAt: after(7),
+      runningSince: after(7),
+      elapsedMs: 0,
+    });
+    assert.deepEqual(boardRoundClock(started, timed, after(7)), {
       kind: "left",
       seconds: 30 * 60,
     });
-    assert.deepEqual(boardRoundClock(late, onCourt, after(17)), {
+    assert.deepEqual(boardRoundClock(started, timed, after(17)), {
       kind: "left",
       seconds: 20 * 60,
     });
+    assert.deepEqual(
+      boardRoundClock(started, timed, new Date(after(7).getTime() + 500)),
+      { kind: "left", seconds: 30 * 60 },
+    );
+  });
 
-    const early = tap(ROUND_CLOCK_ON_SCHEDULE, "start", after(2), notYet);
-    assert.deepEqual(boardRoundClock(early, notYet, after(3)), {
+  it("stops at zero once the Game length has run out", () => {
+    const started = tap(ROUND_CLOCK_IDLE, "start", START);
+    assert.deepEqual(boardRoundClock(started, timed, after(30)), {
       kind: "left",
-      seconds: 29 * 60,
+      seconds: 0,
+    });
+    assert.deepEqual(boardRoundClock(started, timed, after(75)), {
+      kind: "left",
+      seconds: 0,
+    });
+  });
+
+  it("counts up from Start with no Game length", () => {
+    const started = tap(ROUND_CLOCK_IDLE, "start", after(3), untimed);
+    assert.deepEqual(boardRoundClock(started, untimed, after(3)), {
+      kind: "elapsed",
+      seconds: 0,
+    });
+    assert.deepEqual(boardRoundClock(started, untimed, after(15)), {
+      kind: "elapsed",
+      seconds: 12 * 60,
+    });
+    assert.deepEqual(boardRoundClock(started, untimed, after(93)), {
+      kind: "elapsed",
+      seconds: 90 * 60,
     });
   });
 
   it("holds the time left while paused and carries on from it when resumed", () => {
-    const started = tap(ROUND_CLOCK_ON_SCHEDULE, "start", after(0));
+    const started = tap(ROUND_CLOCK_IDLE, "start", after(0));
     const paused = tap(started, "pause", after(10));
-    assert.deepEqual(boardRoundClock(paused, onCourt, after(25)), {
+    assert.deepEqual(boardRoundClock(paused, timed, after(25)), {
       kind: "paused",
       seconds: 20 * 60,
     });
     const resumed = tap(paused, "resume", after(25));
-    assert.deepEqual(boardRoundClock(resumed, onCourt, after(30)), {
+    assert.deepEqual(boardRoundClock(resumed, timed, after(30)), {
       kind: "left",
       seconds: 15 * 60,
     });
     assert.deepEqual(resumed.startedAt, after(0));
   });
 
-  it("keeps the schedule's count when the clock is paused or taken mid-Round", () => {
-    const paused = tap(ROUND_CLOCK_ON_SCHEDULE, "pause", after(12));
-    assert.deepEqual(boardRoundClock(paused, onCourt, after(20)), {
+  it("holds the time played while paused with no Game length", () => {
+    const started = tap(ROUND_CLOCK_IDLE, "start", after(0), untimed);
+    const paused = tap(started, "pause", after(10), untimed);
+    assert.deepEqual(boardRoundClock(paused, untimed, after(25)), {
       kind: "paused",
-      seconds: 18 * 60,
+      seconds: 10 * 60,
     });
-    const taken = tap(ROUND_CLOCK_ON_SCHEDULE, "by_hand", after(12));
-    assert.deepEqual(boardRoundClock(taken, onCourt, after(12)), {
-      kind: "left",
-      seconds: 18 * 60,
+    const resumed = tap(paused, "resume", after(25), untimed);
+    assert.deepEqual(boardRoundClock(resumed, untimed, after(30)), {
+      kind: "elapsed",
+      seconds: 15 * 60,
     });
   });
 
-  it("waits for Start once taken before the Round's posted time", () => {
-    const taken = tap(ROUND_CLOCK_ON_SCHEDULE, "by_hand", after(4), notYet);
-    assert.deepEqual(boardRoundClock(taken, notYet, after(15)), {
-      kind: "ready",
-      seconds: 30 * 60,
+  it("banks the time of every stretch between a pause and a resume", () => {
+    const first = tap(
+      tap(ROUND_CLOCK_IDLE, "start", after(0)),
+      "pause",
+      after(4),
+    );
+    const second = tap(tap(first, "resume", after(10)), "pause", after(13));
+    assert.equal(second.elapsedMs, 7 * 60_000);
+    assert.equal(second.runningSince, null);
+    assert.deepEqual(boardRoundClock(second, timed, after(60)), {
+      kind: "paused",
+      seconds: 23 * 60,
     });
   });
 
   it("makes the next Round wait for Start", () => {
-    const started = tap(ROUND_CLOCK_ON_SCHEDULE, "start", after(0));
-    const second = boardClockRound(round(2, "on_court", 30), 30);
+    const started = tap(ROUND_CLOCK_IDLE, "start", after(0));
+    const second = boardClockRound(round(2, "on_court"), 30);
+    assert.equal(isRoundClockStartedFor(started, 1), true);
+    assert.equal(isRoundClockStartedFor(started, 2), false);
+    assert.equal(isRoundClockStartedFor(ROUND_CLOCK_IDLE, 1), false);
     assert.deepEqual(boardRoundClock(started, second, after(40)), {
       kind: "ready",
       seconds: 30 * 60,
     });
+    const next = tap(started, "start", after(40), second);
+    assert.equal(next.roundNumber, 2);
+    assert.deepEqual(boardRoundClock(next, second, after(41)), {
+      kind: "left",
+      seconds: 29 * 60,
+    });
   });
 
   it("starts again from the full length", () => {
-    const started = tap(ROUND_CLOCK_ON_SCHEDULE, "start", after(0));
+    const started = tap(ROUND_CLOCK_IDLE, "start", after(0));
     const again = tap(tap(started, "pause", after(10)), "start", after(12));
-    assert.deepEqual(boardRoundClock(again, onCourt, after(12)), {
+    assert.deepEqual(boardRoundClock(again, timed, after(12)), {
       kind: "left",
       seconds: 30 * 60,
     });
   });
 
-  it("goes back to the schedule when handed back", () => {
-    const started = tap(ROUND_CLOCK_ON_SCHEDULE, "start", after(7));
-    assert.deepEqual(
-      changeRoundClock(started, "schedule", onCourt, after(9)),
-      ROUND_CLOCK_ON_SCHEDULE,
-    );
-  });
-
   it("changes nothing for a tap that has nothing to do", () => {
-    const started = tap(ROUND_CLOCK_ON_SCHEDULE, "start", after(0));
+    const started = tap(ROUND_CLOCK_IDLE, "start", after(0));
     const paused = tap(started, "pause", after(5));
-    assert.equal(changeRoundClock(started, "resume", onCourt, after(1)), null);
-    assert.equal(changeRoundClock(paused, "pause", onCourt, after(6)), null);
-    assert.equal(changeRoundClock(started, "by_hand", onCourt, after(1)), null);
+    assert.equal(changeRoundClock(started, "resume", timed, after(1)), null);
+    assert.equal(changeRoundClock(paused, "pause", timed, after(6)), null);
     assert.equal(
-      changeRoundClock(ROUND_CLOCK_ON_SCHEDULE, "schedule", onCourt, after(1)),
+      changeRoundClock(ROUND_CLOCK_IDLE, "pause", timed, after(1)),
       null,
     );
     assert.equal(
-      changeRoundClock(ROUND_CLOCK_ON_SCHEDULE, "pause", notYet, after(1)),
+      changeRoundClock(ROUND_CLOCK_IDLE, "resume", timed, after(1)),
       null,
     );
   });
 
-  it("shows a Round as waiting until it is started, then on court from that moment", () => {
-    const content = social([
-      round(1, "on_court", 0),
-      round(2, "scheduled", 30),
-    ]);
-    const taken = tap(ROUND_CLOCK_ON_SCHEDULE, "by_hand", after(-5), notYet);
-    const waiting = socialBoardView(content, after(8), taken);
-    assert.equal(waiting.current?.state, "scheduled");
-    assert.equal(waiting.current?.startTime, null);
-    assert.deepEqual(
-      waiting.current?.matches.map((match) => [match.state, match.startTime]),
-      [["scheduled", null]],
-    );
+  it("leaves a clock started for another Round alone on pause and resume", () => {
+    const second = boardClockRound(round(2, "on_court"), 30);
+    const started = tap(ROUND_CLOCK_IDLE, "start", after(0));
+    const paused = tap(started, "pause", after(5));
+    assert.equal(changeRoundClock(started, "pause", second, after(6)), null);
+    assert.equal(changeRoundClock(paused, "resume", second, after(6)), null);
+  });
+
+  it("shows a Round as ready until it is started, then counts from that moment", () => {
+    const content = social([round(1, "on_court"), round(2, "scheduled")]);
+    const waiting = socialBoardView(content, after(8), ROUND_CLOCK_IDLE);
+    assert.equal(waiting.current?.roundNumber, 1);
     assert.deepEqual(waiting.clock, { kind: "ready", seconds: 30 * 60 });
 
-    const started = tap(taken, "start", after(8));
+    const started = tap(ROUND_CLOCK_IDLE, "start", after(8));
     const live = socialBoardView(content, after(9), started);
-    assert.equal(live.current?.state, "on_court");
-    assert.deepEqual(live.current?.startTime, after(8));
+    assert.equal(live.current?.roundNumber, 1);
     assert.deepEqual(live.clock, { kind: "left", seconds: 29 * 60 });
+
+    const paused = tap(started, "pause", after(10));
+    assert.deepEqual(socialBoardView(content, after(20), paused).clock, {
+      kind: "paused",
+      seconds: 28 * 60,
+    });
   });
 
-  it("shows a Round started ahead of its posted time as on court", () => {
-    const content = social([round(1, "scheduled", 10)]);
-    const started = tap(ROUND_CLOCK_ON_SCHEDULE, "start", after(2), notYet);
-    const view = socialBoardView(content, after(3), started);
-    assert.equal(view.current?.state, "on_court");
-    assert.deepEqual(
-      view.current?.matches.map((match) => match.state),
-      ["on_court"],
-    );
-  });
-
-  it("shows a Round with a score saved as on court, without a clock, when nobody started it", () => {
-    const scored = round(2, "on_court", 30);
+  it("holds the next Round ready when the last Round's clock is still the one started", () => {
+    const scored = round(2, "on_court");
     scored.matches[0]!.state = "awaiting_confirmation";
-    const started = tap(ROUND_CLOCK_ON_SCHEDULE, "start", after(0));
+    const started = tap(ROUND_CLOCK_IDLE, "start", after(0));
     const view = socialBoardView(
-      social([round(1, "played", 0), scored]),
+      social([round(1, "played"), scored]),
       after(40),
       started,
     );
+    assert.equal(view.current?.roundNumber, 2);
     assert.equal(view.current?.state, "on_court");
-    assert.equal(view.clock, null);
+    assert.deepEqual(view.clock, { kind: "ready", seconds: 30 * 60 });
   });
 
   it("has no clock once the Social is over", () => {
-    const started = tap(ROUND_CLOCK_ON_SCHEDULE, "start", after(0));
+    const started = tap(ROUND_CLOCK_IDLE, "start", after(0));
     const view = socialBoardView(
-      { ...social([round(1, "played", 0)]), finished: true },
+      { ...social([round(1, "played")]), finished: true },
       after(40),
       started,
     );
@@ -624,10 +742,10 @@ describe("boardTableRound", () => {
   it("counts the unbroken run of settled Rounds from Round 1", () => {
     assert.equal(
       boardTableRound([
-        round(1, "played", 0),
-        round(2, "cancelled", 30),
-        round(3, "played", 60),
-        round(4, "on_court", 90),
+        round(1, "played"),
+        round(2, "cancelled"),
+        round(3, "played"),
+        round(4, "on_court"),
       ]),
       3,
     );
@@ -636,9 +754,9 @@ describe("boardTableRound", () => {
   it("stops at a Round that is still open, whatever is settled after it", () => {
     assert.equal(
       boardTableRound([
-        round(1, "played", 0),
-        round(2, "on_court", 30),
-        round(3, "played", 60),
+        round(1, "played"),
+        round(2, "on_court"),
+        round(3, "played"),
       ]),
       1,
     );
@@ -648,20 +766,17 @@ describe("boardTableRound", () => {
 describe("isSocialBoardFinished", () => {
   it("is over once every Round is settled, a Match that did not finish included", () => {
     assert.equal(
-      isSocialBoardFinished([round(1, "played", 0), round(2, "played", 30)]),
+      isSocialBoardFinished([round(1, "played"), round(2, "played")]),
       true,
     );
   });
 
   it("is not over with a Round not made or nothing played", () => {
     assert.equal(
-      isSocialBoardFinished([
-        round(1, "played", 0),
-        round(2, "not_made", 30, 0),
-      ]),
+      isSocialBoardFinished([round(1, "played"), round(2, "not_made")]),
       false,
     );
-    assert.equal(isSocialBoardFinished([round(1, "cancelled", 0)]), false);
+    assert.equal(isSocialBoardFinished([round(1, "cancelled")]), false);
     assert.equal(isSocialBoardFinished([]), false);
   });
 });

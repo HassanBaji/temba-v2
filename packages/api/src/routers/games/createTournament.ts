@@ -17,13 +17,13 @@ import {
 } from "@repo/domain/level-range";
 import { DEFAULT_LOCALE, type Locale } from "@repo/i18n/locale";
 import { PRICE_PER_PLAYER_MAX_FILS } from "@repo/domain/price-per-player";
-import { formatGameClock } from "@repo/domain/format-game-start";
 import { GAME_GENDER_TAGS } from "@repo/domain/game-gender-tag";
 import { sportOrDefault } from "@repo/domain/sport";
+import { isMatchMinutes } from "@repo/domain/match-minutes";
+import { socialCourtCount } from "@repo/domain/social-courts";
 import {
   AMERICANO_PLAYER_MAX,
   AMERICANO_PLAYER_MIN,
-  americanoPlayMinutes,
   americanoPlayersOfTeamCount,
   americanoRoundMax,
   isAmericanoPlayerCount,
@@ -48,6 +48,7 @@ import { type db } from "#src/db";
 import { assertMayCreateGameOnGroup } from "#src/games/access";
 import { assertGameCreateVenueAndCourt } from "#src/games/assert-game-create-venue-and-court";
 import { requireGroup } from "#src/games/helpers/require-group";
+import { venueCourtCount } from "#src/games/social-courts";
 import { groupIsVerified } from "#src/groups/group-is-verified";
 import { resolveGameSeriesLink } from "#src/series/series-link";
 import { ratingFlagsAtCreate } from "@repo/domain/game-rating-scope";
@@ -120,12 +121,13 @@ function sizeTournamentShape(
         },
       };
     }
+    // Not asked at create (ADR-0117): making the Rounds works the count out.
     const roundMax = americanoRoundMax(players);
     if (
-      value.roundCount == null ||
-      !Number.isInteger(value.roundCount) ||
-      value.roundCount < 1 ||
-      value.roundCount > roundMax
+      value.roundCount != null &&
+      (!Number.isInteger(value.roundCount) ||
+        value.roundCount < 1 ||
+        value.roundCount > roundMax)
     ) {
       return {
         ok: false,
@@ -142,7 +144,7 @@ function sizeTournamentShape(
       playerCount: players,
       teamCount: value.teamCount,
       poolCount: null,
-      roundCount: value.roundCount,
+      roundCount: value.roundCount ?? null,
       qualifiersPerPool: null,
     };
   }
@@ -237,57 +239,15 @@ function sizeTournamentShape(
   };
 }
 
+/** The Game length is optional: it only runs the Live board's Round clock (ADR-0117). */
 function assertMatchMinutes(
-  matchMinutes: number,
+  matchMinutes: number | null | undefined,
   locale: Locale = DEFAULT_LOCALE,
 ) {
-  if (
-    !Number.isInteger(matchMinutes) ||
-    matchMinutes < 10 ||
-    matchMinutes > 120 ||
-    matchMinutes % 5 !== 0
-  ) {
+  if (matchMinutes != null && !isMatchMinutes(matchMinutes)) {
     throw new TRPCError({
       code: "BAD_REQUEST",
       message: messagesFor(locale).createGame.matchMinutes,
-    });
-  }
-}
-
-/**
- * An Americano's Rounds are laid out on its recorded Courts, back to back
- * from the start, so it needs a Court and a window long enough for them.
- */
-function assertAmericanoFits(
-  input: {
-    courtIds?: string[];
-    matchMinutes: number;
-    windowStart: Date;
-    windowEnd: Date;
-  },
-  sized: { playerCount: number; roundCount: number | null },
-  locale: Locale,
-) {
-  const m = messagesFor(locale).tournamentAmericano.errors;
-  const recordedCourts = input.courtIds?.length ?? 0;
-  if (recordedCourts < 1) {
-    throw new TRPCError({ code: "BAD_REQUEST", message: m.courtsRequired });
-  }
-  const needsUntil = new Date(
-    input.windowStart.getTime() +
-      americanoPlayMinutes({
-        players: sized.playerCount,
-        rounds: sized.roundCount ?? 0,
-        matchMinutes: input.matchMinutes,
-        recordedCourts,
-      }) *
-        60 *
-        1000,
-  );
-  if (input.windowEnd.getTime() < needsUntil.getTime()) {
-    throw new TRPCError({
-      code: "BAD_REQUEST",
-      message: m.windowTooShort(formatGameClock(needsUntil, locale)),
     });
   }
 }
@@ -311,6 +271,8 @@ export const createTournamentInputSchema = z
     name: z.string().trim().min(1).max(255),
     groupId: z.string().uuid({ message: "Pick a Group" }),
     isPublic: z.boolean(),
+    /** Shown in Public: false lets a new player join the Group straight away. Omitted = they ask first. */
+    newPlayersAsk: z.boolean().optional(),
     /** False makes the Game Unrated (ADR-0053). */
     rated: z.boolean().optional(),
     registrationMode: z.literal("individual").optional(),
@@ -331,10 +293,18 @@ export const createTournamentInputSchema = z
     poolCount: z.number().int().optional(),
     roundCount: z.number().int().nullable().optional(),
     qualifiersPerPool: z.number().int().nullable().optional(),
-    matchMinutes: z.number().int().min(10).max(120).multipleOf(5),
+    matchMinutes: z
+      .number()
+      .int()
+      .min(10)
+      .max(120)
+      .multipleOf(5)
+      .nullable()
+      .optional(),
     windowStart: z.coerce.date(),
     windowEnd: z.coerce.date(),
     venueId: z.string().uuid({ message: "Pick a Venue" }),
+    /** Naming Courts is optional, up to the Court count worked out from the size (ADR-0117). */
     courtIds: z.array(z.string().uuid()).optional(),
     pricePerPlayerFils: z
       .number()
@@ -347,6 +317,10 @@ export const createTournamentInputSchema = z
     trackPayments: z.boolean().optional(),
     /** A label only: it gates no join. Omitted = no Gender tag. */
     genderTag: z.enum(GAME_GENDER_TAGS).nullable().optional(),
+    /** Organizers approve who joins (ADR-0121). Omitted = off. */
+    requiresApproval: z.boolean().optional(),
+    /** A Hidden Game (ADR-0121). Omitted = listed. */
+    isHidden: z.boolean().optional(),
     levelMinTenths: z
       .number()
       .int()
@@ -443,10 +417,6 @@ export async function createTournament(
     });
   }
 
-  if (sized.tournamentShape === TournamentShapeEnum.AMERICANO) {
-    assertAmericanoFits(input, sized, locale);
-  }
-
   if (input.organizerMakesTeams) {
     assertAloneOnlyFits(sized.tournamentShape, input, locale);
   }
@@ -464,6 +434,12 @@ export async function createTournament(
     throw new TRPCError({
       code: "FORBIDDEN",
       message: messagesFor(locale).game.errors.verifiedGroupOpen,
+    });
+  }
+  if (input.isPublic && input.isHidden) {
+    throw new TRPCError({
+      code: "BAD_REQUEST",
+      message: messagesFor(locale).publicGames.errors.hiddenNotPublic,
     });
   }
   const series = input.seriesId
@@ -489,6 +465,18 @@ export async function createTournament(
     locale,
   });
 
+  const courtCount = socialCourtCount({
+    tournamentShape: sized.tournamentShape,
+    teamCount: sized.teamCount,
+    venueCourtCount: await venueCourtCount(database, input.venueId, "padel"),
+  });
+  if ((input.courtIds?.length ?? 0) > courtCount) {
+    throw new TRPCError({
+      code: "BAD_REQUEST",
+      message: messagesFor(locale).socialCreate.courts.tooMany(courtCount),
+    });
+  }
+
   const king = sized.tournamentShape === TournamentShapeEnum.KING_OF_THE_COURT;
   // An Americano is friendly: nothing it scores moves a Level (ADR-0094).
   const americano = sized.tournamentShape === TournamentShapeEnum.AMERICANO;
@@ -504,6 +492,7 @@ export async function createTournament(
         groupId: input.groupId,
         venueId: input.venueId,
         isPublic: input.isPublic,
+        newPlayersAsk: input.newPlayersAsk ?? true,
         windowStart: input.windowStart,
         windowEnd: input.windowEnd,
         playersAllowed: sized.playerCount,
@@ -512,12 +501,15 @@ export async function createTournament(
         poolCount: sized.poolCount,
         roundCount: sized.roundCount,
         qualifiersPerPool: sized.qualifiersPerPool,
-        matchMinutes: king ? null : input.matchMinutes,
+        matchMinutes: king ? null : (input.matchMinutes ?? null),
+        courtCount,
         pricePerPlayerFils: input.pricePerPlayerFils ?? null,
         trackPayments: input.trackPayments ?? false,
         levelMinTenths: input.levelMinTenths ?? null,
         levelMaxTenths: input.levelMaxTenths ?? null,
         genderTag: input.genderTag ?? null,
+        requiresApproval: input.requiresApproval ?? false,
+        isHidden: input.isHidden ?? false,
         sport: GameSportEnum.PADEL,
         seriesId: series?.id ?? null,
         ...ratingFlagsAtCreate({

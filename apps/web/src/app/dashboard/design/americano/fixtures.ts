@@ -82,9 +82,6 @@ export function americanoPreviewBoard(options: BoardOptions): AmericanoBoard {
     return { id: userId(index), name: NAMES[index] ?? "", image: null };
   };
   for (let roundNumber = 1; roundNumber <= ROUNDS; roundNumber += 1) {
-    const startTime = new Date(
-      options.start.getTime() + (roundNumber - 1) * MATCH_MINUTES * MINUTE_MS,
-    );
     const live = options.liveRound && roundNumber === options.played + 1;
     const matches = pairings
       .filter((pairing) => pairing.roundNumber === roundNumber)
@@ -120,7 +117,7 @@ export function americanoPreviewBoard(options: BoardOptions): AmericanoBoard {
           matchId,
           position: pairing.position,
           courtName: COURTS[pairing.position - 1] ?? null,
-          startTime,
+          courtNumber: pairing.position,
           slot1PlayerIds: [...pairing.slot1],
           slot2PlayerIds: [...pairing.slot2],
           state,
@@ -131,7 +128,7 @@ export function americanoPreviewBoard(options: BoardOptions): AmericanoBoard {
             ? (memberOf(pairing.slot1[0]).name ?? null)
             : null,
           standsAt: awaiting
-            ? new Date(startTime.getTime() + 40 * MINUTE_MS)
+            ? new Date(options.start.getTime() + 40 * MINUTE_MS)
             : null,
           viewerSlot,
           canEnterScore:
@@ -151,7 +148,6 @@ export function americanoPreviewBoard(options: BoardOptions): AmericanoBoard {
           : live
             ? "on_court"
             : "scheduled",
-      startTime,
       canSwap: options.isOrganizer && !scored,
       matches,
     });
@@ -161,7 +157,10 @@ export function americanoPreviewBoard(options: BoardOptions): AmericanoBoard {
     isOrganizer: options.isOrganizer,
     posted: true,
     roundCount: ROUNDS,
+    roundCountPicked: true,
     matchMinutes: MATCH_MINUTES,
+    courtCount: COURTS.length,
+    namedCourts: [...COURTS],
     viewerGamePlayerId: playerId(VIEWER),
     players,
     fixedPairs,

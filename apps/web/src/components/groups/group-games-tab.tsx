@@ -350,6 +350,7 @@ export function GroupGamesTab({
                   rated={game.rated}
                   ratingScope={game.ratingScope}
                   genderTag={game.genderTag}
+                  joinSettings={game}
                   onJoinSeat={(sideIndex, position) => {
                     onJoinSeat(game.id, sideIndex, position);
                   }}

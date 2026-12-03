@@ -135,7 +135,6 @@ export function TournamentDrawDrawer({
   storedRoundCount,
   windowStart,
   windowEnd,
-  matchMinutes,
   courtNames,
   drawPending,
   drawError,
@@ -154,7 +153,6 @@ export function TournamentDrawDrawer({
   storedRoundCount: number | null | undefined;
   windowStart: Date | string | null | undefined;
   windowEnd: Date | string | null | undefined;
-  matchMinutes: number | null;
   courtNames: readonly string[];
   drawPending: boolean;
   drawError: { message: string; data?: { zodError?: unknown } | null } | null;
@@ -228,7 +226,6 @@ export function TournamentDrawDrawer({
               storedRoundCount={storedRoundCount}
               windowStart={windowStart}
               windowEnd={windowEnd}
-              matchMinutes={matchMinutes}
               courtNames={courtNames}
               drawPending={drawPending}
               drawError={drawError}

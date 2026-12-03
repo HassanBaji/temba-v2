@@ -56,6 +56,7 @@ export const rating = {
       nextBand: "Next band",
       ofTheWay: (percent: number) => `, ${percent}% of the way`,
       topBand: "Top band",
+      ceilingReached: (band: string) => `Top of ${band}`,
       toConfirm: "To confirm",
       confirmCount: (done: number, total: number) =>
         plural("en", total, {
@@ -65,8 +66,6 @@ export const rating = {
       noLevel: "No level yet",
       noLevelFootball: "Play a game that counts for Temba Level to get an OVR.",
       noLevelPadel: "Play a match that counts for Temba Level to get a Level.",
-      reliability: (value: string, extra: number) =>
-        `Reliability ${value}: a loss costs ${extra}% more until players rate you an ordinary game or better.`,
       noteFootball:
         "How good you are, on verified matches only. OVR runs 40 to 99 and never resets.",
       notePadel:
@@ -123,11 +122,7 @@ export const rating = {
     },
     spoken: (title: string, delta: string) => `${title}, ${delta} OVR`,
     ratings: (percent: number) => `Player ratings ${percent}%`,
-    ratingFrom: (rating: string, ballots: number) =>
-      plural("en", ballots, {
-        one: `${rating} from 1 teammate or opponent`,
-        other: `${rating} from {n} teammates and opponents`,
-      }),
+    rated: "From how your teammates and opponents rated you",
     noRating: (min: number) =>
       plural("en", min, {
         one: "Fewer than 1 rating this time, so this part is 0",
@@ -140,8 +135,6 @@ export const rating = {
     mvpYou: "Voted MVP by the players",
     mvpOther: "Not this time. Other marks don’t move OVR",
     mvpNone: "No MVP was voted. Only a voted MVP moves OVR",
-    reliability: "Reliability",
-    reliabilityLine: "Yours was below 100%, so the loss cost more",
     heldAt: (bound: string) => `Held at ${bound}`,
     heldFloor: (bound: string) =>
       `OVR does not go below ${bound}, so the rest of this drop was not taken`,
@@ -373,7 +366,6 @@ export const rating = {
       drew: (score: string) => `Drew ${score}`,
       lost: (score: string) => `Lost ${score}`,
       played: "Group game",
-      rated: (title: string, rating: string) => `${title}, rated ${rating}`,
       parts: (date: string, result: string, performance: string) =>
         `${date}. Result ${result}, performance ${performance}`,
       resultOnly: (date: string, result: string) => `${date}. Result ${result}`,
@@ -419,10 +411,14 @@ export const rating = {
       detail: (result: string, venue: string) => `${result}, ${venue}`,
       withParts: (detail: string, parts: string) => `${detail}. ${parts}`,
       result: "Result",
-      ratings: (rating: string) => `ratings ${rating}`,
+      ratings: "ratings",
       goals: (n: number) =>
         plural("en", n, { one: "1 goal", other: "{n} goals" }),
       mvp: "MVP",
+      lowerBandWin: "Pair a level below, so the win counted a quarter",
+      lowerBandLoss:
+        "Pair a level below, so the loss counted one and a half times",
+      heldAt: (band: string) => `Held at the top of ${band}`,
     },
     kingPlace: {
       title: "Level, King of the court",
@@ -494,8 +490,7 @@ export const rating = {
     },
     padel: {
       heading: "Your partner",
-      footnote:
-        "6 is an ordinary game. Low ratings from several players lower reliability, and a loss then costs more.",
+      footnote: "6 is an ordinary game.",
       closed: {
         title: "Ratings are closed",
         description: "This game’s ratings are in. Nothing more to rate.",
@@ -584,34 +579,20 @@ export const rating = {
     },
     result: {
       pending: {
-        title: "Your rating is on its way",
+        title: "Your result is on its way",
         everyone: (closes: string) =>
-          `${closes}. Then you see your rating and what it did to your tier points.`,
+          `${closes}. Then you see what it did to your tier points.`,
         everyoneOvr: (closes: string) =>
-          `${closes}. Then you see your rating and what moved your OVR.`,
-        everyoneReliability: (closes: string) =>
-          `${closes}. Then you see your rating and what it did to your reliability.`,
+          `${closes}. Then you see what moved your OVR.`,
+        everyoneLevelCheck: (closes: string) =>
+          `${closes}. Then you see where players placed your level.`,
         organizer: (closes: string) =>
-          `The organizer rates everyone. You see your rating and what it did to your tier points once they submit, by ${closes} at the latest.`,
+          `The organizer rates everyone. You see what it did to your tier points once they submit, by ${closes} at the latest.`,
       },
       game: "Your game",
       gameOn: (day: string) => `Your game, ${day}`,
       score: (slot1: string, score: string, slot2: string) =>
         `${slot1} ${score} ${slot2}`,
-      rating: {
-        ofTen: "of 10",
-        spoken: (rating: string) => `Rated ${rating} of 10`,
-        from: (n: number) =>
-          plural("en", n, {
-            one: "From 1 rating.",
-            other: "From {n} ratings.",
-          }),
-        trimmed: "The highest and lowest were dropped.",
-        double: "The organizer’s counted double.",
-        trimmedAndDouble:
-          "The highest and lowest were dropped; the organizer’s counted double.",
-        average: (rating: string) => `The game’s average was ${rating}.`,
-      },
       outcome: {
         won: (score: string) => `Won ${score}`,
         drew: (score: string) => `Drew ${score}`,
@@ -628,46 +609,21 @@ export const rating = {
         title: "What it did to your points",
         result: "The result",
         performance: "How you played",
-        againstUsual: (rating: string, usual: string) =>
-          `${rating} against your usual ${usual}`,
-        rated: (rating: string) => `Rated ${rating}`,
+        ratedByPlayers: "From how the players rated you",
+        ratedByOrganizer: "From how the organizer rated you",
         total: (before: string, after: string) => `${before} to ${after}`,
         weight: (weight: number) =>
           `Performance counts for ${weight}% in this group`,
         spoken: (title: string, delta: string, count: number) =>
           `${title}, ${pointsCount(delta, count)}`,
       },
-      reliability: {
-        cardTitle: "Your rating",
-        title: "Reliability",
-        spoken: (value: string) => `Reliability ${value}`,
-        spokenMoved: (value: string, delta: string) =>
-          `Reliability ${value}, ${delta}`,
-        full: "At 100% a loss costs only what the result says.",
-        low: (extra: number) =>
-          `Below 100% a loss costs more. At yours, ${extra}% more.`,
-        nobody: (min: number) =>
-          `Nobody rated you, and it takes ${min}. Your reliability stays where it was.`,
-        tooFew: (n: number, min: number) =>
-          plural("en", n, {
-            one: `Only 1 player rated you, and it takes ${min}. Your reliability stays where it was.`,
-            other: `Only {n} players rated you, and it takes ${min}. Your reliability stays where it was.`,
-          }),
-        footnote:
-          "Low ratings from several players lower it. An ordinary game or better brings it back.",
-      },
       noRating: {
         organizerRated:
           "You rated this game, so yours moved on the result alone.",
         organizerDidNotRate:
           "The organizer didn’t rate you, so yours moved on the result alone.",
-        nobody: (min: number) =>
-          `Nobody rated you, and it takes ${min}. Yours moved on the result alone.`,
-        tooFew: (n: number, min: number) =>
-          plural("en", n, {
-            one: `Only 1 player rated you, and it takes ${min}. Yours moved on the result alone.`,
-            other: `Only {n} players rated you, and it takes ${min}. Yours moved on the result alone.`,
-          }),
+        tooFew:
+          "Too few players rated you, so yours moved on the result alone.",
       },
       tier: {
         title: "Your tier",
@@ -695,7 +651,6 @@ export const rating = {
           }),
         picked: "Picked by the organizer",
         tieBreak: "Picked by the organizer after a tied vote",
-        rated: (how: string, rating: string) => `${how}, rated ${rating}`,
       },
       footnote:
         "A group game. It moved your tier points here and nothing else: not your Temba Level, not any Rank.",
@@ -925,15 +880,7 @@ export const rating = {
   },
   publicGame: {
     label: "Public game",
-    createNote:
-      "No group needed. Anyone inside its Level range can join, at a partner venue.",
     createAction: "Create a public game",
-    levelRangeNote: "Recommended",
-    levelRangeHint:
-      "Strangers join a public game. A Level range keeps it even.",
-    noPartnerVenues: "No partner venues yet, so a public game can’t be made.",
-    noPartnerPitches:
-      "No partner venues with a football pitch yet, so a public football game can’t be made.",
     sport: "Sport",
     countsNote:
       "Both sides confirm the score within 24 hours. If not, it stands and doesn’t count.",
@@ -952,14 +899,24 @@ export const rating = {
     hub: {
       emptyTitle: "No public games right now",
       emptyLine:
-        "Public games at partner venues show here. Make one and anyone in its Level range can join.",
+        "Public games and the games verified groups show in Public appear here.",
       emptySportLine: (sport: string) =>
-        `${sport} public games at partner venues show here. Make one and anyone in its Level range can join.`,
+        `${sport} public games and the games verified groups show in Public appear here.`,
     },
   },
   proveIt: {
     line: (band: string) =>
       `You declared ${band} and lost to a pair at your level, so this loss counted one and a half times.`,
+  },
+  ceiling: {
+    held: (band: string) => `Held at the top of ${band}.`,
+    next: (band: string) => `${band} comes with official tournaments.`,
+  },
+  lowerBand: {
+    win: (band: string) =>
+      `The other pair was a level below ${band}, so this win counted a quarter.`,
+    loss: (band: string) =>
+      `The other pair was a level below ${band}, so this loss counted one and a half times.`,
   },
   levelCheck: {
     question: (name: string) => `What level did ${name} play at?`,

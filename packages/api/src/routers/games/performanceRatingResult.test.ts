@@ -87,7 +87,7 @@ async function organizerRatedGame(database: TestDatabase) {
 describe("games.performanceRatingResult (screen 4c)", () => {
   recordJobs();
 
-  it("returns the closing time and no rating before the window settles", async () => {
+  it("returns the closing time and no result before the window settles", async () => {
     await withDb(async (db) => {
       const { f, matchId, a } = await organizerRatedGame(db);
       const window = await windowOf(db, matchId);
@@ -99,14 +99,14 @@ describe("games.performanceRatingResult (screen 4c)", () => {
         played: true,
         sport: "football",
         countsForLevel: false,
-        reliability: null,
+        levelCheckAsked: false,
         levelCheck: null,
         result: null,
       });
     });
   });
 
-  it("shows the settled rating, and two parts that add up to the stored move", async () => {
+  it("shows two parts that add up to the stored move, never the rating", async () => {
     await withDb(async (db) => {
       const { f, matchId, o, a, b, c } = await organizerRatedGame(db);
       await submitPerformanceRatings(db, {
@@ -129,12 +129,6 @@ describe("games.performanceRatingResult (screen 4c)", () => {
         bibs: { slot1: "black", slot2: "white" },
         viewerSide: 1,
         weightPercent: 30,
-        rating: {
-          hundredths: 900,
-          ballotsReceived: 1,
-          trimmed: false,
-          organizerCountedDouble: false,
-        },
         noRating: null,
         delta: stored.delta,
         pointsBefore: stored.pointsBefore,
@@ -144,7 +138,7 @@ describe("games.performanceRatingResult (screen 4c)", () => {
       expect(result.resultDelta).toBe(stored.resultDelta);
       expect(result.performanceDelta).toBe(stored.performanceDelta);
       expect(result.performanceDelta).toBeGreaterThan(0);
-      expect(result.rating?.gameAverageHundredths).toBe(700);
+      expect(result).not.toHaveProperty("rating");
       expect(result.tier).toMatchObject({
         placeAfter: null,
         gamesOfFive: 1,
@@ -221,24 +215,20 @@ describe("games.performanceRatingResult (screen 4c)", () => {
       });
 
       const organizer = (await resultFor(f, o)).result!;
-      expect(organizer.rating).toBeNull();
-      expect(organizer.noRating).toEqual({
-        reason: "organizer_rated",
-        ballotsReceived: 0,
-      });
+      expect(organizer.noRating).toBe("organizer_rated");
       expect(organizer.performanceDelta).toBe(0);
       expect(organizer.resultDelta).toBe(
         (await gameEvent(db, matchId, o)).delta,
       );
 
       const unrated = (await resultFor(f, d)).result!;
-      expect(unrated.noRating?.reason).toBe("organizer_did_not_rate");
+      expect(unrated.noRating).toBe("organizer_did_not_rate");
       expect(unrated.performanceDelta).toBe(0);
       expect(unrated.resultDelta).toBe(unrated.delta);
     });
   });
 
-  it("when everyone rates, counts the ballots received and says when too few came", async () => {
+  it("when everyone rates, counts the ratings and says when too few came", async () => {
     await withDb(async (db) => {
       const f = await footballGame(db);
       await setRatingSettings(f, {
@@ -278,24 +268,16 @@ describe("games.performanceRatingResult (screen 4c)", () => {
       const late = new Date(closesAt.getTime() + 60_000);
       const rated = await resultFor(f, a, late);
       expect(rated.state).toBe("settled");
-      expect(rated.result?.rating).toMatchObject({
-        ballotsReceived: 5,
-        trimmed: true,
-        organizerCountedDouble: true,
-      });
+      expect(rated.result?.noRating).toBeNull();
 
       const tooFew = (await resultFor(f, c, late)).result!;
-      expect(tooFew.rating).toBeNull();
-      expect(tooFew.noRating).toEqual({
-        reason: "too_few_ballots",
-        ballotsReceived: 2,
-      });
+      expect(tooFew.noRating).toBe("too_few_ballots");
       expect(tooFew.resultDelta + tooFew.performanceDelta).toBe(tooFew.delta);
       expect(tooFew.performanceDelta).toBe(0);
     });
   });
 
-  it("names the MVP with the rating they settled at", async () => {
+  it("names the MVP without the rating they settled at", async () => {
     await withDb(async (db) => {
       const { f, o, a, b } = await organizerRatedGame(db);
       await db
@@ -318,8 +300,8 @@ describe("games.performanceRatingResult (screen 4c)", () => {
         isViewer: false,
         decidedBy: "organizer",
         votes: null,
-        ratingHundredths: 900,
       });
+      expect(mvp).not.toHaveProperty("ratingHundredths");
       expect((await resultFor(f, a)).result?.mvp?.isViewer).toBe(true);
     });
   });

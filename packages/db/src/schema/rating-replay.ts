@@ -11,13 +11,24 @@ export type RatingReplayTable =
   | "ratings"
   | "rating_events"
   | "king_place_awards"
-  | "level_overrides";
+  | "level_overrides"
+  | "level_check_results";
 
 export type RatingReplaySummary = {
-  /** Rows the run updated, by table. */
-  changed: Record<RatingReplayTable, number>;
+  /**
+   * Rows the run updated, by table. Runs recorded while the recalculation
+   * refused any Level check result have no `level_check_results`.
+   */
+  changed: Record<Exclude<RatingReplayTable, "level_check_results">, number> &
+    Partial<Record<"level_check_results", number>>;
   /** Padel ledger rows when the run was applied, so a restore can tell one was added or removed since. */
-  ledger: { events: number; overrides: number; awards: number };
+  ledger: {
+    events: number;
+    overrides: number;
+    awards: number;
+    /** Left out by those runs too. */
+    levelChecks?: number;
+  };
   /** Rows the run could not recompute and carried over by their stored move. */
   carriedUnplaced: number;
 };

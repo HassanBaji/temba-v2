@@ -36,6 +36,20 @@ describe("calibrateLevelView", () => {
     expect(calibrateLevelUnchanged(view, 30)).toBe(false);
   });
 
+  it("starts a padel player above B- at the Level ceiling", () => {
+    const view = calibrateLevelView(
+      {
+        name: "Sara K",
+        sport: "padel",
+        rating: { level: "5.3", levelValue: 5.3, provisional: false },
+      },
+      "en",
+    );
+    expect(view.currentValue).toBe(53);
+    expect(view.startValue).toBe(48);
+    expect(calibrateLevelUnchanged(view, view.startValue)).toBe(false);
+  });
+
   it("says a Provisional player stops being Provisional", () => {
     const view = calibrateLevelView(
       {

@@ -29,6 +29,8 @@ import { Button } from "~/components/ui/button";
 import { Skeleton } from "~/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs";
 import { toastGlobalFormError } from "~/lib/form-mutation-error";
+import { registerResultToast } from "~/lib/register-result-toast";
+import { publicListing } from "@repo/domain/game-audience";
 import { isPublicGame } from "@repo/domain/game-rating-scope";
 import {
   filterBySport,
@@ -36,16 +38,12 @@ import {
   sportFilters,
   type SportFilter,
 } from "@repo/domain/football-hub";
-import { gameJoinToast } from "@repo/domain/game-copy";
+import { gameJoinResultToast } from "@repo/domain/game-copy";
 import {
   gamesHubTabFromQuery,
   gamesHubTabQuery,
 } from "@repo/domain/games-hub-tab";
-import {
-  hubGameCardPlan,
-  hubRegisterToast,
-  hubWaitlistJoinCall,
-} from "@repo/domain/game-card";
+import { hubGameCardPlan, hubWaitlistJoinCall } from "@repo/domain/game-card";
 import { gameViewerStatus } from "@repo/domain/game-summary-cta";
 import {
   HISTORY_PAGE_SIZE,
@@ -77,6 +75,7 @@ function GamesHubTabPanel({
   onConfirmScore,
   sportFilter,
   pendingGameId,
+  publicTab = false,
 }: {
   isLoading: boolean;
   errorMessage?: string;
@@ -93,6 +92,8 @@ function GamesHubTabPanel({
   onJoinWaitlist: (game: HubGame) => void;
   onRegister: (gameId: string) => void;
   pendingGameId: string | null;
+  /** The Public tab says where each Game comes from and how a new player gets in. */
+  publicTab?: boolean;
 }) {
   const m = useMessages();
   const locale = useLocale();
@@ -174,6 +175,7 @@ function GamesHubTabPanel({
       <FootballGameCard
         key={game.id}
         game={game}
+        listing={publicTab ? publicListing(game, locale) : null}
         pending={pendingGameId === game.id}
         onJoinWaitlist={() => {
           onJoinWaitlist(game);
@@ -246,6 +248,7 @@ function GamesHubTabPanel({
               key={game.id}
               game={game}
               href={`/dashboard/games/${game.id}`}
+              listing={publicTab ? publicListing(game, locale) : null}
               actionPending={pendingGameId === game.id}
               onJoinSeat={(sideIndex, position) => {
                 onJoinSeat(game.id, sideIndex, position);
@@ -296,6 +299,8 @@ function GamesHubTabPanel({
             publicGame={isPublicGame(game)}
             challenge={challenge}
             genderTag={game.genderTag}
+            joinSettings={game}
+            listing={publicTab ? publicListing(game, locale) : null}
             onJoinSeat={(sideIndex, position) => {
               onJoinSeat(game.id, sideIndex, position);
             }}
@@ -551,7 +556,7 @@ export default function GamesHubPage({
 
   const registerSeat = api.games.registerSeat.useMutation({
     onSuccess: async (result) => {
-      toast.success(gameJoinToast(result.waitlisted, locale));
+      toast.success(gameJoinResultToast(result, locale));
       await refreshLists();
     },
     onError: async (error) => {
@@ -562,7 +567,7 @@ export default function GamesHubPage({
 
   const register = api.games.register.useMutation({
     onSuccess: async (result) => {
-      toast.success(hubRegisterToast(result.waitlisted, locale));
+      toast.success(registerResultToast(result, locale));
       await refreshLists();
     },
     onError: async (error) => {
@@ -681,6 +686,7 @@ export default function GamesHubPage({
             }
             sportFilter={sportFilter}
             pendingGameId={pendingGameId}
+            publicTab
           />
         </TabsContent>
         <TabsContent value="history">

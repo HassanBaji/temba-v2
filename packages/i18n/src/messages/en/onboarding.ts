@@ -35,19 +35,6 @@ export const onboarding = {
       name: "Advanced",
       detail: "Wins tournaments, finishes points at the net.",
     },
-    competitor: {
-      name: "Competitor",
-      detail:
-        "Places in tournaments, pressures at the net, defends the lob well.",
-    },
-    expert: {
-      name: "Expert",
-      detail: "Top of the local scene, reads the game a step ahead.",
-    },
-    pro: {
-      name: "Pro",
-      detail: "Competes on the national or international circuit.",
-    },
   },
   padelSide: {
     left: "backhand side",

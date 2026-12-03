@@ -36,15 +36,18 @@ import { postAmericanoRounds } from "#src/routers/games/postAmericanoRounds";
 import { postPoolDraw } from "#src/routers/games/postPoolDraw";
 import { postRounds } from "#src/routers/games/postRounds";
 import { publishFootballTeams } from "#src/routers/games/publishFootballTeams";
-import { register } from "#src/routers/games/register";
-import { registerSeat } from "#src/routers/games/registerSeat";
+import { register } from "#src/games/new-player-registers.test-support";
+import { registerSeat } from "#src/games/new-player-registers.test-support";
 import { saveFootballScore } from "#src/routers/games/saveFootballScore";
 import { scoreSet } from "#src/routers/games/scoreSet";
 import { connectLiveBoardTv } from "#src/routers/liveBoards/connect";
 import { disconnectLiveBoardTv } from "#src/routers/liveBoards/disconnectTv";
 import { liveBoardForGame } from "#src/routers/liveBoards/forGame";
 import { setLiveBoardMessage } from "#src/routers/liveBoards/setMessage";
-import { setLiveBoardRoundClock } from "#src/routers/liveBoards/setRoundClock";
+import {
+  setLiveBoardRoundClock,
+  setRoundClockProcedure,
+} from "#src/routers/liveBoards/setRoundClock";
 import { liveBoardSnapshot } from "#src/routers/liveBoards/snapshot";
 import { startLiveBoard } from "#src/routers/liveBoards/start";
 import { stopLiveBoard } from "#src/routers/liveBoards/stop";
@@ -129,13 +132,19 @@ const TEAM_NAMES = [
   ["Omar Ghanem", "Jassim Hassan"],
 ] as const;
 
-/** A Rounds-shaped Social of four pairs on two Courts, draw posted, no Round made. */
-async function seedSocial(database: TestDatabase, venueName?: string) {
+/**
+ * A Rounds-shaped Social of four pairs on two Courts, draw posted, no Round
+ * made. It plays 30-minute games unless `matchMinutes` says otherwise.
+ */
+async function seedSocial(
+  database: TestDatabase,
+  options: { venueName?: string; matchMinutes?: number | null } = {},
+) {
   const owner = await insertUser(database, "Hassan Haji");
   const { venueId, courtIds } = await insertVenue(
     database,
     ["Court 1", "Court 2"],
-    venueName,
+    options.venueName,
   );
   const groupId = await insertGroup(database, owner.id);
   const created = await createTournament(database as unknown as Db, {
@@ -148,7 +157,8 @@ async function seedSocial(database: TestDatabase, venueName?: string) {
     poolCount: 1,
     venueId,
     courtIds,
-    matchMinutes: 30,
+    matchMinutes:
+      options.matchMinutes === undefined ? 30 : options.matchMinutes,
     windowStart: WINDOW_START,
     windowEnd: WINDOW_END,
   });
@@ -301,7 +311,7 @@ describe("Show on TV", () => {
   it("draws another code when the first is on a running board", async () => {
     await withDb(async (database) => {
       const one = await seedSocial(database);
-      const two = await seedSocial(database, "Padel Point");
+      const two = await seedSocial(database, { venueName: "Padel Point" });
       const codes = ["111111", "111111", "222222"];
       const createCode = () => codes.shift() ?? "999999";
       const first = await startLiveBoard(database as unknown as Db, {
@@ -477,9 +487,43 @@ describe("a Social's board", () => {
         "not_made",
         "not_made",
       ]);
-      expect(snapshot.content.rounds.every((round) => round.startTime)).toBe(
-        true,
-      );
+      expect(
+        snapshot.content.rounds.some((round) => "startTime" in round),
+      ).toBe(false);
+    });
+  });
+
+  it("carries no start time and no Game length for a Social that has none", async () => {
+    await withDb(async (database) => {
+      const seeded = await seedSocial(database, { matchMinutes: null });
+      await postEveryRound(database, seeded);
+      const { token } = await startAndConnect(database, seeded);
+      const snapshot = await liveSnapshot(database, token);
+      if (snapshot.content.kind !== "social") {
+        throw new Error("Expected a Social");
+      }
+      expect(snapshot.content.matchMinutes).toBeNull();
+      expect(snapshot.content.rounds.map((round) => round.state)).toEqual([
+        "on_court",
+        "scheduled",
+        "scheduled",
+      ]);
+      const matches = snapshot.content.rounds.flatMap((round) => round.matches);
+      expect(matches).toHaveLength(6);
+      expect(
+        [...snapshot.content.rounds, ...matches].some(
+          (row) => "startTime" in row,
+        ),
+      ).toBe(false);
+      expect(
+        snapshot.content.rounds.map((round) =>
+          round.matches.map((match) => match.courtName),
+        ),
+      ).toEqual([
+        ["Court 1", "Court 2"],
+        ["Court 1", "Court 2"],
+        ["Court 1", "Court 2"],
+      ]);
     });
   });
 
@@ -1100,7 +1144,7 @@ describe("the board control", () => {
     });
   });
 
-  it("lets the Organizer start, pause and resume the Round clock, and hand it back to the schedule", async () => {
+  it("lets the Organizer start, pause and resume the Round clock, which waits for Start", async () => {
     await withDb(async (database) => {
       const seeded = await seedSocial(database);
       await postEveryRound(database, seeded);
@@ -1133,7 +1177,13 @@ describe("the board control", () => {
 
       expect(await onTv(at(5))).toEqual({
         state: "on_court",
-        clock: { kind: "left", seconds: 25 * 60 },
+        clock: { kind: "ready", seconds: 30 * 60 },
+      });
+      await tap("pause", at(6));
+      await tap("resume", at(7));
+      expect((await onTv(at(8))).clock).toEqual({
+        kind: "ready",
+        seconds: 30 * 60,
       });
 
       await tap("start", at(12));
@@ -1154,31 +1204,97 @@ describe("the board control", () => {
         state: "on_court",
         clock: { kind: "left", seconds: 17 * 60 },
       });
-      expect(
-        (await control(database, seeded.gameId, seeded.owner.id)).board
-          ?.roundClock,
-      ).toMatchObject({ byHand: true, roundNumber: 1, startedAt: at(12) });
+      const roundClock = (
+        await control(database, seeded.gameId, seeded.owner.id)
+      ).board?.roundClock;
+      expect(roundClock).toMatchObject({ roundNumber: 1, startedAt: at(12) });
+      expect(roundClock).not.toHaveProperty("byHand");
 
-      // No Match time moved: the clock is the board's alone.
-      const starts = await database.query.matches.findMany({
-        where: eq(matches.gameId, seeded.gameId),
-        columns: { startTime: true, roundNumber: true },
-      });
-      expect(
-        starts
-          .filter((row) => row.roundNumber === 1)
-          .every((row) => row.startTime?.getTime() === at(0).getTime()),
-      ).toBe(true);
-
-      await tap("schedule", at(36));
-      expect(await onTv(at(36))).toEqual({
+      expect(await onTv(at(60))).toEqual({
         state: "on_court",
         clock: { kind: "left", seconds: 0 },
       });
     });
   });
 
-  it("makes each Round wait for Start once the Organizer runs the clock", async () => {
+  it("counts the Round up from Start when the Social has no Game length", async () => {
+    await withDb(async (database) => {
+      const seeded = await seedSocial(database, { matchMinutes: null });
+      await postEveryRound(database, seeded);
+      const { code } = (await startAndConnect(database, seeded)).control;
+      const at = (minutes: number) =>
+        new Date(WINDOW_START.getTime() + minutes * MINUTE);
+      const args = {
+        gameId: seeded.gameId,
+        userId: seeded.owner.id,
+        roundNumber: 1,
+      };
+      const clockAt = async (now: Date) => {
+        const snapshot = await snapshotAt(database, code, now);
+        if (snapshot.content.kind !== "social") {
+          throw new Error("Expected a Social");
+        }
+        return socialBoardView(
+          snapshot.content,
+          now,
+          snapshot.settings.roundClock,
+        ).clock;
+      };
+
+      expect(
+        (await control(database, seeded.gameId, seeded.owner.id)).board?.status,
+      ).toMatchObject({
+        phase: "live",
+        round: { roundNumber: 1, lengthSeconds: null },
+      });
+      expect(await clockAt(at(5))).toEqual({ kind: "ready", seconds: 0 });
+
+      await setLiveBoardRoundClock(database as unknown as Db, {
+        ...args,
+        action: "start",
+        now: at(10),
+      });
+      expect(await clockAt(at(14))).toEqual({
+        kind: "elapsed",
+        seconds: 4 * 60,
+      });
+
+      await setLiveBoardRoundClock(database as unknown as Db, {
+        ...args,
+        action: "pause",
+        now: at(20),
+      });
+      expect(await clockAt(at(30))).toEqual({
+        kind: "paused",
+        seconds: 10 * 60,
+      });
+
+      await setLiveBoardRoundClock(database as unknown as Db, {
+        ...args,
+        action: "resume",
+        now: at(30),
+      });
+      expect(await clockAt(at(31))).toEqual({
+        kind: "elapsed",
+        seconds: 11 * 60,
+      });
+    });
+  });
+
+  it("takes start, pause and resume only: there is no schedule to hand the clock back to", () => {
+    const [input] = setRoundClockProcedure._def.inputs as [
+      { parse: (value: unknown) => unknown },
+    ];
+    const gameId = crypto.randomUUID();
+    for (const action of ["start", "pause", "resume"]) {
+      expect(input.parse({ gameId, action })).toEqual({ gameId, action });
+    }
+    for (const action of ["schedule", "by_hand", "stop"]) {
+      expect(() => input.parse({ gameId, action }), action).toThrow();
+    }
+  });
+
+  it("makes each Round wait for Start: the next one reads ready when the Round on court is settled", async () => {
     await withDb(async (database) => {
       const seeded = await seedSocial(database);
       await postEveryRound(database, seeded);
@@ -1215,7 +1331,7 @@ describe("the board control", () => {
       );
       expect(view.current).toMatchObject({
         roundNumber: 2,
-        state: "scheduled",
+        state: "on_court",
       });
       expect(view.clock).toEqual({ kind: "ready", seconds: 30 * 60 });
 

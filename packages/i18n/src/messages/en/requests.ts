@@ -68,6 +68,8 @@ export const requests = {
     inside: (level: string, range: string) =>
       `Level ${level} is now inside this game’s ${range}.`,
     noLevel: (range: string) => `No level yet. This game is ${range}.`,
+    asksToJoin: "Asked to join this game.",
+    withPartner: (name: string) => `Asked to play with ${name}.`,
     outsideNoRange: "Asked to play outside this game’s level.",
     notInGroupYourLink: (group: string) =>
       `Not in ${group} yet, came through your link.`,

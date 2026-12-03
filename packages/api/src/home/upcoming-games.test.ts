@@ -4,6 +4,7 @@ import { describe, it } from "vitest";
 import {
   filterAndSortMyGamesHubGames,
   filterAndSortPublicHubGames,
+  isGameLive,
   isMyGamesHubGame,
   isPublicHubGame,
   type GameListCandidate,
@@ -58,6 +59,55 @@ function publicCandidate(
     ...overrides,
   };
 }
+
+describe("a live Game", () => {
+  const social = (overrides: Partial<GameListCandidate>) =>
+    candidate({
+      id: "social",
+      format: "friendly_tournament",
+      windowStart: new Date("2026-08-30T16:00:00.000Z"),
+      windowEnd: new Date("2026-08-30T20:00:00.000Z"),
+      matches: [
+        { startTime: null, status: "completed" },
+        { startTime: null, status: "pending" },
+      ],
+      ...overrides,
+    });
+
+  it("is over with its window when its open Matches have no clock time", () => {
+    assert.equal(isGameLive(social({}), NOW), false);
+    assert.equal(
+      isGameLive(
+        social({ windowEnd: new Date("2026-08-31T18:00:00.000Z") }),
+        NOW,
+      ),
+      true,
+    );
+  });
+
+  it("stays live past its window while an open Match is still to start", () => {
+    const game = social({
+      matches: [
+        { startTime: new Date("2026-09-06T16:00:00.000Z"), status: "pending" },
+      ],
+    });
+    assert.equal(isGameLive(game, NOW), true);
+  });
+
+  it("stays live with no window while a Match with no clock time is open", () => {
+    assert.equal(isGameLive(social({ windowEnd: null }), NOW), true);
+    assert.equal(
+      isGameLive(
+        social({
+          windowEnd: null,
+          matches: [{ startTime: null, status: "completed" }],
+        }),
+        NOW,
+      ),
+      false,
+    );
+  });
+});
 
 describe("My Games hub list", () => {
   it("includes live upcoming Games on Groups the User belongs to", () => {

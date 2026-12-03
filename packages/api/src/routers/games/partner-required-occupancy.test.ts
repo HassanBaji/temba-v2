@@ -19,8 +19,8 @@ import { kick } from "#src/routers/games/kick";
 import { leaveGame } from "#src/routers/games/leave";
 import { mergeHalfTeams } from "#src/routers/games/mergeHalfTeams";
 import { moveSeat } from "#src/routers/games/moveSeat";
-import { registerSeat } from "#src/routers/games/registerSeat";
-import { registerWithPartner } from "#src/routers/games/registerWithPartner";
+import { registerSeat } from "#src/games/new-player-registers.test-support";
+import { registerWithPartner } from "#src/games/new-player-registers.test-support";
 import { sendLookupInvite } from "#src/routers/games/sendLookupInvite";
 import { requireGame } from "#src/games/access";
 import { occupySeat } from "#src/games/seats";
@@ -199,7 +199,11 @@ describe("partner-required occupancy", () => {
           partner,
           sideIndex,
         });
-        expect(result).toEqual({ ok: true, waitlisted: false });
+        expect(result).toEqual({
+          ok: true,
+          waitlisted: false,
+          requested: false,
+        });
       }
 
       const extraCaller = await insertUser(db, "extra-caller@example.com");

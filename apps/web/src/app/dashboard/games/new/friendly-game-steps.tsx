@@ -2,14 +2,20 @@
 
 import * as React from "react";
 
+import {
+  AudienceFacts,
+  AudienceField,
+  ShowInPublicCard,
+} from "~/app/dashboard/games/new/_parts/audience-field";
 import { DayField } from "~/app/dashboard/games/new/_parts/day-field";
 import {
   GroupField,
+  PublicGameSportField,
   type CreateGroup,
-  type PublicGameChoice,
 } from "~/app/dashboard/games/new/_parts/group-field";
 import { LevelBandRow } from "~/app/dashboard/games/new/_parts/level-band-row";
 import { GenderTagField } from "~/app/dashboard/games/new/_parts/gender-tag-field";
+import { JoinSettingsField } from "~/app/dashboard/games/new/_parts/join-settings-field";
 import { MvpModeField } from "~/app/dashboard/games/new/_parts/mvp-mode-field";
 import {
   PaymentTrackingField,
@@ -71,11 +77,17 @@ import {
   upcomingGameWindowFinishSlots,
   upcomingGameWindowTimeSlots,
 } from "@repo/domain/game-window";
-import { gameRatingScopeLabel } from "@repo/domain/game-rating-scope";
+import {
+  audienceReviewRows,
+  draftRatedRange,
+  newPlayersLabel,
+  type GameAudience,
+} from "@repo/domain/game-audience";
 import {
   gameGenderTagLabel,
   type GameGenderTag,
 } from "@repo/domain/game-gender-tag";
+import { joinSettingsSummary } from "@repo/domain/game-join-settings";
 import { mvpModeCopy, type MvpMode } from "@repo/domain/marks";
 import { DEFAULT_SPORT, type Sport } from "@repo/domain/sport";
 
@@ -96,7 +108,13 @@ export function FriendlyGameSteps({
   selectedGroupId,
   groupError,
   onGroupId,
-  publicChoice,
+  audience,
+  audienceChoice,
+  onPublicSport,
+  fromGroup,
+  showInPublic,
+  partnerVenue,
+  venueEmptyMessage,
   venueCopy,
   venues,
   venuesLocked,
@@ -134,6 +152,7 @@ export function FriendlyGameSteps({
   onCustomName,
   reviewGroup,
   reviewVenue,
+  reviewWhen,
   groupVerified,
   rated,
   onRated,
@@ -143,6 +162,10 @@ export function FriendlyGameSteps({
   seriesReview,
   genderTag,
   onGenderTag,
+  requiresApproval,
+  onRequiresApproval,
+  isHidden,
+  onIsHidden,
 }: {
   sport?: Sport;
   sideSize: number;
@@ -157,8 +180,22 @@ export function FriendlyGameSteps({
   selectedGroupId: string;
   groupError?: string;
   onGroupId: (groupId: string) => void;
-  /** Offered on a Friendly game: a Public Game has no Group. */
-  publicChoice?: PublicGameChoice;
+  /** Who the Game is for: its Group, its Group and Public, or anyone (ADR-0122). */
+  audience: GameAudience;
+  /** Offered to an Operator: a Game for a Group, or a Public Game with none. */
+  audienceChoice?: { onGroup: () => void; onPublic: () => void };
+  onPublicSport: (sport: Sport) => void;
+  /** The flow was started inside the Group, so it is shown and not picked. */
+  fromGroup: boolean;
+  /** Offered once a Verified Group is picked. */
+  showInPublic?: {
+    newPlayersAsk: boolean;
+    onShown: (shown: boolean) => void;
+    onNewPlayersAsk: (asks: boolean) => void;
+  };
+  /** Whether a Public Game's Venue is a partner Venue; null until one is picked. */
+  partnerVenue: boolean | null;
+  venueEmptyMessage?: string;
   venueCopy: string;
   venues: readonly CreateVenue[];
   venuesLocked: boolean;
@@ -199,6 +236,8 @@ export function FriendlyGameSteps({
   onCustomName: (customName: string) => void;
   reviewGroup: string;
   reviewVenue: string;
+  /** The day with its start and finish, once they make a valid window. */
+  reviewWhen: string | null;
   groupVerified: boolean;
   rated: boolean;
   onRated: (rated: boolean) => void;
@@ -209,6 +248,10 @@ export function FriendlyGameSteps({
   seriesReview: string | null;
   genderTag: GameGenderTag | null;
   onGenderTag: (genderTag: GameGenderTag | null) => void;
+  requiresApproval: boolean;
+  onRequiresApproval: (requiresApproval: boolean) => void;
+  isHidden: boolean;
+  onIsHidden: (isHidden: boolean) => void;
 }) {
   const m = useMessages();
   const locale = useLocale();
@@ -261,7 +304,20 @@ export function FriendlyGameSteps({
     const ovr = levelBandSelectOvr(value, bound);
     return ovr == null ? c.openBound : m.level.ovr(ovr);
   };
-  const publicGame = publicChoice?.selected === true;
+  const publicGame = audience === "public";
+  const shownInPublic = audience !== "members";
+  const joinReview = joinSettingsSummary(
+    { requiresApproval, isHidden: isHidden && !shownInPublic },
+    locale,
+  );
+  const audienceReview = audienceReviewRows(
+    {
+      audience,
+      ratedRange: draftRatedRange({ levelMin, levelMax }, locale, sport),
+      partnerVenue,
+    },
+    locale,
+  );
   const levelRangeShown = createLevelRangeShown({
     sport,
     hasGroup: Boolean(selectedGroupId),
@@ -276,16 +332,9 @@ export function FriendlyGameSteps({
     <section className="flex flex-col gap-3">
       <SectionHeading
         id="game-level-label"
-        title={c.levelRange}
-        meta={
-          publicGame ? m.rating.publicGame.levelRangeNote : m.common.optional
-        }
+        title={publicGame ? m.publicGames.range.title : c.levelRange}
+        meta={publicGame ? m.common.required : m.common.optional}
       />
-      {publicGame ? (
-        <FieldDescription>
-          {m.rating.publicGame.levelRangeHint}
-        </FieldDescription>
-      ) : null}
       <LevelBandRow
         id="game-level-min"
         label={c.minimumLevel}
@@ -332,7 +381,9 @@ export function FriendlyGameSteps({
       <div className="text-body flex items-center justify-between gap-3">
         <p className="text-muted-foreground">
           {levelOpen ? (
-            c.openToAnyone
+            publicGame ? null : (
+              c.openToAnyone
+            )
           ) : (
             <>
               {c.minimum}{" "}
@@ -347,7 +398,7 @@ export function FriendlyGameSteps({
             </>
           )}
         </p>
-        {levelOpen ? null : (
+        {levelOpen || publicGame ? null : (
           <button
             type="button"
             className="text-muted-foreground focus-visible:ring-ring/50 inline-flex min-h-11 items-center underline outline-none focus-visible:ring-[3px]"
@@ -360,11 +411,16 @@ export function FriendlyGameSteps({
         )}
       </div>
       <FieldDescription id="game-level-range-copy">
-        {football
-          ? m.level.rangeFieldDescriptionFootball
-          : m.level.rangeFieldDescription}
+        {publicGame
+          ? m.publicGames.range.helper
+          : football
+            ? m.level.rangeFieldDescriptionFootball
+            : m.level.rangeFieldDescription}
       </FieldDescription>
       <FieldError id="game-level-max-error">{levelMaxError}</FieldError>
+      {publicGame ? (
+        <FieldDescription>{m.publicGames.range.needed}</FieldDescription>
+      ) : null}
     </section>
   );
 
@@ -408,23 +464,41 @@ export function FriendlyGameSteps({
     <>
       {step === 2 ? (
         <>
-          <GroupField
-            groups={groups}
-            selectedGroupId={selectedGroupId}
-            groupError={groupError}
-            publicChoice={publicChoice}
-            onGroupId={onGroupId}
-          />
+          {audienceChoice ? (
+            <AudienceField
+              audience={audience}
+              partnerVenue={partnerVenue}
+              onGroup={audienceChoice.onGroup}
+              onPublic={audienceChoice.onPublic}
+            />
+          ) : null}
+
+          {publicGame ? (
+            <PublicGameSportField sport={sport} onSport={onPublicSport} />
+          ) : (
+            <GroupField
+              groups={groups}
+              selectedGroupId={selectedGroupId}
+              groupError={groupError}
+              fromGroup={fromGroup}
+              onGroupId={onGroupId}
+            >
+              {showInPublic ? (
+                <ShowInPublicCard
+                  shown={audience === "group_and_public"}
+                  newPlayersAsk={showInPublic.newPlayersAsk}
+                  onShown={showInPublic.onShown}
+                  onNewPlayersAsk={showInPublic.onNewPlayersAsk}
+                />
+              ) : null}
+              {audienceChoice ? null : <AudienceFacts audience={audience} />}
+            </GroupField>
+          )}
 
           <VenueField
             unlocked={Boolean(selectedGroupId) || publicGame}
-            emptyCatalogMessage={
-              publicGame
-                ? football
-                  ? m.rating.publicGame.noPartnerPitches
-                  : m.rating.publicGame.noPartnerVenues
-                : undefined
-            }
+            publicGame={publicGame}
+            emptyCatalogMessage={venueEmptyMessage}
             venueCopy={venueCopy}
             venues={venues}
             venuesLocked={venuesLocked}
@@ -790,6 +864,15 @@ export function FriendlyGameSteps({
             onGenderTag={onGenderTag}
           />
 
+          <JoinSettingsField
+            idPrefix="game"
+            requiresApproval={requiresApproval}
+            onRequiresApproval={onRequiresApproval}
+            isHidden={isHidden}
+            onIsHidden={onIsHidden}
+            canHide={!shownInPublic}
+          />
+
           <MvpModeField idPrefix="game" mode={mvpMode} onMode={onMvpMode} />
 
           {ratingShown ? (
@@ -806,8 +889,30 @@ export function FriendlyGameSteps({
             {customName.trim() ? (
               <ReviewRow label={c.name} value={customName.trim()} />
             ) : null}
-            <ReviewRow label={m.invite.kind.group} value={reviewGroup} />
+            {publicGame ? null : (
+              <ReviewRow label={m.invite.kind.group} value={reviewGroup} />
+            )}
+            <ReviewRow
+              label={audienceReview.openTo.label}
+              value={audienceReview.openTo.value}
+            />
+            <ReviewRow
+              label={audienceReview.shownIn.label}
+              value={audienceReview.shownIn.value}
+            />
+            {audience === "group_and_public" && showInPublic ? (
+              <ReviewRow
+                label={m.publicGames.settings.newPlayers}
+                value={newPlayersLabel(showInPublic.newPlayersAsk, locale)}
+              />
+            ) : null}
             <ReviewRow label={m.webDashboard.venue.title} value={reviewVenue} />
+            {publicGame && reviewWhen ? (
+              <ReviewRow
+                label={m.socialCreate.review.when}
+                value={reviewWhen}
+              />
+            ) : null}
             <ReviewRow
               label={football ? m.common.players : c.seats}
               value={createFlowSeatsLabel(
@@ -820,10 +925,14 @@ export function FriendlyGameSteps({
               <ReviewRow label={m.series.attach.title} value={seriesReview} />
             ) : null}
             <ReviewRow
-              label={ratingChoice.title}
+              label={
+                publicGame
+                  ? audienceReview.countsToward.label
+                  : ratingChoice.title
+              }
               value={
                 publicGame
-                  ? gameRatingScopeLabel("temba", locale, sport)
+                  ? audienceReview.countsToward.value
                   : ratingChoice.scopeLabel
               }
             />
@@ -837,6 +946,12 @@ export function FriendlyGameSteps({
               <ReviewRow
                 label={m.createGame.genderTag.title}
                 value={gameGenderTagLabel(genderTag, locale) ?? ""}
+              />
+            ) : null}
+            {joinReview ? (
+              <ReviewRow
+                label={m.createGame.joinSettings.review.label}
+                value={joinReview}
               />
             ) : null}
             <ReviewRow

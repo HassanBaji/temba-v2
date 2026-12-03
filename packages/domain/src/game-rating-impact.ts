@@ -17,7 +17,7 @@ import {
 } from "./game-rating-scope";
 import { formatPadelLevel, levelFromMu } from "./level";
 import { displayLabelFromStoredBand, type LevelBand } from "./level-bands";
-import { formatPerformanceRating, MIN_BALLOTS } from "./performance-rating";
+import { MIN_BALLOTS } from "./performance-rating";
 import { levelMoveSteps } from "./rating-history";
 
 export function unratedLabel(locale: Locale) {
@@ -194,6 +194,64 @@ export function proveItLine(
 }
 
 /**
+ * What the Lower-band rule took from the viewer's padel Match, in μ points,
+ * and the band they showed before it (ADR-0120).
+ */
+export type LowerBandImpact = {
+  part: number;
+  outcome: "won" | "lost";
+  band: LevelBand;
+};
+
+/** Whether a stored Lower-band share cut a win or added to a loss; null when it took nothing. */
+export function lowerBandOutcome(
+  part: number | null,
+  outcomeScore: number,
+): LowerBandImpact["outcome"] | null {
+  if (part === null || outcomeScore === 0.5) {
+    return null;
+  }
+  return outcomeScore === 1 ? "won" : "lost";
+}
+
+/** A stored Lower-band share as the played Game reads it; null when it took nothing. */
+export function lowerBandImpact(event: {
+  part: number | null;
+  outcomeScore: number;
+  band: LevelBand;
+}): LowerBandImpact | null {
+  const outcome = lowerBandOutcome(event.part, event.outcomeScore);
+  return event.part === null || outcome === null
+    ? null
+    : { part: event.part, outcome, band: event.band };
+}
+
+/** The played Game's line when the Lower-band rule cut a win or made a loss cost more. */
+export function lowerBandLine(
+  lowerBand: LowerBandImpact | null | undefined,
+  locale: Locale,
+): string | null {
+  if (!lowerBand) {
+    return null;
+  }
+  const m = messagesFor(locale).rating.lowerBand;
+  const band = displayLabelFromStoredBand(lowerBand.band);
+  return lowerBand.outcome === "won" ? m.win(band) : m.loss(band);
+}
+
+/** The played Game's line when the Level ceiling held the Match (ADR-0118). */
+export function heldAtLine(
+  heldAt: LevelBand | null | undefined,
+  locale: Locale,
+): string | null {
+  return heldAt
+    ? messagesFor(locale).rating.ceiling.held(
+        displayLabelFromStoredBand(heldAt),
+      )
+    : null;
+}
+
+/**
  * What a rated padel Match did to the viewer's Level, read as the padel
  * Level reads everywhere: two decimals, never below 1.00.
  */
@@ -205,6 +263,8 @@ export function ratingImpactView(
     isProvisional: boolean;
     ratedMatchesRemainingToConfirm: number | null;
     proveIt?: ProveItImpact | null;
+    lowerBand?: LowerBandImpact | null;
+    heldAt?: LevelBand | null;
   },
   locale: Locale,
 ) {
@@ -219,6 +279,8 @@ export function ratingImpactView(
     newLevelLabel: formatPadelLevel(levelFromMu(ratingImpact.muAfter), 2),
     sentence: ratingImpactStandingSentence({ ...ratingImpact, locale }),
     proveItLine: proveItLine(ratingImpact.proveIt, locale),
+    lowerBandLine: lowerBandLine(ratingImpact.lowerBand, locale),
+    heldAtLine: heldAtLine(ratingImpact.heldAt, locale),
     directionText:
       direction === "up"
         ? m.increasedBy(magnitude)
@@ -245,11 +307,9 @@ export type OvrImpact = {
     performance: number | null;
     goals: number | null;
     mvp: number | null;
-    /** What low Reliability added to a loss (ADR-0095); null when nothing. */
-    reliability?: number | null;
   };
-  /** The viewer's settled rating and how many ratings they received; null without one. */
-  rating: { hundredths: number; ballots: number } | null;
+  /** Whether enough players rated the viewer for the ratings part to count. */
+  rated: boolean;
   /** The viewer's own goals and their side's goals conceded. */
   goals: { scored: number; conceded: number } | null;
   /** Whether the viewer, someone else or nobody was voted MVP. */
@@ -323,8 +383,7 @@ export function ovrMoveHeldAt(
     ovr.parts.result +
     (ovr.parts.performance ?? 0) +
     (ovr.parts.goals ?? 0) +
-    (ovr.parts.mvp ?? 0) +
-    (ovr.parts.reliability ?? 0);
+    (ovr.parts.mvp ?? 0);
   const heldBack = ovr.after - ovr.before - earned;
   if (Math.round(Math.abs(heldBack) * 10) === 0) {
     return null;
@@ -339,9 +398,8 @@ export function ovrMoveHeldAt(
 }
 
 /**
- * "What moved your OVR": one row per part the Match wrote, one more when low
- * Reliability made a loss cost more, then
- * the move in one decimal with where the Level stands. The shown rows add up
+ * "What moved your OVR": one row per part the Match wrote, then the move in
+ * one decimal with where the Level stands. The shown rows add up
  * to the shown move. A move cut at the 40 floor or the 99 ceiling shows each
  * part as earned and one more row for what the bound held back.
  */
@@ -368,12 +426,7 @@ export function ovrImpactView(
   if (ovr.parts.performance !== null) {
     rows.push({
       title: copy.ratings(percentOf(OVR_PART_WEIGHTS.performance)),
-      detail: ovr.rating
-        ? copy.ratingFrom(
-            formatPerformanceRating(ovr.rating.hundredths),
-            ovr.rating.ballots,
-          )
-        : copy.noRating(MIN_BALLOTS),
+      detail: ovr.rated ? copy.rated : copy.noRating(MIN_BALLOTS),
       part: ovr.parts.performance,
     });
   }
@@ -394,13 +447,6 @@ export function ovrImpactView(
             ? copy.mvpOther
             : copy.mvpNone,
       part: ovr.parts.mvp,
-    });
-  }
-  if (ovr.parts.reliability) {
-    rows.push({
-      title: copy.reliability,
-      detail: copy.reliabilityLine,
-      part: ovr.parts.reliability,
     });
   }
   const earned = rows.map((row) => row.part);

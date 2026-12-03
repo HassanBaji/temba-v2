@@ -21,7 +21,6 @@ const OPPONENTS = [
 ];
 
 function rounds(
-  start: Date,
   results: readonly ([number, number] | null)[],
 ): MyTournamentRound[] {
   return OPPONENTS.map((opponent, index) => {
@@ -29,7 +28,6 @@ function rounds(
     return {
       matchId: `fixture-match-${index + 1}`,
       roundNumber: index + 1,
-      startTime: new Date(start.getTime() + index * 30 * MINUTE),
       courtName: `Court ${(index % 3) + 1}`,
       completed: result != null,
       cancelled: false,
@@ -38,6 +36,12 @@ function rounds(
       opponent,
     };
   });
+}
+
+/** The Rounds follow each other, so the first one without a result is on court. */
+function firstUnplayedRound(results: readonly ([number, number] | null)[]) {
+  const index = OPPONENTS.findIndex((_, round) => results[round] == null);
+  return index < 0 ? null : index + 1;
 }
 
 function myTournament(
@@ -53,7 +57,8 @@ function myTournament(
     viewerPosition: null,
     poolFinished: false,
     winner: null,
-    rounds: rounds(start, results),
+    roundOnCourt: firstUnplayedRound(results),
+    rounds: rounds(results),
     ...overrides,
   };
 }

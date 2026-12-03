@@ -7,6 +7,7 @@ import { FriendlyGameJoinSheet } from "~/components/games/friendly-game-join-she
 import { useLocale } from "~/components/locale-provider";
 import type { FriendlyGameJoinSeat } from "@repo/domain/friendly-game-cta";
 import { gameDisplayName } from "@repo/domain/game-custom-name";
+import { joinRequestIsPending } from "@repo/domain/game-join-settings";
 import { api } from "~/trpc/react";
 
 /**
@@ -15,6 +16,7 @@ import { api } from "~/trpc/react";
  */
 export function GameLinkSocialJoinSheet({
   gameId,
+  token,
   open,
   onOpenChange,
   initialSeat,
@@ -22,6 +24,8 @@ export function GameLinkSocialJoinSheet({
   onPickSeat,
 }: {
   gameId: string;
+  /** The Invite link the viewer came through: it opens a Hidden Game (ADR-0121). */
+  token: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   initialSeat: FriendlyGameJoinSeat | null;
@@ -68,7 +72,12 @@ export function GameLinkSocialJoinSheet({
       gameId={gameId}
       format={data.format}
       registrationMode={data.registrationMode}
-      canRegister={data.canRegister}
+      canRegister={
+        data.canRegister ||
+        (data.isHidden &&
+          data.registrationStatus === "open" &&
+          !joinRequestIsPending(data))
+      }
       windowStart={data.windowStart}
       venueName={data.venue?.name ?? null}
       groupName={data.groupName}
@@ -81,9 +90,10 @@ export function GameLinkSocialJoinSheet({
       teamsAllowed={data.teamsAllowed}
       storedRoundCount={data.roundCount}
       windowEnd={data.windowEnd}
-      matchMinutes={data.matchMinutes}
       allowSoloRegister={data.allowSoloRegister}
       organizerMakesTeams={data.organizerMakesTeams}
+      viewerNeedsApproval={data.viewerNeedsApproval}
+      inviteToken={token}
       onPickSeat={onPickSeat}
     />
   );

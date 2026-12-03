@@ -1,10 +1,16 @@
 import type { DbClient, DbTx } from "@repo/db";
 import { TRPCError } from "@trpc/server";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 
 import {
   challengeProposals,
   challenges,
+  gameInviteLinks,
+  gameJoinRequests,
+  GameJoinRequestStatusEnum,
+  gameLevelRangeRequests,
+  GameLevelRangeRequestStatusEnum,
+  gameMemberInvites,
   gamePlayers,
   games,
   gameTeams,
@@ -336,12 +342,35 @@ export async function userPassesJoinGate(
   return game.createdBy === userId;
 }
 
+/**
+ * A Group's Game shown in Public seats a new player through the Group
+ * (ADR-0122): they join it, or ask to, with `games.joinGroupFromPublicGame`.
+ * The Register doors are for its members. An Invite door still seats whoever
+ * it names.
+ */
+export async function newPlayerJoinsThroughGroup(
+  database: DbOrTx,
+  game: Pick<GameRow, "groupId" | "isPublic">,
+  userId: string,
+) {
+  if (!game.isPublic || !game.groupId) {
+    return false;
+  }
+  return !(await isGroupMember(database, game.groupId, userId));
+}
+
 export async function assertUserPassesJoinGate(
   database: DbOrTx,
   game: GameRow,
   userId: string,
   locale: Locale = DEFAULT_LOCALE,
 ) {
+  if (await newPlayerJoinsThroughGroup(database, game, userId)) {
+    throw new TRPCError({
+      code: "FORBIDDEN",
+      message: messagesFor(locale).publicGames.errors.joinGroupToPlay,
+    });
+  }
   if (await userPassesJoinGate(database, game, userId)) {
     return;
   }
@@ -350,6 +379,129 @@ export async function assertUserPassesJoinGate(
     message: game.groupId
       ? messagesFor(locale).game.errors.groupMembersRegister
       : messagesFor(locale).game.errors.organizerRegisters,
+  });
+}
+
+/**
+ * An Organizer already said yes to this User on this Game: a live Lookup
+ * invite, a Game Level waiver, or an approved Game join request.
+ */
+export async function organizerChoseUser(
+  database: DbOrTx,
+  gameId: string,
+  userId: string,
+) {
+  const joinRequest = await database.query.gameJoinRequests.findFirst({
+    where: and(
+      eq(gameJoinRequests.gameId, gameId),
+      eq(gameJoinRequests.userId, userId),
+      eq(gameJoinRequests.status, GameJoinRequestStatusEnum.APPROVED),
+    ),
+    columns: { id: true },
+  });
+  if (joinRequest) {
+    return true;
+  }
+  const waiver = await database.query.gameLevelRangeRequests.findFirst({
+    where: and(
+      eq(gameLevelRangeRequests.gameId, gameId),
+      eq(gameLevelRangeRequests.userId, userId),
+      eq(
+        gameLevelRangeRequests.status,
+        GameLevelRangeRequestStatusEnum.APPROVED,
+      ),
+    ),
+    columns: { id: true },
+  });
+  if (waiver) {
+    return true;
+  }
+  const invite = await database.query.gameMemberInvites.findFirst({
+    where: and(
+      eq(gameMemberInvites.gameId, gameId),
+      eq(gameMemberInvites.userId, userId),
+      isNull(gameMemberInvites.acceptedAt),
+      isNull(gameMemberInvites.revokedAt),
+    ),
+    columns: { id: true },
+  });
+  return Boolean(invite);
+}
+
+type GameForApproval = GameForOrganizer &
+  Pick<GameRow, "id" | "requiresApproval">;
+
+/**
+ * Whether this User may take a seat without asking: the Game does not
+ * require approval, they organize it, or an Organizer already chose them
+ * (ADR-0121).
+ */
+export async function userClearedToJoin(
+  database: DbOrTx,
+  game: GameForApproval,
+  userId: string,
+) {
+  if (!game.requiresApproval) {
+    return true;
+  }
+  if (await isGameOrganizer(database, game, userId)) {
+    return true;
+  }
+  return organizerChoseUser(database, game.id, userId);
+}
+
+type GameForHiddenGate = GameForOrganizer & Pick<GameRow, "id" | "isHidden">;
+
+async function inviteTokenOpensGame(
+  database: DbOrTx,
+  gameId: string,
+  inviteToken: string,
+) {
+  const link = await database.query.gameInviteLinks.findFirst({
+    where: eq(gameInviteLinks.token, inviteToken),
+    columns: { gameId: true },
+  });
+  return link?.gameId === gameId;
+}
+
+/**
+ * A Hidden Game is joined through an Invite door or an Organizer's add
+ * (ADR-0121): Register is open only to its Organizers, to whoever an
+ * Organizer already chose, and to the holder of one of its Invite links.
+ */
+export async function userMayRegisterOnHiddenGame(
+  database: DbOrTx,
+  game: GameForHiddenGate,
+  userId: string,
+  inviteToken?: string,
+) {
+  if (!game.isHidden) {
+    return true;
+  }
+  if (await isGameOrganizer(database, game, userId)) {
+    return true;
+  }
+  if (await organizerChoseUser(database, game.id, userId)) {
+    return true;
+  }
+  return inviteToken
+    ? inviteTokenOpensGame(database, game.id, inviteToken)
+    : false;
+}
+
+export async function assertMayRegisterOnHiddenGame(
+  database: DbOrTx,
+  game: GameForHiddenGate,
+  userId: string,
+  locale: Locale = DEFAULT_LOCALE,
+  inviteToken?: string,
+) {
+  if (await userMayRegisterOnHiddenGame(database, game, userId, inviteToken)) {
+    return;
+  }
+  throw new TRPCError({
+    code: "FORBIDDEN",
+    message: messagesFor(locale).game.errors.hiddenInviteOnly,
   });
 }
 

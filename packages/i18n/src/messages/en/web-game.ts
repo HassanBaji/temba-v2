@@ -173,6 +173,9 @@ export const webGame = {
       `${line}, ${word}. Sets ${sets}`,
     viewProfile: "View profile",
   },
+  joinSettings: {
+    open: "Open",
+  },
   roundCount: {
     fewer: "Fewer Rounds",
     more: "More Rounds",
@@ -186,6 +189,7 @@ export const webGame = {
       price: "Price",
       level: "Level range",
       genderTag: "Who it’s for",
+      joinSettings: "Joining",
       rounds: "Rounds",
       season: "Season",
       series: "Series",
@@ -193,7 +197,7 @@ export const webGame = {
       teams: "Teams",
       courts: "Courts",
       players: "Players",
-      matchLength: "Match length",
+      matchLength: "Game length",
     },
     stepFailed: (step: string, message: string) => `${step}: ${message}`,
     movedToWaitlist: (n: number) =>

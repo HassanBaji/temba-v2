@@ -69,7 +69,6 @@ export const webDashboard = {
   createGame: {
     stepOf: (step: number, total: number) => `Step ${step} of ${total}`,
     gameType: "Game type",
-    pickGameType: "Pick a Game type",
     cannotCreateInGroup: "You cannot create a Game in that Group.",
     gameCreatedToast: "Game created",
     tournamentCreatedToast: "Social created",
@@ -84,8 +83,6 @@ export const webDashboard = {
     hero: {
       titleLead: "What are you",
       titleTrail: "setting up?",
-      typeSubline:
-        "Both start with a court and a time. The rest of the form follows your pick.",
       groupSubline:
         "Start with the Group. Venues, levels and prices follow from it.",
     },
@@ -106,17 +103,13 @@ export const webDashboard = {
     noLiveVenues: "No live Venues. Create is not available.",
     court: "Court",
     pitch: "Pitch",
-    courts: "Courts",
     settleAtVenue: {
       court: "Leave on None to settle the court at the venue.",
       pitch: "Leave on None to settle the pitch at the venue.",
     },
-    noCourtsToRecord: "This Venue has no Courts to record.",
-    pickVenueForCourts: "Pick a Venue to choose Courts.",
     day: "Day",
     laterDate: "Later date",
     startTime: "Start time",
-    halfHourSteps: "30 minute steps",
     noUpcomingTimes: "No upcoming times for this day.",
     duration: "Duration",
     finish: "Finish",
@@ -127,9 +120,6 @@ export const webDashboard = {
     endsAt: (clock: string) => `Ends ${clock}`,
     windowCopy:
       "Day, start time, and finish time are required. Pick today or a later day. Times are in 30-minute intervals; for today, only upcoming times are listed.",
-    gameLength: "Game length",
-    customMinutes: "Custom minutes",
-    matchMinutesCopy: "10 to 120 minutes, in steps of 5.",
     name: "Name",
     namePlaceholder: {
       padel: "Thursday smash",
@@ -146,9 +136,6 @@ export const webDashboard = {
     morePlayers: "More players",
     playersAllowedCopy:
       "At least two full sides. Anyone past that is a substitute.",
-    gameTeams: "Game teams",
-    fewerGameTeams: "Fewer Game teams",
-    moreGameTeams: "More Game teams",
     groups: "Groups",
     groupUnit: (n: number) =>
       plural("en", n, { one: "group", other: "groups" }),
@@ -163,7 +150,6 @@ export const webDashboard = {
     maximum: "Maximum",
     openBound: "Open",
     openToAnyone: "Open to anyone",
-    whoCanEnter: "Who can enter",
     anyone: "Anyone",
     setLevelRange: "Set a Level range",
     pricePerPlayer: "Price per player",
@@ -289,6 +275,7 @@ export const webDashboard = {
         }),
       playerFallback: "Player",
       setToast: (name: string, level: string) => `${name} set to ${level}`,
+      placed: (band: string) => `Placed in ${band}`,
       searchLabel: "Search players",
       searchPlaceholder: "Name, phone or email",
       errorTitle: "Players could not be loaded",

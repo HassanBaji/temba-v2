@@ -6,13 +6,11 @@ import * as React from "react";
 import { toast } from "sonner";
 
 import { gamePaymentsTracked } from "@repo/domain/game-payments";
-import {
-  formatAbsoluteDay,
-  formatGameClock,
-} from "@repo/domain/format-game-start";
+import { formatAbsoluteDay } from "@repo/domain/format-game-start";
 import { shortPlayerName } from "@repo/domain/player-name";
 import { filsToMajorInput } from "@repo/domain/price-per-player";
-import { hubRegisterToast } from "@repo/domain/game-card";
+import { joinActionLabel } from "@repo/domain/game-join-settings";
+import { americanoPlannedRounds } from "@repo/domain/social-estimate";
 import {
   AMERICANO_PLAYER_MIN,
   americanoCourtCount,
@@ -23,7 +21,6 @@ import {
 import {
   americanoHeroStats,
   americanoResultMark,
-  americanoRoundStarts,
   viewerAmericanoFocus,
   viewerAmericanoMatches,
 } from "@repo/domain/tournament-americano-view";
@@ -49,6 +46,7 @@ import { ShareButton } from "~/components/ui/nav-icon-button";
 import { Surface } from "~/components/ui/surface";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs";
 import { useLocale, useMessages } from "~/components/locale-provider";
+import { registerResultToast } from "~/lib/register-result-toast";
 import { playerProfilePath } from "~/lib/dashboard-paths";
 import { pageBleed } from "~/lib/page-layout";
 import { cn } from "~/lib/utils";
@@ -56,10 +54,13 @@ import { api } from "~/trpc/react";
 
 import { shareResultHref } from "./played/played-game-view";
 import {
+  SocialEstimateLine,
+  type WithSocialCourtCount,
+} from "./social-estimate-line";
+import {
   AmericanoDrawSheet,
   AmericanoGameRow,
   AmericanoPlayersGrid,
-  AmericanoScheduleStrip,
   AmericanoTableCard,
   AmericanoWaitlist,
   AmericanoYourRounds,
@@ -90,6 +91,10 @@ import { useTournamentRounds } from "./use-tournament-rounds";
 
 type Tab = "players" | "rounds" | "table";
 
+type AmericanoDetails = TournamentDetails &
+  WithGameSeries &
+  WithSocialCourtCount;
+
 export function TournamentAmericanoHome({
   data,
   backHref,
@@ -105,7 +110,7 @@ export function TournamentAmericanoHome({
   linkToPlayers = false,
   preview,
 }: {
-  data: TournamentDetails & WithGameSeries;
+  data: AmericanoDetails;
   /** Design preview data: the board is given instead of read from the API. */
   preview?: {
     board: AmericanoBoard;
@@ -177,7 +182,7 @@ export function TournamentAmericanoHome({
   }
   const register = api.games.register.useMutation({
     onSuccess: async (result) => {
-      toast.success(hubRegisterToast(result.waitlisted, locale));
+      toast.success(registerResultToast(result, locale));
       await refresh();
     },
     onError: (error) => toast.error(error.message),
@@ -194,6 +199,32 @@ export function TournamentAmericanoHome({
       await refresh();
     },
   });
+  const saveRoundCount = api.games.updateRoundCount.useMutation({
+    onSuccess: refresh,
+    onError: (error) => toast.error(error.message),
+  });
+
+  const players = board.data?.players ?? [];
+  const fixedPairs: readonly AmericanoPair[] = board.data?.fixedPairs ?? [];
+  const viewerGamePlayerId = board.data?.viewerGamePlayerId ?? null;
+  // The pairs are set for the Social once it is full, so they are sized on
+  // its seats; making the Rounds checks them against who is actually in.
+  const seats = Math.max(data.playersAllowed ?? 0, players.length);
+  const courtCount =
+    board.data?.courtCount ?? data.courtCount ?? americanoCourtCount(seats);
+  const roundCount =
+    board.data?.roundCount ??
+    americanoPlannedRounds({
+      roundCount: data.roundCount,
+      players: seats,
+      courtCount,
+      matchMinutes: data.matchMinutes,
+      windowStart: data.windowStart,
+      windowEnd: data.windowEnd,
+    });
+  const roundCountPicked =
+    board.data?.roundCountPicked ?? data.roundCount != null;
+  const plannedRounds = clampAmericanoRounds(roundCount, seats);
 
   const organizerName = tournamentOrganizerName({
     createdBy: data.createdBy,
@@ -212,7 +243,7 @@ export function TournamentAmericanoHome({
         : []),
       {
         label: m.details.format,
-        value: m.details.formatValue(data.roundCount ?? 0),
+        value: m.details.formatValue(roundCount),
       },
       { label: m.details.scores, value: m.details.scoresValue },
       { label: m.details.rating, value: m.details.ratingValue },
@@ -222,14 +253,6 @@ export function TournamentAmericanoHome({
     messages,
   );
 
-  const players = board.data?.players ?? [];
-  const fixedPairs: readonly AmericanoPair[] = board.data?.fixedPairs ?? [];
-  const viewerGamePlayerId = board.data?.viewerGamePlayerId ?? null;
-  const firstStart = data.windowStart ? new Date(data.windowStart) : null;
-  // The pairs are set for the Social once it is full, so they are sized on
-  // its seats; making the Rounds checks them against who is actually in.
-  const seats = Math.max(data.playersAllowed ?? 0, players.length);
-  const plannedRounds = clampAmericanoRounds(data.roundCount, seats);
   const setsFixedPairs = organizer && !drawn;
   const fixedPairsCard =
     setsFixedPairs && players.length > 0 ? (
@@ -239,6 +262,7 @@ export function TournamentAmericanoHome({
         viewerGamePlayerId={viewerGamePlayerId}
         players={seats}
         rounds={plannedRounds}
+        roundsPicked={roundCountPicked}
         onOpen={() => setFixedOpen(true)}
       />
     ) : null;
@@ -250,6 +274,7 @@ export function TournamentAmericanoHome({
       saved={fixedPairs}
       seats={seats}
       rounds={plannedRounds}
+      roundsPicked={roundCountPicked}
       viewerGamePlayerId={viewerGamePlayerId}
       pending={saveFixedPairs.isPending}
       error={saveFixedPairs.error}
@@ -274,10 +299,19 @@ export function TournamentAmericanoHome({
         onOpenChange={setDrawOpen}
         players={players}
         fixedPairs={fixedPairs}
-        roundCount={data.roundCount ?? 1}
+        roundCount={roundCount}
+        roundCountPicked={roundCountPicked}
+        onRoundCount={async (next) => {
+          if (!preview) {
+            await saveRoundCount.mutateAsync({
+              gameId: data.id,
+              roundCount: next,
+            });
+          }
+        }}
         viewerGamePlayerId={viewerGamePlayerId}
-        courtNames={data.recordedCourts.map((court) => court.name)}
-        firstStart={firstStart}
+        courtCount={courtCount}
+        namedCourts={board.data?.namedCourts ?? []}
         pending={post.isPending}
         error={post.error}
         onMake={async (gamePlayerIds) => {
@@ -307,6 +341,8 @@ export function TournamentAmericanoHome({
       ) : (
         <AmericanoPredraw
           data={data}
+          courtCount={courtCount}
+          roundCount={roundCount}
           backHref={backHref}
           actions={actions}
           sharePending={sharePending}
@@ -366,6 +402,8 @@ export function TournamentAmericanoHome({
 
 function AmericanoPredraw({
   data,
+  courtCount,
+  roundCount,
   backHref,
   actions,
   sharePending,
@@ -378,7 +416,10 @@ function AmericanoPredraw({
   fixedPairsCard,
   pairOf,
 }: {
-  data: TournamentDetails & WithGameSeries;
+  data: AmericanoDetails;
+  courtCount: number;
+  /** The Rounds planned: the Organizer's pick, or the count worked out. */
+  roundCount: number;
   backHref: string;
   actions?: React.ReactNode;
   sharePending: boolean;
@@ -400,15 +441,7 @@ function AmericanoPredraw({
   const taken = data.registeredPlayers.length;
   const full = taken >= seatCount && seatCount > 0;
   const organizer = data.isOrganizer && !data.cancelledAt;
-  const courts = americanoCourtCount(seatCount);
-  const starts = americanoRoundStarts({
-    windowStart: data.windowStart,
-    roundCount: data.roundCount ?? 0,
-    matchMinutes: data.matchMinutes,
-    players: seatCount,
-    recordedCourts: data.recordedCourts.length,
-  });
-  const sizeLine = [m.hero.courtsLine(courts), data.groupName]
+  const sizeLine = [m.hero.courtsLine(courtCount), data.groupName]
     .filter(Boolean)
     .join(". ");
   const canJoin = data.canRegister || data.canWaitlist;
@@ -424,12 +457,25 @@ function AmericanoPredraw({
         name={view.hero.name}
         eyebrow={view.hero.eyebrow}
         genderTag={view.hero.genderTag}
+        joinSettings={data}
         startLine={view.hero.startLine}
         sizeLine={sizeLine}
         statusLine={`${m.hero.seats(taken, seatCount)}, ${
           full ? m.hero.seatsFull : m.hero.seatsOpen
         }`}
-        stats={americanoHeroStats(data, locale)}
+        stats={americanoHeroStats({ ...data, roundCount }, locale)}
+        estimate={
+          <SocialEstimateLine
+            roundMatches={Array.from({ length: roundCount }, () =>
+              americanoCourtCount(seatCount),
+            )}
+            courtCount={courtCount}
+            matchMinutes={data.matchMinutes}
+            windowStart={data.windowStart}
+            windowEnd={data.windowEnd}
+            className="text-dim mt-3.5"
+          />
+        }
         series={data.series}
         viewerUserId={data.viewerUserId}
         left={null}
@@ -540,23 +586,6 @@ function AmericanoPredraw({
         </section>
       ) : null}
 
-      {starts.length > 0 ? (
-        <section className="space-y-3">
-          <div className="flex items-baseline justify-between gap-3">
-            <h2 className="font-expanded text-title tracking-[-0.03em]">
-              {m.schedule.title}
-            </h2>
-            <p className="text-muted-foreground text-meta">{m.schedule.meta}</p>
-          </div>
-          <div className={cn(ROUND_CARD, "space-y-3 p-4")}>
-            <AmericanoScheduleStrip starts={starts} />
-            <p className="text-muted-foreground text-meta leading-relaxed">
-              {m.schedule.copy(starts.length, data.matchMinutes ?? 0, courts)}
-            </p>
-          </div>
-        </section>
-      ) : null}
-
       {canJoin && !data.isRegistered && !data.isWaitlisted ? (
         <div className="border-rule bg-paper lg:rounded-card fixed inset-x-0 bottom-0 z-30 border-t px-4 py-3 lg:static lg:border">
           <div className="mx-auto flex max-w-lg items-center gap-3">
@@ -577,9 +606,11 @@ function AmericanoPredraw({
             >
               {joinPending
                 ? m.join.taking
-                : data.canRegister
-                  ? m.join.takeSeat
-                  : m.join.joinWaitlist}
+                : joinActionLabel(
+                    data,
+                    data.canRegister ? m.join.takeSeat : m.join.joinWaitlist,
+                    locale,
+                  )}
             </Button>
           </div>
         </div>
@@ -778,6 +809,14 @@ function AmericanoDrawnHome({
           <p className="text-dim text-meta mt-2 leading-relaxed">
             {leads[tab]}
           </p>
+          <SocialEstimateLine
+            roundMatches={board.rounds.map((round) => round.matches.length)}
+            courtCount={board.courtCount}
+            matchMinutes={board.matchMinutes}
+            windowStart={data.windowStart}
+            windowEnd={data.windowEnd}
+            className="text-dim mt-2"
+          />
           {data.series ? (
             <SeriesHeroLine series={data.series} tone="ink" className="mt-3" />
           ) : null}
@@ -1057,7 +1096,6 @@ function AmericanoRoundCard({
 }) {
   const messages = useMessages();
   const m = messages.tournamentAmericano;
-  const locale = useLocale();
   const [open, setOpen] = React.useState(defaultOpen);
   const [swapping, setSwapping] = React.useState(false);
   const [picked, setPicked] = React.useState<string | null>(null);
@@ -1068,18 +1106,17 @@ function AmericanoRoundCard({
     },
     onError: (error) => toast.error(error.message),
   });
-  const time = round.startTime ? formatGameClock(round.startTime, locale) : "";
   const scored = round.matches.filter(
     (match) => match.slot1GamesWon != null,
   ).length;
   const status =
     round.state === "played"
-      ? m.round.played(time)
+      ? m.round.played
       : round.state === "on_court"
-        ? m.round.onCourt(time, scored, round.matches.length)
+        ? m.round.onCourt(scored, round.matches.length)
         : next
-          ? m.round.next(time)
-          : m.round.later(time, round.matches.length);
+          ? m.round.next
+          : m.round.later(round.matches.length);
   const panelId = `americano-round-${round.roundNumber}`;
 
   function pick(id: string) {

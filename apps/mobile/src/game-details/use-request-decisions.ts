@@ -1,4 +1,7 @@
-import type { OrganizerRequest } from "@repo/domain/game-requests";
+import type {
+  OrganizerRequest,
+  OrganizerRequestKind,
+} from "@repo/domain/game-requests";
 
 import { useMessages } from "../i18n/locale-provider";
 import { useToast } from "../primitives/toast";
@@ -10,7 +13,7 @@ export type RequestDecisions = {
   onReject: (request: OrganizerRequest) => void;
 };
 
-/** Approve and Decline on the Game's Requests queue: a Seat hold goes to the Group, a Level range request to the Game. */
+/** Approve and Decline on the Game's Requests queue: a Seat hold goes to the Group, a Level range request and a Game join request to the Game. */
 export function useRequestDecisions({
   refresh,
 }: {
@@ -40,6 +43,21 @@ export function useRequestDecisions({
     onError: failure,
     onSettled: refresh,
   });
+  const approveJoin = api.games.approveJoinRequest.useMutation({
+    onSuccess: () => toast.show(copy.toast.requestApproved),
+    onError: failure,
+    onSettled: refresh,
+  });
+  const rejectJoin = api.games.rejectJoinRequest.useMutation({
+    onSuccess: () => toast.show(copy.toast.requestRejected),
+    onError: failure,
+    onSettled: refresh,
+  });
+  const doors = {
+    level_range: { approve: approveLevel, reject: rejectLevel },
+    seat_hold: { approve: approveSeatHold, reject: rejectSeatHold },
+    game_join: { approve: approveJoin, reject: rejectJoin },
+  } satisfies Record<OrganizerRequestKind, unknown>;
   return {
     decidingRequestId:
       (approveLevel.isPending ? approveLevel.variables?.requestId : null) ??
@@ -48,14 +66,12 @@ export function useRequestDecisions({
         ? approveSeatHold.variables?.requestId
         : null) ??
       (rejectSeatHold.isPending ? rejectSeatHold.variables?.requestId : null) ??
+      (approveJoin.isPending ? approveJoin.variables?.requestId : null) ??
+      (rejectJoin.isPending ? rejectJoin.variables?.requestId : null) ??
       null,
     onApprove: (request) =>
-      request.kind === "seat_hold"
-        ? approveSeatHold.mutate({ requestId: request.id })
-        : approveLevel.mutate({ requestId: request.id }),
+      doors[request.kind].approve.mutate({ requestId: request.id }),
     onReject: (request) =>
-      request.kind === "seat_hold"
-        ? rejectSeatHold.mutate({ requestId: request.id })
-        : rejectLevel.mutate({ requestId: request.id }),
+      doors[request.kind].reject.mutate({ requestId: request.id }),
   };
 }

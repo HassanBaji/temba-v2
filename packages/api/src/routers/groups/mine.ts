@@ -7,6 +7,7 @@ import { protectedProcedure } from "#src/trpc";
 import { resolveAppUser } from "#src/auth/resolve-app-user";
 import {
   groupFormMarks,
+  formMatchTime,
   type GroupFormMatch,
 } from "@repo/domain/member-form-marks";
 import { nextGameStartTimeByGroup } from "#src/groups/next-game";
@@ -79,11 +80,16 @@ export async function mine(
       windowEnd: true,
       createdAt: true,
       format: true,
+      isHidden: true,
+      createdBy: true,
     },
     with: {
+      players: { columns: { userId: true } },
+      waitlist: { columns: { userId: true } },
       matches: {
         columns: {
           startTime: true,
+          completedAt: true,
           status: true,
           createdAt: true,
         },
@@ -119,7 +125,29 @@ export async function mine(
     },
   });
 
-  const nextGameByGroup = nextGameStartTimeByGroup(gameRows, groupIdSet, now);
+  const organizedGroupIds = new Set(
+    memberships
+      .filter(
+        (membership) =>
+          membership.role === "organizer" ||
+          membership.group.createdBy === args.userId,
+      )
+      .map((membership) => membership.groupId),
+  );
+  // A Hidden Game is a Group's next Game only for its Organizers and whoever holds a seat or Waitlist place on it.
+  const listedGameRows = gameRows.filter(
+    (game) =>
+      !game.isHidden ||
+      game.createdBy === args.userId ||
+      (game.groupId != null && organizedGroupIds.has(game.groupId)) ||
+      game.players.some((player) => player.userId === args.userId) ||
+      game.waitlist.some((entry) => entry.userId === args.userId),
+  );
+  const nextGameByGroup = nextGameStartTimeByGroup(
+    listedGameRows,
+    groupIdSet,
+    now,
+  );
 
   // Cancelled Games never become form, so they are dropped before the
   // derivation sees them.
@@ -134,7 +162,7 @@ export async function mine(
         slot1UserIds: slotUserIds(match.slot1GameTeam),
         slot2UserIds: slotUserIds(match.slot2GameTeam),
         status: match.status,
-        startTime: match.startTime,
+        startTime: formMatchTime(match, game),
         createdAt: match.createdAt,
         sets: match.sets,
       });
@@ -154,7 +182,9 @@ export async function mine(
       type: group.type,
       sport: group.sport as GroupSportEnum | null,
       imageUrl: group.imageUrl ?? null,
-      venue: group.venue ? { id: group.venue.id, name: group.venue.name } : null,
+      venue: group.venue
+        ? { id: group.venue.id, name: group.venue.name }
+        : null,
       memberCount: members.length,
       // Unranked until the member has played enough in the lens: no rank
       // worth reading before then.

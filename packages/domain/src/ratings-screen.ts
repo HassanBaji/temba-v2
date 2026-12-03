@@ -16,11 +16,6 @@ import {
 import type { LevelHistoryStep } from "./home-level-chart";
 import { initials } from "./initials";
 import {
-  FULL_RELIABILITY,
-  formatReliability,
-  reliabilityLossExtraPercent,
-} from "./level-reliability";
-import {
   formatPadelLevel,
   matchesTowardConfirming,
   RATED_MATCHES_TO_CONFIRM,
@@ -30,6 +25,7 @@ import {
   nextDistinctDisplayRung,
   type LevelBand,
 } from "./level-bands";
+import { levelCeilingProgress } from "./level-ceiling";
 import { percentThroughDisplayBand } from "./player-profile-level";
 import { levelMoveDelta } from "./rating-history";
 import type { Sport } from "./sport";
@@ -109,6 +105,9 @@ export type RatingsLevelData = {
     levelBand: LevelBand;
     provisional: boolean;
     ratedMatchesRemaining: number;
+    /** The padel Level ceiling's band (ADR-0118); null on football. */
+    ceilingBand?: LevelBand | null;
+    atCeiling?: boolean;
   } | null;
   ratedMatchCount: number;
   changeOverLast: { matches: number; delta: number; points: number[] } | null;
@@ -116,8 +115,6 @@ export type RatingsLevelData = {
   lastMatch?: RatingsLastMatch | null;
   /** What moved each recent history point; a "set" means someone set the Level. */
   historySteps?: readonly LevelHistoryStep[];
-  /** Reliability, 0 to 100 (ADR-0095); full when left out. */
-  reliability?: number | null;
 };
 
 export type RatingsLastMatch = {
@@ -183,6 +180,8 @@ export type RatingsLevelView =
       /** Football before a counting Match: where the number came from. */
       start: string | null;
       footer: RatingsLevelFooter;
+      /** "B comes with official tournaments.", in the padel ceiling band. */
+      ceilingNext: string | null;
       note: string;
       spoken: string;
     };
@@ -279,19 +278,6 @@ function lastMatchResult(lastMatch: RatingsLastMatch, locale: Locale) {
   return all.screen.level.lastResult[lastMatch.outcome](score);
 }
 
-/** The card's note, led by Reliability while it is below 100. */
-function levelNote(data: RatingsLevelData, note: string, locale: Locale) {
-  const reliability = data.reliability ?? FULL_RELIABILITY;
-  if (Math.round(reliability) >= FULL_RELIABILITY) {
-    return note;
-  }
-  const line = messagesFor(locale).rating.screen.level.reliability(
-    formatReliability(reliability),
-    reliabilityLossExtraPercent(reliability),
-  );
-  return `${line} ${note}`;
-}
-
 function footerLine(footer: RatingsLevelFooter) {
   return [footer.label, footer.result, footer.value, footer.detail]
     .filter((part): part is string => part != null)
@@ -353,7 +339,8 @@ function footballLevelView(
     change,
     start,
     footer,
-    note: levelNote(data, m.noteFootball, locale),
+    ceilingNext: null,
+    note: m.noteFootball,
     spoken: m.spokenOvr(
       number,
       [status, change?.spoken ?? start, footerLine(footer)]
@@ -394,13 +381,40 @@ export function ratingsLevelView(
 
   let ringPercent: number;
   let footer: RatingsLevelFooter;
+  let ceilingNext: string | null = null;
   if (rating.provisional) {
     const confirm = confirmFooter(rating.ratedMatchesRemaining, locale);
     ringPercent = confirm.percent;
     footer = { ...confirm.footer, pips: null };
   } else {
     const next = nextDistinctDisplayRung(rating.levelBand);
-    if (next == null) {
+    const ceiling = levelCeilingProgress({
+      levelValue: data.levelValue,
+      levelBand: rating.levelBand,
+      ceilingBand: rating.ceilingBand,
+      atCeiling: rating.atCeiling,
+    });
+    if (ceiling) {
+      const sentence = messagesFor(locale).rating.ceiling.next(ceiling.next);
+      ringPercent = ceiling.percent;
+      footer =
+        ceiling.top == null
+          ? {
+              label: sentence,
+              value: null,
+              detail: null,
+              result: null,
+              pips: null,
+            }
+          : {
+              label: m.ceilingReached(ceiling.band),
+              value: formatPadelLevel(ceiling.top, 2),
+              detail: ceiling.atCeiling ? null : m.ofTheWay(ceiling.percent),
+              result: null,
+              pips: null,
+            };
+      ceilingNext = ceiling.top == null ? null : sentence;
+    } else if (next == null) {
       ringPercent = 100;
       footer = {
         label: m.topBand,
@@ -439,11 +453,12 @@ export function ratingsLevelView(
     change,
     start: null,
     footer,
-    note: levelNote(data, m.notePadel, locale),
+    ceilingNext,
+    note: m.notePadel,
     spoken: m.spoken(
       band,
       number,
-      [status, change?.spoken, footerLine(footer)]
+      [status, change?.spoken, footerLine(footer), ceilingNext]
         .filter((part): part is string => part != null)
         .join(". "),
     ),

@@ -1,4 +1,3 @@
-import { zonedParts } from "@repo/domain/product-timezone";
 import { bahrainDate } from "@repo/domain/bahrain-date.test-support";
 import assert from "node:assert/strict";
 import { isolate } from "@repo/i18n/bidi";
@@ -33,8 +32,6 @@ import {
   friendlyTournamentCreateTarget,
   friendlyTournamentDefaultName,
   friendlyTournamentGroupsLine,
-  friendlyTournamentSchedule,
-  friendlyTournamentScheduleLine,
   gameTeamOfTwoCopy,
   isLevelBoundDisabled,
   matchingDurationPreset,
@@ -58,7 +55,13 @@ import {
   changeCreateDay,
   changeCreateGroup,
   changeCreateVenue,
-  toggleCreateCourt,
+  keepNamedCourts,
+  nudgeCreateMatchMinutes,
+  createSizeBounds,
+  createSizeValue,
+  createTeamCountOfSize,
+  CREATE_FLOW_MATCH_MINUTE_CHIPS,
+  MATCH_MINUTES_NOT_SET,
   reconcileWindowForDay,
   resetCreateBranch,
   selectDurationFinish,
@@ -89,9 +92,21 @@ describe("createFlowStepForField", () => {
     assert.equal(createFlowStepForField("courtId"), 2);
   });
 
-  it("sends the window to step 3", () => {
+  it("sends a Friendly game's window to step 3", () => {
     assert.equal(createFlowStepForField("windowStart"), 3);
     assert.equal(createFlowStepForField("windowEnd"), 3);
+    assert.equal(createFlowStepForField("windowStart", "friendly_game"), 3);
+    assert.equal(createFlowStepForField("windowEnd", null), 3);
+  });
+
+  it("sends a Social's window to step 2, with the place", () => {
+    assert.equal(
+      createFlowStepForField("windowStart", "friendly_tournament"),
+      2,
+    );
+    assert.equal(createFlowStepForField("windowEnd", "friendly_tournament"), 2);
+    assert.equal(createFlowStepForField("groupId", "friendly_tournament"), 2);
+    assert.equal(createFlowStepForField("venueId", "friendly_tournament"), 2);
   });
 
   it("sends level and price to step 4", () => {
@@ -101,13 +116,26 @@ describe("createFlowStepForField", () => {
     assert.equal(createFlowStepForField("name"), 4);
   });
 
-  it("sends tournament size and schedule fields to their steps", () => {
-    assert.equal(createFlowStepForField("teamCount"), 2);
-    assert.equal(createFlowStepForField("courtIds"), 2);
-    assert.equal(createFlowStepForField("poolCount"), 3);
-    assert.equal(createFlowStepForField("roundCount"), 3);
-    assert.equal(createFlowStepForField("matchMinutes"), 3);
-    assert.equal(createFlowStepForField("windowEnd"), 3);
+  it("sends a Social's size, Courts, groups and Game length to step 3", () => {
+    for (const field of [
+      "tournamentShape",
+      "teamCount",
+      "courtIds",
+      "poolCount",
+      "roundCount",
+      "qualifiersPerPool",
+      "matchMinutes",
+    ]) {
+      assert.equal(createFlowStepForField(field, "friendly_tournament"), 3);
+    }
+  });
+
+  it("sends a Social's name and entry fields to step 4", () => {
+    assert.equal(createFlowStepForField("name", "friendly_tournament"), 4);
+    assert.equal(
+      createFlowStepForField("pricePerPlayerFils", "friendly_tournament"),
+      4,
+    );
   });
 });
 
@@ -323,8 +351,8 @@ describe("where helpers", () => {
   });
 
   it("formats the venue card line from court count and city", () => {
-    assert.equal(venueCardMeta(4, "Manama", "en"), "4 Courts · Manama");
-    assert.equal(venueCardMeta(1, "Riffa", "en"), "1 Court · Riffa");
+    assert.equal(venueCardMeta(4, "Manama", "en"), "4 courts, Manama");
+    assert.equal(venueCardMeta(1, "Riffa", "en"), "1 court, Riffa");
   });
 
   it("matches a venue search against name and city", () => {
@@ -534,13 +562,19 @@ describe("friendly tournament branch", () => {
       ),
       2,
     );
-    assert.equal(
-      firstIncompleteFriendlyTournamentStep(
-        { ...completeWhen, finishTime: "" },
-        NOW,
-      ),
-      3,
-    );
+    for (const missing of [
+      { day: "" },
+      { startTime: "" },
+      { finishTime: "" },
+    ]) {
+      assert.equal(
+        firstIncompleteFriendlyTournamentStep(
+          { ...completeWhen, ...missing },
+          NOW,
+        ),
+        2,
+      );
+    }
     assert.equal(
       firstIncompleteFriendlyTournamentStep(
         { ...completeWhen, matchMinutes: "7" },
@@ -549,6 +583,25 @@ describe("friendly tournament branch", () => {
       3,
     );
     assert.equal(firstIncompleteFriendlyTournamentStep(completeWhen, NOW), 4);
+  });
+
+  it("lets a Social through with no Game length", () => {
+    assert.equal(
+      firstIncompleteFriendlyTournamentStep(
+        { ...completeWhen, matchMinutes: MATCH_MINUTES_NOT_SET },
+        NOW,
+      ),
+      4,
+    );
+    assert.equal(
+      resolveCreateFlowStep({
+        type: "friendly_tournament",
+        requestedStep: 4,
+        draft: { ...completeWhen, matchMinutes: undefined },
+        now: NOW,
+      }),
+      4,
+    );
   });
 
   it("pulls an ahead tournament step back to the first gap", () => {
@@ -582,7 +635,45 @@ describe("friendly tournament branch", () => {
     assert.equal(parseCreateMatchMinutes("9", "en").ok, false);
     assert.equal(parseCreateMatchMinutes("125", "en").ok, false);
     assert.equal(parseCreateMatchMinutes("47", "en").ok, false);
-    assert.equal(parseCreateMatchMinutes("", "en").ok, false);
+    assert.equal(parseCreateMatchMinutes("abc", "en").ok, false);
+    assert.deepEqual(parseCreateMatchMinutes(" 30 ", "en"), {
+      ok: true,
+      minutes: 30,
+    });
+    for (const chip of CREATE_FLOW_MATCH_MINUTE_CHIPS) {
+      assert.deepEqual(parseCreateMatchMinutes(String(chip), "en"), {
+        ok: true,
+        minutes: chip,
+      });
+    }
+  });
+
+  it("reads an empty Game length as Not set", () => {
+    assert.deepEqual(parseCreateMatchMinutes("", "en"), {
+      ok: true,
+      minutes: null,
+    });
+    assert.deepEqual(parseCreateMatchMinutes("   ", "en"), {
+      ok: true,
+      minutes: null,
+    });
+    assert.equal(MATCH_MINUTES_NOT_SET, "");
+  });
+
+  it("nudges the Game length five minutes at a time, from 30 when it is not set", () => {
+    assert.equal(nudgeCreateMatchMinutes("", 1), "30");
+    assert.equal(nudgeCreateMatchMinutes("", -1), "30");
+    assert.equal(nudgeCreateMatchMinutes("47", 1), "30");
+    assert.equal(nudgeCreateMatchMinutes("30", 1), "35");
+    assert.equal(nudgeCreateMatchMinutes("30", -1), "25");
+    assert.equal(nudgeCreateMatchMinutes(" 45 ", -1), "40");
+  });
+
+  it("stops the Game length nudge at 10 and 120 minutes", () => {
+    assert.equal(nudgeCreateMatchMinutes("10", -1), "10");
+    assert.equal(nudgeCreateMatchMinutes("120", 1), "120");
+    assert.equal(nudgeCreateMatchMinutes("115", 1), "120");
+    assert.equal(nudgeCreateMatchMinutes("15", -1), "10");
   });
 
   it("blocks an empty tournament name", () => {
@@ -601,7 +692,7 @@ describe("friendly tournament branch", () => {
 
   it("prefills the name from the day without a year", () => {
     const name = friendlyTournamentDefaultName("2026-09-25", "en");
-    assert.match(name, /^Social · /);
+    assert.match(name, /^Social, /);
     assert.equal(name.includes("2026"), false);
     assert.match(name, /25/);
   });
@@ -638,9 +729,19 @@ describe("friendly tournament branch", () => {
       messagesFor("en").createGame.unevenGroups,
       /Groups are uneven/,
     );
-    assert.equal(
-      createFlowLaterSteps("friendly_tournament", "en")[0]?.title,
-      "Where and size",
+  });
+
+  it("names a Social's steps Where and when, Format and players, Entry and review", () => {
+    assert.deepEqual(createFlowLaterSteps("friendly_tournament", "en"), [
+      { step: 2, title: "Where and when" },
+      { step: 3, title: "Format and players" },
+      { step: 4, title: "Entry and review" },
+    ]);
+    assert.deepEqual(
+      createFlowLaterSteps("friendly_tournament", "ar").map(
+        (item) => item.title,
+      ),
+      ["المكان والوقت", "النظام واللاعبون", "الاشتراك والمراجعة"],
     );
   });
 
@@ -669,7 +770,7 @@ describe("friendly tournament branch", () => {
     assert.equal(option("rounds")?.title, "Rounds");
     assert.equal(
       option("rounds")?.description,
-      "One table. You pick how many Rounds are played",
+      "One table, as many rounds as you like",
     );
     assert.equal(
       option("groups_then_knockout")?.title,
@@ -679,7 +780,10 @@ describe("friendly tournament branch", () => {
       option("groups_then_knockout")?.description,
       "The best in each group carry on",
     );
-    assert.equal(createFlowStepForField("qualifiersPerPool"), 3);
+    assert.equal(
+      option("groups_only")?.description,
+      "Everyone in a group meets once",
+    );
     assert.equal(DEFAULT_TOURNAMENT_SHAPE, "groups_only");
     assert.equal(
       option("knockout_only")?.description,
@@ -690,109 +794,6 @@ describe("friendly tournament branch", () => {
     assert.equal(createShapeChoosesPools("rounds"), false);
     assert.equal(createShapeChoosesPools("groups_only"), true);
     assert.equal(createShapeChoosesPools("knockout_only"), false);
-    assert.equal(createFlowStepForField("tournamentShape"), 3);
-  });
-
-  it("feeds the schedule line from game length and warns on overrun", () => {
-    const start = bahrainDate(2026, 8, 25, 9, 0, 0);
-    const finish = bahrainDate(2026, 8, 25, 12, 0, 0);
-    const clock = (date: Date) =>
-      `${zonedParts(date).hour}:${String(zonedParts(date).minute).padStart(2, "0")}`;
-    const shortGame = friendlyTournamentSchedule({
-      start,
-      finish,
-      roundMatches: [1, 1],
-      courtCount: 1,
-      matchMinutes: 20,
-      clock,
-      locale: "en",
-    });
-    assert.equal(
-      shortGame.line,
-      "2 group Matches, last Match finishes at 9:40",
-    );
-    assert.equal(shortGame.overruns, false);
-    const longGame = friendlyTournamentSchedule({
-      start,
-      finish,
-      roundMatches: [1, 1],
-      courtCount: 1,
-      matchMinutes: 120,
-      clock,
-      locale: "en",
-    });
-    assert.equal(longGame.overruns, true);
-    const knockout = friendlyTournamentSchedule({
-      start,
-      finish,
-      roundMatches: [2, 2, 1],
-      courtCount: 2,
-      matchMinutes: 45,
-      clock,
-      locale: "en",
-      knockoutOnly: true,
-    });
-    assert.equal(
-      knockout.line,
-      "5 knockout Matches, last Match finishes at 11:15",
-    );
-    assert.equal(knockout.overruns, false);
-    assert.equal(
-      friendlyTournamentSchedule({
-        start,
-        finish,
-        roundMatches: [2, 2, 1],
-        courtCount: 1,
-        matchMinutes: 45,
-        clock,
-        locale: "en",
-        knockoutOnly: true,
-      }).overruns,
-      true,
-    );
-    const groupsThenKnockout = friendlyTournamentSchedule({
-      start,
-      finish,
-      roundMatches: [2, 2],
-      courtCount: 2,
-      matchMinutes: 45,
-      clock,
-      locale: "en",
-      knockoutRoundMatches: [1, 1],
-    });
-    assert.equal(
-      groupsThenKnockout.line,
-      "4 group Matches and 2 knockout Matches, last Match finishes at 12:00",
-    );
-    assert.equal(groupsThenKnockout.overruns, false);
-    assert.equal(
-      friendlyTournamentSchedule({
-        start,
-        finish,
-        roundMatches: [2, 2],
-        courtCount: 2,
-        matchMinutes: 45,
-        clock,
-        locale: "en",
-        knockoutRoundMatches: [1, 1, 1],
-      }).overruns,
-      true,
-    );
-    assert.equal(
-      friendlyTournamentScheduleLine(18, "3:00 PM", "en"),
-      "18 group Matches, last Match finishes at 3:00 PM",
-    );
-    const noCourts = friendlyTournamentSchedule({
-      start,
-      finish,
-      roundMatches: [6, 6, 6],
-      courtCount: 0,
-      matchMinutes: 45,
-      clock,
-      locale: "en",
-    });
-    assert.equal(noCourts.line, null);
-    assert.equal(noCourts.overruns, true);
   });
 
   it("prices a Game team of two at twice the player price", () => {
@@ -810,7 +811,7 @@ describe("friendly tournament branch", () => {
       createVenueCopy({ locked: false, groupKind: "loose", venues: [] }, "en", {
         manyCourts: true,
       }),
-      "Pick a Venue. Courts are optional.",
+      "Pick a Venue. The courts are worked out on the next step.",
     );
   });
 });
@@ -921,6 +922,7 @@ describe("draft helpers", () => {
       ...initialCreateGameDraft(NOW, "en"),
       courtIds: ["court-1"],
       teamCount: 8,
+      matchMinutes: "30",
       isPublic: true,
       allowSoloRegister: false,
       nameTouched: true,
@@ -928,6 +930,8 @@ describe("draft helpers", () => {
     };
     const reset = resetCreateBranch(draft, "friendly_game", "en");
     assert.deepEqual(reset.courtIds, []);
+    assert.equal(reset.teamCount, 12);
+    assert.equal(reset.matchMinutes, MATCH_MINUTES_NOT_SET);
     assert.equal(reset.isPublic, false);
     assert.equal(reset.allowSoloRegister, true);
     assert.equal(reset.nameTouched, false);
@@ -988,9 +992,115 @@ describe("where helpers", () => {
     assert.deepEqual(next.courtIds, []);
   });
 
-  it("toggles a Court", () => {
-    assert.deepEqual(toggleCreateCourt(["a"], "b"), ["a", "b"]);
-    assert.deepEqual(toggleCreateCourt(["a", "b"], "a"), ["b"]);
+  it("keeps the Courts already named when the Court count still holds them", () => {
+    assert.equal(keepNamedCourts(picked, 2), picked);
+    assert.equal(keepNamedCourts(picked, 6), picked);
+    const none = { ...picked, courtIds: [] };
+    assert.equal(keepNamedCourts(none, 0), none);
+  });
+
+  it("drops the Courts named past a smaller Court count, first picked first kept", () => {
+    const next = keepNamedCourts(
+      { ...picked, courtIds: ["c3", "c1", "c2"] },
+      2,
+    );
+    assert.deepEqual(next.courtIds, ["c3", "c1"]);
+    assert.equal(next.venueId, "v1");
+    assert.deepEqual(keepNamedCourts(picked, 0).courtIds, []);
+  });
+});
+
+describe("a Social's size by shape", () => {
+  const TEAM_SHAPES = [
+    "groups_only",
+    "rounds",
+    "knockout_only",
+    "groups_then_knockout",
+  ] as const;
+
+  it("counts Game teams from 4 to 32 in twos", () => {
+    for (const shape of TEAM_SHAPES) {
+      assert.deepEqual(createSizeBounds(shape), {
+        unit: "teams",
+        min: 4,
+        max: 32,
+        step: 2,
+      });
+    }
+  });
+
+  it("counts King of the court from 4 to 12 Game teams in twos", () => {
+    assert.deepEqual(createSizeBounds("king_of_the_court"), {
+      unit: "teams",
+      min: 4,
+      max: 12,
+      step: 2,
+    });
+  });
+
+  it("counts an Americano from 8 to 24 players in fours", () => {
+    assert.deepEqual(createSizeBounds("americano"), {
+      unit: "players",
+      min: 8,
+      max: 24,
+      step: 4,
+    });
+  });
+
+  it("shows players for an Americano and Game teams for every other shape", () => {
+    assert.equal(createSizeValue("americano", 12), 24);
+    assert.equal(createSizeValue("americano", 4), 8);
+    for (const shape of [...TEAM_SHAPES, "king_of_the_court"] as const) {
+      assert.equal(createSizeValue(shape, 12), 12);
+    }
+  });
+
+  it("turns a size on the stepper back into Game teams", () => {
+    for (const shape of TEAM_SHAPES) {
+      assert.equal(createTeamCountOfSize(shape, 12), 12);
+      assert.equal(createTeamCountOfSize(shape, 14), 14);
+    }
+    assert.equal(createTeamCountOfSize("king_of_the_court", 8), 8);
+    assert.equal(createTeamCountOfSize("americano", 24), 12);
+    assert.equal(createTeamCountOfSize("americano", 8), 4);
+    assert.equal(createTeamCountOfSize("americano", 16), 8);
+  });
+
+  it("keeps the size inside the shape's bounds", () => {
+    assert.equal(createTeamCountOfSize("groups_only", 2), 4);
+    assert.equal(createTeamCountOfSize("groups_only", 40), 32);
+    assert.equal(createTeamCountOfSize("king_of_the_court", 2), 4);
+    assert.equal(createTeamCountOfSize("king_of_the_court", 14), 12);
+    assert.equal(createTeamCountOfSize("americano", 4), 4);
+    assert.equal(createTeamCountOfSize("americano", 28), 12);
+  });
+
+  it("snaps a size between steps to the nearest one", () => {
+    assert.equal(createTeamCountOfSize("groups_only", 13), 14);
+    assert.equal(createTeamCountOfSize("king_of_the_court", 7), 8);
+    assert.equal(createTeamCountOfSize("americano", 22), 12);
+    assert.equal(createTeamCountOfSize("americano", 13), 6);
+  });
+
+  it("carries a size from one shape's unit into another's", () => {
+    const teamCount = 12;
+    for (const shape of [
+      ...TEAM_SHAPES,
+      "king_of_the_court",
+      "americano",
+    ] as const) {
+      assert.equal(
+        createTeamCountOfSize(shape, createSizeValue(shape, teamCount)),
+        teamCount,
+      );
+    }
+    assert.equal(
+      createTeamCountOfSize(
+        "king_of_the_court",
+        createSizeValue("groups_only", 20),
+      ),
+      12,
+    );
   });
 });
 
@@ -1072,11 +1182,11 @@ describe("football create flow", () => {
   it("says pitch for a football Venue", () => {
     assert.equal(
       venueCardMeta(2, "Manama", "en", "football"),
-      "2 pitches · Manama",
+      "2 pitches, Manama",
     );
     assert.equal(
       venueCardMeta(1, "Manama", "en", "football"),
-      "1 pitch · Manama",
+      "1 pitch, Manama",
     );
     assert.match(
       createVenueCopy(
@@ -1291,11 +1401,7 @@ describe("Arabic copy", () => {
       }).slice(1),
       ["نادي الأهلي، الملعب 2"],
     );
-    assert.equal(venueCardMeta(2, "المنامة", "ar"), "ملعبان · المنامة");
-    assert.equal(
-      friendlyTournamentScheduleLine(2, "3:00 م", "ar"),
-      "مباراتا مجموعات، تنتهي آخر مباراة في 3:00 م",
-    );
+    assert.equal(venueCardMeta(2, "المنامة", "ar"), "ملعبان، المنامة");
     assert.equal(
       gameTeamOfTwoCopy("6.50", "ar"),
       "13.000 د.ب لفريق من لاعبَين",
@@ -1406,20 +1512,6 @@ describe("Public Game on create", () => {
         NOW,
       ),
       2,
-    );
-  });
-
-  it("tells the creator only partner Venues host public games", () => {
-    const copy = createVenueCopy(
-      { locked: false, groupKind: "none", venues: [] },
-      "en",
-      { publicGame: true },
-    );
-    assert.equal(
-      copy,
-      messagesFor("en").createGame.venue.pickPartner(
-        messagesFor("en").createGame.venue.courtOptional,
-      ),
     );
   });
 });

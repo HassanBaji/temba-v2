@@ -158,6 +158,8 @@ const FOOTBALL: RouterOutputs["users"]["footballProfile"] = {
     ratedMatchCount: 0,
     ratedMatchesRemaining: 5,
     levelValue: 3.6,
+    ceilingBand: null,
+    atCeiling: false,
   },
   role: { role: "outfield", position: "fwd" },
   overall: { played: 2, won: 1, lost: 0, drawn: 1, goals: 3 },

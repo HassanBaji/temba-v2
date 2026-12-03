@@ -41,15 +41,6 @@ const matches = (n: number) =>
     many: "{n} مباراة",
     other: "{n} مباراة",
   });
-const courts = (n: number) =>
-  plural("ar", n, {
-    zero: "لا ملاعب",
-    one: "ملعب واحد",
-    two: "ملعبان",
-    few: "{n} ملاعب",
-    many: "{n} ملعبًا",
-    other: "{n} ملعب",
-  });
 const partners = (n: number) =>
   plural("ar", n, {
     zero: "لا شركاء",
@@ -118,60 +109,6 @@ export const tournamentAmericano = {
     description: "سجّل وحدك، وشريك جديد في كل جولة",
   },
   create: {
-    players: "اللاعبون",
-    playersUnit: (n: number) =>
-      plural("ar", n, {
-        zero: "لاعبين",
-        one: "لاعب",
-        two: "لاعبان",
-        few: "لاعبين",
-        many: "لاعبًا",
-        other: "لاعب",
-      }),
-    fewerPlayers: "لاعبون أقل",
-    morePlayers: "لاعبون أكثر",
-    playersHelp: (courtCount: number) =>
-      `فرادى، كل أربعة معًا. ${courts(courtCount)}، ولا أحد ينتظر.`,
-    rounds: "الجولات",
-    roundsUnit: (n: number) =>
-      plural("ar", n, {
-        zero: "جولات",
-        one: "جولة",
-        two: "جولتان",
-        few: "جولات",
-        many: "جولة",
-        other: "جولة",
-      }),
-    fewerRounds: "جولات أقل",
-    moreRounds: "جولات أكثر",
-    roundsHelp: (roundCount: number, max: number) =>
-      `${partners(roundCount)} لكل لاعب. ${max} تعني أن يلعب الجميع مع الجميع.`,
-    headerPlayers: (n: number) =>
-      plural("ar", n, {
-        zero: "لاعبين",
-        one: "لاعب",
-        two: "لاعبان",
-        few: "لاعبين",
-        many: "لاعبًا",
-        other: "لاعب",
-      }),
-    headerGames: matches,
-    summaryTitle: (gameCount: number, start: string, finish: string) =>
-      `${matches(gameCount)}، من ${isolate(start)} إلى ${isolate(finish)}`,
-    summaryCopy: (
-      roundCount: number,
-      courtCount: number,
-      matchMinutes: number,
-    ) =>
-      `${rounds(roundCount)}، ${matches(courtCount)} في كل جولة على ${courts(courtCount)}، ${matchMinutes} دقيقة للمباراة، متتالية. جدول واحد للاعبين في النهاية، بترتيب الأشواط المكسوبة.`,
-    noCourts:
-      "سجّل ملعبًا واحدًا على الأقل في الخطوة 2: تُوزَّع الجولات على الملاعب.",
-    waitsForCourts: (recorded: number, needed: number) =>
-      `سُجّل ${courts(recorded)} لـ${matches(needed)} في الجولة، لذا تنتظر بعض المباريات ملعبًا متاحًا.`,
-    finishTooLate:
-      "تتجاوز الجولات آخر وقت انتهاء في اليوم. اختر بداية أبكر أو جولات أقل أو مباريات أقصر.",
-    reviewFormat: (roundCount: number) => `أمريكانو، ${rounds(roundCount)}`,
-    reviewPlayers: (n: number) => `${players(n)}، فرادى`,
     pricePerPlayer: (price: string) =>
       `يدفع كل لاعب ${isolate(price)} د.ب عن نفسه، فلا أحد يدخل كفريق.`,
     levelCopy: "الأمريكانو لا يغيّر مستوى أحد، فلا بأس باختلاف المستويات.",
@@ -180,7 +117,8 @@ export const tournamentAmericano = {
   },
   hero: {
     players: "لاعبون، فرادى",
-    rounds: (matchMinutes: number) => `جولات من ${matchMinutes} دقيقة`,
+    rounds: (matchMinutes: number | null) =>
+      matchMinutes == null ? "جولات" : `جولات من ${matchMinutes} دقيقة`,
     perPlayer: (currency: string) => `${currency} لكل لاعب`,
     entry: "الدخول",
     seats: (taken: number, total: number) => `${taken} من ${total} مقعدًا`,
@@ -219,13 +157,6 @@ export const tournamentAmericano = {
         other: "{n} ينتظرون",
       }),
     foot: "عندما يتوفر مقعد، يأخذه اللاعب التالي في الدور.",
-  },
-  schedule: {
-    title: "الجدول",
-    meta: "الشركاء بعد القرعة",
-    roundShort: (n: number) => `ج${n}`,
-    copy: (roundCount: number, matchMinutes: number, courtCount: number) =>
-      `${rounds(roundCount)} من مباريات ${matchMinutes} دقيقة، ${courts(courtCount)} في وقت واحد، وشريك جديد في كل جولة. يفوز باليوم صاحب أكثر الأشواط المكسوبة.`,
   },
   join: {
     seatsLeft: (n: number) =>
@@ -269,9 +200,20 @@ export const tournamentAmericano = {
         : `${players(playerCount)}، ${rounds(roundCount)}، ${matches(gameCount)}. يحصل كل لاعب على ${partners(roundCount)}، كلهم مختلفون. هذه الجولة 1: اضغط على لاعبين لتبديلهما.`,
     round: (n: number) => `الجولة ${n}`,
     of: (total: number) => `من ${total}`,
-    when: (time: string, courtsLine: string) =>
-      `${isolate(time)}، ${courtsLine}`,
-    court: (n: number) => `الملعب ${n}`,
+    rounds: "الجولات",
+    roundsUnit: (n: number) =>
+      plural("ar", n, {
+        zero: "جولات",
+        one: "جولة",
+        two: "جولتان",
+        few: "جولات",
+        many: "جولة",
+        other: "جولة",
+      }),
+    fewerRounds: "جولات أقل",
+    moreRounds: "جولات أكثر",
+    roundsHelp: (roundCount: number, max: number) =>
+      `${partners(roundCount)} لكل لاعب. ${max} تعني أن يلعب الجميع مع الجميع.`,
     vs: "ضد",
     make: (roundCount: number) =>
       roundCount === 1 ? "أعدّ الجولة" : `أعدّ الجولات الـ${roundCount}`,
@@ -282,8 +224,6 @@ export const tournamentAmericano = {
       `مسجّل ${players(n)}. تحتاج الجولات لاعبين بمضاعفات الأربعة، فأزل لاعبًا أو انتظر المزيد.`,
     belowMinimum: (min: number) =>
       `يلزم ${players(min)} على الأقل لإعداد الجولات.`,
-    fewerRounds: (roundCount: number, planned: number) =>
-      `بهذا العدد من اللاعبين، ${rounds(roundCount)} تعني أن يلعب الجميع مع الجميع، فتحصل على ${roundCount} من ${planned} مخطط لها.`,
     posted: "أُعدّت الجولات. يرى كل لاعب شركاءه.",
     selected: (name: string) => `${name}، مختار للتبديل`,
   },
@@ -391,12 +331,11 @@ export const tournamentAmericano = {
   round: {
     title: (n: number) => `الجولة ${n}`,
     short: (n: number) => `ج${n}`,
-    onCourt: (time: string, scored: number, total: number) =>
-      `${isolate(time)}، في الملعب. ${scored} من ${total} أُدخلت`,
-    played: (time: string) => `${isolate(time)}، لُعبت`,
-    next: (time: string) => `${isolate(time)}، التالية`,
-    later: (time: string, gameCount: number) =>
-      `${isolate(time)}، ${matches(gameCount)}`,
+    onCourt: (scored: number, total: number) =>
+      `في الملعب. ${scored} من ${total} أُدخلت`,
+    played: "لُعبت",
+    next: "التالية",
+    later: matches,
     enterScore: "أدخل النتيجة",
     fixScore: "صحّح النتيجة",
     confirm: "أكّد",
@@ -446,7 +385,6 @@ export const tournamentAmericano = {
     lost: (n: number) => `الجولة ${n}، خسارة`,
     onCourt: (n: number, court: string) => `الجولة ${n}، في الملعب، ${court}`,
     upcoming: (n: number) => `الجولة ${n}`,
-    when: (time: string, court: string) => `${isolate(time)}، ${court}`,
   },
   finished: {
     eyebrow: (date: string) => `انتهت، ${date}`,
@@ -479,11 +417,13 @@ export const tournamentAmericano = {
       venue: string | null,
       playerCount: number,
       roundCount: number,
-      matchMinutes: number,
+      matchMinutes: number | null,
     ) =>
       [
         venue,
-        `${players(playerCount)}، ${rounds(roundCount)} من ${matchMinutes} دقيقة`,
+        matchMinutes == null
+          ? `${players(playerCount)}، ${rounds(roundCount)}`
+          : `${players(playerCount)}، ${rounds(roundCount)} من ${matchMinutes} دقيقة`,
       ]
         .filter(Boolean)
         .join(". "),
@@ -535,14 +475,6 @@ export const tournamentAmericano = {
     kickAfterRounds:
       "أُعدّت الجولات، فكل لاعب موجود في كل جولة. بدّل اللاعبين في جولة بدلًا من ذلك.",
     useMakeRounds: "يُعدّ الأمريكانو جولاته من اللاعبين. استخدم أعدّ الجولات.",
-    recordCourts:
-      "سجّل ملعبًا واحدًا على الأقل في هذا السوشيال قبل إعداد الجولات.",
-    courtsRequired:
-      "سجّل ملعبًا واحدًا على الأقل: تُوزَّع الجولات على الملاعب.",
-    windowTooShort: (finish: string) =>
-      `تحتاج الجولات حتى ${isolate(finish)}. أخّر وقت الانتهاء أو سجّل ملاعب أكثر أو العب جولات أقل.`,
-    roundsOverrun:
-      "تتجاوز الجولات نهاية هذا السوشيال. سجّل ملاعب أكثر أو أخّر وقت الانتهاء.",
     fixedPairsMax: (max: number) => `ثبّت حتى ${upToPairs(max)}.`,
     fixedPairsTwice: "يكون اللاعب في زوج ثابت واحد فقط.",
     fixedPairsLocked:

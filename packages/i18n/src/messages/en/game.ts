@@ -201,6 +201,26 @@ export const game = {
   organizer: {
     userFallback: "User",
   },
+  joinApproval: {
+    aloneNote: "An organizer approves you first",
+    partnerNote: "An organizer approves you both first",
+    partnerAccessibleName:
+      "Join with a partner. Both seats. You play as a team. An organizer approves you both first.",
+    partnerPickerDescription:
+      "You ask for both seats. An organizer approves you both first.",
+    requestToJoin: "Request to join",
+    note: "An organizer approves who joins this game.",
+    pendingTitle: "Request sent",
+    pendingBody: "Waiting for an organizer to approve you.",
+    withdraw: "Withdraw request",
+    withdrawn: "Request withdrawn",
+    declined: "An organizer declined your request. You can ask again.",
+    sentToast: "Request sent. An organizer will approve you.",
+    tag: "Approval needed",
+    hiddenTag: "Hidden",
+    hiddenNote: "Invite only. Ask an organizer for an invite.",
+    requested: "Requested",
+  },
   requests: {
     title: "Requests",
     waiting: (n: number) =>
@@ -217,6 +237,8 @@ export const game = {
     viaLink: "Came through a link",
     heldHours: (n: number) => `held ${n}h`,
     heldMinutes: (n: number) => `held ${n} min`,
+    asksToJoin: "Asked to join",
+    withPartner: (name: string) => `With ${name}`,
     outsideRange: "Outside the Level range, asked anyway",
     sentence: (text: string) => `${text}.`,
     decline: "Decline",
@@ -617,7 +639,6 @@ export const game = {
     pickFootballPitch: "Pick a football pitch",
     padelCourtRequired: "Court must be a padel Court",
     publicGameOnly: "A Game without a Group must be a public Friendly game",
-    publicGamePartnerVenue: "A public game must be at a partner Venue",
     publicGamePadelVenue: "A public game needs a Venue with padel Courts",
     publicGameFootballVenue:
       "A public game needs a Venue with a football pitch",
@@ -673,6 +694,17 @@ export const game = {
       reject: "Cannot reject Level range requests for this Game",
     },
     levelRequestNotPending: "Level range request is not pending",
+    hiddenInviteOnly:
+      "This Game is invite only. Ask an organizer for an invite",
+    joinRequestNotFound: "Join request not found",
+    joinRequestClosed: {
+      approve: "Cannot approve join requests for this Game",
+      reject: "Cannot reject join requests for this Game",
+    },
+    joinRequestNotPending: "Join request is not pending",
+    approvalNoTeamOnly:
+      "A Game that registers complete Teams cannot require approval",
+    hiddenNeedsGroup: "Only a Group's Game can be hidden",
     noLevelRange: "This Game has no Level range",
     organizersNoLevelRequest:
       "Organizers do not request a Level range exception",
@@ -756,8 +788,6 @@ export const game = {
     courtsTournamentOnly: "Only a Social changes its Courts here",
     courtsAtLeastOne: "Pick at least one Court",
     venueAfterDraw: "The draw is posted, so the Venue can't change",
-    matchMinutesAfterDraw:
-      "The draw is posted, so the match length can't change",
     matchMinutesTournamentOnly: "Only a Social has a match length to change",
     matchMinutesKing: "King of the court has no match length",
     playersAtLeastFour: "Players allowed must be at least 4",

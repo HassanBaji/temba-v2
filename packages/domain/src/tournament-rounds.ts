@@ -15,7 +15,6 @@ import {
   DEFAULT_QUALIFIERS_PER_POOL,
   resolvePlannedRoundCount,
   sizeFriendlyTournament,
-  tournamentMatchMinutes,
 } from "./tournament-sizing";
 
 export type TournamentShape =
@@ -187,42 +186,22 @@ export type TournamentRoundScheduleEntry = {
   start: Date;
 };
 
+/**
+ * The date of each Round of a Social spread over weeks. A one-day Social has
+ * none: its Rounds follow each other with no clock time (ADR-0117).
+ */
 export function tournamentRoundSchedule(args: {
   windowStart: Date | string;
   windowEnd: Date | string;
   roundCount: number;
-  matchMinutes: number | null;
 }): TournamentRoundScheduleEntry[] {
-  if (args.roundCount < 1) {
-    return [];
-  }
-
   const windowStart = asDate(args.windowStart);
   const windowEnd = asDate(args.windowEnd);
-  const starts = isOneDayTournamentWindow(windowStart, windowEnd)
-    ? oneDayRoundStarts(windowStart, args.roundCount, args.matchMinutes)
-    : fewWeeksRoundStarts(
-        windowStart,
-        windowEnd,
-        args.roundCount,
-        args.matchMinutes,
-      );
-
-  return starts.map((start, index) => ({
-    roundNumber: index + 1,
-    start,
-  }));
-}
-
-function oneDayRoundStarts(
-  windowStart: Date,
-  roundCount: number,
-  matchMinutes: number | null,
-): Date[] {
-  const minutes = tournamentMatchMinutes(matchMinutes);
-  return Array.from(
-    { length: roundCount },
-    (_, index) => new Date(windowStart.getTime() + index * minutes * 60 * 1000),
+  if (args.roundCount < 1 || isOneDayTournamentWindow(windowStart, windowEnd)) {
+    return [];
+  }
+  return fewWeeksRoundStarts(windowStart, windowEnd, args.roundCount).map(
+    (start, index) => ({ roundNumber: index + 1, start }),
   );
 }
 
@@ -314,7 +293,6 @@ export function tournamentRoundSummary(args: {
   roundCount: number | null;
   windowStart: Date | string | null | undefined;
   windowEnd: Date | string | null | undefined;
-  matchMinutes: number | null;
   locale: Locale;
 }): TournamentRoundSummary | null {
   if (args.roundCount == null) {
@@ -330,7 +308,6 @@ function roundDateLines(args: {
   roundCount: number;
   windowStart: Date | string | null | undefined;
   windowEnd: Date | string | null | undefined;
-  matchMinutes: number | null;
   locale: Locale;
 }): string[] {
   if (!args.windowStart) {
@@ -343,7 +320,6 @@ function roundDateLines(args: {
     windowStart: args.windowStart,
     windowEnd: args.windowEnd,
     roundCount: args.roundCount,
-    matchMinutes: args.matchMinutes,
   });
   const first = schedule[0]?.start ?? asDate(args.windowStart);
   const last = schedule[schedule.length - 1]?.start ?? first;

@@ -76,6 +76,7 @@ export type SeriesEdition = {
     venueName: string | null;
     playersAllowed: number | null;
     teamsAllowed: number | null;
+    isHidden: boolean;
   };
   edition: number;
   result: SeriesEditionResult;
@@ -98,6 +99,21 @@ export type SeriesEdition = {
   /** The winners' points on a won Rounds table, or their games won on a won Americano. */
   winnerPoints: number | null;
 };
+
+/**
+ * A Hidden Game is its Series' next Edition only for the Group's Organizers
+ * and the players on it (ADR-0121). Once decided it reads like any Edition.
+ */
+export function seriesEditionAnnouncedTo(
+  edition: SeriesEdition,
+  viewer: { userId: string; organizer: boolean },
+) {
+  return (
+    !edition.game.isHidden ||
+    viewer.organizer ||
+    edition.seatedUserIds.includes(viewer.userId)
+  );
+}
 
 function groupBy<Row, Key>(rows: readonly Row[], keyOf: (row: Row) => Key) {
   const grouped = new Map<Key, Row[]>();
@@ -133,6 +149,7 @@ async function loadGames(database: DbClient, scope: SeriesEditionsScope) {
       playersAllowed: games.playersAllowed,
       teamsAllowed: games.teamsAllowed,
       cancelledAt: games.cancelledAt,
+      isHidden: games.isHidden,
       drawPostedAt: games.drawPostedAt,
       finalOrderPostedAt: games.finalOrderPostedAt,
     })
@@ -374,6 +391,7 @@ export async function loadSeriesEditions(
           venueName: game.venueName,
           playersAllowed: game.playersAllowed,
           teamsAllowed: game.teamsAllowed,
+          isHidden: game.isHidden,
         },
         edition,
         result,

@@ -30,6 +30,7 @@ import {
 import {
   loadPlayerProfile,
   mayViewPlayer,
+  sportRating,
 } from "#src/routers/users/playerProfile";
 import { createPgliteDb, type TestDatabase } from "@repo/db/testing";
 import { muFromLevel } from "@repo/domain/level";
@@ -864,6 +865,8 @@ describe("loadPlayerProfile", () => {
         ratedMatchCount: 1,
         ratedMatchesRemaining: 5,
         levelValue: expect.closeTo(4.55, 6),
+        ceilingBand: "B3",
+        atCeiling: false,
       });
 
       const idle = await loadPlayerProfile(db, {
@@ -1422,6 +1425,64 @@ describe("loadPlayerProfile sharedGroupTiers", () => {
       expect(await tiersSeenBy(player.id)).toMatchObject([
         { groupId: group, provisional: true, points: 1230 },
       ]);
+    });
+  });
+});
+
+describe("sportRating Level ceiling", () => {
+  async function rate(
+    database: TestDatabase,
+    userId: string,
+    sport: GroupSportEnum,
+    ceilingBand: (typeof ratings.$inferInsert)["ceilingBand"] = null,
+  ) {
+    await database.insert(ratings).values({
+      userId,
+      sport,
+      mu: muFromLevel(4.8),
+      phi: 80,
+      sigma: 0.06,
+      levelBand: "B3",
+      ceilingBand,
+    });
+  }
+
+  it("sends the default B- ceiling, reached at 4.80", async () => {
+    await withDb(async (db) => {
+      const player = await insertUser(db, "Ceiling Default");
+      await rate(db, player.id, GroupSportEnum.PADEL);
+      expect(
+        await sportRating(db, {
+          userId: player.id,
+          sport: GroupSportEnum.PADEL,
+        }),
+      ).toMatchObject({ ceilingBand: "B3", atCeiling: true });
+    });
+  });
+
+  it("sends a placed Rating's own ceiling", async () => {
+    await withDb(async (db) => {
+      const player = await insertUser(db, "Ceiling Placed");
+      await rate(db, player.id, GroupSportEnum.PADEL, "B2");
+      expect(
+        await sportRating(db, {
+          userId: player.id,
+          sport: GroupSportEnum.PADEL,
+        }),
+      ).toMatchObject({ ceilingBand: "B2", atCeiling: false });
+    });
+  });
+
+  it("sends no ceiling on football", async () => {
+    await withDb(async (db) => {
+      const player = await insertUser(db, "Ceiling Football");
+      await rate(db, player.id, GroupSportEnum.FOOTBALL);
+      expect(
+        await sportRating(db, {
+          userId: player.id,
+          sport: GroupSportEnum.FOOTBALL,
+        }),
+      ).toMatchObject({ ceilingBand: null, atCeiling: false });
     });
   });
 });

@@ -118,6 +118,7 @@ type ExpectedGames =
   | "cancelMatch"
   | "updateWindow"
   | "updateGenderTag"
+  | "updateJoinSettings"
   | "updateName"
   | "updatePricePerPlayer"
   | "updateLevelRange"
@@ -129,6 +130,9 @@ type ExpectedGames =
   | "listLevelRangeRequests"
   | "approveLevelRangeRequest"
   | "rejectLevelRangeRequest"
+  | "approveJoinRequest"
+  | "rejectJoinRequest"
+  | "withdrawJoinRequest"
   | "updateCaps"
   | "updateCourts"
   | "updatePlace"
@@ -179,7 +183,8 @@ type ExpectedGames =
   | "inviteLinkByShortCode"
   | "previewInviteLink"
   | "acceptInviteLink"
-  | "joinGroupFromInviteLink";
+  | "joinGroupFromInviteLink"
+  | "joinGroupFromPublicGame";
 
 type ExpectedGroups =
   | "createLoosePublic"

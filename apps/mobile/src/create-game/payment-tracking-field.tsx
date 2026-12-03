@@ -18,27 +18,52 @@ import { useColors } from "../theme/theme-provider";
 import type { StepProps } from "./step-props";
 import { StepSection } from "./step-section";
 
+type PaymentTrackingProps = Pick<StepProps, "state" | "dispatch"> & {
+  /** Seats that pay when the Game is full, before any keepers are left out. */
+  playersAllowed: number;
+  football?: boolean;
+};
+
+function pricedFils(pricePerPlayer: string, locale: Locale) {
+  const price = parseOptionalPricePerPlayerFils(pricePerPlayer, locale);
+  return price.ok ? (price.fils ?? 0) : 0;
+}
+
+/** Payments can be tracked only once the Game has a price above zero. */
+export function paymentTrackingOffered(pricePerPlayer: string, locale: Locale) {
+  return pricedFils(pricePerPlayer, locale) > 0;
+}
+
 /**
  * Track payments, and on football whether keepers play free, shown only once
  * the Game has a price (design Payments 3a).
  */
-export function PaymentTrackingField({
+export function PaymentTrackingField(props: PaymentTrackingProps) {
+  const locale = useLocale();
+  const copy = useMessages().gamePayments.create;
+  if (!paymentTrackingOffered(props.state.draft.pricePerPlayer, locale)) {
+    return null;
+  }
+  return (
+    <StepSection title={copy.whoPays}>
+      <PaymentTrackingControls {...props} />
+    </StepSection>
+  );
+}
+
+/** The Track payments switches and what there is to collect, without a section around them. */
+export function PaymentTrackingControls({
   state,
   dispatch,
   playersAllowed,
   football = false,
-}: Pick<StepProps, "state" | "dispatch"> & {
-  /** Seats that pay when the Game is full, before any keepers are left out. */
-  playersAllowed: number;
-  football?: boolean;
-}) {
+}: PaymentTrackingProps) {
   const colors = useColors();
   const locale = useLocale();
   const m = useMessages();
   const copy = m.gamePayments.create;
   const { draft } = state;
-  const price = parseOptionalPricePerPlayerFils(draft.pricePerPlayer, locale);
-  const fils = price.ok ? (price.fils ?? 0) : 0;
+  const fils = pricedFils(draft.pricePerPlayer, locale);
   if (fils <= 0) {
     return null;
   }
@@ -53,7 +78,7 @@ export function PaymentTrackingField({
   );
 
   return (
-    <StepSection title={copy.whoPays}>
+    <>
       <View
         style={{
           borderRadius: radii.card,
@@ -128,7 +153,7 @@ export function PaymentTrackingField({
           {copy.notTracked}
         </Text>
       )}
-    </StepSection>
+    </>
   );
 }
 

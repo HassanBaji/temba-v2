@@ -4,7 +4,10 @@ import { describe, expect, it } from "vitest";
 import { bahrainDate } from "./bahrain-date.test-support";
 import {
   clampLevelTenths,
+  clampLevelTenthsForDoor,
   LEVEL_SLIDER_TICKS,
+  levelOverrideMaxTenths,
+  levelSliderPlacement,
   levelOverrideCaption,
   levelOverrideReasonLabel,
   LEVEL_OVERRIDE_REASONS,
@@ -288,5 +291,50 @@ describe("levelOverrideWhy", () => {
     expect(levelOverrideWhy({ reason: null, locale: "ar" })).toBe(
       "دون ذكر سبب",
     );
+  });
+});
+
+describe("the Level ceiling per door", () => {
+  it("stops a Level setter and a Verifier at 4.8 and lets an Operator reach 7.0", () => {
+    expect(levelOverrideMaxTenths("level_setter")).toBe(48);
+    expect(levelOverrideMaxTenths("verifier")).toBe(48);
+    expect(levelOverrideMaxTenths("operator")).toBe(70);
+    expect(clampLevelTenthsForDoor(49, "level_setter")).toBe(48);
+    expect(clampLevelTenthsForDoor(55, "verifier")).toBe(48);
+    expect(clampLevelTenthsForDoor(48, "verifier")).toBe(48);
+    expect(clampLevelTenthsForDoor(55, "operator")).toBe(55);
+    expect(clampLevelTenthsForDoor(-3, "level_setter")).toBe(0);
+  });
+
+  it("says an Operator's Level above B- places the player, up to the band's top", () => {
+    expect(
+      levelSliderPlacement({ tenths: 53, door: "operator", locale: "en" }),
+    ).toBe("Places this player in B. They can rise to 5.5 and no further.");
+    expect(
+      levelSliderPlacement({ tenths: 49, door: "operator", locale: "en" }),
+    ).toBe("Places this player in B. They can rise to 5.5 and no further.");
+    expect(
+      levelSliderPlacement({ tenths: 60, door: "operator", locale: "en" }),
+    ).toBe("Places this player in B+. They can rise to 6.2 and no further.");
+    expect(
+      levelSliderPlacement({ tenths: 66, door: "operator", locale: "en" }),
+    ).toBe("Places this player in A. They can rise to 7.0 and no further.");
+    expect(
+      levelSliderPlacement({ tenths: 53, door: "operator", locale: "ar" }),
+    ).toBe(
+      `يضع هذا اللاعب في ${isolate("B")}. يمكنه أن يرتفع حتى ${isolate("5.5")} ولا أعلى.`,
+    );
+  });
+
+  it("says nothing at or under B- or on another door", () => {
+    expect(
+      levelSliderPlacement({ tenths: 48, door: "operator", locale: "en" }),
+    ).toBeNull();
+    expect(
+      levelSliderPlacement({ tenths: 53, door: "level_setter", locale: "en" }),
+    ).toBeNull();
+    expect(
+      levelSliderPlacement({ tenths: 53, door: "verifier", locale: "en" }),
+    ).toBeNull();
   });
 });

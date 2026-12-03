@@ -18,6 +18,7 @@ import {
   INITIAL_PHI,
   type SelfDeclareChoice,
 } from "@repo/domain/level";
+import { padelDeclarationAllowed } from "@repo/domain/level-ceiling";
 
 import { type db } from "#src/db";
 import { applyKingPlaceAwards } from "#src/ratings/apply-king-place-awards";
@@ -68,15 +69,32 @@ export async function insertUser(
 
 export type Rules = "declared-band" | "before-declared-band";
 
-/** How a player declared: through the live door, or as it stored before the Declared band rules (φ 350, no band kept). */
+/**
+ * How a player declared: through the live door, or as it stored before the
+ * Declared band rules (φ 350, no band kept). A declaration above B- is one
+ * the door recorded before it stopped at the Level ceiling, so it is written
+ * as the door wrote it then.
+ */
 async function declare(
   database: TestDatabase,
   userId: string,
   choice: SelfDeclareChoice,
   rules: Rules,
 ) {
-  if (rules === "declared-band") {
+  if (rules === "declared-band" && padelDeclarationAllowed(choice)) {
     await selfDeclareRating(asDb(database), userId, "padel", choice);
+    return;
+  }
+  if (rules === "declared-band") {
+    const now = new Date();
+    await database.insert(ratings).values({
+      userId,
+      sport: "padel",
+      ...initialRatingFromChoice(choice, "padel"),
+      declaredBand: choice === "unknown" ? null : choice,
+      selfDeclaredAt: now,
+      updatedAt: now,
+    });
     return;
   }
   const initial = initialRatingFromChoice(choice, "padel");

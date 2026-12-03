@@ -22,8 +22,8 @@ import {
 } from "#src/games/americano.test-support";
 import { leaveGame } from "#src/routers/games/leave";
 import { postAmericanoRounds } from "#src/routers/games/postAmericanoRounds";
-import { register } from "#src/routers/games/register";
-import { registerSeat } from "#src/routers/games/registerSeat";
+import { register } from "#src/games/new-player-registers.test-support";
+import { registerSeat } from "#src/games/new-player-registers.test-support";
 import { updateGameCaps } from "#src/routers/games/updateCaps";
 
 async function insertUser(database: TestDatabase, name: string) {
@@ -124,7 +124,11 @@ describe("updateGameCaps raising the cap", () => {
       const newcomer = await insertUser(db, "Newcomer");
       await expect(
         register(db, { gameId: game.id, userId: newcomer.id }),
-      ).resolves.toEqual({ ok: true, waitlisted: false });
+      ).resolves.toEqual({
+        ok: true,
+        waitlisted: false,
+        requested: false,
+      });
     } finally {
       await close();
     }
@@ -159,7 +163,11 @@ describe("updateGameCaps raising the cap", () => {
       for (const player of [first, second]) {
         await expect(
           registerSeat(db, { gameId: game.id, userId: player.id }),
-        ).resolves.toEqual({ ok: true, waitlisted: true });
+        ).resolves.toEqual({
+          ok: true,
+          waitlisted: true,
+          requested: false,
+        });
       }
 
       await updateGameCaps(db, {
@@ -218,6 +226,56 @@ describe("updateGameCaps on an americano Social", () => {
         gamePlayerIds: gamePlayerIds.slice(0, 8),
       });
       await expect(resize(12)).rejects.toThrow(/already made/);
+    } finally {
+      await close();
+    }
+  });
+
+  it("works the Court count out again for the new players and drops the Courts named past it", async () => {
+    const { db: database, close } = await createPgliteDb();
+    try {
+      const organizer = await insertAmericanoUser(database, "Hassan Haji");
+      const gameId = await insertAmericano(database, {
+        createdBy: organizer.id,
+        players: 16,
+        windowStart: new Date("2027-03-01T09:00:00"),
+        windowEnd: new Date("2027-03-01T12:00:00"),
+      });
+      const courtsOf = async () => {
+        const game = await database.query.games.findFirst({
+          where: eq(games.id, gameId),
+          columns: { courtCount: true },
+          with: {
+            gameCourts: { with: { court: { columns: { name: true } } } },
+          },
+        });
+        return {
+          courtCount: game?.courtCount,
+          named: game?.gameCourts.map((row) => row.court?.name).sort(),
+        };
+      };
+      const resize = (playersAllowed: number) =>
+        updateGameCaps(asDb(database), {
+          gameId,
+          userId: organizer.id,
+          playersAllowed,
+        });
+      expect(await courtsOf()).toEqual({
+        courtCount: 4,
+        named: ["Court 1", "Court 2", "Court 3", "Court 4"],
+      });
+
+      await resize(8);
+      expect(await courtsOf()).toEqual({
+        courtCount: 2,
+        named: ["Court 1", "Court 2"],
+      });
+
+      await resize(24);
+      expect(await courtsOf()).toEqual({
+        courtCount: 4,
+        named: ["Court 1", "Court 2"],
+      });
     } finally {
       await close();
     }

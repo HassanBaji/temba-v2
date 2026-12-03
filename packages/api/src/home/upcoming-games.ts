@@ -35,12 +35,18 @@ export function gameListTime(game: GameListCandidate): Date {
   return matchStarts[0] ?? game.createdAt;
 }
 
-function isMatchLive(match: GameListMatch, now: Date): boolean {
+function isMatchLive(
+  match: GameListMatch,
+  now: Date,
+  windowEnd: Date | null,
+): boolean {
   if (match.status === "completed" || match.status === "cancelled") {
     return false;
   }
   if (match.startTime === null) {
-    return true;
+    // A Social's Matches have no clock time (ADR-0117): they are over with
+    // its window. Only a Game with no window keeps one open.
+    return windowEnd === null;
   }
   return match.startTime.getTime() >= now.getTime();
 }
@@ -52,7 +58,7 @@ export function isGameLive(game: GameListCandidate, now: Date): boolean {
   if (game.windowEnd !== null && game.windowEnd.getTime() >= now.getTime()) {
     return true;
   }
-  if (game.matches.some((match) => isMatchLive(match, now))) {
+  if (game.matches.some((match) => isMatchLive(match, now, game.windowEnd))) {
     return true;
   }
   if (game.matches.length === 0) {

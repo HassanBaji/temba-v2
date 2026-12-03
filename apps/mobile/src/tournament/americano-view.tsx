@@ -1,5 +1,7 @@
 import { spacing } from "@repo/design-tokens";
 import { hubRegisterToast } from "@repo/domain/game-card";
+import { gameJoinResultToast } from "@repo/domain/game-copy";
+import { joinActionLabel } from "@repo/domain/game-join-settings";
 import { shortPlayerName } from "@repo/domain/player-name";
 import {
   americanoFixedPartner,
@@ -14,6 +16,12 @@ import type { TournamentDetails } from "@repo/domain/tournament-details";
 import { Fragment } from "react";
 import { Pressable, View } from "react-native";
 
+import { JoinNoticeCard } from "../game-details/join-notice-card";
+import { PublicDoorCard } from "../game-details/public-door";
+import {
+  hasJoinSettingsTags,
+  JoinSettingsTags,
+} from "../games/join-settings-tags";
 import { Card } from "../home/card";
 import { useLocale, useMessages } from "../i18n/locale-provider";
 import { Button } from "../primitives/button";
@@ -132,7 +140,11 @@ export function AmericanoView({
   const seriesBadges = useSeriesTableBadges(game.id, game.series != null);
   const register = api.games.register.useMutation({
     onSuccess: (result) =>
-      toast.show(hubRegisterToast(result.waitlisted, locale)),
+      toast.show(
+        result.requested
+          ? gameJoinResultToast(result, locale)
+          : hubRegisterToast(result.waitlisted, locale),
+      ),
     onError: (error) => toast.show(error.message),
     onSettled: () =>
       Promise.all([
@@ -172,8 +184,18 @@ export function AmericanoView({
             {m.drawEntry.waitingCopy(seatCount)}
           </Text>
           <SeriesHeadingLine series={game.series} />
+          {hasJoinSettingsTags(game) ? (
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+              <JoinSettingsTags game={game} />
+            </View>
+          ) : null}
         </View>
         {seriesCard}
+        {game.publicDoor ? (
+          <PublicDoorCard door={game.publicDoor} game={game} />
+        ) : (
+          <JoinNoticeCard gameId={game.id} game={game} />
+        )}
         <Card
           title={m.players.title}
           meta={m.players.count(game.registeredPlayers.length, seatCount)}
@@ -224,7 +246,11 @@ export function AmericanoView({
         </Text>
         {canJoin ? (
           <Button
-            label={game.canRegister ? m.join.takeSeat : m.join.joinWaitlist}
+            label={joinActionLabel(
+              game,
+              game.canRegister ? m.join.takeSeat : m.join.joinWaitlist,
+              locale,
+            )}
             pending={register.isPending}
             onPress={() => register.mutate({ gameId: game.id })}
           />

@@ -2,8 +2,12 @@
 
 import { toast } from "sonner";
 
+import { FootballInfoRows } from "~/components/games/football-info-rows";
+import { GameJoinNotice } from "~/components/games/game-join-notice";
+import { PublicGameDoorPanel } from "~/components/games/public-game-door";
 import { useRequestAnswers } from "~/components/requests/request-answers-provider";
 import {
+  isRequestFromPublic,
   RequestList,
   RequestRowItem,
   RequestsFootnote,
@@ -11,10 +15,10 @@ import {
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { Card } from "~/components/ui/card";
-import {
-  levelRangeQueueVisible,
-  levelRangeRequestCard,
-} from "@repo/domain/level-range-request";
+import { publicGameSettingsRows } from "@repo/domain/game-audience";
+import { joinApprovalNotice } from "@repo/domain/game-join-settings";
+import { gameRequestsVisible } from "@repo/domain/game-requests";
+import { levelRangeRequestCard } from "@repo/domain/level-range-request";
 import { requestsQueueHeading } from "@repo/domain/seat-hold-request";
 import { useLocale, useMessages } from "~/components/locale-provider";
 import { toastGlobalFormError } from "~/lib/form-mutation-error";
@@ -22,11 +26,12 @@ import { api } from "~/trpc/react";
 import type { TournamentDetails } from "@repo/domain/tournament-details";
 import {
   gameRequestRows,
+  waitingQueueCounts,
   waitingRequestsOf,
 } from "@repo/domain/request-answers";
 import { isSeatRequest } from "@repo/domain/waiting-requests";
 
-/** The Game fields the player's Level card and the Organizer's Requests queue read. */
+/** The Game fields the player's Level card, their join standing and the Organizer's Requests queue read. */
 type GameDetail = Pick<
   TournamentDetails,
   | "id"
@@ -37,6 +42,20 @@ type GameDetail = Pick<
   | "viewerLevelTenths"
   | "canRequestLevelRange"
   | "levelRangeRequest"
+  | "cancelledAt"
+  | "registrationStatus"
+  | "isRegistered"
+  | "isWaitlisted"
+  | "canRegister"
+  | "canWaitlist"
+  | "requiresApproval"
+  | "isHidden"
+  | "viewerNeedsApproval"
+  | "joinRequest"
+  | "isPublic"
+  | "groupId"
+  | "publicDoor"
+  | "newPlayersAsk"
 >;
 
 export function GameLevelRangePanel({ game }: { game: GameDetail }) {
@@ -55,27 +74,41 @@ export function GameLevelRangePanel({ game }: { game: GameDetail }) {
   const requestCard = levelRangeRequestCard(game, locale);
   const { rows } = useRequestAnswers();
   const gameRows = game.isOrganizer ? gameRequestRows(rows, game.id) : [];
-  const waiting = waitingRequestsOf(gameRows);
-  const showOrganizerQueue =
-    levelRangeQueueVisible(game) || gameRows.length > 0;
-  const queueHeading = requestsQueueHeading(
-    {
-      levelRange: waiting.filter((request) => request.kind === "level_range")
-        .length,
-      seatHolds: waiting.filter((request) => request.kind === "seat_hold")
-        .length,
-    },
-    locale,
-  );
+  const showOrganizerQueue = gameRequestsVisible(game) || gameRows.length > 0;
+  const queueCounts = waitingQueueCounts(gameRows);
+  const queueHeading = requestsQueueHeading(queueCounts, locale);
   const first = gameRows[0]?.request;
   const groupName = first && isSeatRequest(first) ? first.game.groupName : null;
 
-  if (!requestCard && !showOrganizerQueue) {
+  const showJoinNotice = joinApprovalNotice(game, locale) != null;
+  const door = game.publicDoor ?? null;
+  const seatHeldFromPublic =
+    waitingRequestsOf(gameRows).some(isRequestFromPublic);
+  const publicSettings =
+    game.isOrganizer && !game.cancelledAt
+      ? publicGameSettingsRows(game, queueCounts.seatHolds, locale)
+      : [];
+
+  if (
+    !requestCard &&
+    !showOrganizerQueue &&
+    !showJoinNotice &&
+    !door &&
+    publicSettings.length === 0
+  ) {
     return null;
   }
 
   return (
     <div className="space-y-6">
+      {door ? (
+        <PublicGameDoorPanel
+          gameId={game.id}
+          door={door}
+          registrationStatus={game.registrationStatus}
+        />
+      ) : null}
+      {showJoinNotice ? <GameJoinNotice gameId={game.id} game={game} /> : null}
       {requestCard ? (
         <Card variant="outlined" className="space-y-3">
           <div className="flex flex-wrap items-center gap-2">
@@ -125,6 +158,11 @@ export function GameLevelRangePanel({ game }: { game: GameDetail }) {
                   <RequestRowItem key={row.request.id} row={row} />
                 ))}
               </RequestList>
+              {seatHeldFromPublic ? (
+                <RequestsFootnote>
+                  {m.publicGames.requests.approveNote}
+                </RequestsFootnote>
+              ) : null}
               <RequestsFootnote>
                 {groupName
                   ? m.requests.gameNote(groupName)
@@ -133,6 +171,12 @@ export function GameLevelRangePanel({ game }: { game: GameDetail }) {
             </>
           ) : null}
         </section>
+      ) : null}
+
+      {publicSettings.length > 0 ? (
+        <div data-slot="game-public-settings">
+          <FootballInfoRows rows={publicSettings} />
+        </div>
       ) : null}
     </div>
   );

@@ -33,6 +33,7 @@ import {
   type LevelBand,
 } from "@repo/domain/level";
 import type { LevelHistoryStep } from "@repo/domain/home-level-chart";
+import { ratingCeiling } from "@repo/domain/level-ceiling";
 import type { RatingsLastMatch } from "@repo/domain/ratings-screen";
 import type { Sport } from "@repo/domain/sport";
 import { sportSchema } from "@repo/validators/sport";
@@ -257,8 +258,7 @@ async function ratedMatchCount(
  * `levelValue` is the continuous Level padel shows from 1.00 (ADR-0070).
  * `changeOverLast` is what the last eight counting Matches moved it, on the
  * face, for the Ratings screen. `lastMatch` is the newest Rated Match, for
- * football's "Last match" line. `reliability` is the Rating's Reliability,
- * 0 to 100 (ADR-0095).
+ * football's "Last match" line. Reliability is internal and never sent.
  */
 export async function loadRatingsMe(
   database: DbClient,
@@ -285,7 +285,6 @@ export async function loadRatingsMe(
       ratedMatchCount: 0,
       changeOverLast: null as Awaited<ReturnType<typeof changeOverLast>>,
       lastMatch: null as RatingsLastMatch | null,
-      reliability: null as number | null,
     };
   }
 
@@ -303,7 +302,10 @@ export async function loadRatingsMe(
     face,
     ovr: face === "ovr" ? wholeOvrFromMu(row.mu) : null,
     levelValue,
-    rating,
+    rating: {
+      ...rating,
+      ...ratingCeiling({ sport, mu: row.mu, ceilingBand: row.ceilingBand }),
+    },
     canSelfDeclare: false,
     progressPercent: progress.progressPercent,
     nextBand: progress.nextBand,
@@ -313,7 +315,6 @@ export async function loadRatingsMe(
     ratedMatchCount: matchCount,
     changeOverLast: change,
     lastMatch,
-    reliability: row.reliability,
   };
 }
 

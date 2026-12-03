@@ -674,7 +674,7 @@ describe("Level override and the wrong-score reversal", () => {
         setterId: organizer.id,
         targetId: a.id,
         memberIds: [organizer.id, a.id],
-        levelTenths: 55,
+        levelTenths: 48,
       });
 
       await completeAndRateViaConfirmation(db, {
@@ -690,7 +690,7 @@ describe("Level override and the wrong-score reversal", () => {
       const event = (await ratingEventsFor(db, matchId)).find(
         (row) => row.userId === a.id,
       );
-      expect(event?.muBefore).toBeCloseTo(muFromLevel(5.5), 9);
+      expect(event?.muBefore).toBeCloseTo(muFromLevel(4.8), 9);
       expect(event?.phiBefore).toBe(150);
     } finally {
       await close();
@@ -727,7 +727,7 @@ describe("Level override and the wrong-score reversal", () => {
         setterId: organizer.id,
         targetId: a.id,
         memberIds: [organizer.id, a.id],
-        levelTenths: 55,
+        levelTenths: 48,
       });
       const ratingOfA = await ratingRowFor(db, a.id);
       const overridesBefore = await db.select().from(levelOverrides);
@@ -743,7 +743,7 @@ describe("Level override and the wrong-score reversal", () => {
       expect(keptA?.mu).toBe(ratingOfA?.mu);
       expect(keptA?.phi).toBe(ratingOfA?.phi);
       expect(keptA?.sigma).toBe(ratingOfA?.sigma);
-      expect(keptA?.levelBand).toBe("B2");
+      expect(keptA?.levelBand).toBe("B3");
       for (const other of [b, c, d]) {
         const stored = eventByUser.get(other.id);
         const row = await ratingRowFor(db, other.id);

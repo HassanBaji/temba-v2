@@ -16,4 +16,8 @@ export type StepProps = {
 export type WhereData = {
   groups: CreateGroupOption[];
   picker: Slot<CreateVenuePicker> | null;
+  /** Only an Operator is offered a Public Game (ADR-0122). */
+  operator: boolean;
+  /** The Group the flow was started inside, when it was. */
+  fromGroupId?: string;
 };

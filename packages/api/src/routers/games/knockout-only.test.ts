@@ -19,10 +19,9 @@ import { gameById } from "#src/routers/games/byId";
 import { createTournament } from "#src/routers/games/createTournament";
 import { drawPools } from "#src/routers/games/drawPools";
 import { postPoolDraw } from "#src/routers/games/postPoolDraw";
-import { registerSeat } from "#src/routers/games/registerSeat";
+import { registerSeat } from "#src/games/new-player-registers.test-support";
 import { undoPoolDraw } from "#src/routers/games/undoPoolDraw";
 import { updateMatch } from "#src/routers/games/updateMatch";
-import { fewWeeksRoundStarts } from "@repo/domain/tournament-schedule";
 import { createPgliteDb, type TestDatabase } from "@repo/db/testing";
 
 async function insertUser(
@@ -127,7 +126,13 @@ async function expectRefused(
 async function seedKnockout(
   database: TestDatabase,
   prefix: string,
-  args: { teamCount: number; completeTeams: number; courtCount?: number },
+  args: {
+    teamCount: number;
+    completeTeams: number;
+    /** Courts the Venue has on record; all of them are named unless `namedCourts` says fewer. */
+    courtCount?: number;
+    namedCourts?: number;
+  },
 ) {
   const owner = await insertUser(database, `${prefix}-owner@example.com`);
   const venue = await insertVenue(database);
@@ -145,7 +150,9 @@ async function seedKnockout(
     tournamentShape: "knockout_only",
     teamCount: args.teamCount,
     venueId: venue.id,
-    courtIds: courtRows.map((court) => court.id),
+    courtIds: courtRows
+      .slice(0, args.namedCourts ?? courtRows.length)
+      .map((court) => court.id),
     matchMinutes: 45,
     windowStart: new Date("2026-09-20T10:00:00"),
     windowEnd: new Date("2026-09-20T18:00:00"),
@@ -409,7 +416,7 @@ describe("postPoolDraw on Knockout only", () => {
     }
   });
 
-  it("sizes the tree to the drawn field, writes Bye teams into the second round and schedules every Match", async () => {
+  it("sizes the tree to the drawn field, writes Bye teams into the second round and gives every Match a Court and no clock time", async () => {
     const { db, close } = await createPgliteDb();
     try {
       const seeded = await seedKnockout(db, "post-short", {
@@ -445,7 +452,7 @@ describe("postPoolDraw on Knockout only", () => {
           knockoutRound: row.knockoutRound,
           knockoutPosition: row.knockoutPosition,
           roundNumber: row.roundNumber,
-          startTime: row.startTime,
+          courtNumber: row.courtNumber,
           courtId: row.courtId,
           slot1: sideOf(row.slot1GameTeamId),
           slot2: sideOf(row.slot2GameTeamId),
@@ -460,7 +467,7 @@ describe("postPoolDraw on Knockout only", () => {
           knockoutRound: 1,
           knockoutPosition: 2,
           roundNumber: 1,
-          startTime: new Date("2026-09-20T10:00:00"),
+          courtNumber: 1,
           courtId: court1?.id,
           slot1: 4,
           slot2: 5,
@@ -469,7 +476,7 @@ describe("postPoolDraw on Knockout only", () => {
           knockoutRound: 1,
           knockoutPosition: 4,
           roundNumber: 1,
-          startTime: new Date("2026-09-20T10:00:00"),
+          courtNumber: 2,
           courtId: court2?.id,
           slot1: 3,
           slot2: 6,
@@ -478,7 +485,7 @@ describe("postPoolDraw on Knockout only", () => {
           knockoutRound: 2,
           knockoutPosition: 1,
           roundNumber: 2,
-          startTime: new Date("2026-09-20T10:45:00"),
+          courtNumber: 1,
           courtId: court1?.id,
           slot1: 1,
           slot2: null,
@@ -487,7 +494,7 @@ describe("postPoolDraw on Knockout only", () => {
           knockoutRound: 2,
           knockoutPosition: 2,
           roundNumber: 2,
-          startTime: new Date("2026-09-20T10:45:00"),
+          courtNumber: 2,
           courtId: court2?.id,
           slot1: 2,
           slot2: null,
@@ -496,12 +503,19 @@ describe("postPoolDraw on Knockout only", () => {
           knockoutRound: 3,
           knockoutPosition: 1,
           roundNumber: 3,
-          startTime: new Date("2026-09-20T11:30:00"),
+          courtNumber: 1,
           courtId: court1?.id,
           slot1: null,
           slot2: null,
         },
       ]);
+      for (const row of rows) {
+        expect(row).toMatchObject({
+          startTime: null,
+          endTime: null,
+          durationInMinutes: null,
+        });
+      }
 
       const game = await db.query.games.findFirst({
         where: eq(games.id, seeded.gameId),
@@ -513,7 +527,7 @@ describe("postPoolDraw on Knockout only", () => {
     }
   });
 
-  it("creates entrants minus one Matches with a Court and a time for a full field", async () => {
+  it("creates entrants minus one Matches for a full field, the ones past the Court count waiting for a Court", async () => {
     const { db, close } = await createPgliteDb();
     try {
       const seeded = await seedKnockout(db, "post-full", {
@@ -534,12 +548,34 @@ describe("postPoolDraw on Knockout only", () => {
         where: eq(matches.gameId, seeded.gameId),
       });
       expect(rows).toHaveLength(11);
-      expect(
-        rows.every((row) => row.courtId != null && row.startTime != null),
-      ).toBe(true);
       expect(rows.every((row) => row.roundNumber === row.knockoutRound)).toBe(
         true,
       );
+      const courtIdAt = (courtNumber: number | null) =>
+        courtNumber == null ? null : seeded.courts[courtNumber - 1]?.id;
+      const courtNumbersOf = (knockoutRound: number) =>
+        rows
+          .filter((row) => row.knockoutRound === knockoutRound)
+          .sort(
+            (left, right) =>
+              (left.knockoutPosition ?? 0) - (right.knockoutPosition ?? 0),
+          )
+          .map((row) => {
+            expect(row.courtId ?? null).toBe(courtIdAt(row.courtNumber));
+            return row.courtNumber;
+          });
+      expect(courtNumbersOf(1)).toEqual([1, 2, 3, null]);
+      expect(courtNumbersOf(2)).toEqual([1, 2, 3, null]);
+      expect(courtNumbersOf(3)).toEqual([1, 2]);
+      expect(courtNumbersOf(4)).toEqual([1]);
+      expect(
+        rows.every(
+          (row) =>
+            row.startTime == null &&
+            row.endTime == null &&
+            row.durationInMinutes == null,
+        ),
+      ).toBe(true);
       const firstEntries = rows.flatMap((row) =>
         row.knockoutRound === 1 || row.knockoutRound === 2
           ? [row.slot1GameTeamId, row.slot2GameTeamId].filter(Boolean)
@@ -553,19 +589,14 @@ describe("postPoolDraw on Knockout only", () => {
     }
   });
 
-  it("gives each Knockout round its own date across a few-weeks window", async () => {
+  it("posts the draw with no named Court, numbering the Courts from 1", async () => {
     const { db, close } = await createPgliteDb();
     try {
-      const seeded = await seedKnockout(db, "post-weeks", {
-        teamCount: 6,
-        completeTeams: 6,
+      const seeded = await seedKnockout(db, "post-unnamed", {
+        teamCount: 8,
+        completeTeams: 8,
+        courtCount: 0,
       });
-      const windowStart = new Date("2026-09-20T10:00:00");
-      const windowEnd = new Date("2026-10-11T10:45:00");
-      await db
-        .update(games)
-        .set({ windowEnd })
-        .where(eq(games.id, seeded.gameId));
       await drawPools(db, {
         gameId: seeded.gameId,
         organizerUserId: seeded.owner.id,
@@ -577,11 +608,97 @@ describe("postPoolDraw on Knockout only", () => {
       const rows = await db.query.matches.findMany({
         where: eq(matches.gameId, seeded.gameId),
       });
-      const starts = fewWeeksRoundStarts(windowStart, windowEnd, 3, 45);
-      for (const row of rows) {
-        expect(row.startTime).toEqual(starts[(row.knockoutRound ?? 0) - 1]);
-      }
-      expect(new Set(rows.map((row) => row.startTime?.getTime())).size).toBe(3);
+      const courtsOf = (knockoutRound: number) =>
+        rows
+          .filter((row) => row.knockoutRound === knockoutRound)
+          .sort(
+            (left, right) =>
+              (left.knockoutPosition ?? 0) - (right.knockoutPosition ?? 0),
+          )
+          .map((row) => ({
+            courtNumber: row.courtNumber,
+            courtId: row.courtId,
+          }));
+      expect(courtsOf(1)).toEqual(
+        [1, 2, 3, 4].map((courtNumber) => ({ courtNumber, courtId: null })),
+      );
+      expect(courtsOf(2)).toEqual(
+        [1, 2].map((courtNumber) => ({ courtNumber, courtId: null })),
+      );
+      expect(courtsOf(3)).toEqual([{ courtNumber: 1, courtId: null }]);
+
+      const detail = await gameById(db, {
+        gameId: seeded.gameId,
+        userId: seeded.owner.id,
+      });
+      expect(
+        detail.knockout?.[0]?.places.map((place) =>
+          place.kind === "bye" ? null : place.courtName,
+        ),
+      ).toEqual(["Court 1", "Court 2", "Court 3", "Court 4"]);
+      expect(
+        detail.knockout
+          ?.flatMap((round) => round.places)
+          .every((place) => place.kind === "bye" || place.startTime === null),
+      ).toBe(true);
+    } finally {
+      await close();
+    }
+  });
+
+  it("gives the first Court numbers to the named Courts and leaves the rest to the day", async () => {
+    const { db, close } = await createPgliteDb();
+    try {
+      const seeded = await seedKnockout(db, "post-some-named", {
+        teamCount: 8,
+        completeTeams: 8,
+        courtCount: 4,
+        namedCourts: 2,
+      });
+      await drawPools(db, {
+        gameId: seeded.gameId,
+        organizerUserId: seeded.owner.id,
+      });
+      await postPoolDraw(db, {
+        gameId: seeded.gameId,
+        organizerUserId: seeded.owner.id,
+      });
+      const rows = await db.query.matches.findMany({
+        where: eq(matches.gameId, seeded.gameId),
+      });
+      const [court1, court2] = seeded.courts;
+      expect(
+        rows
+          .filter((row) => row.knockoutRound === 1)
+          .sort(
+            (left, right) =>
+              (left.knockoutPosition ?? 0) - (right.knockoutPosition ?? 0),
+          )
+          .map((row) => ({
+            courtNumber: row.courtNumber,
+            courtId: row.courtId,
+          })),
+      ).toEqual([
+        { courtNumber: 1, courtId: court1?.id },
+        { courtNumber: 2, courtId: court2?.id },
+        { courtNumber: 3, courtId: null },
+        { courtNumber: 4, courtId: null },
+      ]);
+
+      const detail = await gameById(db, {
+        gameId: seeded.gameId,
+        userId: seeded.owner.id,
+      });
+      expect(
+        detail.knockout?.[0]?.places.map((place) =>
+          place.kind === "bye" ? null : place.courtName,
+        ),
+      ).toEqual([
+        "Court 1",
+        "Court 2",
+        "Court set on the day",
+        "Court set on the day",
+      ]);
     } finally {
       await close();
     }
@@ -705,7 +822,7 @@ describe("undoPoolDraw on Knockout only", () => {
 });
 
 describe("editing a Knockout Match", () => {
-  it("changes Court and time but keeps the sides", async () => {
+  it("moves a Match to another Court, keeps the sides and gives it no clock time", async () => {
     const { db, close } = await createPgliteDb();
     try {
       const seeded = await seedPosted(db, "edit-ko");
@@ -724,7 +841,10 @@ describe("editing a Knockout Match", () => {
       });
       expect(updated).toMatchObject({
         courtId: court2?.id,
-        startTime: new Date("2026-09-20T12:00:00"),
+        courtNumber: 1,
+        startTime: null,
+        endTime: null,
+        durationInMinutes: null,
         slot1GameTeamId: match.slot1GameTeamId,
         slot2GameTeamId: match.slot2GameTeamId,
         knockoutRound: 1,

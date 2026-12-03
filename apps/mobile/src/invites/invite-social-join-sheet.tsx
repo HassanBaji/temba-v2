@@ -4,7 +4,7 @@ import {
   offersPartnerJoin,
   partnerVacantSideRaceRecovery,
 } from "@repo/domain/friendly-game-partner";
-import { gameJoinToast } from "@repo/domain/game-copy";
+import { gameJoinResultToast } from "@repo/domain/game-copy";
 import { tournamentPartnerVacantSideRaceMessage } from "@repo/domain/tournament-join";
 import { isPartnerRequiredGame } from "@repo/domain/tournament-rounds";
 import { useEffect, useState } from "react";
@@ -22,6 +22,7 @@ import { api } from "../trpc/react";
  */
 export function InviteSocialJoinSheet({
   gameId,
+  inviteToken,
   visible,
   initialSeat,
   seatPending,
@@ -31,6 +32,8 @@ export function InviteSocialJoinSheet({
   onJoined,
 }: {
   gameId: string;
+  /** Opens a Hidden Game for the link's holder (ADR-0121). */
+  inviteToken: string;
   visible: boolean;
   initialSeat: FriendlyGameJoinSeat | null;
   seatPending: boolean;
@@ -40,8 +43,8 @@ export function InviteSocialJoinSheet({
     sideIndex: number;
     position: "left" | "right" | "either";
   }) => void;
-  /** The viewer registered with a partner: the link has done its job. */
-  onJoined: () => void;
+  /** The viewer registered with a partner, or sent a Game join request for the pair. */
+  onJoined: (result: { requested: boolean }) => void;
 }) {
   const locale = useLocale();
   const toast = useToast();
@@ -82,13 +85,13 @@ export function InviteSocialJoinSheet({
 
   const registerWithPartner = api.games.registerWithPartner.useMutation({
     onSuccess: async (result) => {
-      toast.show(gameJoinToast(result.waitlisted, locale));
+      toast.show(gameJoinResultToast(result, locale));
       await Promise.all([
         utils.games.byId.invalidate({ id: gameId }),
         utils.games.listMyGames.invalidate(),
         utils.users.home.invalidate(),
       ]);
-      onJoined();
+      onJoined({ requested: result.requested });
     },
     onError: async (error) => {
       if (
@@ -133,6 +136,7 @@ export function InviteSocialJoinSheet({
         levelMaxTenths: data.levelMaxTenths,
         offersPartner,
         partnerRequired: isPartnerRequiredGame(data),
+        needsApproval: data.viewerNeedsApproval,
       }}
       preferredPosition={onboarding.data?.preferredPosition ?? null}
       seatPending={seatPending}
@@ -153,6 +157,7 @@ export function InviteSocialJoinSheet({
           partnerUserId: partner.id,
           sideIndex,
           position,
+          inviteToken,
         });
       }}
     />

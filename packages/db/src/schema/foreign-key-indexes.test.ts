@@ -82,6 +82,10 @@ const ALLOWED_UNINDEXED: Record<string, string> = {
   "game_invite_link_consents.user_id": USER_OWN,
   "game_level_range_requests.user_id": USER_OWN,
   "game_level_range_requests.decided_by": USER_ACTOR,
+  "game_join_requests.decided_by": USER_ACTOR,
+  "game_join_requests.partner_user_id": USER_ACTOR,
+  "game_join_requests.invite_link_id":
+    "Read through its own row; a Game Invite link is deleted only with its Game, which is not hard-deleted.",
   "groups.venue_id": RARE_PARENT,
   "groups.created_by": USER_ACTOR,
   "groups.verified_by": USER_ACTOR,

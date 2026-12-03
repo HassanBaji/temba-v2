@@ -2,7 +2,6 @@
 
 import * as React from "react";
 
-import { formatGameClock } from "@repo/domain/format-game-start";
 import type { TournamentFinishedView } from "@repo/domain/tournament-finished";
 import { defaultStandingsPoolIndex } from "@repo/domain/tournament-home";
 import { resolveQualifiersPerPool } from "@repo/domain/tournament-sizing";
@@ -15,7 +14,7 @@ import { SeriesBadge } from "~/components/series/series-badge";
 import type { SeriesTableBadges } from "~/components/series/series-edition-card-model";
 import { ScoreText } from "~/components/temba/score-text";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs";
-import { useLocale, useMessages } from "~/components/locale-provider";
+import { useMessages } from "~/components/locale-provider";
 import { cn } from "~/lib/utils";
 import { type ComputedPoolTables } from "@repo/domain/pool-table";
 
@@ -213,7 +212,6 @@ function yourRoundLine(
   match: RoundsMatch,
   viewerSlot: 1 | 2,
   m: ReturnType<typeof useMessages>["tournamentRounds"]["yourRounds"],
-  locale: Parameters<typeof formatGameClock>[1],
 ): { line: string; mark: ResultMarkVariant; score: string | null } {
   const mine = viewerSlot === 1 ? match.slot1GamesWon : match.slot2GamesWon;
   const theirs = viewerSlot === 1 ? match.slot2GamesWon : match.slot1GamesWon;
@@ -243,14 +241,7 @@ function yourRoundLine(
       score: null,
     };
   }
-  return {
-    line: m.at(
-      roundNumber,
-      match.startTime ? formatGameClock(match.startTime, locale) : "",
-    ),
-    mark: "not-played",
-    score: null,
-  };
+  return { line: m.scheduled(roundNumber), mark: "not-played", score: null };
 }
 
 export function TournamentYourRoundsList({
@@ -268,7 +259,6 @@ export function TournamentYourRoundsList({
   viewerDay?: TournamentFinishedView["viewerDay"];
 }) {
   const m = useMessages().tournamentRounds;
-  const locale = useLocale();
   const viewerTeamId = data.viewerGameTeamId;
   if (!viewerTeamId) {
     return null;
@@ -321,7 +311,6 @@ export function TournamentYourRoundsList({
             match,
             viewerSlot,
             m.yourRounds,
-            locale,
           );
           const row =
             line.mark === "lost" &&

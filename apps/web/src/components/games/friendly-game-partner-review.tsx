@@ -83,6 +83,7 @@ export function FriendlyGamePartnerReview({
   levelMaxTenths,
   pending,
   errorMessage,
+  registerLabel,
   onBack,
   onRegister,
 }: {
@@ -97,6 +98,8 @@ export function FriendlyGamePartnerReview({
   levelMaxTenths?: number | null;
   pending: boolean;
   errorMessage: string | null;
+  /** Replaces `Register the team` where registering sends a Game join request. */
+  registerLabel?: string;
   onBack: () => void;
   onRegister: (position: SeatPosition) => void;
 }) {
@@ -238,7 +241,7 @@ export function FriendlyGamePartnerReview({
           disabled={pending}
           onClick={() => onRegister(callerPosition)}
         >
-          {pending ? m.webGame.registering : copy.register}
+          {pending ? m.webGame.registering : (registerLabel ?? copy.register)}
         </Button>
         <p className="text-muted-foreground text-eyebrow text-center leading-relaxed">
           {copy.footnote}

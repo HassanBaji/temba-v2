@@ -19,9 +19,9 @@ import { drawPools } from "#src/routers/games/drawPools";
 import { gameById } from "#src/routers/games/byId";
 import { leaveGame } from "#src/routers/games/leave";
 import { postTeams } from "#src/routers/games/postTeams";
-import { register } from "#src/routers/games/register";
-import { registerSeat } from "#src/routers/games/registerSeat";
-import { registerWithPartner } from "#src/routers/games/registerWithPartner";
+import { register } from "#src/games/new-player-registers.test-support";
+import { registerSeat } from "#src/games/new-player-registers.test-support";
+import { registerWithPartner } from "#src/games/new-player-registers.test-support";
 import { teamsSheet } from "#src/routers/games/teamsSheet";
 
 async function insertUser(database: TestDatabase, name: string) {

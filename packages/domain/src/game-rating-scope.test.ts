@@ -118,13 +118,38 @@ describe("ratingFlagsAtCreate", () => {
 });
 
 describe("ratingFlagsAtCreate for a Public Game", () => {
-  it("moves the Temba Level, with no Group", () => {
+  const publicGame = {
+    hasGroup: false,
+    groupVerified: false,
+    sport: "padel" as const,
+    rated: false,
+    isPublic: true,
+  };
+
+  it("moves the Temba Level at a partner Venue, with no Group", () => {
+    expect(ratingFlagsAtCreate({ ...publicGame, partnerVenue: true })).toEqual({
+      rated: true,
+      groupRated: false,
+    });
+  });
+
+  it("is Unrated at any other Venue", () => {
+    expect(ratingFlagsAtCreate({ ...publicGame, partnerVenue: false })).toEqual(
+      { rated: false, groupRated: false },
+    );
+    expect(ratingFlagsAtCreate(publicGame)).toEqual({
+      rated: false,
+      groupRated: false,
+    });
+  });
+
+  it("rates a Group's Game shown in Public as its Group does", () => {
     expect(
       ratingFlagsAtCreate({
-        hasGroup: false,
-        groupVerified: false,
+        hasGroup: true,
+        groupVerified: true,
         sport: "padel",
-        rated: false,
+        rated: true,
         isPublic: true,
       }),
     ).toEqual({ rated: true, groupRated: false });

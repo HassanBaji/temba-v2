@@ -2,10 +2,7 @@ import { spacing } from "@repo/design-tokens";
 import { organizerCanAddPlayer } from "@repo/domain/add-player-by-phone";
 import { canEditTeams } from "@repo/domain/edit-teams";
 import { editGameAction, kickAction } from "@repo/domain/game-copy";
-import type {
-  TournamentDetails,
-  TournamentHomeView,
-} from "@repo/domain/tournament-details";
+import type { TournamentHomeView } from "@repo/domain/tournament-details";
 import {
   mergeCompletesTheField,
   mergeManyHalfTeamsCopy,
@@ -30,6 +27,7 @@ import { useLocale, useMessages } from "../i18n/locale-provider";
 import { Button } from "../primitives/button";
 import { Hairline } from "../primitives/hairline";
 import { Text } from "../primitives/text";
+import { socialCourtCountOf, type SocialDetails } from "./tournament-model";
 
 export type OrganizerCardHandlers = {
   knockoutOnly: boolean;
@@ -43,7 +41,7 @@ export type OrganizerCardHandlers = {
   onKickWaitlist: (waitlistId: string) => void;
   onAddPlayer: () => void;
   onEditTeams: () => void;
-  /** Opens the Edit game sheet: teams, Courts, when, price and level. */
+  /** Opens the Edit game sheet: teams, named Courts, Game length, when, price and level. */
   onEdit: (() => void) | null;
   /** Set once the draw is posted on a Pool tournament: Rounds are added and cancelled from here. */
   postedRounds: {
@@ -81,7 +79,7 @@ export function OrganizerCard({
   handlers,
   aloneCardShown = false,
 }: {
-  game: TournamentDetails;
+  game: SocialDetails;
   home: TournamentHomeView;
   organizer: TournamentOrganizerView;
   handlers: OrganizerCardHandlers;
@@ -171,7 +169,10 @@ export function OrganizerCard({
   }
 
   const rounds = organizer.active
-    ? tournamentRoundsPlan(game, game.roundCount)
+    ? tournamentRoundsPlan(
+        { ...game, courtCount: socialCourtCountOf(game) },
+        game.roundCount,
+      )
     : null;
   if (rounds) {
     blocks.push(

@@ -65,6 +65,10 @@ export const profile = {
     topBand: "Top Level band",
     progressTo: (percent: number, next: string) =>
       `${percent}% of the way to ${next}`,
+    ceilingCaption: (band: string, next: string) =>
+      `Top of ${band}. ${next} comes with official tournaments.`,
+    towardCeilingCaption: (percent: number, band: string, next: string) =>
+      `${percent}% of the way to the top of ${band}. ${next} comes with official tournaments.`,
   },
   levelCard: {
     noLevelYet: "No Level yet",
@@ -164,6 +168,8 @@ export const profile = {
       plural("en", n, { one: "1 rated match", other: "{n} rated matches" }),
     toNext: (distance: string, band: string) => `${distance} to ${band}`,
     ofTheWay: (percent: number) => `${percent}% of the way`,
+    ofTheWayToTop: (percent: number, band: string) =>
+      `${percent}% of the way to the top of ${band}`,
     trendSince: (delta: string, month: string) => `${delta} since ${month}`,
     notMovingYet: "Doesn’t move with games yet",
     noLevelYet: "No Level yet",

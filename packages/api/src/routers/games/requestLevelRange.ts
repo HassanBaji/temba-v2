@@ -26,6 +26,7 @@ import { protectedProcedure } from "#src/trpc";
 import { resolveAppUser } from "#src/auth/resolve-app-user";
 import { type db } from "#src/db";
 import {
+  assertMayRegisterOnHiddenGame,
   canViewGame,
   isGameOrganizer,
   isRegistrationOpen,
@@ -181,6 +182,13 @@ export async function requestLevelRange(
   }
 
   refuseIfNotOpenForRequests(game, now, locale);
+  await assertMayRegisterOnHiddenGame(
+    database,
+    game,
+    args.userId,
+    locale,
+    args.inviteToken,
+  );
 
   const existing = await database.query.gameLevelRangeRequests.findFirst({
     where: and(

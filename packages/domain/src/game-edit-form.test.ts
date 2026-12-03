@@ -49,6 +49,8 @@ const saved: GameEditDraft = {
   courtIds: [],
   matchMinutes: null,
   genderTag: null,
+  requiresApproval: false,
+  isHidden: false,
 };
 
 const s3: GroupSeasonData = {
@@ -102,6 +104,8 @@ describe("gameEditDraftFrom", () => {
       courtIds: ["pitch-1"],
       matchMinutes: null,
       genderTag: null,
+      requiresApproval: false,
+      isHidden: false,
     });
   });
 
@@ -141,6 +145,8 @@ describe("gameEditDraftFrom", () => {
       price: true,
       level: false,
       genderTag: true,
+      approval: true,
+      hidden: true,
       rounds: false,
       season: true,
       series: false,
@@ -165,6 +171,8 @@ describe("gameEditDraftFrom", () => {
       price: true,
       level: true,
       genderTag: true,
+      approval: true,
+      hidden: false,
       rounds: true,
       season: false,
       series: false,
@@ -224,6 +232,69 @@ describe("Gender tag section", () => {
     expect(
       gameEditPlan(saved, { ...saved, genderTag: "men" }, challenge, "en"),
     ).toMatchObject({ ok: true, steps: [] });
+  });
+});
+
+describe("join settings sections", () => {
+  it("starts from the Game's settings, off when the Game carries none", () => {
+    const source = {
+      name: null,
+      windowStart: null,
+      windowEnd: null,
+      pricePerPlayerFils: null,
+      playersAllowed: 4,
+      sideSize: null,
+      levelMinTenths: null,
+      levelMaxTenths: null,
+      roundCount: null,
+      seasonId: null,
+    };
+    expect(gameEditDraftFrom(source)).toMatchObject({
+      requiresApproval: false,
+      isHidden: false,
+    });
+    expect(
+      gameEditDraftFrom({ ...source, requiresApproval: true, isHidden: true }),
+    ).toMatchObject({ requiresApproval: true, isHidden: true });
+  });
+
+  it("sends the settings that changed in one step", () => {
+    const approval = { ...saved, requiresApproval: true };
+    expect(gameEditPlan(saved, approval, football, "en")).toEqual({
+      ok: true,
+      steps: [{ kind: "joinSettings", requiresApproval: true }],
+      changed: ["approval"],
+    });
+    const both = { ...saved, requiresApproval: true, isHidden: true };
+    expect(gameEditPlan(saved, both, football, "en")).toEqual({
+      ok: true,
+      steps: [{ kind: "joinSettings", requiresApproval: true, isHidden: true }],
+      changed: ["approval", "hidden"],
+    });
+    expect(gameEditChangeNote(saved, both, football, "en")).toBe(
+      "Approval, visibility",
+    );
+  });
+
+  it("offers Hidden only on a Group's Game and neither on a Challenge Game", () => {
+    const groupless = gameEditSectionsFor({
+      format: "friendly_game",
+      sport: "padel",
+      groupId: null,
+      tournamentRounds: false,
+    });
+    expect(groupless).toMatchObject({ approval: true, hidden: false });
+    expect(
+      gameEditPlan(saved, { ...saved, isHidden: true }, groupless, "en"),
+    ).toMatchObject({ ok: true, steps: [] });
+    const challenge = gameEditSectionsFor({
+      format: "friendly_game",
+      sport: "padel",
+      groupId: "g1",
+      tournamentRounds: false,
+      challenge: true,
+    });
+    expect(challenge).toMatchObject({ approval: false, hidden: false });
   });
 });
 
@@ -732,6 +803,9 @@ describe("Social edit", () => {
         { kind: "place", venueId: "v2", courtId: null, courtIds: ["d1", "d2"] },
       ],
     });
+  });
+
+  it("moves to a new Venue with no Court named", () => {
     expect(
       gameEditPlan(
         before,
@@ -739,14 +813,24 @@ describe("Social edit", () => {
         social,
         "en",
       ),
-    ).toEqual({
-      ok: false,
-      field: "courts",
-      message: "Pick at least one Court",
+    ).toMatchObject({
+      ok: true,
+      changed: ["place", "courts"],
+      steps: [{ kind: "place", venueId: "v2", courtId: null, courtIds: [] }],
     });
   });
 
-  it("plans the match length and locks it, the Venue and the teams after the draw", () => {
+  it("lets a Social name no Court at all", () => {
+    expect(
+      gameEditPlan(before, { ...before, courtIds: [] }, social, "en"),
+    ).toMatchObject({
+      ok: true,
+      changed: ["courts"],
+      steps: [{ kind: "courts", courtIds: [] }],
+    });
+  });
+
+  it("plans a set, a changed and a cleared Game length", () => {
     expect(
       gameEditPlan(before, { ...before, matchMinutes: 30 }, social, "en"),
     ).toMatchObject({
@@ -754,32 +838,94 @@ describe("Social edit", () => {
       steps: [{ kind: "matchLength", matchMinutes: 30 }],
     });
     expect(
-      gameEditSectionsFor({
-        format: "friendly_tournament",
-        sport: "padel",
-        groupId: null,
-        tournamentRounds: true,
-        drawPosted: true,
-      }),
+      gameEditPlan(before, { ...before, matchMinutes: null }, social, "en"),
     ).toMatchObject({
+      ok: true,
+      changed: ["matchLength"],
+      steps: [{ kind: "matchLength", matchMinutes: null }],
+    });
+    expect(
+      gameEditPlan(
+        { ...before, matchMinutes: null },
+        { ...before, matchMinutes: 20 },
+        social,
+        "en",
+      ),
+    ).toMatchObject({
+      ok: true,
+      steps: [{ kind: "matchLength", matchMinutes: 20 }],
+    });
+    expect(
+      gameEditChangedSections(
+        { ...before, matchMinutes: null },
+        { ...before, matchMinutes: null },
+        social,
+      ),
+    ).toEqual([]);
+  });
+
+  it("locks the Venue and the teams after the draw, and keeps the Game length open", () => {
+    const afterDraw = gameEditSectionsFor({
+      format: "friendly_tournament",
+      sport: "padel",
+      groupId: null,
+      tournamentRounds: true,
+      drawPosted: true,
+    });
+    expect(afterDraw).toMatchObject({
       name: true,
       place: false,
       teams: false,
-      matchLength: false,
+      matchLength: true,
       courts: true,
+    });
+    expect(
+      gameEditPlan(before, { ...before, matchMinutes: 20 }, afterDraw, "en"),
+    ).toMatchObject({
+      ok: true,
+      steps: [{ kind: "matchLength", matchMinutes: 20 }],
     });
   });
 
-  it("has no match length on King of the court", () => {
+  it("shows the Game length on an Americano, before and after its Rounds are made", () => {
+    for (const drawPosted of [false, true]) {
+      expect(
+        gameEditSectionsFor({
+          format: "friendly_tournament",
+          sport: "padel",
+          groupId: null,
+          tournamentRounds: false,
+          americano: true,
+          drawPosted,
+        }).matchLength,
+      ).toBe(true);
+    }
+  });
+
+  it("has no Game length on a Friendly game", () => {
     expect(
       gameEditSectionsFor({
-        format: "friendly_tournament",
+        format: "friendly_game",
         sport: "padel",
         groupId: null,
         tournamentRounds: false,
-        king: true,
       }).matchLength,
     ).toBe(false);
+  });
+
+  it("has no Game length on King of the court, before or after its Starting courts", () => {
+    for (const drawPosted of [false, true]) {
+      expect(
+        gameEditSectionsFor({
+          format: "friendly_tournament",
+          sport: "padel",
+          groupId: null,
+          tournamentRounds: false,
+          king: true,
+          drawPosted,
+        }).matchLength,
+      ).toBe(false);
+    }
   });
 
   it("counts an Americano in players, in fours, never under the players in", () => {

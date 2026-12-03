@@ -18,7 +18,6 @@ export function TournamentPoolDrawPanel({
   storedRoundCount,
   windowStart,
   windowEnd,
-  matchMinutes,
   courtNames,
   drawPending,
   drawError,
@@ -31,7 +30,6 @@ export function TournamentPoolDrawPanel({
   storedRoundCount: number | null | undefined;
   windowStart: Date | string | null | undefined;
   windowEnd: Date | string | null | undefined;
-  matchMinutes: number | null;
   courtNames: readonly string[];
   drawPending: boolean;
   drawError: { message: string; data?: { zodError?: unknown } | null } | null;
@@ -48,7 +46,6 @@ export function TournamentPoolDrawPanel({
     storedRoundCount,
     windowStart,
     windowEnd,
-    matchMinutes,
     courtNames,
     locale,
   });

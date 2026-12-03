@@ -10,6 +10,10 @@ import {
   type FootballBib,
 } from "@repo/domain/football-lineup";
 import { gameCustomName } from "@repo/domain/game-custom-name";
+import {
+  joinActionLabel,
+  joinRequestIsPending,
+} from "@repo/domain/game-join-settings";
 import { gameCardRatingTag } from "@repo/domain/game-rating-impact";
 import { isPublicGame } from "@repo/domain/game-rating-scope";
 import { sideSizeLabel } from "@repo/domain/game-shape";
@@ -31,7 +35,13 @@ import { ScorePair } from "../primitives/score-pair";
 import { Text } from "../primitives/text";
 import { useColors } from "../theme/theme-provider";
 import { CardFooter, CardShell, ChallengeMarker } from "./card-parts";
+import { usePublicListing } from "./public-listing";
 import { GenderTag } from "./gender-tag";
+import {
+  hasJoinSettingsTags,
+  JoinSettingsTags,
+  RequestedMark,
+} from "./join-settings-tags";
 import { useNow } from "./use-now";
 
 export type FootballCardActions = {
@@ -221,18 +231,26 @@ function ResultBody({ game }: { game: HubGameRow }) {
 }
 
 /** A Public Game says it counts for Temba Level; any Game says who it is for and who may join. */
-function ScopeLine({ game }: { game: HubGameRow }) {
+function ScopeLine({
+  game,
+  listed,
+}: {
+  game: HubGameRow;
+  /** The Public tab's listing already says what the Game counts toward. */
+  listed: boolean;
+}) {
   const locale = useLocale();
-  const tag = isPublicGame(game)
-    ? gameCardRatingTag({ ...game, publicGame: true }, locale)
-    : null;
+  const tag =
+    isPublicGame(game) && !listed
+      ? gameCardRatingTag({ ...game, publicGame: true }, locale)
+      : null;
   const range = formatLevelRangeLabel(
     game.levelMinTenths,
     game.levelMaxTenths,
     locale,
     game.sport,
   );
-  if (!tag && !range && !game.genderTag) {
+  if (!tag && !range && !game.genderTag && !hasJoinSettingsTags(game)) {
     return null;
   }
   return (
@@ -260,6 +278,7 @@ function ScopeLine({ game }: { game: HubGameRow }) {
           </Text>
         ) : null}
         <GenderTag genderTag={game.genderTag} />
+        <JoinSettingsTags game={game} />
       </View>
       {range ? (
         <Text size="meta" tone="muted" numberOfLines={1}>
@@ -360,6 +379,7 @@ export function FootballGameCard({
     `${kickoff.time} ${kickoff.meridiem}`,
   );
 
+  const listing = usePublicListing(game);
   let footer: React.ReactNode = null;
   if (section === "result") {
     const matchId = football.matchId;
@@ -390,15 +410,17 @@ export function FootballGameCard({
       </CardFooter>
     );
   } else if (section === "open" || section === "full") {
-    const action = game.canRegister ? (
+    const action = joinRequestIsPending(game) ? (
+      <RequestedMark />
+    ) : game.canRegister ? (
       <Button
-        label={messages.game.cta.join}
+        label={joinActionLabel(game, messages.game.cta.join, locale)}
         size="sm"
         onPress={() => actions.onJoin(game.id)}
       />
     ) : game.canWaitlist ? (
       <Button
-        label={messages.game.cta.joinWaitlist}
+        label={joinActionLabel(game, messages.game.cta.joinWaitlist, locale)}
         size="sm"
         variant="outline"
         pending={pending}
@@ -413,21 +435,24 @@ export function FootballGameCard({
         {messages.game.partner.onTheWaitlist}
       </Text>
     ) : null;
-    footer = (
-      <CardFooter>
-        <Text size="meta" tone="muted" style={{ flex: 1 }}>
-          {price ? (
-            <>
-              <Text weight="semibold">{price}</Text>
-              {price === messages.createGame.price.free ? "" : ` ${m.each}`}
-            </>
-          ) : (
-            (game.groupName ?? "")
-          )}
-        </Text>
-        {action}
-      </CardFooter>
-    );
+    footer =
+      listing && !action && !price ? null : (
+        <CardFooter>
+          <Text size="meta" tone="muted" style={{ flex: 1 }}>
+            {price ? (
+              <>
+                <Text weight="semibold">{price}</Text>
+                {price === messages.createGame.price.free ? "" : ` ${m.each}`}
+              </>
+            ) : listing ? (
+              ""
+            ) : (
+              (game.groupName ?? "")
+            )}
+          </Text>
+          {action}
+        </CardFooter>
+      );
   } else {
     footer = (
       <CardFooter>
@@ -450,6 +475,7 @@ export function FootballGameCard({
     <CardShell
       label={label}
       onPress={() => actions.onOpen(game.id)}
+      listing={section === "result" ? null : listing}
       footer={footer}
     >
       {section === "result" ? (
@@ -459,7 +485,9 @@ export function FootballGameCard({
       ) : (
         <OpenBody game={game} />
       )}
-      {section === "result" ? null : <ScopeLine game={game} />}
+      {section === "result" ? null : (
+        <ScopeLine game={game} listed={listing != null} />
+      )}
     </CardShell>
   );
 }

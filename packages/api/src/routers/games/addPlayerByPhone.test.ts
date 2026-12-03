@@ -37,6 +37,7 @@ import { publishFootballTeams } from "#src/routers/games/publishFootballTeams";
 import { registerSeat } from "#src/routers/games/registerSeat";
 import { isUnclaimed } from "#src/unclaimed-players/is-unclaimed";
 import { createPgliteDb, type TestDatabase } from "@repo/db/testing";
+import { messagesFor } from "@repo/i18n/messages";
 
 const HOUR = 60 * 60 * 1000;
 
@@ -160,6 +161,49 @@ describe("games.previewPlayerByPhone and games.addPlayerByPhone", () => {
         unclaimed: true,
         phoneMasked: "+973 •••• 4408",
       });
+    } finally {
+      await close();
+    }
+  });
+
+  it("refuses a new number at a padel B, B+ or A and adds nobody, and takes B-", async () => {
+    const { db, close } = await createPgliteDb();
+    try {
+      const f = await seed(db);
+      for (const level of ["B", "B+", "A"] as const) {
+        await expect(
+          addPlayerByPhone(db, {
+            gameId: f.gameId,
+            organizerUserId: f.organizer,
+            ...bahrain("36124410"),
+            name: "Huda",
+            level,
+            seat: { sideIndex: 1, position: "left" },
+            locale: "ar",
+          }),
+        ).rejects.toMatchObject({
+          code: "BAD_REQUEST",
+          message: messagesFor("ar").level.errors.declareAboveCeiling("B-"),
+        });
+      }
+      expect(
+        await db.query.user.findMany({
+          where: eq(user.phoneNumber, "+97336124410"),
+        }),
+      ).toEqual([]);
+
+      const added = await addPlayerByPhone(db, {
+        gameId: f.gameId,
+        organizerUserId: f.organizer,
+        ...bahrain("36124410"),
+        name: "Huda",
+        level: "B-",
+        seat: { sideIndex: 1, position: "left" },
+      });
+      const playerRatings = await db.query.ratings.findMany({
+        where: eq(ratings.userId, added.userId),
+      });
+      expect(playerRatings.map((rating) => rating.levelBand)).toEqual(["B3"]);
     } finally {
       await close();
     }
@@ -886,7 +930,7 @@ describe("games.addPlayerByPhone on an Americano", () => {
             organizerUserId: f.organizer,
             ...bahrain(phone),
             name: `Player ${index}`,
-            level: "B",
+            level: "B-",
           }),
         );
       }

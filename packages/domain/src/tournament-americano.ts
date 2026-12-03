@@ -1,9 +1,3 @@
-import {
-  GAME_WINDOW_FINISH_SLOTS,
-  GAME_WINDOW_TIME_STEP_MINUTES,
-  timeSlotFromMinutes,
-  timeSlotMinutes,
-} from "./game-window";
 import { circleMethodPairings } from "./tournament-schedule";
 
 const AMERICANO_SHAPE = "americano";
@@ -100,6 +94,29 @@ export function americanoFixedPairsFit(input: {
   );
 }
 
+/**
+ * The Rounds made once the fixed pairs are set aside. A Round count the
+ * Organizer picked stands, and the pairs must fit it; one nobody picked gives
+ * way to them, down to one Round (ADR-0117).
+ */
+export function americanoRoundsWithFixedPairs(input: {
+  rounds: number;
+  picked: boolean;
+  players: number;
+  fixedPairs: number;
+}) {
+  if (input.picked || input.fixedPairs === 0) {
+    return input.rounds;
+  }
+  return Math.max(
+    AMERICANO_ROUND_MIN,
+    Math.min(
+      input.rounds,
+      americanoRotatingPlayers(input.players, input.fixedPairs) - 1,
+    ),
+  );
+}
+
 /** How many more fixed pairs may be added: up to the most allowed, while they still fit. */
 export function americanoFixedPairsLeft(input: {
   players: number;
@@ -121,51 +138,6 @@ export function americanoFixedPairsLeft(input: {
 
 export function americanoMatchCount(players: number, rounds: number) {
   return americanoCourtCount(players) * rounds;
-}
-
-/**
- * Time slots one Round takes: one when the Game records a Court for every
- * Match in a Round, more when Matches wait for a free Court.
- */
-export function americanoSlotsPerRound(
-  players: number,
-  recordedCourts: number,
-) {
-  const courts = americanoCourtCount(players);
-  if (recordedCourts < 1 || recordedCourts >= courts) {
-    return 1;
-  }
-  return Math.ceil(courts / recordedCourts);
-}
-
-export function americanoPlayMinutes(input: {
-  players: number;
-  rounds: number;
-  matchMinutes: number;
-  recordedCourts: number;
-}) {
-  return (
-    input.rounds *
-    americanoSlotsPerRound(input.players, input.recordedCourts) *
-    input.matchMinutes
-  );
-}
-
-/** The finish slot the Rounds need, back to back, or null past the day's last finish. */
-export function americanoFinishSlot(
-  startTime: string,
-  input: Parameters<typeof americanoPlayMinutes>[0],
-) {
-  const start = timeSlotMinutes(startTime);
-  if (start == null || input.matchMinutes <= 0) {
-    return null;
-  }
-  const minutes = americanoPlayMinutes(input);
-  const steps = Math.ceil(minutes / GAME_WINDOW_TIME_STEP_MINUTES);
-  const slot = timeSlotFromMinutes(
-    start + steps * GAME_WINDOW_TIME_STEP_MINUTES,
-  );
-  return GAME_WINDOW_FINISH_SLOTS.includes(slot) ? slot : null;
 }
 
 export type AmericanoPair = readonly [string, string];

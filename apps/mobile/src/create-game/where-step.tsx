@@ -4,38 +4,48 @@ import {
   publicGameOffered,
 } from "@repo/domain/create-game-flow";
 import { courtFace } from "@repo/domain/court-sport-copy";
-import {
-  playersInPairsLine,
-  TOURNAMENT_TEAM_MAX,
-  TOURNAMENT_TEAM_MIN,
-  TOURNAMENT_TEAM_STEP,
-} from "@repo/domain/tournament-sizing";
+import { createDraftAudience } from "@repo/domain/game-audience";
 import { View } from "react-native";
 
-import { useLocale, useMessages } from "../i18n/locale-provider";
+import { useMessages } from "../i18n/locale-provider";
 import { Hatch } from "../primitives/hatch";
 import { Text } from "../primitives/text";
-import { ChipGrid, FieldError, StepperRow } from "./chips";
-import { GroupField } from "./group-field";
+import {
+  AudienceFacts,
+  AudienceField,
+  ShowInPublicCard,
+} from "./audience-field";
+import { ChipGrid, FieldError } from "./chips";
+import { GroupField, PublicGameSportField } from "./group-field";
 import type { StepProps, WhereData } from "./step-props";
-import { HelperNote, StepSection } from "./step-section";
+import { StepSection } from "./step-section";
 import { VenueField } from "./venue-field";
+import { DayAndStart, SocialFinish } from "./when-step";
 
 const COURT_COLUMNS = 3;
-const TOURNAMENT_COURT_COLUMNS = 3;
 const COURT_CELL_HEIGHT = 44;
 
-export function WhereStep({
-  state,
-  errors,
-  dispatch,
-  groups,
-  picker,
-  initialVenueSheetQuery,
-}: StepProps & WhereData & { initialVenueSheetQuery?: string }) {
+/**
+ * Step 2. A Game says who it is for (ADR-0122), then picks its place and,
+ * optionally, one Court. A Social picks its place and its day, start and
+ * finish: its Courts are worked out from its size on the next step
+ * (ADR-0117).
+ */
+export function WhereStep(
+  props: StepProps & WhereData & { initialVenueSheetQuery?: string },
+) {
+  const {
+    state,
+    errors,
+    dispatch,
+    groups,
+    picker,
+    operator,
+    fromGroupId,
+    initialVenueSheetQuery,
+  } = props;
   const { draft } = state;
   const tournament = state.type === "friendly_tournament";
-  const locale = useLocale();
   const m = useMessages();
   const copy = m.mobileCreateGame;
   const pitch = courtFace(state.sport) === "pitch";
@@ -45,33 +55,60 @@ export function WhereStep({
   const selectedVenue = venues.find((venue) => venue.id === draft.venueId);
   const courts = selectedVenue?.courts ?? [];
   const publicGame = isPublicGameDraft(draft);
+  const audience = createDraftAudience(draft);
+  const selectedGroup = groups.find((group) => group.id === draft.groupId);
+  const fromGroup =
+    fromGroupId !== undefined && selectedGroup?.id === fromGroupId;
+  const audienceOffered = publicGameOffered(state.type, {
+    operator,
+    fromGroup,
+  });
 
   return (
     <View style={{ gap: spacing.section }}>
-      <GroupField
-        groups={groups}
-        groupId={draft.groupId}
-        error={errors.groupId}
-        onSelect={(groupId) =>
-          dispatch({
-            kind: "setGroup",
-            groupId,
-            sport: groups.find((group) => group.id === groupId)?.sport,
-          })
-        }
-        publicChoice={
-          publicGameOffered(state.type)
-            ? {
-                label: m.rating.publicGame.label,
-                note: m.rating.publicGame.createNote,
-                selected: publicGame,
-                onSelect: () => dispatch({ kind: "choosePublic" }),
-                sport: state.sport,
-                onSport: (sport) => dispatch({ kind: "setPublicSport", sport }),
+      {audienceOffered ? (
+        <AudienceField
+          audience={audience}
+          partnerVenue={publicGame ? (selectedVenue?.isPartner ?? null) : null}
+          onGroup={() => dispatch({ kind: "chooseGroupGame" })}
+          onPublic={() => dispatch({ kind: "choosePublic" })}
+        />
+      ) : null}
+
+      {publicGame ? (
+        <PublicGameSportField
+          sport={state.sport}
+          onSport={(sport) => dispatch({ kind: "setPublicSport", sport })}
+        />
+      ) : (
+        <GroupField
+          groups={groups}
+          groupId={draft.groupId}
+          error={errors.groupId}
+          fromGroup={fromGroup}
+          onSelect={(groupId) =>
+            dispatch({
+              kind: "setGroup",
+              groupId,
+              sport: groups.find((group) => group.id === groupId)?.sport,
+            })
+          }
+        >
+          {selectedGroup?.verified ? (
+            <ShowInPublicCard
+              shown={draft.isPublic}
+              newPlayersAsk={draft.newPlayersAsk}
+              onShown={(shown) => dispatch({ kind: "showInPublic", shown })}
+              onNewPlayersAsk={(asks) =>
+                dispatch({ kind: "setNewPlayersAsk", asks })
               }
-            : undefined
-        }
-      />
+            />
+          ) : null}
+          {selectedGroup && !audienceOffered ? (
+            <AudienceFacts audience={audience} />
+          ) : null}
+        </GroupField>
+      )}
 
       <VenueField
         unlocked={Boolean(draft.groupId) || publicGame}
@@ -86,32 +123,10 @@ export function WhereStep({
       />
 
       {tournament ? (
-        <StepSection
-          title={copy.court.inUse}
-          note={copy.court.setsSchedule}
-          locked={!selectedVenue}
-        >
-          {!selectedVenue ? (
-            <CourtPlaceholders columns={TOURNAMENT_COURT_COLUMNS} />
-          ) : courts.length === 0 ? (
-            <Text size="meta" tone="muted">
-              {copy.court.venueHasNoCourts}
-            </Text>
-          ) : (
-            <ChipGrid
-              label={copy.court.inUse}
-              multiple
-              columns={TOURNAMENT_COURT_COLUMNS}
-              chips={courts.map((court) => ({
-                value: court.id,
-                label: court.name,
-              }))}
-              isSelected={(id) => draft.courtIds.includes(id)}
-              onSelect={(courtId) => dispatch({ kind: "toggleCourt", courtId })}
-            />
-          )}
-          <FieldError message={errors.courtIds} />
-        </StepSection>
+        <>
+          <DayAndStart {...props} />
+          <SocialFinish {...props} />
+        </>
       ) : (
         <StepSection
           title={courtTitle}
@@ -157,30 +172,6 @@ export function WhereStep({
           <FieldError message={errors.courtId} />
         </StepSection>
       )}
-
-      {tournament ? (
-        <StepSection title={copy.teams.title} note={copy.teams.note}>
-          <StepperRow
-            label={copy.teams.title}
-            value={draft.teamCount}
-            unit={copy.teams.unit}
-            min={TOURNAMENT_TEAM_MIN}
-            max={TOURNAMENT_TEAM_MAX}
-            step={TOURNAMENT_TEAM_STEP}
-            onChange={(teamCount) =>
-              dispatch({ kind: "setTeamCount", teamCount })
-            }
-            decreaseLabel={copy.teams.fewer}
-            increaseLabel={copy.teams.more}
-          />
-          <HelperNote>
-            {draft.organizerMakesTeams
-              ? m.aloneTeams.create.sizeHint(draft.teamCount)
-              : playersInPairsLine(draft.teamCount, locale)}
-          </HelperNote>
-          <FieldError message={errors.teamCount} />
-        </StepSection>
-      ) : null}
     </View>
   );
 }

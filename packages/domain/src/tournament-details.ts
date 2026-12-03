@@ -1,7 +1,9 @@
+import type { PublicGameDoor } from "./game-audience";
 import { messagesFor } from "@repo/i18n/messages";
 import type { Locale } from "@repo/i18n/locale";
 
 import { awaitsOrganizerTeams } from "./alone-teams";
+import type { GameRequestsInput } from "./game-requests";
 import type { SeatHoldRequestRow } from "./seat-hold-request";
 import { formatGameCardDay } from "./format-game-start";
 import { gameGenderTagLabel } from "./game-gender-tag";
@@ -45,10 +47,7 @@ import {
   tournamentRoundSchedule,
   type TournamentRoundScheduleEntry,
 } from "./tournament-rounds";
-import {
-  sizeFriendlyTournament,
-  tournamentMatchMinutes,
-} from "./tournament-sizing";
+import { sizeFriendlyTournament } from "./tournament-sizing";
 import {
   viewerTournamentMatchCount,
   viewerTournamentTotalFils,
@@ -222,6 +221,18 @@ export type TournamentDetails = {
   viewerLevelTenths: number | null;
   viewerPassesLevelRange: boolean;
   levelRangeRequest: { status: string } | null;
+  /** Organizers approve who joins (ADR-0121). */
+  requiresApproval?: boolean;
+  /** A Hidden Game: listed only for its Organizers and the players on it. */
+  isHidden?: boolean;
+  /** Joining sends a Game join request instead of taking the seat. */
+  viewerNeedsApproval?: boolean;
+  /** The Group door of a Group's Game shown in Public, for a viewer who is not a member (ADR-0122). */
+  publicDoor?: PublicGameDoor | null;
+  /** On a Group's Game shown in Public: a new player asks the Group first (ADR-0122). */
+  newPlayersAsk?: boolean;
+  /** The viewer's own Game join request, while it waits or after a decline. */
+  joinRequest?: { id: string; status: string } | null;
   canRequestLevelRange: boolean;
   pendingLevelRangeRequests: {
     id: string;
@@ -232,6 +243,7 @@ export type TournamentDetails = {
   }[];
   /** Seat holds the viewer may decide (ADR-0057); absent on older API builds. */
   pendingSeatHolds?: SeatHoldRequestRow[];
+  pendingJoinRequests?: GameRequestsInput["pendingJoinRequests"];
   poolTables: ComputedPoolTables | null;
   knockout: KnockoutViewRound[] | null;
 };
@@ -409,14 +421,17 @@ export function tournamentDetailRows(args: {
       args.locale,
     );
   }
+  // The Game length is optional (ADR-0117), so its row shows only when set.
   const rows: TournamentDetailRow[] = [
     ...head,
-    {
-      label: m.tournament.sizing.eachMatchRow,
-      value: m.tournament.details.minutes(
-        tournamentMatchMinutes(args.matchMinutes),
-      ),
-    },
+    ...(args.matchMinutes == null
+      ? []
+      : [
+          {
+            label: m.tournament.sizing.eachMatchRow,
+            value: m.tournament.details.minutes(args.matchMinutes),
+          },
+        ]),
   ];
   const price = formatPricePerPlayerFils(args.pricePerPlayerFils, args.locale);
   if (price) {
@@ -521,7 +536,6 @@ export function tournamentHomeView(
           windowStart: game.windowStart,
           windowEnd: game.windowEnd,
           roundCount,
-          matchMinutes: game.matchMinutes,
         })
       : [];
   const canJoin = joinKind === "join";

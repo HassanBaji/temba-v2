@@ -42,6 +42,7 @@ import {
   levelFromMu,
   type YouRatingView,
 } from "@repo/domain/level";
+import { ratingCeiling } from "@repo/domain/level-ceiling";
 import { matchOutcome } from "@repo/domain/match-outcome";
 import { outcomeForSlot, userSlotOnMatch } from "@repo/domain/match-slots";
 import {
@@ -881,6 +882,7 @@ export async function sportRating(
     ratedMatchCount: Number(events?.ratedMatchCount ?? 0),
     ratedMatchesRemaining: view.ratedMatchesRemaining,
     levelValue: levelFromMu(row.mu),
+    ...ratingCeiling({ sport, mu: row.mu, ceilingBand: row.ceilingBand }),
   };
 }
 

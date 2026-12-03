@@ -1,6 +1,6 @@
 # Three ladders that never share a shape
 
-**Status:** accepted. Spec: `.scratch/rating-redesign/spec.md`. Lifts the glossary's bans on "tier" and "rank" for two named terms.
+**Status:** accepted. Spec: `.scratch/rating-redesign/spec.md`. Lifts the glossary's bans on "tier" and "rank" for two named terms. Amended by [ADR-0118](./0118-a-padel-level-stops-at-the-top-of-b-minus.md): Official tournaments will lift a padel Level ceiling, and an official result never moves a Level.
 
 Temba used one idea, a Level, for three questions: how good a player is, where they stand in their group, and what they have won. Padel showed a Temba Level and a Group Level with the same band letters, and players could not tell them apart. Football had neither. The owner's design names three ladders and gives each its own shape, feed and controller.
 

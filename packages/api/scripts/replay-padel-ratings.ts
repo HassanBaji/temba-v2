@@ -1,25 +1,31 @@
 /**
  * The Level recalculation (ADR-0100): replays every padel Rated Match, Place
- * award and Level override under the Declared band rules and reports per
- * player what their Level would become.
+ * award and Level override and reports per player what their Level would
+ * become. The rule set is the second recalculation's: the Declared band
+ * rules with the Lower-band rule and the Level ceiling, every start and every
+ * override above the ceiling that is not a Placement read as the ceiling.
  *
  * Dry run (the default): reads in one read-only transaction and writes
- * nothing. Exits non-zero when the recalculation would change who is
+ * nothing. Prints first whether the stored ledger matches the baseline and
+ * the Declared band rules, and lists the starts and overrides read as the
+ * ceiling, the players who lose B or above, the open Level disputes on those
+ * overrides, and the upcoming Games and open Challenges whose minimum is B
+ * or above. Exits non-zero when the recalculation would change who is
  * confirmed.
  *
- * --apply: in one transaction, locks rating writes, backs up every row whose
- * values differ and writes the replayed values. Tells each account holder
- * whose shown Level or band letter changed, in the app only. Prints the run
- * id. Refuses while rows cannot be recomputed unless --carry-unplaced is
- * passed.
+ * --apply: in one transaction under a lock on ratings, backs up and rewrites
+ * every padel row whose values differ, the Level of an override read as the
+ * ceiling included, records the run under its rule set and tells each account
+ * holder whose shown Level or band letter changes, in the app only (ADR-0119).
  *
  * --restore <run id>: writes back from that run's backup every column the run
  * wrote; the Notifications stay. Refuses once a padel Rated Match, Level
  * override or Place award was written after the run, or anything else wrote
  * over the values the run wrote.
  *
- * Every command refuses once a Level check has settled: the recalculation
- * does not replay one, so it runs only before the Level check deploys.
+ * The dry run replays each settled Level check in its place, from its stored
+ * verdict, on the replayed Rating. The apply and the restore of a run under
+ * an earlier rule set refuse once a Level check has settled.
  *
  * Needs DATABASE_URL (read from .env if present).
  *
@@ -34,7 +40,7 @@ import { db } from "#src/db";
 import { applyPadelReplay } from "#src/ratings/padel-replay-apply";
 import {
   dryRunPadelReplay,
-  levelCheckRefusal,
+  PADEL_REPLAY_COMMAND_RULES,
 } from "#src/ratings/padel-replay-dry-run";
 import {
   formatPadelReplayReport,
@@ -108,11 +114,6 @@ async function writeReport(report: PadelReplayReport, path: string | null) {
 async function main() {
   const command = parseCommand(process.argv.slice(2));
   const host = databaseHost();
-  const refusal = await levelCheckRefusal(db);
-  if (refusal) {
-    console.error(`Refused against ${host}: ${refusal}. Nothing was written.`);
-    return 1;
-  }
 
   if (command.kind === "restore") {
     const result = await restorePadelReplay(db, { runId: command.runId });
@@ -122,7 +123,7 @@ async function main() {
     }
     const { restored } = result;
     console.log(
-      `Restored run ${command.runId} against ${host}: ratings ${restored.ratings}, rating_events ${restored.rating_events}, king_place_awards ${restored.king_place_awards}, level_overrides ${restored.level_overrides}. The run and its backup are removed.`,
+      `Restored run ${command.runId} against ${host}: ratings ${restored.ratings}, rating_events ${restored.rating_events}, king_place_awards ${restored.king_place_awards}, level_overrides ${restored.level_overrides}, level_check_results ${restored.level_check_results}. The run and its backup are removed.`,
     );
     return 0;
   }
@@ -137,6 +138,7 @@ async function main() {
   const result = await applyPadelReplay(db, {
     host,
     carryUnplaced: command.carryUnplaced,
+    rules: PADEL_REPLAY_COMMAND_RULES,
   });
   console.log(formatPadelReplayReport(result.report, "apply").join("\n"));
   await writeReport(result.report, command.report);
@@ -151,7 +153,7 @@ async function main() {
     case "applied": {
       const { changed } = result.summary;
       console.log(
-        `Applied run ${result.runId}: ratings ${changed.ratings}, rating_events ${changed.rating_events}, king_place_awards ${changed.king_place_awards}, level_overrides ${changed.level_overrides} rows written, each backed up. ${result.report.told.length} players told their Level was recalculated, in the app only.`,
+        `Applied run ${result.runId}: ratings ${changed.ratings}, rating_events ${changed.rating_events}, king_place_awards ${changed.king_place_awards}, level_overrides ${changed.level_overrides}, level_check_results ${changed.level_check_results} rows written, each backed up. ${result.report.told.length} players told their Level was recalculated, in the app only.`,
       );
       console.log(
         `To undo before anything rates on top: pnpm --filter @repo/api db:replay-padel-ratings -- --restore ${result.runId}`,

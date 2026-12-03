@@ -273,6 +273,21 @@ function RatedLevel({ view }: { view: HomeLevelView }) {
           style={mirrorInRtl}
         />
       </View>
+      {view.ceilingNext ? (
+        <>
+          <Hairline />
+          <Text
+            size="meta"
+            tone="muted"
+            style={{
+              paddingHorizontal: spacing.surface,
+              paddingVertical: 14,
+            }}
+          >
+            {view.ceilingNext}
+          </Text>
+        </>
+      ) : null}
     </Surface>
   );
 }

@@ -4,10 +4,18 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { courts, games, groups, matches, user, venues } from "@repo/db/schema";
 
+import {
+  asDb,
+  insertAmericano,
+  insertAmericanoPlayers,
+  insertAmericanoUser,
+  registerAmericanoPlayers,
+} from "#src/games/americano.test-support";
 import { createTournament } from "#src/routers/games/createTournament";
 import { drawPools } from "#src/routers/games/drawPools";
+import { postAmericanoRounds } from "#src/routers/games/postAmericanoRounds";
 import { postPoolDraw } from "#src/routers/games/postPoolDraw";
-import { registerSeat } from "#src/routers/games/registerSeat";
+import { registerSeat } from "#src/games/new-player-registers.test-support";
 import { undoPoolDraw } from "#src/routers/games/undoPoolDraw";
 import { updateGameRoundCount } from "#src/routers/games/updateRoundCount";
 import { createPgliteDb, type TestDatabase } from "@repo/db/testing";
@@ -450,6 +458,111 @@ describe("updateRoundCount", () => {
         roundCount: 5,
       });
       expect(await storedRoundCount(db, gameId)).toBe(5);
+    } finally {
+      await close();
+    }
+  });
+});
+
+describe("updateRoundCount on an Americano", () => {
+  it("picks a Round count before the Rounds are made, clears it, and is refused once they are", async () => {
+    const { db, close } = await createPgliteDb();
+    try {
+      const organizer = await insertAmericanoUser(db, "Hassan Haji");
+      const gameId = await insertAmericano(db, {
+        createdBy: organizer.id,
+        players: 8,
+        matchMinutes: null,
+        windowStart: new Date("2026-09-25T09:00:00"),
+        windowEnd: new Date("2026-09-25T12:00:00"),
+      });
+      expect(await storedRoundCount(db, gameId)).toBeNull();
+
+      await expect(
+        updateGameRoundCount(asDb(db), {
+          gameId,
+          userId: organizer.id,
+          roundCount: 5,
+        }),
+      ).resolves.toEqual({ ok: true, roundCount: 5 });
+      expect(await storedRoundCount(db, gameId)).toBe(5);
+
+      for (const roundCount of [0, 8]) {
+        await expectRefused(
+          () =>
+            updateGameRoundCount(asDb(db), {
+              gameId,
+              userId: organizer.id,
+              roundCount,
+            }),
+          "BAD_REQUEST",
+          "Pick 1 to 7 rounds.",
+        );
+      }
+      expect(await storedRoundCount(db, gameId)).toBe(5);
+
+      await expect(
+        updateGameRoundCount(asDb(db), {
+          gameId,
+          userId: organizer.id,
+          roundCount: null,
+        }),
+      ).resolves.toEqual({ ok: true, roundCount: null });
+      expect(await storedRoundCount(db, gameId)).toBeNull();
+
+      await updateGameRoundCount(asDb(db), {
+        gameId,
+        userId: organizer.id,
+        roundCount: 3,
+      });
+      const players = await insertAmericanoPlayers(db, 8);
+      const gamePlayerIds = await registerAmericanoPlayers(db, gameId, players);
+      await expect(
+        postAmericanoRounds(asDb(db), {
+          gameId,
+          organizerUserId: organizer.id,
+          gamePlayerIds,
+        }),
+      ).resolves.toMatchObject({ roundCount: 3 });
+
+      await expectRefused(
+        () =>
+          updateGameRoundCount(asDb(db), {
+            gameId,
+            userId: organizer.id,
+            roundCount: 4,
+          }),
+        "FORBIDDEN",
+        "The rounds are already made.",
+      );
+      expect(await storedRoundCount(db, gameId)).toBe(3);
+    } finally {
+      await close();
+    }
+  });
+
+  it("is the Organizer's alone", async () => {
+    const { db, close } = await createPgliteDb();
+    try {
+      const organizer = await insertAmericanoUser(db, "Hassan Haji");
+      const stranger = await insertAmericanoUser(db, "Ali Outsider");
+      const gameId = await insertAmericano(db, {
+        createdBy: organizer.id,
+        players: 8,
+        windowStart: new Date("2026-09-25T09:00:00"),
+        windowEnd: new Date("2026-09-25T12:00:00"),
+      });
+      await expectRefused(
+        () =>
+          updateGameRoundCount(asDb(db), {
+            gameId,
+            userId: stranger.id,
+            roundCount: 3,
+          }),
+        "FORBIDDEN",
+        "Only an organizer can do that",
+      );
+      expect(await storedRoundCount(db, gameId)).toBeNull();
     } finally {
       await close();
     }

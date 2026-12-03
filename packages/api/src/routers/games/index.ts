@@ -7,6 +7,7 @@ import { addMatchProcedure as addMatch } from "./addMatch";
 import { addGuestPlayerProcedure as addGuestPlayer } from "./addGuestPlayer";
 import { addPlayerByPhoneProcedure as addPlayerByPhone } from "./addPlayerByPhone";
 import { addSetProcedure as addSet } from "./addSet";
+import { approveJoinRequestProcedure as approveJoinRequest } from "./approveJoinRequest";
 import { approveLevelRangeRequestProcedure as approveLevelRangeRequest } from "./approveLevelRangeRequest";
 import { byId } from "./byId";
 import { cancel } from "./cancel";
@@ -24,6 +25,7 @@ import { footballBoardProcedure as footballBoard } from "./footballBoard";
 import { footballPlayerCardProcedure as footballPlayerCard } from "./footballPlayerCard";
 import { getInviteLinkProcedure as getInviteLink } from "./getInviteLink";
 import { joinGroupFromInviteLinkProcedure as joinGroupFromInviteLink } from "./joinGroupFromInviteLink";
+import { joinGroupFromPublicGameProcedure as joinGroupFromPublicGame } from "./joinGroupFromPublicGame";
 import { kickProcedure as kick } from "./kick";
 import { leave } from "./leave";
 import { leaveWaitlistProcedure as leaveWaitlist } from "./leaveWaitlist";
@@ -87,6 +89,7 @@ import { submitPerformanceRatingsProcedure as submitPerformanceRatings } from ".
 import { registerSeatProcedure as registerSeat } from "./registerSeat";
 import { registerTeamProcedure as registerTeam } from "./registerTeam";
 import { registerWithPartnerProcedure as registerWithPartner } from "./registerWithPartner";
+import { rejectJoinRequestProcedure as rejectJoinRequest } from "./rejectJoinRequest";
 import { rejectLevelRangeRequestProcedure as rejectLevelRangeRequest } from "./rejectLevelRangeRequest";
 import { removeSetProcedure as removeSet } from "./removeSet";
 import { reopenRegistrationProcedure as reopenRegistration } from "./reopenRegistration";
@@ -110,6 +113,8 @@ import { updateLevelRange } from "./updateLevelRange";
 import { updateMatchMinutes } from "./updateMatchMinutes";
 import { updateMatchProcedure as updateMatch } from "./updateMatch";
 import { updateGenderTag } from "./updateGenderTag";
+import { updateJoinSettings } from "./updateJoinSettings";
+import { withdrawJoinRequestProcedure as withdrawJoinRequest } from "./withdrawJoinRequest";
 import { updateName } from "./updateName";
 import { updatePricePerPlayer } from "./updatePricePerPlayer";
 import { updateRoundCount } from "./updateRoundCount";
@@ -172,6 +177,7 @@ export const gamesRouter = createTRPCRouter({
   cancelMatch,
   updateWindow,
   updateGenderTag,
+  updateJoinSettings,
   updateName,
   updatePricePerPlayer,
   updateLevelRange,
@@ -183,6 +189,9 @@ export const gamesRouter = createTRPCRouter({
   listLevelRangeRequests,
   approveLevelRangeRequest,
   rejectLevelRangeRequest,
+  approveJoinRequest,
+  rejectJoinRequest,
+  withdrawJoinRequest,
   updateCaps,
   updateCourts,
   updatePlace,
@@ -234,4 +243,5 @@ export const gamesRouter = createTRPCRouter({
   previewInviteLink,
   acceptInviteLink,
   joinGroupFromInviteLink,
+  joinGroupFromPublicGame,
 });

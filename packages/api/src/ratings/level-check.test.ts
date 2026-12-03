@@ -29,7 +29,10 @@ import {
 } from "#src/ratings/level-check";
 import { padelConfirmations } from "#src/ratings/level-confirmed";
 import { applyPadelReplay } from "#src/ratings/padel-replay-apply";
-import { settleRatingWindow } from "#src/ratings/settle-rating-window";
+import {
+  settleRatingWindow,
+  suspendRatingWindow,
+} from "#src/ratings/settle-rating-window";
 import { completeMatch } from "#src/routers/games/completeMatch";
 import { listMyMatchHistoryRows } from "#src/routers/games/listMyMatchHistory";
 import { performanceRatingResult } from "#src/routers/games/performanceRatingResult";
@@ -302,7 +305,7 @@ describe("while the Level check is off", () => {
         gameId: match.gameId,
         userId: match.c.id,
       });
-      expect(result.reliability).not.toBeNull();
+      expect(result).not.toHaveProperty("reliability");
       expect(result.levelCheck).toBeNull();
     });
   });
@@ -536,6 +539,7 @@ describe("settling the Level check", () => {
         muBefore: muFromLevel(2.45),
         muAfter: after.mu,
         ballotsCounted: 2,
+        heldAt: null,
       });
 
       const history = await ratingHistory(api(db), {
@@ -658,6 +662,7 @@ describe("weighing the raters", () => {
         muBefore: result!.muBefore,
         muAfter: result!.muAfter,
         ballotsCounted: 3,
+        heldAt: null,
       });
     });
   });
@@ -873,6 +878,97 @@ describe("taking a Level check back", () => {
       const after = await ratingOf(db, match.c.id);
       expect(after.mu).toBe(set.mu);
       expect(after.phi).toBe(set.phi);
+      expect(await resultsOf(db, match.matchId)).toEqual([]);
+    });
+  });
+});
+
+describe("a Level check at the Level ceiling", () => {
+  recordJobs();
+
+  async function checkedAtB(
+    db: TestDatabase,
+    verdict: AssignableDisplayLevelBand,
+  ) {
+    const match = await playedPadel(db, { club: true });
+    await setRating(db, match.c.id, {
+      level: 4.7,
+      phi: 250,
+      levelBand: "B3",
+    });
+    await answer(db, match, match.a, [[match.c, verdict]]);
+    await answer(db, match, match.b, [[match.c, verdict]]);
+    await closeRatingWindow(db, match.matchId);
+    return match;
+  }
+
+  it("holds a verdict of B on a player at 4.70 at 4.80, and says so on the Game and in Rating history", async () => {
+    await withDb(async (db) => {
+      const match = await checkedAtB(db, "B");
+      const after = await ratingOf(db, match.c.id);
+      expect(after.mu).toBe(muFromLevel(4.8));
+      expect(after.levelBand).toBe("B3");
+      expect(after.phi).toBeLessThan(250);
+
+      const [result] = await resultsOf(db, match.matchId);
+      expect(result?.muAfter).toBe(muFromLevel(4.8));
+      expect(result?.ceilingPart).toBeLessThan(0);
+
+      const shown = await performanceRatingResult(api(db), {
+        gameId: match.gameId,
+        userId: match.c.id,
+      });
+      expect(shown.levelCheck).toMatchObject({
+        kind: "checked",
+        agreed: false,
+        muAfter: muFromLevel(4.8),
+        heldAt: "B3",
+      });
+
+      const history = await ratingHistory(api(db), {
+        userId: match.c.id,
+        sport: "padel",
+        ladder: "level",
+      });
+      expect(history.entries[0]).toMatchObject({
+        kind: "level_check",
+        verdictBand: "B",
+        heldAt: "B3",
+      });
+    });
+  });
+
+  it("leaves a check that lowers a Level as it was", async () => {
+    await withDb(async (db) => {
+      const match = await checkedAtB(db, "C");
+      const [result] = await resultsOf(db, match.matchId);
+      expect(result?.ceilingPart).toBeNull();
+      expect((await ratingOf(db, match.c.id)).mu).toBeCloseTo(
+        muFromLevel(4.7) - 175,
+        8,
+      );
+      const history = await ratingHistory(api(db), {
+        userId: match.c.id,
+        sport: "padel",
+        ladder: "level",
+      });
+      expect(history.entries[0]).toMatchObject({
+        kind: "level_check",
+        heldAt: null,
+      });
+    });
+  });
+
+  it("takes a held check back exactly when the window is suspended", async () => {
+    await withDb(async (db) => {
+      const match = await checkedAtB(db, "B");
+      expect((await ratingOf(db, match.c.id)).mu).toBe(muFromLevel(4.8));
+
+      await suspendRatingWindow(api(db), match.matchId, new Date());
+      const restored = await ratingOf(db, match.c.id);
+      expect(restored.mu).toBe(muFromLevel(4.7));
+      expect(restored.phi).toBe(250);
+      expect(restored.levelBand).toBe("B3");
       expect(await resultsOf(db, match.matchId)).toEqual([]);
     });
   });

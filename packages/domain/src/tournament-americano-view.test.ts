@@ -6,7 +6,6 @@ import {
   americanoPlayedCardModel,
   americanoPlayedSummary,
   americanoResultMark,
-  americanoRoundStarts,
   americanoShareCard,
   signedDifference,
   viewerAmericanoFocus,
@@ -31,7 +30,6 @@ function match(
   return {
     roundNumber,
     courtName: "Court 1",
-    startTime: new Date(`2026-09-25T0${8 + roundNumber}:00:00`),
     state,
     slot1PlayerIds: slot1,
     slot2PlayerIds: slot2,
@@ -184,44 +182,33 @@ describe("americanoPlayedSummary", () => {
     );
     expect(card.headline).toMatch(/^Finished \d+(st|nd|rd|th) of 4$/);
     expect(card.viewerLine).toBe("15 games won, 3 partners");
+    expect(card.summary).toBe(
+      "World Padel Academy. 4 players, 3 rounds of 30 min",
+    );
   });
-});
 
-describe("americanoRoundStarts", () => {
-  it("runs the Rounds back to back, waiting for Courts when fewer are recorded", () => {
-    const start = new Date("2026-09-25T09:00:00");
-    const full = americanoRoundStarts({
-      windowStart: start,
+  it("leaves the Game length out of the Played card when the Social has none", () => {
+    const summary = americanoPlayedSummary({
+      players,
+      matches: day,
+      table,
+      viewerGamePlayerId: "c",
       roundCount: 3,
-      matchMinutes: 30,
-      players: 16,
-      recordedCourts: 4,
-    });
-    expect(
-      full.map(
-        (entry) => entry.start.getHours() * 60 + entry.start.getMinutes(),
-      ),
-    ).toEqual([540, 570, 600]);
-    const waiting = americanoRoundStarts({
-      windowStart: start,
-      roundCount: 2,
-      matchMinutes: 30,
-      players: 16,
-      recordedCourts: 2,
-    });
-    expect(waiting[1]?.start.getHours()).toBe(10);
-  });
-
-  it("has no schedule without a start or a game length", () => {
-    expect(
-      americanoRoundStarts({
-        windowStart: null,
-        roundCount: 3,
-        matchMinutes: 30,
-        players: 8,
-        recordedCourts: 2,
-      }),
-    ).toEqual([]);
+      matchMinutes: null,
+      finished: true,
+    })!;
+    expect(summary.matchMinutes).toBeNull();
+    const card = americanoPlayedCardModel(
+      {
+        name: "Sunday Social",
+        windowStart: new Date("2026-09-25T09:00:00"),
+        displayTime: new Date("2026-09-25T09:00:00"),
+        venue: { name: "World Padel Academy" },
+        americano: summary,
+      },
+      "en",
+    );
+    expect(card.summary).toBe("World Padel Academy. 4 players, 3 rounds");
   });
 });
 
@@ -241,6 +228,23 @@ describe("americanoHeroStats", () => {
       { value: "16", label: "players, alone" },
       { value: "7", label: "rounds of 30 min" },
       { value: "3.500", label: "BD per player" },
+    ]);
+  });
+
+  it("counts the Rounds without a length when no Game length is set", () => {
+    expect(
+      americanoHeroStats(
+        {
+          playersAllowed: 16,
+          roundCount: 7,
+          matchMinutes: null,
+          pricePerPlayerFils: null,
+        },
+        "en",
+      ),
+    ).toEqual([
+      { value: "16", label: "players, alone" },
+      { value: "7", label: "rounds" },
     ]);
   });
 });

@@ -150,6 +150,14 @@ function LevelSection({ view }: { view: RatingsLevelView }) {
             </span>
           ) : null}
         </div>
+        {view.ceilingNext ? (
+          <p
+            aria-hidden="true"
+            className="border-dimrule text-meta text-dim border-t px-5 py-3"
+          >
+            {view.ceilingNext}
+          </p>
+        ) : null}
       </section>
     </YouSection>
   );

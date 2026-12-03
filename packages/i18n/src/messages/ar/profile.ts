@@ -90,6 +90,10 @@ export const profile = {
     topBand: "أعلى فئة مستوى",
     progressTo: (percent: number, next: string) =>
       `${percent}% نحو ${isolate(next)}`,
+    ceilingCaption: (band: string, next: string) =>
+      `أعلى ${isolate(band)}. الفئة ${isolate(next)} تأتي مع البطولات الرسمية.`,
+    towardCeilingCaption: (percent: number, band: string, next: string) =>
+      `${percent}% من الطريق إلى أعلى ${isolate(band)}. الفئة ${isolate(next)} تأتي مع البطولات الرسمية.`,
   },
   levelCard: {
     noLevelYet: "لا مستوى بعد",
@@ -214,6 +218,8 @@ export const profile = {
     toNext: (distance: string, band: string) =>
       `${isolate(distance)} إلى ${isolate(band)}`,
     ofTheWay: (percent: number) => `${percent}% من الطريق`,
+    ofTheWayToTop: (percent: number, band: string) =>
+      `${percent}% من الطريق إلى أعلى ${isolate(band)}`,
     trendSince: (delta: string, month: string) => `${delta} منذ ${month}`,
     notMovingYet: "لا يتغيّر بالمباريات بعد",
     noLevelYet: "لا مستوى بعد",

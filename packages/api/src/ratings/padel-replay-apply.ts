@@ -13,6 +13,7 @@ import {
   padelReplayDifferences,
   type PadelLedger,
   type PadelReplay,
+  type PadelReplayRules,
   type ReplayDifference,
 } from "#src/ratings/padel-replay";
 import {
@@ -95,6 +96,7 @@ function runSummary(
       events: ledger.events.length,
       overrides: ledger.overrides.length,
       awards: ledger.awards.length,
+      levelChecks: ledger.levelChecks?.length ?? 0,
     },
     carriedUnplaced,
   };
@@ -107,12 +109,17 @@ function runSummary(
  * travel as one JSON parameter: JSON keeps every double exactly, and one
  * parameter has no limit on rows.
  */
-async function backUpAndWrite(
+export async function backUpAndWrite(
   tx: DbTx,
-  args: { runId: string; table: RatingReplayTable; rows: WriteRow[] },
+  args: {
+    runId: string;
+    rules: PadelReplayRules;
+    table: RatingReplayTable;
+    rows: WriteRow[];
+  },
 ) {
   const { key } = REPLAY_TABLES[args.table];
-  const columns = setColumns(args.table);
+  const columns = setColumns(args.table, args.rules);
   const names = Object.keys(columns);
   const table = sql.identifier(args.table);
   const keyColumn = sql.identifier(key);
@@ -143,7 +150,7 @@ async function backUpAndWrite(
       )}
       from v
       where t.${keyColumn} = v.${keyColumn} and t.sport = ${PADEL}
-      returning t.id, ${writtenObject(args.table, "t")} as written
+      returning t.id, ${writtenObject(args.table, "t", args.rules)} as written
     )
     insert into rating_replay_backups (run_id, table_name, row_id, row, written)
     select ${args.runId}::uuid, ${args.table}::text, stood.id, stood.row, written.written
@@ -191,12 +198,21 @@ async function recordRun(
  * nothing is not recorded. Each account holder whose shown Level or band
  * letter changes gets one `level_recalculated` Notification, written already
  * emailed. Refuses while the recalculation would change who is confirmed,
- * and while a row cannot be recomputed unless `carryUnplaced`.
+ * while a row cannot be recomputed unless `carryUnplaced`, and under an
+ * earlier rule set once a Level check has settled. Under "lower-band-ceiling"
+ * it also writes the Level of an override above the ceiling that is not a
+ * Placement, lowered to the ceiling (ADR-0119).
  */
 export async function applyPadelReplay(
   database: DbClient,
-  args: { host: string; carryUnplaced: boolean; now?: Date },
+  args: {
+    host: string;
+    carryUnplaced: boolean;
+    now?: Date;
+    rules?: PadelReplayRules;
+  },
 ): Promise<PadelReplayApply> {
+  const rules = args.rules ?? "declared-band";
   return database.transaction(
     async (tx): Promise<PadelReplayApply> => {
       await lockRatings(tx);
@@ -204,10 +220,11 @@ export async function applyPadelReplay(
       const { ledger, replay, report } = await replayAndReport(tx, {
         host: args.host,
         now: appliedAt,
+        rules,
       });
       const carriedUnplaced = carriedOverRows(replay);
       const refusal =
-        (await levelCheckRefusal(tx)) ??
+        (await levelCheckRefusal(tx, rules)) ??
         replayRefusal(report, carriedUnplaced, args.carryUnplaced);
       if (refusal) {
         return { kind: "refused", reason: refusal, report };
@@ -225,7 +242,7 @@ export async function applyPadelReplay(
         summary,
       });
       for (const [table, rows] of rowsByTable) {
-        await backUpAndWrite(tx, { runId, table, rows });
+        await backUpAndWrite(tx, { runId, rules, table, rows });
       }
       await tellRecalculated(tx, {
         userIds: report.told,

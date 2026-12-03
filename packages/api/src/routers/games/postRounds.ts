@@ -12,7 +12,7 @@ import { protectedProcedure } from "#src/trpc";
 import { resolveAppUser } from "#src/auth/resolve-app-user";
 import { type db } from "#src/db";
 import { assertGameOrganizer, requireGame } from "#src/games/access";
-import { matchTimes } from "#src/games/helpers/match-times";
+import { roundCourtPlaces } from "#src/games/social-courts";
 import { lockGame } from "#src/games/lock-rows";
 import {
   assertMakesPoolRounds,
@@ -73,26 +73,15 @@ export async function postRounds(
           messagesFor(locale).tournament.errors.roundNotComplete(roundNumber),
       });
     }
-    const slots = context.slots.get(roundNumber) ?? [];
+    const places = roundCourtPlaces(context.courts, pairings.length);
     pairings.forEach((pairing, position) => {
-      const slot = slots[position];
-      if (!slot) {
-        throw new TRPCError({
-          code: "BAD_REQUEST",
-          message: messagesFor(locale).tournament.errors.roundRecordCourts,
-        });
-      }
       inserts.push({
         gameId: game.id,
         roundNumber,
-        ...matchTimes({
-          startTime: slot.startTime,
-          endTime: slot.endTime,
-          durationInMinutes: null,
-          courtId: slot.courtId,
-          slot1GameTeamId: pairing.slot1GameTeamId,
-          slot2GameTeamId: pairing.slot2GameTeamId,
-        }),
+        courtNumber: places[position]?.courtNumber ?? null,
+        courtId: places[position]?.courtId ?? null,
+        slot1GameTeamId: pairing.slot1GameTeamId,
+        slot2GameTeamId: pairing.slot2GameTeamId,
       });
     });
   }

@@ -17,6 +17,7 @@ import { setMemberLevel } from "#src/routers/ratings/setLevel";
 import { INITIAL_MU, muFromLevel } from "@repo/domain/level";
 import { notificationCopy } from "@repo/domain/notification-copy";
 import { createPgliteDb, type TestDatabase } from "@repo/db/testing";
+import { isolate } from "@repo/i18n/bidi";
 
 async function insertUser(database: TestDatabase, name: string) {
   const [row] = await database
@@ -184,12 +185,12 @@ describe("setMemberLevel", () => {
         groupId: group.id,
         setterUserId: setter.id,
         targetUserId: target.id,
-        levelTenths: 55,
+        levelTenths: 48,
         reason: "new_to_group",
       });
 
       const row = await ratingFor(db, target.id);
-      expect(row).toMatchObject({ phi: 150, sigma: 0.06, levelBand: "B2" });
+      expect(row).toMatchObject({ phi: 150, sigma: 0.06, levelBand: "B3" });
       expect(row?.lastRatedAt).toBeNull();
       const [audit] = await overridesFor(db, target.id);
       expect(audit).toMatchObject({
@@ -216,7 +217,7 @@ describe("setMemberLevel", () => {
 
       await setMemberLevel(db, {
         ...args,
-        levelTenths: 55,
+        levelTenths: 48,
         reason: "new_to_group",
       });
       await setMemberLevel(db, {
@@ -233,9 +234,9 @@ describe("setMemberLevel", () => {
       expect(audits[1]).toMatchObject({
         hadRating: true,
         reason: "correcting_a_mistake",
-        levelBandBefore: "B2",
+        levelBandBefore: "B3",
       });
-      expect(audits[1]?.muBefore).toBeCloseTo(muFromLevel(5.5), 9);
+      expect(audits[1]?.muBefore).toBeCloseTo(muFromLevel(4.8), 9);
     } finally {
       await close();
     }
@@ -579,11 +580,11 @@ describe("setMemberLevel", () => {
           groupId: group.id,
           setterUserId: setter.id,
           targetUserId: target.id,
-          levelTenths: 50,
+          levelTenths: 48,
           reason: "correcting_a_mistake",
         });
         expect((await ratingFor(db, target.id))?.mu).toBeCloseTo(
-          muFromLevel(5),
+          muFromLevel(4.8),
           9,
         );
       } finally {
@@ -591,4 +592,61 @@ describe("setMemberLevel", () => {
       }
     });
   });
+});
+
+describe("setMemberLevel and the Level ceiling", () => {
+  async function overridesFor(database: TestDatabase, userId: string) {
+    return database.query.levelOverrides.findMany({
+      where: eq(levelOverrides.userId, userId),
+      orderBy: [asc(levelOverrides.createdAt)],
+    });
+  }
+
+  for (const ceilingBand of [null, "B2"] as const) {
+    it(`refuses 4.9 and accepts 4.8 on a ${ceilingBand ? "placed" : "default"} Rating, leaving its ceiling`, async () => {
+      const { db, close } = await createPgliteDb();
+      try {
+        const { setter, target, group } = await setUp(db);
+        await db.insert(ratings).values({
+          userId: target.id,
+          sport: GroupSportEnum.PADEL,
+          mu: muFromLevel(4),
+          phi: 150,
+          sigma: 0.06,
+          levelBand: "B3",
+          ceilingBand,
+        });
+        const args = {
+          groupId: group.id,
+          setterUserId: setter.id,
+          targetUserId: target.id,
+          reason: "plays_above_results" as const,
+        };
+
+        await expect(
+          setMemberLevel(db, { ...args, levelTenths: 49 }),
+        ).rejects.toMatchObject({
+          code: "BAD_REQUEST",
+          message:
+            "Set a level of 4.8 or below. Only Temba can place a player higher.",
+        });
+        await expect(
+          setMemberLevel(db, { ...args, levelTenths: 49, locale: "ar" }),
+        ).rejects.toMatchObject({
+          code: "BAD_REQUEST",
+          message: `حدّد مستوى ${isolate("4.8")} أو أقل. وحده Temba يستطيع وضع لاعب في مستوى أعلى.`,
+        });
+        expect(await overridesFor(db, target.id)).toHaveLength(0);
+
+        await setMemberLevel(db, { ...args, levelTenths: 48 });
+        const row = await ratingFor(db, target.id);
+        expect(row?.mu).toBeCloseTo(muFromLevel(4.8), 9);
+        expect(row?.ceilingBand).toBe(ceilingBand);
+        const [override] = await overridesFor(db, target.id);
+        expect(override?.ceilingBand).toBeNull();
+      } finally {
+        await close();
+      }
+    });
+  }
 });

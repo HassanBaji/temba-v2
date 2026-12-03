@@ -1,0 +1,1 @@
+ALTER TABLE "level_overrides" ADD COLUMN "ceiling_band" "rating_level_band";

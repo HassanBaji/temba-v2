@@ -15,6 +15,7 @@ import {
   gameInviteLinkConsents,
   gameInviteLinks,
   liveBoards,
+  gameJoinRequests,
   gameLevelRangeRequests,
   gameMemberInvites,
   gameMvpVotes,
@@ -160,6 +161,10 @@ const uniqueUserReferences: UniqueUserReference[] = [
     sameKeys: [gameLevelRangeRequests.gameId],
   },
   {
+    column: gameJoinRequests.userId,
+    sameKeys: [gameJoinRequests.gameId],
+  },
+  {
     column: notifications.recipientUserId,
     sameKeys: [notifications.dedupeKey],
   },
@@ -226,6 +231,8 @@ const plainUserReferences: PgColumn[] = [
   groupJoinRequests.decidedBy,
   groupJoinRequests.invitedBy,
   gameLevelRangeRequests.decidedBy,
+  gameJoinRequests.decidedBy,
+  gameJoinRequests.partnerUserId,
   groupLinkRequests.requestedBy,
   groupLinkRequests.decidedBy,
   venues.partnerBy,

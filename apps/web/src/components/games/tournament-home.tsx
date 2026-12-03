@@ -1,5 +1,6 @@
 "use client";
 
+import { joinActionLabel } from "@repo/domain/game-join-settings";
 import { gamePaymentsTracked } from "@repo/domain/game-payments";
 import { GameTvCardSlot } from "~/components/live-board/game-tv";
 import { GamePaymentsSection } from "~/components/game-payments/game-payments-section";
@@ -30,6 +31,12 @@ import {
 import { GameLevelRangePanel } from "~/components/games/game-level-range-panel";
 import { TournamentDetailRows } from "~/components/games/tournament-detail-rows";
 import { TournamentDrawnHome } from "~/components/games/tournament-drawn-home";
+import {
+  plannedSocialRoundMatches,
+  SocialEstimateLine,
+  socialCourtCountOf,
+  type WithSocialCourtCount,
+} from "~/components/games/social-estimate-line";
 import { ShareButton } from "~/components/ui/nav-icon-button";
 import {
   TournamentDrawDrawer,
@@ -118,15 +125,16 @@ import { isAmericano } from "@repo/domain/tournament-americano";
 import { type TournamentRoundScheduleEntry } from "@repo/domain/tournament-rounds";
 import { cn } from "~/lib/utils";
 
-type GameDetail = TournamentDetails & {
-  canMakeTeamsAlone?: boolean;
-  aloneTeamsMinPlayers?: number;
-  roster?: {
-    users: readonly { id: string; name: string; image: string | null }[];
-    count: number;
-    cap: number | null;
-  } | null;
-} & WithGameSeries;
+type GameDetail = TournamentDetails &
+  WithSocialCourtCount & {
+    canMakeTeamsAlone?: boolean;
+    aloneTeamsMinPlayers?: number;
+    roster?: {
+      users: readonly { id: string; name: string; image: string | null }[];
+      count: number;
+      cap: number | null;
+    } | null;
+  } & WithGameSeries;
 
 /** An Alone-only Social whose teams are posted, until the draw (ADR-0096). */
 type AlonePosted = {
@@ -517,6 +525,16 @@ export function TournamentHome({
             finished={finished}
             album={album}
             standings={tournamentStandingsView(data, locale)}
+            estimate={
+              <SocialEstimateLine
+                roundMatches={plannedSocialRoundMatches(data)}
+                courtCount={socialCourtCountOf(data)}
+                matchMinutes={data.matchMinutes}
+                windowStart={data.windowStart}
+                windowEnd={data.windowEnd}
+                className="text-muted-foreground mt-1"
+              />
+            }
             poolTables={data.poolTables}
             knockout={data.knockout}
             gameTeams={teamPlayers}
@@ -537,10 +555,21 @@ export function TournamentHome({
               name={view.hero.name}
               eyebrow={view.hero.eyebrow}
               genderTag={view.hero.genderTag}
+              joinSettings={data}
               startLine={view.hero.startLine}
               sizeLine={view.hero.sizeLine}
               statusLine={view.hero.statusLine}
               stats={view.hero.stats}
+              estimate={
+                <SocialEstimateLine
+                  roundMatches={plannedSocialRoundMatches(data)}
+                  courtCount={socialCourtCountOf(data)}
+                  matchMinutes={data.matchMinutes}
+                  windowStart={data.windowStart}
+                  windowEnd={data.windowEnd}
+                  className="text-dim mt-3.5"
+                />
+              }
               series={data.series}
               viewerUserId={data.viewerUserId}
               left={view.viewerSide?.left ?? null}
@@ -571,7 +600,6 @@ export function TournamentHome({
               storedRoundCount={data.roundCount}
               windowStart={data.windowStart}
               windowEnd={data.windowEnd}
-              matchMinutes={data.matchMinutes}
               courtNames={data.recordedCourts.map((court) => court.name)}
               knockoutOnly={view.knockoutOnly}
               king={king}
@@ -661,6 +689,7 @@ export function TournamentHome({
         {showJoinBar ? (
           <TournamentJoinBar
             pending={joinPending}
+            viewerNeedsApproval={data.viewerNeedsApproval ?? false}
             onJoin={canJoin && onJoin ? () => onJoin() : undefined}
             onJoinWaitlist={canJoinWaitlist ? onJoinWaitlist : undefined}
           />
@@ -683,7 +712,6 @@ function TournamentPredrawTree({
   storedRoundCount,
   windowStart,
   windowEnd,
-  matchMinutes,
   courtNames,
   knockoutOnly,
   king,
@@ -724,7 +752,6 @@ function TournamentPredrawTree({
   storedRoundCount: number | null;
   windowStart: Date | string | null;
   windowEnd: Date | string | null;
-  matchMinutes: number | null;
   courtNames: readonly string[];
   knockoutOnly: boolean;
   /** King of the court swaps the Pool draw and the Rounds for the starting courts. */
@@ -830,7 +857,6 @@ function TournamentPredrawTree({
           storedRoundCount={storedRoundCount}
           windowStart={windowStart}
           windowEnd={windowEnd}
-          matchMinutes={matchMinutes}
           courtNames={courtNames}
           drawPending={drawPending}
           drawError={drawError}
@@ -901,6 +927,7 @@ function TournamentStandingsTree({
   finished,
   album,
   standings,
+  estimate,
   poolTables,
   knockout,
   gameTeams,
@@ -919,6 +946,7 @@ function TournamentStandingsTree({
   finished: TournamentFinishedView | null;
   album: ReactNode;
   standings: TournamentStandingsView;
+  estimate: ReactNode;
   poolTables: GameDetail["poolTables"];
   knockout: GameDetail["knockout"];
   gameTeams: GameDetail["gameTeams"] | undefined;
@@ -958,6 +986,7 @@ function TournamentStandingsTree({
             heading={standings.heading}
             lead={standings.lead}
             championLine={standings.championLine}
+            estimate={estimate}
           />
         )}
         {hasSeries ? (
@@ -1025,14 +1054,18 @@ function TournamentStandingsTree({
 
 function TournamentJoinBar({
   pending,
+  viewerNeedsApproval,
   onJoin,
   onJoinWaitlist,
 }: {
   pending: boolean;
+  viewerNeedsApproval: boolean;
   onJoin?: () => void;
   onJoinWaitlist?: () => void;
 }) {
   const m = useMessages();
+  const locale = useLocale();
+  const game = { viewerNeedsApproval };
   return (
     <div
       data-slot="tournament-join-bar"
@@ -1052,7 +1085,7 @@ function TournamentJoinBar({
           disabled={pending}
           onClick={onJoin}
         >
-          {m.game.cta.join}
+          {joinActionLabel(game, m.game.cta.join, locale)}
         </Button>
       ) : null}
       {onJoinWaitlist ? (
@@ -1062,7 +1095,7 @@ function TournamentJoinBar({
           disabled={pending}
           onClick={onJoinWaitlist}
         >
-          {m.game.cta.joinWaitlist}
+          {joinActionLabel(game, m.game.cta.joinWaitlist, locale)}
         </Button>
       ) : null}
     </div>

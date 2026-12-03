@@ -26,7 +26,10 @@ import type {
   TournamentCardFixture,
   TournamentCardFixtures,
 } from "@repo/domain/tournament-card-fixtures";
-import { formatGameClock } from "@repo/domain/format-game-start";
+import { friendlyTournamentPlan } from "@repo/domain/create-game-submit";
+import { createSocialSummary } from "@repo/domain/create-social-summary";
+import { socialCourtCount } from "@repo/domain/social-courts";
+import { gameLengthLabel } from "@repo/domain/social-estimate";
 import { zonedDateTimeToInstant } from "@repo/domain/product-timezone";
 import { formatPricePerPlayerFils } from "@repo/domain/price-per-player";
 import type { TournamentMatchPhase } from "@repo/domain/tournament-card";
@@ -36,18 +39,14 @@ import {
   defaultPoolCount,
   formatMatchesPerTeam,
   formatPoolSizeLine,
-  lastMatchFinishCopy,
-  oneDayFit,
   playersInPairsLine,
   poolCountOptions,
   sizeFriendlyTournament,
-  tournamentMatchMinutes,
   TOURNAMENT_TEAM_MAX,
   TOURNAMENT_TEAM_MIN,
   TOURNAMENT_TEAM_STEP,
 } from "@repo/domain/tournament-sizing";
 import { messagesFor } from "@repo/i18n/messages";
-import { sizeTournamentRounds } from "@repo/domain/tournament-schedule";
 import { cn } from "~/lib/utils";
 
 import {
@@ -80,8 +79,7 @@ const CREATE_TOURNAMENT_HEADING_TRAIL =
 const EACH_MATCH_ROW_LABEL = PREVIEW.tournament.sizing.eachMatchRow;
 const HOW_PEOPLE_JOIN_LABEL = PREVIEW.tournament.sizing.howPeopleJoin;
 const MATCHES_PER_TEAM_ROW_LABEL = PREVIEW.tournament.sizing.matchesPerTeamRow;
-const ONE_DAY_CALLOUT_LABEL = PREVIEW.tournament.sizing.oneDayCallout;
-const ONE_DAY_OVERRUN_MESSAGE = PREVIEW.tournament.sizing.oneDayOverrun;
+const PREVIEW_MATCH_MINUTES = 30;
 const POOL_MATCHES_ROW_LABEL = PREVIEW.tournament.sizing.poolMatchesRow;
 const THIS_GROUP_ONLY_LABEL = PREVIEW.tournament.sizing.thisGroupOnly;
 const UNEVEN_POOLS_COPY = PREVIEW.tournament.sizing.unevenPools;
@@ -514,16 +512,24 @@ function TournamentCreateControlsPreview() {
     day: 20,
     hour: 16,
   });
-  const fit = sizing
-    ? oneDayFit({
-        start,
-        finish,
-        roundMatches: sizeTournamentRounds(sizing.poolSizes, sizing.roundCount)
-          .roundMatches,
-        courtCount: 2,
-        matchMinutes: null,
-      })
-    : null;
+  const shape = {
+    tournamentShape: "groups_only" as const,
+    teamCount,
+    venueCourtCount: 0,
+  };
+  const summary = createSocialSummary(
+    {
+      ...shape,
+      plan: friendlyTournamentPlan({
+        ...shape,
+        poolCount,
+        qualifiersPerPool: 2,
+      }),
+      matchMinutes: PREVIEW_MATCH_MINUTES,
+      window: { windowStart: start, windowEnd: finish },
+    },
+    "en",
+  );
 
   return (
     <div className="flex flex-col gap-[18px]">
@@ -629,11 +635,11 @@ function TournamentCreateControlsPreview() {
             },
             {
               label: EACH_MATCH_ROW_LABEL,
-              value: `${tournamentMatchMinutes(null)} min`,
+              value: gameLengthLabel(PREVIEW_MATCH_MINUTES, "en"),
             },
             {
               label: COURTS_ROW_LABEL,
-              value: courtCountValue(2, "en"),
+              value: courtCountValue(socialCourtCount(shape), "en"),
             },
             {
               label: PRICE_ROW_LABEL,
@@ -653,19 +659,22 @@ function TournamentCreateControlsPreview() {
         />
       ) : null}
 
-      {fit ? (
-        <div className="border-ink rounded-card border p-5">
-          <p className="text-muted-foreground text-meta">
-            {ONE_DAY_CALLOUT_LABEL}
+      {summary ? (
+        <div className="border-rule bg-wash rounded-card border px-[18px] py-4">
+          <p className="font-expanded text-title leading-snug">
+            {summary.title}
           </p>
-          {fit.lastFinish ? (
-            <p className="text-lead mt-2 leading-snug">
-              {lastMatchFinishCopy(formatGameClock(fit.lastFinish, "en"), "en")}
-            </p>
-          ) : null}
-          {fit.overruns ? (
-            <p className="text-muted-foreground text-meta mt-2 leading-relaxed">
-              {ONE_DAY_OVERRUN_MESSAGE}
+          <p className="text-muted-foreground text-meta mt-1.5 leading-relaxed">
+            {summary.line}
+          </p>
+          {summary.estimate ? (
+            <p
+              className={cn(
+                "border-dimrule text-meta mt-3 border-t pt-3 leading-relaxed",
+                summary.runsPast && "font-semibold",
+              )}
+            >
+              {summary.estimate}
             </p>
           ) : null}
         </div>

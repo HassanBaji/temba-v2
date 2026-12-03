@@ -18,7 +18,7 @@ import { cancelGame } from "#src/routers/games/cancel";
 import { closeRegistration } from "#src/routers/games/closeRegistration";
 import { leaveGame } from "#src/routers/games/leave";
 import { moveSeat } from "#src/routers/games/moveSeat";
-import { registerSeat } from "#src/routers/games/registerSeat";
+import { registerSeat } from "#src/games/new-player-registers.test-support";
 import { setSeatSide } from "#src/routers/games/setSeatSide";
 import { setTeamSides } from "#src/routers/games/setTeamSides";
 
@@ -472,7 +472,11 @@ describe("registerSeat on a full Game", () => {
       const late = await insertUser(db, "Late");
       await expect(
         registerSeat(db, { gameId: game.id, userId: late.id }),
-      ).resolves.toEqual({ ok: true, waitlisted: true });
+      ).resolves.toEqual({
+        ok: true,
+        waitlisted: true,
+        requested: false,
+      });
       expect(await waitlist(db, game.id)).toHaveLength(1);
     } finally {
       await close();

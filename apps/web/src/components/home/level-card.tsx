@@ -217,6 +217,11 @@ function RatedLevel({ view }: { view: HomeLevelView }) {
           className="size-4 shrink-0 rtl:-scale-x-100"
         />
       </span>
+      {view.ceilingNext ? (
+        <span className="text-meta text-muted-foreground block px-[22px] py-3.5">
+          {view.ceilingNext}
+        </span>
+      ) : null}
     </>
   );
 }

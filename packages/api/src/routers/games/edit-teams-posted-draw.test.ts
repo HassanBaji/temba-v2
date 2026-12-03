@@ -20,7 +20,7 @@ import { drawPools } from "#src/routers/games/drawPools";
 import { editTeams } from "#src/routers/games/editTeams";
 import { kick } from "#src/routers/games/kick";
 import { postPoolDraw } from "#src/routers/games/postPoolDraw";
-import { registerSeat } from "#src/routers/games/registerSeat";
+import { registerSeat } from "#src/games/new-player-registers.test-support";
 import { createPgliteDb, type TestDatabase } from "@repo/db/testing";
 import { messagesFor } from "@repo/i18n/messages";
 

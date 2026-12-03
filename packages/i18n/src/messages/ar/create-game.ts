@@ -22,6 +22,7 @@ export const createGame = {
       }),
     venueCount: (n: number) =>
       plural("ar", n, {
+        zero: "لا ملاعب مسجّلة",
         one: "ملعب واحد",
         two: "ملعبان",
         few: "{n} ملاعب",
@@ -33,12 +34,13 @@ export const createGame = {
     countsNote: "كلاهما يُحتسب في مستواك.",
     friendlyGame: {
       title: "مباراة",
-      description: "مباراة واحدة، ويساعدك Temba في ملء الأماكن الشاغرة.",
+      description: "مباراة واحدة على ملعب واحد، لأربعة لاعبين.",
       rating: "تُحتسب في مستواك",
     },
     friendlyTournament: {
       title: "سوشيال",
-      description: "عدة فرق تتنافس في يوم واحد.",
+      description:
+        "مباريات عديدة في جلسة واحدة، أزواجًا أو بتسجيل كل لاعب وحده.",
       rating: "تُحتسب في مستواك",
     },
   },
@@ -46,8 +48,8 @@ export const createGame = {
     where: "المكان",
     when: "الوقت",
     levelAndPrice: "المستوى والسعر",
-    whereAndSize: "المكان والحجم",
-    formatAndDay: "النظام واليوم",
+    whereAndWhen: "المكان والوقت",
+    formatAndPlayers: "النظام واللاعبون",
     entryAndReview: "الاشتراك والمراجعة",
     sizeAndPrice: "الحجم والسعر",
   },
@@ -59,11 +61,11 @@ export const createGame = {
   shapes: {
     groupsOnly: {
       title: "مجموعات فقط",
-      description: "يلعب الجميع العدد نفسه من المباريات",
+      description: "كل فريقين في المجموعة يلتقيان مرة",
     },
     rounds: {
       title: "جولات",
-      description: "جدول واحد. أنت تحدد عدد الجولات",
+      description: "جدول واحد، وجولات بقدر ما تشاء",
     },
     knockoutOnly: {
       title: "خروج المغلوب فقط",
@@ -88,12 +90,16 @@ export const createGame = {
     playersAllowedBetween: (min: number, max: number) =>
       `يجب أن يكون عدد اللاعبين المسموح به بين ${min} و${max}`,
     pickGroupsCount: "اختر عدد المجموعات",
+    teamsBetween: (min: number, max: number) =>
+      `اختر من ${min} إلى ${max} فريقًا، بزيادة فريقين`,
+    playersBetween: (min: number, max: number) =>
+      `اختر من ${min} إلى ${max} لاعبًا، بزيادة أربعة`,
   },
   venue: {
-    courtsOptional: "الملاعب اختيارية.",
+    courtsOptional: "تُحسب الملاعب في الخطوة التالية.",
     pitchOptional: "الملعب اختياري.",
     courtOptional: "الملعب اختياري.",
-    skipCourts: "تخطَّ الملاعب.",
+    skipCourts: "تُحدَّد الملاعب في النادي.",
     skipPitch: "تخطَّ الملعب.",
     skipCourt: "تخطَّ الملعب.",
     lockedArchived: (skip: string) =>
@@ -101,9 +107,7 @@ export const createGame = {
     lockedLinked: (optional: string) =>
       `النادي هو النادي المرتبط بهذه المجموعة ولا يمكن تغييره. ${optional}`,
     pick: (optional: string) => `اختر ناديًا. ${optional}`,
-    pickPartner: (optional: string) =>
-      `لا تستضيف المباريات العامة إلا النوادي الشريكة. ${optional}`,
-    cardMeta: (courts: string, city: string) => `${courts} · ${city}`,
+    cardMeta: (courts: string, city: string) => `${courts}، ${city}`,
   },
   price: {
     currency: "د.ب",
@@ -131,8 +135,25 @@ export const createGame = {
     mixed: "مختلط",
     help: "تظهر كوسم فقط، ولا تمنع أحدًا من الانضمام.",
   },
+  joinSettings: {
+    title: "الانضمام",
+    approval: {
+      label: "اشتراط الموافقة",
+      help: "يوافق المنظّم على كل لاعب يطلب الانضمام. من يدعوه المنظّم أو يضيفه ينضم مباشرة.",
+    },
+    hidden: {
+      label: "إخفاء من قائمة المباريات",
+      help: "لن تظهر ضمن مباريات المجموعة. ينضم اللاعبون عبر رابط دعوة أو دعوة من المنظّم أو حين يضيفهم المنظّم.",
+    },
+    review: {
+      label: "الانضمام",
+      approval: "بموافقة المنظّم",
+      hidden: "مخفية",
+      both: "بموافقة المنظّم، مخفية",
+    },
+  },
   tournament: {
-    defaultName: (day: string) => `سوشيال · ${day}`,
+    defaultName: (day: string) => `سوشيال، ${day}`,
     defaultNameNoDay: "سوشيال",
     groups: (n: number) =>
       plural("ar", n, {
@@ -159,10 +180,6 @@ export const createGame = {
         many: "{n} مباراة مجموعات",
         other: "{n} مباراة مجموعات",
       }),
-    scheduleLine: (matches: string, clock: string) =>
-      `${matches}، تنتهي آخر مباراة في ${clock}`,
-    scheduleLineBoth: (pool: string, knockout: string, clock: string) =>
-      `${pool} و${knockout}، تنتهي آخر مباراة في ${clock}`,
   },
   format: {
     friendlyGame: "مباراة ودية",
@@ -257,6 +274,8 @@ export const createGame = {
       price: "السعر",
       levelRange: "نطاق المستوى",
       genderTag: "الفئة",
+      approval: "الموافقة",
+      hidden: "الظهور",
       rounds: "الجولات",
       teams: "الفرق",
       courts: "الملاعب",
@@ -326,17 +345,11 @@ export const createGame = {
         `من ${min} إلى ${max} لاعبًا، بمضاعفات 4، ولا أقل من عدد المنضمين. يُقفل العدد بعد إعداد الجولات.`,
     },
     matchLength: {
-      title: "مدة المباراة",
       label: "الدقائق",
-      shorter: "مباريات أقصر",
-      longer: "مباريات أطول",
-      hint: "تُوقَّت الجولات بهذه المدة عند نشر القرعة، ثم تُقفل.",
     },
     courts: {
-      title: "الملاعب",
       loading: "جارٍ تحميل الملاعب…",
       none: "لا ملاعب لهذه الرياضة في هذا النادي.",
-      hint: "تُجدول الجولات على هذه الملاعب. المباريات المنشورة تحتفظ بملعبها.",
     },
   },
   season: {

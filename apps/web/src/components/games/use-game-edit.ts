@@ -107,6 +107,9 @@ export function useGameEdit({
   const updateGenderTag = api.games.updateGenderTag.useMutation({
     meta: OWN_ERROR_UI,
   });
+  const updateJoinSettings = api.games.updateJoinSettings.useMutation({
+    meta: OWN_ERROR_UI,
+  });
   const updateRounds = api.games.updateRoundCount.useMutation({
     meta: OWN_ERROR_UI,
   });
@@ -193,6 +196,13 @@ export function useGameEdit({
           genderTag: step.genderTag,
         });
         return 0;
+      case "joinSettings":
+        await updateJoinSettings.mutateAsync({
+          gameId,
+          requiresApproval: step.requiresApproval,
+          isHidden: step.isHidden,
+        });
+        return 0;
       case "rounds":
         await updateRounds.mutateAsync({ gameId, roundCount: step.roundCount });
         return 0;
@@ -216,10 +226,10 @@ export function useGameEdit({
   const canSave =
     (changed.length > 0 || mvpChanged) && seasonFix == null && !pending;
 
-  function update(patch: Partial<GameEditDraft>) {
+  const update = React.useCallback((patch: Partial<GameEditDraft>) => {
     setDraft((current) => ({ ...current, ...patch }));
     setError(null);
-  }
+  }, []);
 
   function pickMvpMode(mode: MvpMode) {
     setMvpPick(mode);

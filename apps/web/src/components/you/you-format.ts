@@ -1,6 +1,7 @@
 import { formatMonth } from "@repo/domain/format-game-start";
 import {
   displayLabelFromStoredBand,
+  type AssignableDisplayLevelBand,
   type LevelBand,
 } from "@repo/domain/level-bands";
 import { zonedParts } from "@repo/domain/product-timezone";
@@ -38,7 +39,11 @@ export function arrowLevel(value: number): string {
 }
 
 export function displayBand(band: LevelBand): string {
-  return displayLabelFromStoredBand(band).replace("-", MINUS);
+  return displayLabel(displayLabelFromStoredBand(band));
+}
+
+export function displayLabel(label: AssignableDisplayLevelBand): string {
+  return label.replace("-", MINUS);
 }
 
 /** A band inside a sentence, kept reading "C+" in Arabic. */
