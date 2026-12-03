@@ -189,10 +189,10 @@ describe("poolCountForDrawnField", () => {
 });
 
 describe("defaults", () => {
-  it("defaults to 12 Game teams and 3 Pools", () => {
-    assert.equal(TOURNAMENT_DEFAULT_TEAM_COUNT, 12);
+  it("defaults to 10 Game teams and 2 Pools", () => {
+    assert.equal(TOURNAMENT_DEFAULT_TEAM_COUNT, 10);
     assert.equal(TOURNAMENT_DEFAULT_POOL_COUNT, 2);
-    assert.equal(defaultPoolCount(12), 2);
+    assert.equal(defaultPoolCount(10), 2);
     assert.equal(defaultPoolCount(4), 1);
   });
 });
