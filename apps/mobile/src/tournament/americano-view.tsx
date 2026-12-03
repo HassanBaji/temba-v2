@@ -17,6 +17,7 @@ import { Fragment } from "react";
 import { Pressable, View } from "react-native";
 
 import { JoinNoticeCard } from "../game-details/join-notice-card";
+import { PublicDoorCard } from "../game-details/public-door";
 import {
   hasJoinSettingsTags,
   JoinSettingsTags,
@@ -190,7 +191,11 @@ export function AmericanoView({
           ) : null}
         </View>
         {seriesCard}
-        <JoinNoticeCard gameId={game.id} game={game} />
+        {game.publicDoor ? (
+          <PublicDoorCard door={game.publicDoor} game={game} />
+        ) : (
+          <JoinNoticeCard gameId={game.id} game={game} />
+        )}
         <Card
           title={m.players.title}
           meta={m.players.count(game.registeredPlayers.length, seatCount)}

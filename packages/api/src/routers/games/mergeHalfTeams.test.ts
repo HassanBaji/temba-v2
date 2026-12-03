@@ -15,7 +15,7 @@ import { gameById } from "#src/routers/games/byId";
 import { createTournament } from "#src/routers/games/createTournament";
 import { leaveGame } from "#src/routers/games/leave";
 import { mergeHalfTeams } from "#src/routers/games/mergeHalfTeams";
-import { registerSeat } from "#src/routers/games/registerSeat";
+import { registerSeat } from "#src/games/new-player-registers.test-support";
 import { createPgliteDb, type TestDatabase } from "@repo/db/testing";
 
 async function insertUser(

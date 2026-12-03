@@ -639,7 +639,6 @@ export const game = {
     pickFootballPitch: "Pick a football pitch",
     padelCourtRequired: "Court must be a padel Court",
     publicGameOnly: "A Game without a Group must be a public Friendly game",
-    publicGamePartnerVenue: "A public game must be at a partner Venue",
     publicGamePadelVenue: "A public game needs a Venue with padel Courts",
     publicGameFootballVenue:
       "A public game needs a Venue with a football pitch",

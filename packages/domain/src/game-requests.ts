@@ -158,6 +158,9 @@ export function gameRequestsVisible(game: {
   levelMinTenths: number | null;
   levelMaxTenths: number | null;
   requiresApproval?: boolean;
+  /** A Group's Game shown in Public takes requests from new players (ADR-0122). */
+  groupId?: string | null;
+  isPublic?: boolean | null;
   pendingSeatHolds?: readonly unknown[];
   pendingJoinRequests?: readonly unknown[];
 }) {
@@ -166,6 +169,7 @@ export function gameRequestsVisible(game: {
     (game.levelMinTenths != null ||
       game.levelMaxTenths != null ||
       game.requiresApproval === true ||
+      (game.isPublic === true && game.groupId != null) ||
       (game.pendingSeatHolds ?? []).length > 0 ||
       (game.pendingJoinRequests ?? []).length > 0)
   );

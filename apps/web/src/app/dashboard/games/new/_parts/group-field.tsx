@@ -1,14 +1,16 @@
 "use client";
 
-import { Check, Search } from "lucide-react";
+import { Check, Search, Users } from "lucide-react";
 import * as React from "react";
 
+import { LockedRow } from "~/app/dashboard/games/new/_parts/locked-row";
 import { SectionHeading } from "~/app/dashboard/games/new/_parts/section-heading";
 import { useLocale, useMessages } from "~/components/locale-provider";
 import { ChoiceChip } from "~/components/temba/choice-chip";
-import { FieldDescription, FieldError } from "~/components/ui/field";
+import { FieldError } from "~/components/ui/field";
 import { Input } from "~/components/ui/input";
 import { RovingRadioGroup } from "~/components/ui/roving-radio-group";
+import { SelectCard } from "~/components/ui/select-card";
 import {
   Sheet,
   SheetContent,
@@ -19,17 +21,13 @@ import {
   publicGameSportOptions,
   visibleCreateGroups,
   VISIBLE_GROUP_CHIP_COUNT,
+  type CreateGroupOption,
 } from "@repo/domain/create-game-flow";
+import { createGroupMeta } from "@repo/domain/game-audience";
 import type { Sport } from "@repo/domain/sport";
 import type { Messages } from "@repo/i18n/messages";
 
-export type CreateGroup = {
-  id: string;
-  name: string | null;
-  venueName: string | null;
-  sport?: string | null;
-  verified: boolean;
-};
+export type CreateGroup = CreateGroupOption;
 
 function groupOptionLabel(group: CreateGroup, m: Messages) {
   const name = group.name ?? m.group.untitled;
@@ -39,41 +37,35 @@ function groupOptionLabel(group: CreateGroup, m: Messages) {
   return `${name} · ${group.venueName}`;
 }
 
-/**
- * The Public game chip beside the Groups: a Public Game has no Group, so it
- * also takes the sport a Group would have given it.
- */
-export type PublicGameChoice = {
-  label: string;
-  note: string;
-  selected: boolean;
-  onSelect: () => void;
+/** A Public Game has no Group to take its sport from, so the creator picks it. */
+export function PublicGameSportField({
+  sport,
+  onSport,
+}: {
   sport: Sport;
   onSport: (sport: Sport) => void;
-};
-
-function PublicGameSportRow({ choice }: { choice: PublicGameChoice }) {
+}) {
   const m = useMessages();
   const locale = useLocale();
   return (
-    <div className="flex flex-col gap-2">
-      <p
+    <section className="flex flex-col gap-3">
+      <SectionHeading
         id="game-public-sport-label"
-        className="text-meta text-muted-foreground"
-      >
-        {m.rating.publicGame.sport}
-      </p>
+        title={m.rating.publicGame.sport}
+        meta={m.common.required}
+      />
       <RovingRadioGroup
+        id="game-public-sport"
         aria-labelledby="game-public-sport-label"
         className="flex flex-wrap gap-2"
       >
-        {publicGameSportOptions(choice.sport, locale).map((option) => (
+        {publicGameSportOptions(sport, locale).map((option) => (
           <ChoiceChip
             key={option.sport}
             role="radio"
             selected={option.selected}
             onClick={() => {
-              choice.onSport(option.sport);
+              onSport(option.sport);
             }}
           >
             {option.selected ? (
@@ -83,28 +75,23 @@ function PublicGameSportRow({ choice }: { choice: PublicGameChoice }) {
           </ChoiceChip>
         ))}
       </RovingRadioGroup>
-    </div>
+    </section>
   );
 }
 
 function GroupChips({
   groups,
   selectedGroupId,
-  labelledBy,
-  publicChoice,
   onSelect,
 }: {
   groups: readonly CreateGroup[];
   selectedGroupId: string;
-  labelledBy?: string;
-  publicChoice?: PublicGameChoice;
   onSelect: (groupId: string) => void;
 }) {
   const m = useMessages();
   return (
     <RovingRadioGroup
-      aria-label={labelledBy ? undefined : m.invite.kind.group}
-      aria-labelledby={labelledBy}
+      aria-labelledby="game-group-label"
       className="flex flex-wrap gap-2"
     >
       {groups.map((group) => {
@@ -125,22 +112,59 @@ function GroupChips({
           </ChoiceChip>
         );
       })}
-      {publicChoice ? (
-        <ChoiceChip
-          role="radio"
-          selected={publicChoice.selected}
-          aria-describedby={
-            publicChoice.selected ? "game-group-public-copy" : undefined
-          }
-          onClick={publicChoice.onSelect}
-        >
-          {publicChoice.selected ? (
-            <Check aria-hidden="true" className="size-3.5" />
-          ) : null}
-          {publicChoice.label}
-        </ChoiceChip>
-      ) : null}
     </RovingRadioGroup>
+  );
+}
+
+/** Every Group the creator may pick, each with how many members it has. */
+function GroupRows({
+  groups,
+  selectedGroupId,
+  onSelect,
+}: {
+  groups: readonly CreateGroup[];
+  selectedGroupId: string;
+  onSelect: (groupId: string) => void;
+}) {
+  const m = useMessages();
+  const locale = useLocale();
+  return (
+    <RovingRadioGroup
+      aria-label={m.invite.kind.group}
+      className="border-rule rounded-card overflow-hidden border"
+    >
+      {groups.map((group) => (
+        <SelectCard
+          key={group.id}
+          role="radio"
+          layout="row"
+          selected={group.id === selectedGroupId}
+          title={group.name ?? m.group.untitled}
+          description={createGroupMeta(group, locale)}
+          trailing="check"
+          onClick={() => {
+            onSelect(group.id);
+          }}
+        />
+      ))}
+    </RovingRadioGroup>
+  );
+}
+
+/** The Group a Game was started from: named, and not to be changed (ADR-0122). */
+function FromGroupRow({ group }: { group: CreateGroup }) {
+  const m = useMessages();
+  const locale = useLocale();
+  const name = group.name ?? m.group.untitled;
+  const meta = createGroupMeta(group, locale);
+  return (
+    <LockedRow
+      id="game-group"
+      icon={Users}
+      title={name}
+      meta={meta}
+      label={m.publicGames.group.lockedA11y(name, meta)}
+    />
   );
 }
 
@@ -148,19 +172,40 @@ export function GroupField({
   groups,
   selectedGroupId,
   groupError,
-  publicChoice,
+  fromGroup = false,
   onGroupId,
+  children,
 }: {
   groups: readonly CreateGroup[];
   selectedGroupId: string;
   groupError?: string;
-  publicChoice?: PublicGameChoice;
+  /** The flow was started inside this Group, so it is shown and not picked. */
+  fromGroup?: boolean;
   onGroupId: (groupId: string) => void;
+  /** Sits under the Group, such as Show it in Public too. */
+  children?: React.ReactNode;
 }) {
   const m = useMessages();
   const c = m.webDashboard.createGame;
   const [groupsOpen, setGroupsOpen] = React.useState(false);
   const [groupQuery, setGroupQuery] = React.useState("");
+  const selectedGroup = groups.find((group) => group.id === selectedGroupId);
+
+  if (fromGroup && selectedGroup) {
+    return (
+      <section className="flex flex-col gap-3">
+        <SectionHeading
+          id="game-group-label"
+          title={m.invite.kind.group}
+          meta={m.publicGames.group.fromGroup}
+        />
+        <FromGroupRow group={selectedGroup} />
+        {children}
+        <FieldError id="game-group-error">{groupError}</FieldError>
+      </section>
+    );
+  }
+
   const visibleGroups = visibleCreateGroups(groups, selectedGroupId);
   const filteredGroups = groups.filter((group) =>
     groupOptionLabel(group, m)
@@ -185,19 +230,9 @@ export function GroupField({
         <GroupChips
           groups={visibleGroups}
           selectedGroupId={selectedGroupId}
-          labelledBy="game-group-label"
-          publicChoice={publicChoice}
           onSelect={onGroupId}
         />
       </div>
-      {publicChoice?.selected ? (
-        <>
-          <FieldDescription id="game-group-public-copy">
-            {publicChoice.note}
-          </FieldDescription>
-          <PublicGameSportRow choice={publicChoice} />
-        </>
-      ) : null}
       {groups.length > VISIBLE_GROUP_CHIP_COUNT ? (
         <ChoiceChip
           dashed
@@ -210,13 +245,14 @@ export function GroupField({
           {c.allGroups(groups.length)}
         </ChoiceChip>
       ) : null}
+      {children}
       <FieldError id="game-group-error">{groupError}</FieldError>
       <Sheet open={groupsOpen} onOpenChange={setGroupsOpen}>
-        <SheetContent side="bottom" className="max-h-[85svh]">
+        <SheetContent side="bottom" className="max-h-[85svh] overflow-hidden">
           <SheetHeader>
             <SheetTitle>{c.allGroups(groups.length)}</SheetTitle>
           </SheetHeader>
-          <div className="flex flex-col gap-3 overflow-y-auto px-4 pb-4">
+          <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 pb-4">
             <Input
               value={groupQuery}
               onChange={(event) => {
@@ -230,7 +266,7 @@ export function GroupField({
                 {c.noGroupsMatch}
               </p>
             ) : (
-              <GroupChips
+              <GroupRows
                 groups={filteredGroups}
                 selectedGroupId={selectedGroupId}
                 onSelect={(groupId) => {

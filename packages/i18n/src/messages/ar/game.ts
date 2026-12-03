@@ -735,7 +735,6 @@ export const game = {
     pickFootballPitch: "اختر ملعب كرة قدم",
     padelCourtRequired: "يجب أن يكون الملعب ملعب بادل",
     publicGameOnly: "المباراة بلا مجموعة يجب أن تكون مباراة ودية عامة",
-    publicGamePartnerVenue: "يجب أن تكون المباراة العامة في نادٍ شريك",
     publicGamePadelVenue: "تحتاج المباراة العامة إلى نادٍ فيه ملاعب بادل",
     publicGameFootballVenue: "تحتاج المباراة العامة إلى نادٍ فيه ملعب كرة قدم",
     publicGameSportOnly: "المباراة العامة وحدها تختار رياضتها",

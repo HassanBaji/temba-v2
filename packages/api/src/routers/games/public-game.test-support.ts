@@ -99,9 +99,12 @@ export async function seatedPublicGame(database: TestDatabase) {
       registrationMode: "individual",
       venueId,
       courtId,
+      levelMinTenths: 0,
+      levelMaxTenths: 70,
       windowStart,
       windowEnd: new Date(windowStart.getTime() + 90 * 60 * 1000),
     },
+    { operator: true },
   );
   const match = await database.query.matches.findFirst({
     where: eq(matches.gameId, created.id),

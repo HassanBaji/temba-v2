@@ -12,6 +12,10 @@ import {
 import { useLocale, useMessages } from "~/components/locale-provider";
 import { SportGlyph } from "~/components/temba/sport-glyph";
 import { JoinSettingsBadges } from "~/components/games/join-settings-tags";
+import {
+  PublicListingLines,
+  PublicOriginLine,
+} from "~/components/games/public-listing";
 import { GenderTagBadge } from "~/components/games/gender-tag";
 import { GameStatusBadge } from "~/components/temba/game-status-badge";
 import { HatchFlag, OpenSeat } from "~/components/temba/seat";
@@ -32,6 +36,7 @@ import {
   gameCardSubtitle,
   sideJoinAccessibleName,
 } from "@repo/domain/game-card";
+import type { PublicListing } from "@repo/domain/game-audience";
 import { gameCustomName } from "@repo/domain/game-custom-name";
 import { gameCardFormatLabel } from "@repo/domain/game-format-label";
 import {
@@ -335,6 +340,7 @@ export function GameSummaryCard({
   challenge = false,
   genderTag,
   joinSettings,
+  listing = null,
 }: {
   name: string | null;
   /** Omitted by callers that predate it, which keep showing `name` as given. */
@@ -380,6 +386,8 @@ export function GameSummaryCard({
   genderTag?: string | null;
   /** The Game's join settings and where the viewer stands on them (ADR-0121). */
   joinSettings?: JoinApprovalInput;
+  /** On the Public tab: where the Game comes from and how a new player gets in. */
+  listing?: PublicListing | null;
 }) {
   const locale = useLocale();
   const m = useMessages();
@@ -387,10 +395,9 @@ export function GameSummaryCard({
   const [startAtPartner, setStartAtPartner] = React.useState(false);
   const [now, setNow] = React.useState(() => new Date());
   const startDate = startTime instanceof Date ? startTime : new Date(startTime);
-  const ratingTag = gameCardRatingTag(
-    { rated, ratingScope, sport, publicGame },
-    locale,
-  );
+  const ratingTag = listing
+    ? null
+    : gameCardRatingTag({ rated, ratingScope, sport, publicGame }, locale);
 
   React.useEffect(() => {
     const timer = window.setInterval(() => {
@@ -552,6 +559,9 @@ export function GameSummaryCard({
         )}
       >
         <SummaryCardBody>
+          {listing ? (
+            <PublicOriginLine origin={listing.origin} className="mb-3" />
+          ) : null}
           <div className="text-muted-foreground text-meta flex items-center justify-between font-medium">
             <span className="flex items-center gap-2">
               {dayLabel}
@@ -657,18 +667,22 @@ export function GameSummaryCard({
         </SummaryCardBody>
 
         <SummaryCardFooter>
-          <div className="min-w-0 flex-1 text-[13.5px]">
-            {groupName ? (
-              <p className="truncate">{m.game.played.group}</p>
-            ) : formatMeta ? (
-              <p className="truncate">{formatMeta}</p>
-            ) : null}
-            {groupName ? (
-              <small className="text-muted-foreground mt-0.5 block truncate text-[12.5px]">
-                {groupName}
-              </small>
-            ) : null}
-          </div>
+          {listing ? (
+            <PublicListingLines listing={listing} />
+          ) : (
+            <div className="min-w-0 flex-1 text-[13.5px]">
+              {groupName ? (
+                <p className="truncate">{m.game.played.group}</p>
+              ) : formatMeta ? (
+                <p className="truncate">{formatMeta}</p>
+              ) : null}
+              {groupName ? (
+                <small className="text-muted-foreground mt-0.5 block truncate text-[12.5px]">
+                  {groupName}
+                </small>
+              ) : null}
+            </div>
+          )}
           {showPartnerJoin || actionControl ? (
             <div className="flex shrink-0 items-center gap-2">
               {showPartnerJoin ? (

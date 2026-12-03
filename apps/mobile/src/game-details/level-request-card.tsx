@@ -41,7 +41,9 @@ export function LevelRequestCard({
         <View style={{ flexDirection: "row" }}>
           <Button
             label={
-              pending ? m.mobileGameDetails.levelRequest.requesting : card.actionLabel
+              pending
+                ? m.mobileGameDetails.levelRequest.requesting
+                : card.actionLabel
             }
             variant="outline"
             disabled={!card.actionEnabled}

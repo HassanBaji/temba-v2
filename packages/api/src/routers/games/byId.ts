@@ -54,6 +54,7 @@ import {
   registeredUserCount,
   requireGame,
   userMayRegisterOnHiddenGame,
+  newPlayerJoinsThroughGroup,
   userPassesJoinGate,
 } from "#src/games/access";
 import { scoredWithOwnDoor } from "#src/games/assert-may-write-sets";
@@ -150,6 +151,7 @@ import { maskPhone } from "#src/unclaimed-players/mask-phone";
 import { mayRenameUnclaimedPlayer } from "#src/unclaimed-players/may-rename-unclaimed-player";
 
 import { listLevelRangeRequests } from "./listLevelRangeRequests";
+import { publicGameDoor } from "#src/games/public-door";
 import { gameRatingScope, isPublicGame } from "@repo/domain/game-rating-scope";
 import {
   ratingWindowState,
@@ -563,7 +565,15 @@ export async function gameById(
   const organizer = await isGameOrganizer(database, game, args.userId);
   const viewerConfirmsAsOrganizer =
     organizer && (await confirmsAsOrganizer(database, game, args.userId));
-  const passesGate = await userPassesJoinGate(database, game, args.userId);
+  const publicDoor = viewsToStampOnly
+    ? null
+    : await publicGameDoor(database, game, args.userId, now);
+  // A new player on a Group's Game shown in Public takes a seat through the
+  // Group, so the Register doors are not theirs (ADR-0122).
+  const passesGate =
+    publicDoor === null &&
+    !(await newPlayerJoinsThroughGroup(database, game, args.userId)) &&
+    (await userPassesJoinGate(database, game, args.userId));
   const alreadyOnGame = await userAlreadyOnGame(database, game.id, args.userId);
   const userCount = await registeredUserCount(database, game.id);
   const teamCount = await registeredGameTeamCount(database, game.id);
@@ -1435,6 +1445,10 @@ export async function gameById(
     registrationMode: game.registrationMode,
     allowSoloRegister: game.allowSoloRegister,
     isPublic: game.isPublic,
+    /** On a Group's Game shown in Public: a new player asks the Group first (ADR-0122). */
+    newPlayersAsk: game.newPlayersAsk,
+    /** The Group door of a Group's Game shown in Public; null for a member and on any other Game. */
+    publicDoor,
     rated: game.rated,
     ratingScope: gameRatingScope(game),
     groupId: game.groupId,

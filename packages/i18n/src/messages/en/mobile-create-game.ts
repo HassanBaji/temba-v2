@@ -12,11 +12,6 @@ export const mobileCreateGame = {
   header: {
     whatTitle: "What are you\nsetting up?",
     tournamentTitle: "Social",
-    gameTitle: "Game",
-    startWithGroup: "Start with the Group. Venue rules depend on it.",
-    linkedVenue: "Linked Venue",
-    venueCount: (n: number) =>
-      plural("en", n, { one: "1 Venue", other: "{n} Venues" }),
     pickTime: "Pick a time",
     toTime: (clock: string) => `to ${clock}`,
   },

@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Users } from "lucide-react";
+import { Check, Globe, Users } from "lucide-react";
 import Link from "next/link";
 
 import { UserAvatar } from "~/components/common/user-avatar";
@@ -10,6 +10,7 @@ import { Button } from "~/components/ui/button";
 import { Surface } from "~/components/ui/surface";
 import { useNow } from "~/hooks/use-now";
 import { cn } from "~/lib/utils";
+import { publicRequestLine } from "@repo/domain/game-audience";
 import {
   waitingRequestCard,
   waitingRequestDoneText,
@@ -41,6 +42,14 @@ function SeatIcon({ className }: { className?: string }) {
   );
 }
 
+/** A request that came from a Game's Public listing: a seat with the Group, or the Group alone (ADR-0122). */
+export function isRequestFromPublic(request: WaitingRequest) {
+  return (
+    (request.kind === "seat_hold" && request.fromPublic === true) ||
+    (request.kind === "group_join" && request.source === "public_game")
+  );
+}
+
 /** Design 1d: who asks, what they want, why it reached you, and the answer in one tap. */
 export function RequestCard({
   request,
@@ -60,6 +69,12 @@ export function RequestCard({
   const now = useNow();
   const card = waitingRequestCard(request, locale, now);
   const WantIcon = card.wantIcon === "seat" ? SeatIcon : Users;
+  const publicLine = isRequestFromPublic(request)
+    ? publicRequestLine(
+        { holdsSeat: request.kind === "seat_hold", levelLabel: card.level },
+        locale,
+      )
+    : null;
   return (
     <div className="flex flex-col gap-3 p-4">
       <div className="flex items-start gap-3">
@@ -113,11 +128,20 @@ export function RequestCard({
               {card.want}
             </span>
           </p>
+          {publicLine ? (
+            <p
+              data-slot="request-from-public"
+              className="text-eyebrow mt-1 flex items-center gap-1.5 font-semibold"
+            >
+              <Globe aria-hidden="true" className="size-3 shrink-0" />
+              {m.publicGames.requests.fromPublic}
+            </p>
+          ) : null}
           <p
             dir="auto"
             className="text-eyebrow text-muted-foreground mt-1 leading-[1.45]"
           >
-            {card.context}
+            {publicLine ?? card.context}
           </p>
           {card.note ? (
             <p

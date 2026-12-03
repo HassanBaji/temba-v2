@@ -63,8 +63,9 @@ type GameFields = {
   levelMax: LevelBandSelectValue;
   customName?: string;
   rated?: boolean;
-  /** With no Group, a Public Game (ADR-0071). */
+  /** With no Group, a Public Game (ADR-0071); with one, the Game is also shown in Public (ADR-0122). */
   isPublic?: boolean;
+  newPlayersAsk?: boolean;
   trackPayments?: boolean;
   genderTag?: GameGenderTag | null;
   requiresApproval?: boolean;
@@ -73,7 +74,7 @@ type GameFields = {
 
 type TournamentFields = Omit<
   GameFields,
-  "courtId" | "customName" | "isPublic"
+  "courtId" | "customName" | "isPublic" | "newPlayersAsk"
 > & {
   courtIds: readonly string[];
   teamCount: number;
@@ -84,6 +85,7 @@ type TournamentFields = Omit<
   matchMinutes: string;
   name: string;
   isPublic: boolean;
+  newPlayersAsk?: boolean;
   allowSoloRegister: boolean;
   organizerMakesTeams: boolean;
 };
@@ -113,16 +115,54 @@ function genderTagInput(draft: Pick<GameFields, "genderTag">) {
 }
 
 /**
- * Both join settings are off on the server until sent. Only a Group's Game
- * can be a Hidden Game, so a Public Game never sends that one (ADR-0121).
+ * Both join settings are off on the server until sent. A Game shown in
+ * Public, with a Group or with none, is never a Hidden Game, so it never
+ * sends that one (ADR-0121, ADR-0122).
  */
 function joinSettingsInput(
   draft: Pick<GameFields, "requiresApproval" | "isHidden">,
-  publicGame = false,
+  shownInPublic = false,
 ) {
   return {
     ...(draft.requiresApproval ? { requiresApproval: true } : {}),
-    ...(draft.isHidden && !publicGame ? { isHidden: true } : {}),
+    ...(draft.isHidden && !shownInPublic ? { isHidden: true } : {}),
+  };
+}
+
+/** A Group's Game is shown in Public only by a Verified Group (ADR-0122). */
+function groupGameShownInPublic(
+  draft: Pick<GameFields, "groupId" | "isPublic">,
+  groupVerified: boolean | undefined,
+) {
+  return (
+    Boolean(draft.groupId) && draft.isPublic === true && groupVerified !== false
+  );
+}
+
+/** Asking first is the server default, so only Join straight away is sent. */
+function newPlayersInput(
+  draft: Pick<GameFields, "newPlayersAsk">,
+  groupShown: boolean,
+) {
+  return groupShown && draft.newPlayersAsk === false
+    ? { newPlayersAsk: false }
+    : {};
+}
+
+/** A Public Game needs both ends of its Level range: anyone may take a seat (ADR-0122). */
+function publicGameRangeIssue(
+  priced: { levelMinTenths: number | null; levelMaxTenths: number | null },
+  locale: Locale,
+): CreateSubmitIssue | null {
+  if (priced.levelMinTenths !== null && priced.levelMaxTenths !== null) {
+    return null;
+  }
+  return {
+    ok: false as const,
+    field: "levelMinTenths",
+    message: messagesFor(locale).publicGames.range.pick,
+    elementId: CREATE_FLOW_FIELD_IDS.levelMinTenths ?? "",
+    step: 4 as const,
   };
 }
 
@@ -217,8 +257,10 @@ export function validateFriendlyGameSubmit(
   draft: GameFields,
   now: Date,
   locale: Locale,
+  options: { groupVerified?: boolean } = {},
 ) {
   const publicGame = isPublicGameDraft(draft);
+  const groupShown = groupGameShownInPublic(draft, options.groupVerified);
   const placed = validateWhereAndWhen(draft, now, locale, publicGame);
   if (placed.failed) {
     return placed.issue;
@@ -226,6 +268,10 @@ export function validateFriendlyGameSubmit(
   const priced = validatePriceAndLevel(draft, locale);
   if (priced.failed) {
     return priced.issue;
+  }
+  const rangeIssue = publicGame ? publicGameRangeIssue(priced, locale) : null;
+  if (rangeIssue) {
+    return rangeIssue;
   }
   return {
     ok: true as const,
@@ -237,7 +283,8 @@ export function validateFriendlyGameSubmit(
         locale,
       ),
       ...(publicGame ? {} : { groupId: draft.groupId }),
-      isPublic: publicGame,
+      isPublic: publicGame || groupShown,
+      ...newPlayersInput(draft, groupShown),
       format: "friendly_game" as const,
       registrationMode: "individual" as const,
       windowStart: placed.when.windowStart,
@@ -249,7 +296,7 @@ export function validateFriendlyGameSubmit(
       ...(priced.fils !== null ? { pricePerPlayerFils: priced.fils } : {}),
       ...trackPaymentsInput(draft, priced.fils),
       ...genderTagInput(draft),
-      ...joinSettingsInput(draft, publicGame),
+      ...joinSettingsInput(draft, publicGame || groupShown),
       ...(priced.levelMinTenths !== null
         ? { levelMinTenths: priced.levelMinTenths }
         : {}),
@@ -273,10 +320,11 @@ export function validateFootballGameSubmit(
   draft: FootballGameFields,
   now: Date,
   locale: Locale,
-  options: { levelRange?: boolean } = {},
+  options: { levelRange?: boolean; groupVerified?: boolean } = {},
 ) {
   const m = messagesFor(locale).createGame.validation;
   const publicGame = isPublicGameDraft(draft);
+  const groupShown = groupGameShownInPublic(draft, options.groupVerified);
   const placed = validateWhereAndWhen(draft, now, locale, publicGame);
   if (placed.failed) {
     return placed.issue;
@@ -319,6 +367,10 @@ export function validateFootballGameSubmit(
   if (priced.failed) {
     return priced.issue;
   }
+  const rangeIssue = publicGame ? publicGameRangeIssue(priced, locale) : null;
+  if (rangeIssue) {
+    return rangeIssue;
+  }
   return {
     ok: true as const,
     input: {
@@ -331,7 +383,8 @@ export function validateFootballGameSubmit(
       ...(publicGame
         ? { sport: "football" as const }
         : { groupId: draft.groupId }),
-      isPublic: publicGame,
+      isPublic: publicGame || groupShown,
+      ...newPlayersInput(draft, groupShown),
       format: "friendly_game" as const,
       registrationMode: "individual" as const,
       windowStart: placed.when.windowStart,
@@ -345,7 +398,7 @@ export function validateFootballGameSubmit(
       ...(priced.fils !== null ? { pricePerPlayerFils: priced.fils } : {}),
       ...trackPaymentsInput(draft, priced.fils, draft.keepersPlayFree ?? false),
       ...genderTagInput(draft),
-      ...joinSettingsInput(draft, publicGame),
+      ...joinSettingsInput(draft, publicGame || groupShown),
       ...(priced.levelMinTenths !== null
         ? { levelMinTenths: priced.levelMinTenths }
         : {}),
@@ -467,6 +520,7 @@ export function validateFriendlyTournamentSubmit(
       name: named.name,
       groupId: draft.groupId,
       isPublic: draft.isPublic && groupVerified,
+      ...newPlayersInput(draft, draft.isPublic && groupVerified),
       allowSoloRegister: draft.allowSoloRegister,
       organizerMakesTeams:
         draft.organizerMakesTeams && draft.tournamentShape !== "americano",
@@ -494,7 +548,7 @@ export function validateFriendlyTournamentSubmit(
       ...(priced.fils !== null ? { pricePerPlayerFils: priced.fils } : {}),
       ...trackPaymentsInput(draft, priced.fils),
       ...genderTagInput(draft),
-      ...joinSettingsInput(draft),
+      ...joinSettingsInput(draft, draft.isPublic && groupVerified),
       ...(priced.levelMinTenths !== null
         ? { levelMinTenths: priced.levelMinTenths }
         : {}),

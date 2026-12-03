@@ -30,6 +30,7 @@ export enum GroupJoinRequestStatusEnum {
 export const groupJoinRequestSources = pgEnum("group_join_request_source", [
   "invite_link",
   "group_page",
+  "public_game",
 ]);
 
 export type GroupJoinRequestSource =

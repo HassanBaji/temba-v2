@@ -59,12 +59,15 @@ describe("groupById, a played Social", () => {
         where: eq(games.id, gameId),
         columns: { groupId: true },
       });
-      await database.insert(groupMembers).values(
-        [organizer, people[0]!].map((member) => ({
-          groupId: game!.groupId!,
-          userId: member.id,
-        })),
-      );
+      await database
+        .insert(groupMembers)
+        .values(
+          [organizer, people[0]!].map((member) => ({
+            groupId: game!.groupId!,
+            userId: member.id,
+          })),
+        )
+        .onConflictDoNothing();
       const read = async (userId: string) => {
         const detail = await groupById(asDb(database), {
           groupId: game!.groupId!,

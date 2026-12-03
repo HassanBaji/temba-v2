@@ -4,8 +4,9 @@ import {
   visibleCreateGroups,
   type CreateGroupOption,
 } from "@repo/domain/create-game-flow";
+import { createGroupMeta } from "@repo/domain/game-audience";
 import type { Sport } from "@repo/domain/sport";
-import { Search } from "lucide-react-native";
+import { Search, Users } from "lucide-react-native";
 import { useState } from "react";
 import { View } from "react-native";
 
@@ -13,11 +14,10 @@ import type { Locale } from "@repo/i18n/locale";
 import { messagesFor } from "@repo/i18n/messages";
 
 import { useLocale, useMessages } from "../i18n/locale-provider";
-import { Text } from "../primitives/text";
-
 import { ChipGrid, ChoiceChip, FieldError } from "./chips";
+import { LockedRow } from "./locked-row";
 import { SearchSheet } from "./search-sheet";
-import { HelperNote, StepSection } from "./step-section";
+import { StepSection } from "./step-section";
 import { groupSheetLabel, labelMatchesQuery } from "./venue-sheet";
 
 export function groupLabel(
@@ -34,42 +34,45 @@ export function groupLabel(
   );
 }
 
-/** No Group id is a uuid, so this value never clashes with one. */
-const PUBLIC_CHIP = "public";
-
-/**
- * The Public game chip beside the Groups: a Public Game has no Group, so it
- * also takes the sport a Group would have given it.
- */
-export type PublicGameChoice = {
-  label: string;
-  note: string;
-  selected: boolean;
-  onSelect: () => void;
+export function PublicGameSportField({
+  sport,
+  onSport,
+}: {
   sport: Sport;
   onSport: (sport: Sport) => void;
-};
-
-function PublicGameSportRow({ choice }: { choice: PublicGameChoice }) {
+}) {
   const locale = useLocale();
   const m = useMessages();
-  const options = publicGameSportOptions(choice.sport, locale);
+  const options = publicGameSportOptions(sport, locale);
   return (
-    <View style={{ gap: 8 }}>
-      <Text size="meta" tone="muted">
-        {m.rating.publicGame.sport}
-      </Text>
+    <StepSection title={m.rating.publicGame.sport} note={m.common.required}>
       <ChipGrid
         label={m.rating.publicGame.sport}
-        columns={options.length}
+        check
         chips={options.map((option) => ({
           value: option.sport,
           label: option.label,
         }))}
-        isSelected={(sport) => sport === choice.sport}
-        onSelect={choice.onSport}
+        isSelected={(value) => value === sport}
+        onSelect={onSport}
       />
-    </View>
+    </StepSection>
+  );
+}
+
+/** The Group a Game was started from: named, and not to be changed (ADR-0122). */
+function FromGroupRow({ group }: { group: CreateGroupOption }) {
+  const locale = useLocale();
+  const copy = useMessages().publicGames.group;
+  const name = groupLabel(group, locale);
+  const meta = createGroupMeta(group, locale);
+  return (
+    <LockedRow
+      icon={Users}
+      title={name}
+      meta={meta}
+      accessibilityLabel={copy.lockedA11y(name, meta)}
+    />
   );
 }
 
@@ -78,15 +81,18 @@ export function GroupField({
   groupId,
   error,
   noneLabel,
-  publicChoice,
+  fromGroup = false,
   onSelect,
+  children,
 }: {
   groups: readonly CreateGroupOption[];
   groupId: string;
   error?: string;
   noneLabel?: string;
-  publicChoice?: PublicGameChoice;
+  /** The flow was started inside this Group, so it is shown and not picked. */
+  fromGroup?: boolean;
   onSelect: (groupId: string) => void;
+  children?: React.ReactNode;
 }) {
   const locale = useLocale();
   const m = useMessages();
@@ -95,6 +101,15 @@ export function GroupField({
   const [sheetOpen, setSheetOpen] = useState(false);
   const selected = groups.find((group) => group.id === groupId);
   const collapsed = selected !== undefined && !changing;
+  if (fromGroup && selected) {
+    return (
+      <StepSection title={copy.title} note={m.publicGames.group.fromGroup}>
+        <FromGroupRow group={selected} />
+        {children}
+        <FieldError message={error} />
+      </StepSection>
+    );
+  }
   const pick = (id: string) => {
     setChanging(false);
     if (id !== groupId) {
@@ -146,23 +161,9 @@ export function GroupField({
               value: group.id,
               label: groupLabel(group, locale),
             })),
-            ...(publicChoice
-              ? [{ value: PUBLIC_CHIP, label: publicChoice.label }]
-              : []),
           ]}
-          isSelected={(id) =>
-            id === PUBLIC_CHIP
-              ? publicChoice?.selected === true
-              : id === groupId && publicChoice?.selected !== true
-          }
-          onSelect={(id) => {
-            if (id === PUBLIC_CHIP) {
-              setChanging(false);
-              publicChoice?.onSelect();
-              return;
-            }
-            pick(id);
-          }}
+          isSelected={(id) => id === groupId}
+          onSelect={pick}
           escape={
             groups.length > VISIBLE_GROUP_CHIP_COUNT
               ? {
@@ -193,12 +194,7 @@ export function GroupField({
         onPick={pick}
         onClose={() => setSheetOpen(false)}
       />
-      {publicChoice?.selected ? (
-        <>
-          <HelperNote>{publicChoice.note}</HelperNote>
-          <PublicGameSportRow choice={publicChoice} />
-        </>
-      ) : null}
+      {children}
       <FieldError message={error} />
     </StepSection>
   );

@@ -1514,18 +1514,4 @@ describe("Public Game on create", () => {
       2,
     );
   });
-
-  it("tells the creator only partner Venues host public games", () => {
-    const copy = createVenueCopy(
-      { locked: false, groupKind: "none", venues: [] },
-      "en",
-      { publicGame: true },
-    );
-    assert.equal(
-      copy,
-      messagesFor("en").createGame.venue.pickPartner(
-        messagesFor("en").createGame.venue.courtOptional,
-      ),
-    );
-  });
 });

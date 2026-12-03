@@ -73,6 +73,7 @@ export const hubListColumns = {
   name: true,
   hasCustomName: true,
   isPublic: true,
+  newPlayersAsk: true,
   rated: true,
   groupRated: true,
   groupId: true,
@@ -292,6 +293,7 @@ export type HubQueryRow = {
   challengeId: string | null;
   requiresApproval?: boolean;
   isHidden?: boolean;
+  newPlayersAsk?: boolean;
   /** A Social's Court count; absent or null on a row from before it was stored (ADR-0117). */
   courtCount?: number | null;
   /** The Courts a Social names. */
@@ -774,11 +776,13 @@ function userPassesHubJoinGate(
   userId: string,
   memberGroupIds: ReadonlySet<string>,
 ) {
-  if (row.isPublic) {
-    return true;
-  }
+  // A Group's Game shown in Public seats a new player through the Group
+  // (ADR-0122), so the Register doors are its members'.
   if (row.groupId) {
     return memberGroupIds.has(row.groupId);
+  }
+  if (row.isPublic) {
+    return true;
   }
   return row.createdBy === userId;
 }
@@ -896,6 +900,7 @@ export function toHubListRow(
         ? { ...row.series, edition: row.seriesEdition }
         : null,
     isPublic: row.isPublic,
+    newPlayersAsk: row.newPlayersAsk ?? true,
     rated: row.rated,
     ratingScope: gameRatingScope(row),
     groupId: row.groupId,
