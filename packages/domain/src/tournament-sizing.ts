@@ -4,7 +4,7 @@ import type { Locale } from "@repo/i18n/locale";
 export const TOURNAMENT_TEAM_MIN = 4;
 export const TOURNAMENT_TEAM_MAX = 32;
 export const TOURNAMENT_TEAM_STEP = 2;
-export const TOURNAMENT_DEFAULT_TEAM_COUNT = 12;
+export const TOURNAMENT_DEFAULT_TEAM_COUNT = 10;
 export const TOURNAMENT_DEFAULT_POOL_COUNT = 2;
 
 export const TOURNAMENT_TEAM_COUNTS: readonly number[] = Array.from(

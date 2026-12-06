@@ -930,7 +930,7 @@ describe("draft helpers", () => {
     };
     const reset = resetCreateBranch(draft, "friendly_game", "en");
     assert.deepEqual(reset.courtIds, []);
-    assert.equal(reset.teamCount, 12);
+    assert.equal(reset.teamCount, 10);
     assert.equal(reset.matchMinutes, MATCH_MINUTES_NOT_SET);
     assert.equal(reset.isPublic, false);
     assert.equal(reset.allowSoloRegister, true);
