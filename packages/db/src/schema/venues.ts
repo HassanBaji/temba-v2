@@ -14,6 +14,7 @@ import {
 } from "drizzle-orm/pg-core";
 
 import { courts } from "./courts";
+import { groupSports, GroupSportEnum } from "./group-enums";
 import { groups } from "./groups";
 import { user } from "./user";
 import { venueClosures } from "./venue-closures";
@@ -70,6 +71,14 @@ export const venues = pgTable(
       .default(
         sql`'{"tiers":[{"hoursBefore":24,"refundPercent":100}],"lateRefundPercent":0,"customerCancelUntilMinutes":0}'::jsonb`,
       ),
+    /**
+     * Venue sports: which sports the Venue is listed under, set by an Operator
+     * and never inferred from its Courts (ADR-0124).
+     */
+    sports: groupSports("sports")
+      .array()
+      .notNull()
+      .default([GroupSportEnum.PADEL]),
     archivedAt: timestamp("archived_at"),
     /** Set by an Operator; only a partner Venue hosts Public Games (ADR-0071). */
     partnerAt: timestamp("partner_at"),
@@ -93,6 +102,10 @@ export const venues = pgTable(
     bookingHorizonDaysCheck: check(
       "venues_booking_horizon_days_check",
       sql`${table.bookingHorizonDays} between 1 and 90`,
+    ),
+    sportsCheck: check(
+      "venues_sports_check",
+      sql`${table.sports} in ('{padel}', '{football}', '{padel,football}')`,
     ),
     minLeadMinutesCheck: check(
       "venues_min_lead_minutes_check",

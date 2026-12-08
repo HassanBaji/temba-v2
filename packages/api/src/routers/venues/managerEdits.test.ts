@@ -10,6 +10,8 @@ vi.mock("#src/storage/s3", () => ({
   deleteS3Object,
 }));
 
+import { eq } from "drizzle-orm";
+
 import { courts, user, venueManagers, venues } from "@repo/db/schema";
 import { createPgliteDb, type TestDatabase } from "@repo/db/testing";
 
@@ -63,6 +65,14 @@ async function seed(database: TestDatabase) {
     stranger: { userId: other.id, publicMetadata: undefined },
     operator: { userId: other.id, publicMetadata: { operator: true } },
   };
+}
+
+async function offerSports(
+  database: TestDatabase,
+  venueId: string,
+  sports: ("padel" | "football")[],
+) {
+  await database.update(venues).set({ sports }).where(eq(venues.id, venueId));
 }
 
 describe("Venue manager Court and logo doors", () => {
@@ -233,7 +243,7 @@ describe("venues.updateDetails", () => {
 });
 
 describe("Court sport", () => {
-  it("defaults a new Court to padel and accepts football", async () => {
+  it("defaults a new Court to the Venue's first sport", async () => {
     const { db, close } = await createPgliteDb();
     try {
       const s = await seed(db);
@@ -242,13 +252,50 @@ describe("Court sport", () => {
         name: "Court 1",
         actor: s.manager,
       });
+      await offerSports(db, s.theirs, ["football"]);
+      const pitch = await addCourt(db, {
+        venueId: s.theirs,
+        name: "Pitch 1",
+        actor: s.operator,
+      });
+      expect(padel.sport).toBe("padel");
+      expect(pitch.sport).toBe("football");
+    } finally {
+      await close();
+    }
+  });
+
+  it("refuses a Court of a sport the Venue does not offer", async () => {
+    const { db, close } = await createPgliteDb();
+    try {
+      const s = await seed(db);
+      const refusal = {
+        code: "BAD_REQUEST",
+        message: "This Venue does not offer football",
+      };
+      await expect(
+        addCourt(db, {
+          venueId: s.mine,
+          name: "Pitch 1",
+          sport: "football",
+          actor: s.manager,
+        }),
+      ).rejects.toMatchObject(refusal);
+      await expect(
+        setCourtSport(db, {
+          courtId: s.theirCourt,
+          sport: "football",
+          actor: s.operator,
+        }),
+      ).rejects.toMatchObject(refusal);
+
+      await offerSports(db, s.mine, ["padel", "football"]);
       const pitch = await addCourt(db, {
         venueId: s.mine,
         name: "Pitch 1",
         sport: "football",
         actor: s.manager,
       });
-      expect(padel.sport).toBe("padel");
       expect(pitch.sport).toBe("football");
     } finally {
       await close();
@@ -259,6 +306,8 @@ describe("Court sport", () => {
     const { db, close } = await createPgliteDb();
     try {
       const s = await seed(db);
+      await offerSports(db, s.mine, ["padel", "football"]);
+      await offerSports(db, s.theirs, ["padel", "football"]);
       const court = await addCourt(db, {
         venueId: s.mine,
         name: "Court 1",

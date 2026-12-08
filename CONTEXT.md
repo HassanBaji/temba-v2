@@ -92,8 +92,12 @@ How long one Match of a Friendly tournament is meant to take: 10 to 120 minutes 
 _Avoid_: Match length, slot length, round length, duration (that is a Game's window)
 
 **Court sport**:
-The one sport a Court is for: padel or football. A Venue offers a sport when at least one of its Courts has it. Set by a Venue manager or Operator; changing it never changes a Booking. Product copy calls a football Court a pitch; the entity is still a Court.
-_Avoid_: Venue sport, Venue sports (there is no Venue-level list), pitch (as the entity name), field
+The one sport a Court is for: padel or football, always one of its Venue's **Venue sports**. On a Venue with both, it says which Courts a Game of each sport may pick. Set by a Venue manager or Operator; changing it never changes a Booking. Product copy calls a football Court a pitch; the entity is still a Court.
+_Avoid_: Venue sports (that is the Venue's list), pitch (as the entity name), field
+
+**Venue sports**:
+The sports a Venue is listed under: padel only, football only, or padel and football (`venues.sports`, ADR-0124). Set by an Operator, never inferred from Courts. It decides which Venues show when a sport is being picked for: creating a Game, naming a Challenge's Venues, booking. A new Venue is padel only. A sport the Venue still has Courts for cannot be dropped.
+_Avoid_: Venue sport (it is a list), Venue type, Venue category
 
 **Partner Venue**:
 A Venue an Operator marked as a partner, from the Venue's page on the web App. Stored as `venues.partner_at` and `partner_by`, never inferred from Venue managers, Bookings or linked Groups. A Public Game counts for Temba Level only at a partner Venue; at any other Venue it is Unrated (ADR-0071, ADR-0122). The create flow's player copy calls it a "verified venue". An archived Venue cannot become one; taking the mark away is always allowed. Venue rows show the mark on both Apps.

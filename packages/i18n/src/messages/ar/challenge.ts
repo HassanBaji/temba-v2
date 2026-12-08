@@ -376,8 +376,8 @@ export const challenge = {
     padelRoster: "فريق البادل يحتاج إلى اللاعبَين لينشر",
     noteTooLong: (max: number) => `اجعل السطر ${max} حرفًا كحد أقصى`,
     venueSport: {
-      padel: "اختر ملاعب فيها ملعب بادل",
-      football: "اختر ملاعب فيها ملعب كرة قدم",
+      padel: "اختر ملاعب تقدّم البادل",
+      football: "اختر ملاعب تقدّم كرة القدم",
     },
     tooManyVenues: (max: number) => `اختر حتى ${max} ملاعب`,
     tooManySlots: (max: number) => `أضف حتى ${max} مواعيد`,

@@ -314,8 +314,8 @@ export const challenge = {
     padelRoster: "A padel Team needs both players to post",
     noteTooLong: (max: number) => `Keep the line to ${max} characters`,
     venueSport: {
-      padel: "Pick venues with a padel court",
-      football: "Pick venues with a football pitch",
+      padel: "Pick venues that offer padel",
+      football: "Pick venues that offer football",
     },
     tooManyVenues: (max: number) => `Pick up to ${max} venues`,
     tooManySlots: (max: number) => `Add up to ${max} slots`,

@@ -2,8 +2,14 @@ import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
 import { venues } from "@repo/db";
+import { type Sport } from "@repo/domain/sport";
+import {
+  DEFAULT_VENUE_SPORTS,
+  venueSportsInOrder,
+} from "@repo/domain/venue-sports";
 import { messagesFor } from "@repo/i18n/messages";
 import { DEFAULT_LOCALE, type Locale } from "@repo/i18n/locale";
+import { venueSportsSchema } from "@repo/validators/venue-sports";
 
 import { operatorProcedure } from "#src/trpc";
 import { type db } from "#src/db";
@@ -21,6 +27,7 @@ export async function createVenue(
     country: string;
     latitude?: number | null;
     longitude?: number | null;
+    sports?: readonly Sport[];
     locale?: Locale;
   },
 ) {
@@ -41,6 +48,7 @@ export async function createVenue(
         country: args.country,
         latitude: coordToDecimal(args.latitude),
         longitude: coordToDecimal(args.longitude),
+        sports: venueSportsInOrder(args.sports ?? DEFAULT_VENUE_SPORTS),
       })
       .returning({
         id: venues.id,
@@ -49,6 +57,7 @@ export async function createVenue(
         country: venues.country,
         latitude: venues.latitude,
         longitude: venues.longitude,
+        sports: venues.sports,
         createdAt: venues.createdAt,
         updatedAt: venues.updatedAt,
       });
@@ -80,6 +89,8 @@ export const create = operatorProcedure
       country: z.string().trim().min(1).max(255),
       latitude: z.number().gte(-90).lte(90).nullable().optional(),
       longitude: z.number().gte(-180).lte(180).nullable().optional(),
+      /** Venue sports. Omitted = padel only. */
+      sports: venueSportsSchema.optional(),
     }),
   )
   .mutation(async ({ ctx, input }) => {
@@ -89,6 +100,7 @@ export const create = operatorProcedure
       country: input.country,
       latitude: input.latitude,
       longitude: input.longitude,
+      sports: input.sports,
       locale: ctx.locale,
     });
   });

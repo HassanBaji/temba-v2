@@ -108,7 +108,12 @@ export async function makeVenue(
 ) {
   const [venue] = await database
     .insert(venues)
-    .values({ name: args.name, city: args.city, country: "BH" })
+    .values({
+      name: args.name,
+      city: args.city,
+      country: "BH",
+      sports: [args.sport],
+    })
     .returning({ id: venues.id, name: venues.name, city: venues.city });
   await database
     .insert(courts)

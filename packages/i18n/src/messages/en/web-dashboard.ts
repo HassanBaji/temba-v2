@@ -315,6 +315,12 @@ export const webDashboard = {
       onToast: "Marked as a partner Venue",
       offToast: "No longer a partner Venue",
     },
+    sports: {
+      title: "Sports",
+      description:
+        "The sports this Venue is listed under. Players see it only when they pick a Venue for one of them.",
+      updatedToast: "Venue sports updated",
+    },
     logoReadError: "Logo could not be read",
     unarchiving: "Unarchiving…",
     toast: {
@@ -435,6 +441,8 @@ export const webDashboard = {
       latitudeHelp: "Optional. Between −90 and 90.",
       longitude: "Longitude",
       longitudeHelp: "Optional. Between −180 and 180.",
+      sports: "Sports",
+      sportsHelp: "Players see this Venue only when they pick one for these.",
     },
   },
   settings: {

@@ -2,6 +2,11 @@ import { plural } from "../../plural";
 import type { venue as source } from "../en/venue";
 
 export const venue = {
+  sports: {
+    padel: "بادل فقط",
+    football: "كرة القدم فقط",
+    both: "بادل وكرة القدم",
+  },
   errors: {
     notFound: "النادي غير موجود",
     courtNotFound: "الملعب غير موجود",
@@ -76,5 +81,13 @@ export const venue = {
     archivedNoPartner: "لا يمكن أن يكون النادي المؤرشف ناديًا شريكًا",
     addCourtFirst: "أضف ملعبًا قبل قبول الحجوزات",
     invalidCancellationPolicy: "سياسة الإلغاء غير صالحة",
+    courtSportNotOffered: {
+      padel: "هذا النادي لا يقدّم البادل",
+      football: "هذا النادي لا يقدّم كرة القدم",
+    },
+    sportHasCourts: {
+      padel: "ما زالت في هذا النادي ملاعب بادل. غيّرها أو احذفها أولًا.",
+      football: "ما زالت في هذا النادي ملاعب كرة قدم. غيّرها أو احذفها أولًا.",
+    },
   },
 } satisfies typeof source;

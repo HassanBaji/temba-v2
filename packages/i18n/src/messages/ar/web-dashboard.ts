@@ -342,6 +342,12 @@ export const webDashboard = {
       onToast: "صار النادي ناديًا شريكًا",
       offToast: "لم يعد النادي ناديًا شريكًا",
     },
+    sports: {
+      title: "الرياضات",
+      description:
+        "الرياضات التي يُدرج تحتها هذا النادي. لا يراه اللاعبون إلا عند اختيار نادٍ لإحداها.",
+      updatedToast: "تم تحديث رياضات النادي",
+    },
     logoReadError: "تعذّرت قراءة الشعار",
     unarchiving: "جارٍ إلغاء الأرشفة…",
     toast: {
@@ -471,6 +477,9 @@ export const webDashboard = {
       latitudeHelp: "اختياري. بين −90 و90.",
       longitude: "خط الطول",
       longitudeHelp: "اختياري. بين −180 و180.",
+      sports: "الرياضات",
+      sportsHelp:
+        "لا يرى اللاعبون هذا النادي إلا عند اختيار نادٍ لهذه الرياضات.",
     },
   },
   settings: {

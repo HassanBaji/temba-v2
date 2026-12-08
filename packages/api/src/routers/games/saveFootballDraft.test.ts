@@ -615,6 +615,7 @@ describe("who reads footballBoard.draft", () => {
           city: "Manama",
           country: "BH",
           partnerAt: new Date("2026-11-01T10:00:00.000Z"),
+          sports: ["football"],
         })
         .returning({ id: venues.id });
       const [pitch] = await db

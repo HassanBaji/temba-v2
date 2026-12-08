@@ -418,7 +418,7 @@ describe("challenges.post", () => {
         await refusal(postChallenge(db, { ...base, venueIds: [pitch.id] })),
       ).toEqual({
         code: "BAD_REQUEST",
-        message: "Pick venues with a padel court",
+        message: "Pick venues that offer padel",
       });
       expect(await database.query.challenges.findMany()).toEqual([]);
     });

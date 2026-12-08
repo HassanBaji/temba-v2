@@ -41,10 +41,8 @@ async function listVenuesForGameCreate(
   const context = await loadGameCreateVenueContext(database, groupId, locale);
   const ofSport = (court: { sport: Sport }) =>
     sport == null || court.sport === sport;
-  const offersFootball = (venue: { courts: { sport: Sport }[] }) =>
-    sport !== "football" || venue.courts.some(ofSport);
-  const hostsPublicGames = (venue: { courts: { sport: Sport }[] }) =>
-    venue.courts.some(ofSport);
+  const offersSport = (venue: { sports: Sport[] }) =>
+    sport == null || venue.sports.includes(sport);
   // A partner Venue makes a Public Game count, so those lead the list.
   const partnersFirst = <T extends { partnerAt: Date | null }>(list: T[]) =>
     publicGame
@@ -64,6 +62,7 @@ async function listVenuesForGameCreate(
         country: true,
         archivedAt: true,
         partnerAt: true,
+        sports: true,
       },
       with: {
         courts: {
@@ -93,6 +92,7 @@ async function listVenuesForGameCreate(
           country: venue.country,
           archivedAt: venue.archivedAt,
           isPartner: venue.partnerAt !== null,
+          sports: venue.sports,
           courts: archived ? [] : venue.courts.filter(ofSport),
         },
       ],
@@ -108,6 +108,7 @@ async function listVenuesForGameCreate(
       country: true,
       archivedAt: true,
       partnerAt: true,
+      sports: true,
     },
     with: {
       courts: {
@@ -126,15 +127,14 @@ async function listVenuesForGameCreate(
   return {
     locked: false,
     groupKind: context.groupKind,
-    venues: partnersFirst(
-      rows.filter(publicGame ? hostsPublicGames : offersFootball),
-    ).map((venue) => ({
+    venues: partnersFirst(rows.filter(offersSport)).map((venue) => ({
       id: venue.id,
       name: venue.name,
       city: venue.city,
       country: venue.country,
       archivedAt: venue.archivedAt,
       isPartner: venue.partnerAt !== null,
+      sports: venue.sports,
       courts: venue.courts.filter(ofSport),
     })),
   };
