@@ -7,19 +7,22 @@ import { ErrorState } from "~/components/common/error-state";
 import { DashboardShell } from "~/components/dashboard-shell";
 import { MyNotesLink } from "~/components/game-album/my-notes-link";
 import { useLocale, useMessages } from "~/components/locale-provider";
-import { cabinetRowModel } from "~/components/marks/cabinet-model";
+import { playerCabinetRowModel } from "~/components/marks/cabinet-model";
 import { CabinetRow } from "~/components/marks/cabinet-row";
 import { ProfileSeriesCard } from "~/components/series/profile-series-card";
+import { useSportContext } from "~/components/sport-context/sport-context-provider";
+import { SportSegments } from "~/components/temba/sport-segments";
 import { FootballTab } from "~/components/you/football-tab";
 import { PadelTab } from "~/components/you/padel-tab";
 import { SetUpSportCard } from "~/components/you/set-up-sport-card";
 import { MatchesToStamp } from "~/components/you/matches-to-stamp";
-import { SportChips } from "~/components/you/you-chips";
+import { AddSportChips } from "~/components/you/you-chips";
 import {
   YouHeader,
   YouIdentity,
   YouIdentitySkeleton,
 } from "~/components/you/you-header";
+import { youSportControl } from "~/components/you/you-sport-model";
 import { usePendingInviteCount } from "~/hooks/use-pending-invite-count";
 import { type Sport } from "@repo/domain/sport";
 import { playerMarksPath } from "~/lib/dashboard-paths";
@@ -31,19 +34,20 @@ export default function YouPage() {
   const { user } = useUser();
   const invites = usePendingInviteCount();
   const details = api.users.profileDetails.useQuery();
+  const context = useSportContext();
   const [chosen, setChosen] = useState<Sport | null>(null);
 
-  const sports = details.data?.sports ?? [];
-  const sport =
-    chosen && sports.includes(chosen) ? chosen : (sports[0] ?? null);
+  const { sports, addable, sport, segmented } = youSportControl({
+    setUp: details.data?.sports ?? [],
+    active: context.sport,
+    chosen,
+  });
   const userId = details.data?.id;
   const cabinet = api.marks.cabinet.useQuery(
     { userId: userId ?? "" },
     { enabled: userId !== undefined && sport !== null },
   );
-  const cabinetRow = sport
-    ? cabinetRowModel(cabinet.data, sport, locale)
-    : null;
+  const cabinetRow = sport ? playerCabinetRowModel(cabinet.data, locale) : null;
   const name =
     user?.fullName ?? details.data?.name ?? user?.username ?? m.common.you;
   const image = user
@@ -65,7 +69,7 @@ export default function YouPage() {
               void details.refetch();
             }}
           />
-        ) : !details.data ? (
+        ) : !details.data || !context.ready ? (
           <YouIdentitySkeleton />
         ) : (
           <>
@@ -81,27 +85,32 @@ export default function YouPage() {
             {sport === null ? (
               <SetUpSportCard />
             ) : (
-              <section
-                aria-label={m.common[sport]}
-                className="flex flex-col gap-[18px]"
-              >
-                <SportChips
-                  sports={sports}
-                  value={sport}
-                  onSelect={setChosen}
-                />
+              <>
                 {cabinetRow ? (
                   <CabinetRow
                     row={cabinetRow}
                     href={playerMarksPath(details.data.id, sport)}
                   />
                 ) : null}
-                {sport === "padel" ? (
-                  <PadelTab />
-                ) : (
-                  <FootballTab userId={details.data.id} />
-                )}
-              </section>
+                <section
+                  aria-label={m.common[sport]}
+                  className="flex flex-col gap-[18px]"
+                >
+                  {segmented ? (
+                    <SportSegments
+                      sports={sports}
+                      value={sport}
+                      onSelect={setChosen}
+                    />
+                  ) : null}
+                  {sport === "padel" ? (
+                    <PadelTab />
+                  ) : (
+                    <FootballTab userId={details.data.id} />
+                  )}
+                  <AddSportChips sports={addable} />
+                </section>
+              </>
             )}
           </>
         )}

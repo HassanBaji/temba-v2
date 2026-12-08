@@ -13,6 +13,7 @@ import { DashboardShell } from "~/components/dashboard-shell";
 import { SectionTitle } from "~/components/home/section-title";
 import { useLocale, useMessages } from "~/components/locale-provider";
 import { NotificationsRequests } from "~/components/notifications/notifications-requests";
+import { SportGlyph } from "~/components/temba/sport-glyph";
 import { Button } from "~/components/ui/button";
 import { useInviteInboxCount } from "~/hooks/use-invite-inbox-count";
 import { notificationHref } from "~/lib/notification-href";
@@ -22,6 +23,8 @@ import {
   notificationMeta,
   type NotificationTitlePart,
 } from "@repo/domain/notification-copy";
+import type { Sport } from "@repo/domain/sport";
+import { notificationSport } from "@repo/domain/sport-context";
 import { api } from "~/trpc/react";
 
 const PAGE_SIZE = 20;
@@ -86,6 +89,19 @@ function NotificationLeading({
       image={actor?.image}
       size="lg"
     />
+  );
+}
+
+/** The row's sport, on the bottom end corner of its leading tile (ADR-0124). */
+function SportMark({ sport }: { sport: Sport }) {
+  const m = useMessages();
+  return (
+    <span className="bg-background border-rule text-ink rounded-xs absolute -bottom-1 -end-1 flex size-[18px] items-center justify-center border">
+      <SportGlyph sport={sport} className="size-[11px]" />
+      <span className="sr-only">
+        {m.sportContext.notificationSport(m.common[sport])}
+      </span>
+    </span>
   );
 }
 
@@ -249,15 +265,19 @@ export default function NotificationsPage() {
               <RowList>
                 {rows.map(({ item, copy, href }) => {
                   const unread = item.readAt === null;
+                  const sport = notificationSport(item);
                   return (
                     <ListRow
                       key={item.id}
                       asChild
                       leading={
-                        <NotificationLeading
-                          type={item.type}
-                          actor={item.actor}
-                        />
+                        <span className="relative flex">
+                          <NotificationLeading
+                            type={item.type}
+                            actor={item.actor}
+                          />
+                          {sport ? <SportMark sport={sport} /> : null}
+                        </span>
                       }
                       title={
                         <NotificationTitle parts={copy.title} unread={unread} />
