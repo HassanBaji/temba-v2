@@ -1,5 +1,6 @@
-import { sizes, spacing } from "@repo/design-tokens";
+import { radii, sizes, spacing } from "@repo/design-tokens";
 import { invitesWaitingLabel } from "@repo/domain/notification-copy";
+import type { Sport } from "@repo/domain/sport";
 import { useRouter } from "expo-router";
 import { ChevronRight, Flag, Gauge, History, Inbox } from "lucide-react-native";
 import { useCallback, useMemo, useState } from "react";
@@ -12,6 +13,7 @@ import { useLocale, useMessages } from "../i18n/locale-provider";
 import { mirrorInRtl } from "../i18n/rtl";
 import { apiOrigin } from "../lib/api-origin-runtime";
 import { mediaUrl } from "../lib/media-url";
+import { SportGlyph } from "../lib/sport-glyph";
 import { Avatar } from "../primitives/avatar";
 import { Button } from "../primitives/button";
 import { Hairline } from "../primitives/hairline";
@@ -36,6 +38,9 @@ import { useInviteInboxCount } from "./use-invite-inbox-count";
 const PAGE_SIZE = 20;
 const LEADING = 40;
 const DOT = 8;
+const SPORT_MARK = 18;
+const SPORT_MARK_GLYPH = 11;
+const SPORT_MARK_OVERHANG = 4;
 const REFETCH_ON_FOREGROUND = { refetchOnWindowFocus: "always" as const };
 
 function IconTile({ icon: Icon }: { icon: typeof Flag }) {
@@ -77,6 +82,30 @@ function Leading({ leading }: { leading: NotificationRowView["leading"] }) {
   );
 }
 
+/** The row's sport, on the bottom end corner of its leading tile (ADR-0124). */
+function SportMark({ sport }: { sport: Sport }) {
+  const colors = useColors();
+  return (
+    <View
+      style={{
+        position: "absolute",
+        bottom: -SPORT_MARK_OVERHANG,
+        end: -SPORT_MARK_OVERHANG,
+        width: SPORT_MARK,
+        height: SPORT_MARK,
+        borderRadius: radii.slot,
+        borderWidth: hairline,
+        borderColor: colors.rule,
+        backgroundColor: colors.paper,
+        alignItems: "center",
+        justifyContent: "center",
+      }}
+    >
+      <SportGlyph sport={sport} color={colors.ink} size={SPORT_MARK_GLYPH} />
+    </View>
+  );
+}
+
 function NotificationRow({
   row,
   onPress,
@@ -90,6 +119,7 @@ function NotificationRow({
     row.title.map((part) => part.text).join(""),
     row.subline,
     row.meta,
+    row.sport ? m.sportContext.notificationSport(m.common[row.sport]) : null,
     row.unread ? m.mobileHome.notifications.unread : null,
   ]
     .filter(Boolean)
@@ -107,7 +137,10 @@ function NotificationRow({
         opacity: pressed ? 0.7 : 1,
       })}
     >
-      <Leading leading={row.leading} />
+      <View>
+        <Leading leading={row.leading} />
+        {row.sport ? <SportMark sport={row.sport} /> : null}
+      </View>
       <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
         <Text numberOfLines={3}>
           {row.title.map((part, index) => (

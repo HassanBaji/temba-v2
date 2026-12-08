@@ -2,6 +2,7 @@ import { radii, spacing } from "@repo/design-tokens";
 import type { FriendlyGameHeroModel } from "@repo/domain/friendly-game-hero";
 import type { CourtFigure } from "@repo/domain/friendly-game-court";
 import type { GameJoinSettings } from "@repo/domain/game-join-settings";
+import { isSport } from "@repo/domain/sport";
 import { MoreVertical, Navigation, Share } from "lucide-react-native";
 import { View } from "react-native";
 
@@ -24,6 +25,7 @@ import {
   SeriesHeroLine,
   type SeriesHeroLineSeries,
 } from "../series/series-hero-line";
+import { SportCoin } from "../sport-context/sport-coin";
 import { ChallengeTag } from "./challenge-tag";
 import { FigurePair } from "./figure-pair";
 import { HeroTopLine } from "./hero-top-line";
@@ -127,6 +129,7 @@ export function GameHero({
   place,
   figures,
   series,
+  sport,
   tag,
   genderTag,
   joinSettings,
@@ -137,7 +140,12 @@ export function GameHero({
   place: GameHeroPlace | null;
   figures: CourtFigure[];
   series?: SeriesHeroLineSeries | null;
-  /** "Challenge" on a Challenge Game, beside share. */
+  /** The Game's sport: its coin and name are the bar title (ADR-0124). */
+  sport?: string | null;
+  /**
+   * "Challenge" on a Challenge Game: beside share, or on the hero's first
+   * line under a sport bar.
+   */
   tag?: string;
   genderTag?: string | null;
   joinSettings?: GameJoinSettings;
@@ -145,6 +153,9 @@ export function GameHero({
   onMore?: () => void;
 }) {
   const m = useMessages();
+  const barSport = isSport(sport) ? sport : null;
+  // The centred sport leaves room for the two buttons, not for a tag as well.
+  const barTag = barSport ? undefined : tag;
   return (
     <Surface
       tone={model.tone}
@@ -161,10 +172,14 @@ export function GameHero({
         <ScreenHeader
           nav="back"
           fallback={GAMES_FALLBACK}
+          barLeading={
+            barSport ? <SportCoin sport={barSport} size="bar" /> : undefined
+          }
+          barTitle={barSport ? m.common[barSport] : undefined}
           actions={
-            tag || onShare || onMore ? (
+            barTag || onShare || onMore ? (
               <>
-                {tag ? <ChallengeTag label={tag} /> : null}
+                {barTag ? <ChallengeTag label={barTag} /> : null}
                 {onShare ? (
                   <HeaderIconButton
                     framed
@@ -187,6 +202,7 @@ export function GameHero({
         />
         <HeroBody
           model={model}
+          tag={barSport ? tag : undefined}
           genderTag={genderTag}
           joinSettings={joinSettings}
         />
@@ -204,19 +220,23 @@ export function GameHero({
 
 function HeroBody({
   model,
+  tag,
   genderTag,
   joinSettings,
 }: {
   model: FriendlyGameHeroModel;
+  tag?: string;
   genderTag?: string | null;
   joinSettings?: GameJoinSettings;
 }) {
   const m = useMessages();
+  const challengeTag = tag ? <ChallengeTag label={tag} /> : null;
   if (model.kind === "time_unset") {
     return (
-      <Text size="meta" tone="muted">
-        {m.mobileGameDetails.hero.timeUnset}
-      </Text>
+      <HeroTopLine
+        left={m.mobileGameDetails.hero.timeUnset}
+        right={challengeTag}
+      />
     );
   }
 
@@ -226,9 +246,12 @@ function HeroBody({
         <HeroTopLine
           left={model.dateLabel}
           right={
-            <Text size="meta" tone="muted">
-              {model.tag}
-            </Text>
+            <>
+              {challengeTag}
+              <Text size="meta" tone="muted">
+                {model.tag}
+              </Text>
+            </>
           }
         />
         {model.verdict && model.verdictWord ? (
@@ -279,7 +302,9 @@ function HeroBody({
             solid={model.phase !== "upcoming"}
           />
         ) : null}
-        {genderTag || (joinSettings && hasJoinSettingsTags(joinSettings)) ? (
+        {challengeTag ||
+        genderTag ||
+        (joinSettings && hasJoinSettingsTags(joinSettings)) ? (
           <View
             style={{
               marginStart: "auto",
@@ -290,6 +315,7 @@ function HeroBody({
               gap: 6,
             }}
           >
+            {challengeTag}
             <GenderTag genderTag={genderTag} />
             {joinSettings ? <JoinSettingsTags game={joinSettings} /> : null}
           </View>

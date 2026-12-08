@@ -12,8 +12,8 @@ import {
   lastTenSlots,
   partnerRows,
   recentRows,
+  profileSportControl,
   signedDelta,
-  sportChips,
   tilesView,
   type FootballProfile,
   type MyProfile,
@@ -94,12 +94,87 @@ describe("headerLine", () => {
   });
 });
 
-describe("sportChips", () => {
-  it("offers the sport that is not set up", () => {
-    assert.deepEqual(sportChips(["padel"]), {
-      setUp: ["padel"],
-      addable: ["football"],
+describe("profileSportControl", () => {
+  it("is a segment with football first for a player set up in both", () => {
+    assert.deepEqual(
+      profileSportControl({
+        setUp: ["padel", "football"],
+        active: "padel",
+        choice: null,
+      }),
+      {
+        sports: ["football", "padel"],
+        addable: [],
+        sport: "padel",
+        segmented: true,
+      },
+    );
+  });
+
+  it("has no segment with one sport and offers the other", () => {
+    assert.deepEqual(
+      profileSportControl({ setUp: ["padel"], active: "padel", choice: null }),
+      {
+        sports: ["padel"],
+        addable: ["football"],
+        sport: "padel",
+        segmented: false,
+      },
+    );
+  });
+
+  it("shows the sport set up when the App is in one that is not", () => {
+    const control = profileSportControl({
+      setUp: ["football"],
+      active: "padel",
+      choice: null,
     });
+    assert.equal(control.sport, "football");
+    assert.equal(control.segmented, false);
+  });
+
+  it("keeps a pick on the segment while the App stays in its sport", () => {
+    const both = ["padel", "football"] as const;
+    assert.equal(
+      profileSportControl({
+        setUp: both,
+        active: "football",
+        choice: { sport: "padel", under: "football" },
+      }).sport,
+      "padel",
+    );
+  });
+
+  it("opens on the App's sport again once the App changes sport", () => {
+    const both = ["padel", "football"] as const;
+    assert.equal(
+      profileSportControl({
+        setUp: both,
+        active: "padel",
+        choice: { sport: "football", under: "football" },
+      }).sport,
+      "padel",
+    );
+    assert.equal(
+      profileSportControl({
+        setUp: both,
+        active: "football",
+        choice: { sport: "padel", under: "padel" },
+      }).sport,
+      "football",
+    );
+  });
+
+  it("has no sport and offers both, football first, before any is set up", () => {
+    assert.deepEqual(
+      profileSportControl({ setUp: [], active: "football", choice: null }),
+      {
+        sports: [],
+        addable: ["football", "padel"],
+        sport: null,
+        segmented: false,
+      },
+    );
   });
 });
 

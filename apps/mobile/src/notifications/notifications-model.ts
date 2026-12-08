@@ -4,6 +4,8 @@ import {
   type NotificationCopyInput,
   type NotificationTitlePart,
 } from "@repo/domain/notification-copy";
+import type { Sport } from "@repo/domain/sport";
+import { notificationSport } from "@repo/domain/sport-context";
 import type { Locale } from "@repo/i18n/locale";
 
 import { notificationPath } from "./notification-path";
@@ -13,7 +15,8 @@ export type NotificationRowInput = NotificationCopyInput & {
   createdAt: Date | string;
   readAt: Date | string | null;
   actor: { name: string; image: string | null } | null;
-  group: { id: string; name: string | null } | null;
+  group: { id: string; name: string | null; sport?: string | null } | null;
+  team?: { name: string | null; sport?: string | null } | null;
   game?: (NonNullable<NotificationCopyInput["game"]> & { id: string }) | null;
   challenge?: { id: string } | null;
 };
@@ -25,6 +28,8 @@ export type NotificationRowView = {
   subline: string | null;
   meta: string;
   path: string;
+  /** The sport the row is marked with; null on an account row. */
+  sport: Sport | null;
   leading:
     | { kind: "finished" }
     | { kind: "history" }
@@ -71,6 +76,7 @@ export function notificationRows(
         subline: copy.subline,
         meta: notificationMeta(item, locale, now),
         path,
+        sport: notificationSport(item),
         leading: leadingFor(item),
       },
     ];

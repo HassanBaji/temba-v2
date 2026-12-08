@@ -3,7 +3,6 @@ import {
   inYourGroupsRows,
   type GroupStandingData,
 } from "@repo/domain/ratings-screen";
-import type { Sport } from "@repo/domain/sport";
 import { useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import { View } from "react-native";
@@ -14,11 +13,13 @@ import { groupPath } from "../groups/groups-model";
 import { Block } from "../home/slot-block";
 import { useLocale, useMessages } from "../i18n/locale-provider";
 import { slotOf } from "../lib/slot-of";
-import { cabinetRowModel } from "../marks/cabinet-model";
+import { SportSegments } from "../lib/sport-segments";
+import { playerCabinetRowModel } from "../marks/cabinet-model";
 import { CabinetRow } from "../marks/cabinet-row";
 import { playerMarksPath, playerPath } from "../player-profile/player-path";
 import { Screen } from "../primitives/screen";
 import { ProfileSeriesCard } from "../series/profile-series-card";
+import { useSportContext } from "../sport-context/sport-context-provider";
 import { api } from "../trpc/react";
 import { FootballTab } from "./football-tab";
 import { LevelHero } from "./level-hero";
@@ -32,13 +33,14 @@ import {
   lastTenRecord,
   lastTenSlots,
   partnerRows,
+  profileSportControl,
   recentRows,
-  sportChips,
   sportProfilePath,
   tilesView,
   type MyProfile,
+  type ProfileSportChoice,
 } from "./profile-model";
-import { Chip } from "./profile-parts";
+import { AddSportRow } from "./profile-parts";
 import {
   InYourGroups,
   LastTenStrip,
@@ -126,17 +128,21 @@ export function ProfileScreen() {
   const { user } = useUser();
   const router = useRouter();
   const [refreshing, setRefreshing] = useState(false);
-  const [chosenSport, setChosenSport] = useState<Sport | null>(null);
+  const { sport: activeSport } = useSportContext();
+  const [sportChoice, setSportChoice] = useState<ProfileSportChoice | null>(
+    null,
+  );
 
   const details = api.users.profileDetails.useQuery(
     undefined,
     REFETCH_ON_FOREGROUND,
   );
-  const { setUp, addable } = sportChips(details.data?.sports ?? []);
-  const sport =
-    chosenSport && setUp.includes(chosenSport)
-      ? chosenSport
-      : (setUp[0] ?? null);
+  const sportControl = profileSportControl({
+    setUp: details.data?.sports ?? [],
+    active: activeSport,
+    choice: sportChoice,
+  });
+  const sport = sportControl.sport;
 
   const standings = api.groups.myStandings.useQuery(
     { sport: "padel" },
@@ -211,9 +217,7 @@ export function ProfileScreen() {
     open(playerPath(PROFILE_TAB, userId, sport ?? undefined));
   const name =
     user?.fullName ?? details.data?.name ?? user?.firstName ?? m.common.you;
-  const cabinetRow = sport
-    ? cabinetRowModel(cabinet.data, sport, locale)
-    : null;
+  const cabinetRow = sport ? playerCabinetRowModel(cabinet.data, locale) : null;
   const openCabinet = () => {
     if (details.data && sport) {
       open(playerMarksPath(PROFILE_TAB, details.data.id, sport));
@@ -233,6 +237,7 @@ export function ProfileScreen() {
         rows={toStamp.data ?? []}
         onOpenGame={(gameId) => open(gamePath(gameId))}
       />
+      {cabinetRow ? <CabinetRow row={cabinetRow} onOpen={openCabinet} /> : null}
       <MyNotesRow onOpen={() => open("/profile/notes")} />
       {details.data ? (
         <ProfileSeriesCard userId={details.data.id} data={seriesWins.data} />
@@ -250,31 +255,14 @@ export function ProfileScreen() {
             />
           ) : (
             <View style={{ gap: SECTION_GAP }}>
-              <View style={{ gap: 10 }}>
-                <View style={{ flexDirection: "row", gap: 8 }}>
-                  {setUp.map((value) => (
-                    <Chip
-                      key={value}
-                      label={m.common[value]}
-                      selected={value === sport}
-                      onPress={() => setChosenSport(value)}
-                    />
-                  ))}
-                  {addable.map((value) => (
-                    <Chip
-                      key={value}
-                      dashed
-                      label={`+ ${m.common[value]}`}
-                      accessibilityLabel={m.you.header.addSport(
-                        m.common[value],
-                      )}
-                      onPress={() => router.push(sportProfilePath(value))}
-                    />
-                  ))}
-                </View>
-              </View>
-              {cabinetRow ? (
-                <CabinetRow row={cabinetRow} onOpen={openCabinet} />
+              {sportControl.segmented ? (
+                <SportSegments
+                  value={sport}
+                  order={sportControl.sports}
+                  onSelect={(picked) =>
+                    setSportChoice({ sport: picked, under: activeSport })
+                  }
+                />
               ) : null}
               {sport === "padel" ? (
                 <Block
@@ -311,6 +299,14 @@ export function ProfileScreen() {
                   )}
                 </Block>
               )}
+              {sportControl.addable.map((value) => (
+                <AddSportRow
+                  key={value}
+                  sport={value}
+                  label={m.you.header.addSport(m.common[value])}
+                  onPress={() => router.push(sportProfilePath(value))}
+                />
+              ))}
             </View>
           )
         }
