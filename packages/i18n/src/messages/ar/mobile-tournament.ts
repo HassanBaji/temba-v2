@@ -83,8 +83,7 @@ export const mobileTournament = {
   },
   score: {
     sectionTitle: "سجّل نتائج مبارياتك",
-    sectionNote:
-      "أدخل عدد الألعاب التي فاز بها كل فريق. يؤكّدها الفريق الآخر بضغطة.",
+    sectionNote: "أدخل عدد الألعاب التي فاز بها كل فريق. حفظ النتيجة يؤكّدها.",
     completeFailed: "تعذّر إنهاء المباراة",
     box: (team: string, set: string) => `${team}، ${set}`,
     saveScore: "حفظ النتيجة",
@@ -295,7 +294,7 @@ export const mobileTournament = {
   scoreCard: {
     scorers: "المسجّلون",
     title: "النتيجة",
-    placeholderNote: "يُدخلها أحد الطرفين بعد المباراة ويؤكدها الطرف الآخر.",
+    placeholderNote: "يُدخلها أحد الطرفين بعد المباراة. تُحتسب فور حفظها.",
     enterScore: "أدخل النتيجة",
     confirmed: "مؤكدة",
     waitingToConfirm: "بانتظار التأكيد",
@@ -312,10 +311,9 @@ export const mobileTournament = {
     loadFailed: "تعذّر تحميل المباراة",
     closed: "تسجيل النتيجة مغلق",
     closedLine:
-      "يُفتح تسجيل النتيجة عند البداية للاعبي الفريقين والمنظّم، حتى يؤكدها الطرفان.",
-    oneFromConfirms: (team: string) =>
-      `لاعب واحد من ${team} يؤكد النتيجة والسجل والبطاقات.`,
-    oneFromEachConfirms: "لاعب واحد من كل طرف يؤكد النتيجة والسجل والبطاقات.",
+      "يُفتح تسجيل النتيجة عند البداية للاعبي الفريقين والمنظّم، حتى يحفظها أحدهم.",
+    savingConfirms:
+      "الحفظ يؤكد النتيجة والسجل والبطاقات. من لا يوافق من اللاعبين يمكنه الاعتراض.",
     saveScore: "حفظ النتيجة",
     editScore: "تعديل النتيجة",
     scoreMissing: "النتيجة ناقصة",

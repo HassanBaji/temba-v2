@@ -61,6 +61,7 @@ export async function removeSet(
         match: locked,
         userId: args.userId,
         scoreChanged: true,
+        wholeScore: false,
       });
     }
   });

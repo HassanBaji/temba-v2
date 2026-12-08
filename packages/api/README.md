@@ -96,6 +96,29 @@ What to expect afterwards, besides what the first run brought: nobody but a plac
 
 What to expect afterwards (both runs): Levels players have already seen change with no Match behind the change; opponents' histories change too; Rating history is rewritten, not appended, and the old numbers are only in the backup; Notification emails, shared Result cards and shared Standing images already sent keep the old numbers.
 
+## Confirming scores entered before ADR-0123
+
+A score is confirmed by whoever enters it (ADR-0123). Matches whose score was entered before that rule, and were still waiting for the other side, stay pending until this command completes them. It needs `DATABASE_URL` in the shell or in `packages/api/.env`.
+
+```bash
+pnpm --filter @repo/api db:confirm-entered-scores              # dry run
+pnpm --filter @repo/api db:confirm-entered-scores -- --apply   # complete them
+```
+
+- **Dry run** (the default). Names the database host and lists every pending Match that has a result and at least one confirmation, oldest entry first, with its sport, the day it was played and the day the score was entered. It writes nothing. A Match marked not finished, a cancelled Game, a Match with no result and a level Knockout Match are not listed.
+- **Scores with no confirmation.** Listed separately and never completed: a Match reopened by a wrong-score report or an upheld Match dispute, or a score entered by an Organizer who was not playing. Each waits for one confirmation in the Apps, or for the Organizer's Complete.
+- **`--apply`**. Completes each listed Match in its own transaction, through the completion effect a score entry runs now. So each Match rates at today's Ratings, in the order the scores were entered; opens its Rating window; advances a Knockout winner; and, once every Match of its Game is complete, tells the Game's players and Organizers it finished (`game_finished`, with its Notification email). A Match that fails is printed with its error, the rest go on, and the command exits non-zero. A second run finds only what is still pending.
+
+Runbook:
+
+1. Deploy the change and run its migration (`0148_match_dispute_raised_organizer`).
+2. Dry run against production and read both lists with the owner. Each listed Match will move Levels and send Notifications when applied.
+3. Take a database backup on the host.
+4. Apply. Note the count it prints and any failure.
+5. Dry run again: the first list must be empty.
+
+There is no undo. A score confirmed by the run can be disputed by its players for seven days from the run, and an Organizer can report it wrong.
+
 ## Error codes
 
 | HTTP | tRPC code           | When                                                                                                              |

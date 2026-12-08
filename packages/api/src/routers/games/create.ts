@@ -404,8 +404,8 @@ async function publicGameVenue(
  * A Public Game: a groupless Friendly game that anyone inside its Level range
  * may join (ADR-0071). Only an Operator creates one, at any Venue that offers
  * its sport, and it always has a Level range (ADR-0122). At a partner Venue
- * it counts for Temba Level once one player from each side confirms its
- * score within 24 hours; anywhere else it is Unrated. A football one keeps
+ * it counts for Temba Level as soon as its score is entered (ADR-0123);
+ * anywhere else it is Unrated. A football one keeps
  * the usual side size and reads its Level range in OVR.
  */
 async function createPublicGame(

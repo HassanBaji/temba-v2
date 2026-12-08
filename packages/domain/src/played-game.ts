@@ -353,7 +353,11 @@ export type PlayedPadelInput = PlayedPlace & {
   ratingScope?: GameRatingScope;
   publicGame?: boolean;
   ratingImpact: PlayedRatingImpact | null;
-  confirmation: { confirmedByOrganizer?: boolean } | null;
+  confirmation: {
+    confirmedByOrganizer?: boolean;
+    requiredUserIds?: string[];
+    sideConfirmedUserIds?: string[];
+  } | null;
 };
 
 export type PlayedPadelModel = {
@@ -401,6 +405,20 @@ function padelRows(
       },
     ];
   });
+}
+
+/**
+ * One entry confirms a score (ADR-0123), so both pairs stand behind it only
+ * on a Match confirmed under the earlier rule, or one a player confirmed
+ * after it was reopened.
+ */
+function bothPairsConfirmed(confirmation: PlayedPadelInput["confirmation"]) {
+  const required = confirmation?.requiredUserIds;
+  const confirmed = confirmation?.sideConfirmedUserIds;
+  if (!required || !confirmed) {
+    return true;
+  }
+  return required.every((userId) => confirmed.includes(userId));
 }
 
 export function playedPadelModel(
@@ -508,7 +526,9 @@ export function playedPadelModel(
             )
           : input.confirmation?.confirmedByOrganizer
             ? m.byTheOrganizer
-            : m.byBothPairs,
+            : bothPairsConfirmed(input.confirmation)
+              ? m.byBothPairs
+              : m.whenEntered,
     },
     {
       label: m.format,
@@ -712,7 +732,9 @@ export function playedFootballModel(
           ? messages.rating.verifier.stamp.stampedBy(input.stampedByName)
           : input.confirmed.slot1 && input.confirmed.slot2
             ? m.byBothSides
-            : m.byTheOrganizer,
+            : input.confirmed.slot1 || input.confirmed.slot2
+              ? m.whenEntered
+              : m.byTheOrganizer,
     },
     {
       label: m.teams,

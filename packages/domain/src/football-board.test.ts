@@ -578,9 +578,12 @@ describe("score confirmation", () => {
     ).toBe("Waiting for one player from White to confirm.");
     expect(
       confirmationLine({ slot1: true, slot2: true }, names, true, "en"),
-    ).toBe("Both sides confirmed.");
+    ).toBe("Score confirmed.");
     expect(
       confirmationLine({ slot1: true, slot2: false }, names, true, "en"),
+    ).toBe("Score confirmed.");
+    expect(
+      confirmationLine({ slot1: false, slot2: false }, names, true, "en"),
     ).toBe("Confirmed by the Organizer.");
   });
 

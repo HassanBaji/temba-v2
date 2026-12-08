@@ -2,11 +2,9 @@ import { and, eq } from "drizzle-orm";
 
 import { MatchStatusEnum, matchDisputes } from "@repo/db";
 
-import { gameRatingScope } from "@repo/domain/game-rating-scope";
 import { MATCH_DISPUTE_DAYS } from "@repo/domain/match-dispute";
 
 import { type db } from "#src/db";
-import { type GameRow } from "#src/games/access";
 import { userIsOnMatchSlots } from "#src/games/user-is-on-match-slots";
 import { type MatchRow } from "#src/games/utils";
 
@@ -15,7 +13,6 @@ type DbClient = typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
 export type MatchDisputeRefusal =
-  | "not_counted"
   | "not_seated"
   | "not_completed"
   | "too_late"
@@ -33,26 +30,15 @@ export async function openMatchDisputeOf(database: DbClient, matchId: string) {
 
 /**
  * Why the User may not dispute the Match now, or `null` when they may: a
- * seated player of a completed Match that counted for Temba Level, within
- * seven days of its completion, while no other dispute on it is open. A Match
- * on an Unrated or tier Game, and a Public Game's score that stood without
- * the other side, never counted.
+ * seated player of a completed Match, within seven days of its completion,
+ * while no other dispute on it is open. A score counts as soon as it is
+ * entered, so every Match can be disputed, whether or not it counted for
+ * Temba Level (ADR-0123).
  */
 export async function matchDisputeRefusal(
   database: DbClient,
-  args: {
-    game: Pick<GameRow, "rated" | "groupRated">;
-    match: MatchRow;
-    userId: string;
-    now: Date;
-  },
+  args: { match: MatchRow; userId: string; now: Date },
 ): Promise<MatchDisputeRefusal | null> {
-  if (
-    gameRatingScope(args.game) !== "temba" ||
-    args.match.stoodUnconfirmedAt != null
-  ) {
-    return "not_counted";
-  }
   if (!(await userIsOnMatchSlots(database, args.match, args.userId))) {
     return "not_seated";
   }

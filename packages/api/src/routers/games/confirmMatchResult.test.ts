@@ -25,9 +25,11 @@ import { gameById } from "#src/routers/games/byId";
 import { completeMatch } from "#src/routers/games/completeMatch";
 import { confirmMatchResult } from "#src/routers/games/confirmMatchResult";
 import { removeSet } from "#src/routers/games/removeSet";
+import { reportWrongScore } from "#src/routers/games/reportWrongScore";
 import { scoreSet } from "#src/routers/games/scoreSet";
 import { createFriendlyGame } from "#src/games/create-friendly";
 import { createUnclaimedPlayer } from "#src/unclaimed-players/create-unclaimed-player";
+import { messagesFor } from "@repo/i18n/messages";
 import { createPgliteDb, type TestDatabase } from "@repo/db/testing";
 
 async function insertUser(database: TestDatabase, email: string) {
@@ -178,7 +180,7 @@ async function confirmedUserIds(database: TestDatabase, matchId: string) {
 }
 
 describe("Match result confirmation (ADR-0011)", () => {
-  it("auto-confirms the Set-entering User's side, and completes+rates on one confirmation from the other side (ADR-0114)", async () => {
+  it("records the Set-entering User's confirmation, and completes and rates on one confirmation, their own partner's included (ADR-0123)", async () => {
     const { db, close } = await createPgliteDb();
     try {
       const { game, matchId, sets, a, b, c, d } =
@@ -202,35 +204,31 @@ describe("Match result confirmation (ADR-0011)", () => {
         where: eq(matches.id, matchId),
       });
       expect(match?.status).not.toBe(MatchStatusEnum.COMPLETED);
-
-      // a's partner has nothing to add: their side already agreed.
-      await confirmMatchResult(db, { gameId: game.id, matchId, userId: b.id });
-      expect(await confirmedUserIds(db, matchId)).toEqual([a.id]);
-      match = await db.query.matches.findFirst({
-        where: eq(matches.id, matchId),
-      });
-      expect(match?.status).not.toBe(MatchStatusEnum.COMPLETED);
       expect(
         await db.query.ratingEvents.findMany({
           where: eq(ratingEvents.matchId, matchId),
         }),
       ).toHaveLength(0);
 
-      // One player of the other side completes and rates all four.
-      await confirmMatchResult(db, { gameId: game.id, matchId, userId: c.id });
+      await confirmMatchResult(db, { gameId: game.id, matchId, userId: b.id });
+      expect(await confirmedUserIds(db, matchId)).toEqual([a.id, b.id].sort());
       match = await db.query.matches.findFirst({
         where: eq(matches.id, matchId),
       });
       expect(match?.status).toBe(MatchStatusEnum.COMPLETED);
+      expect(match?.stoodUnconfirmedAt).toBeNull();
       const events = await db.query.ratingEvents.findMany({
         where: eq(ratingEvents.matchId, matchId),
       });
       expect(events).toHaveLength(4);
 
-      // c's partner tapping on a stale screen afterwards is not an error.
-      await expect(
-        confirmMatchResult(db, { gameId: game.id, matchId, userId: d.id }),
-      ).resolves.toEqual({ ok: true });
+      // The other side tapping on a stale screen afterwards is not an error.
+      for (const userId of [c.id, d.id]) {
+        await expect(
+          confirmMatchResult(db, { gameId: game.id, matchId, userId }),
+        ).resolves.toEqual({ ok: true });
+      }
+      expect(await confirmedUserIds(db, matchId)).toEqual([a.id, b.id].sort());
     } finally {
       await close();
     }
@@ -239,8 +237,7 @@ describe("Match result confirmation (ADR-0011)", () => {
   it("is idempotent: a duplicate confirmation does not insert a second row or double-fire completion", async () => {
     const { db, close } = await createPgliteDb();
     try {
-      const { game, matchId, sets, a, b, c, d } =
-        await setUpSeatedFriendlyMatch(db);
+      const { game, matchId, sets, a, c } = await setUpSeatedFriendlyMatch(db);
       const firstSet = sets[0];
       if (!firstSet) {
         throw new Error("Expected a Set shell");
@@ -254,17 +251,14 @@ describe("Match result confirmation (ADR-0011)", () => {
         slot1GamesWon: 6,
         slot2GamesWon: 2,
       });
-      // Repeated taps from the side that already agreed add nothing.
-      await confirmMatchResult(db, { gameId: game.id, matchId, userId: b.id });
-      await confirmMatchResult(db, { gameId: game.id, matchId, userId: b.id });
+      await confirmMatchResult(db, { gameId: game.id, matchId, userId: a.id });
+      await confirmMatchResult(db, { gameId: game.id, matchId, userId: a.id });
 
       const rows = await db.query.matchResultConfirmations.findMany({
         where: eq(matchResultConfirmations.matchId, matchId),
       });
       expect(rows.filter((row) => row.userId === a.id)).toHaveLength(1);
       expect(await confirmedUserIds(db, matchId)).toEqual([a.id]);
-
-      await confirmMatchResult(db, { gameId: game.id, matchId, userId: c.id });
 
       const match = await db.query.matches.findFirst({
         where: eq(matches.id, matchId),
@@ -276,8 +270,8 @@ describe("Match result confirmation (ADR-0011)", () => {
         }),
       ).toHaveLength(4);
 
-      // A duplicate confirmation after completion succeeds without
-      // double-firing the rating effect.
+      // A confirmation after completion succeeds without double-firing the
+      // rating effect.
       await expect(
         confirmMatchResult(db, { gameId: game.id, matchId, userId: c.id }),
       ).resolves.toEqual({ ok: true });
@@ -286,16 +280,16 @@ describe("Match result confirmation (ADR-0011)", () => {
           where: eq(ratingEvents.matchId, matchId),
         }),
       ).toHaveLength(4);
-      void d;
+      expect(await confirmedUserIds(db, matchId)).toEqual([a.id]);
     } finally {
       await close();
     }
   });
 
-  it("keeps the first confirmation time when a player confirms again", async () => {
+  it("keeps the time the score was entered when its enterer confirms it", async () => {
     const { db, close } = await createPgliteDb();
     try {
-      const { game, matchId, sets, a, c } = await setUpSeatedFriendlyMatch(db);
+      const { game, matchId, sets, a } = await setUpSeatedFriendlyMatch(db);
       await scoreSet(db, {
         gameId: game.id,
         matchId,
@@ -304,23 +298,27 @@ describe("Match result confirmation (ADR-0011)", () => {
         slot1GamesWon: 6,
         slot2GamesWon: 2,
       });
-      await confirmMatchResult(db, { gameId: game.id, matchId, userId: c.id });
       const confirmedAt = async () =>
         (
           await db.query.matchResultConfirmations.findMany({
             where: eq(matchResultConfirmations.matchId, matchId),
           })
-        ).find((row) => row.userId === c.id)?.confirmedAt;
-      const first = await confirmedAt();
+        ).find((row) => row.userId === a.id)?.confirmedAt;
+      const entered = await confirmedAt();
+      expect(entered).toBeInstanceOf(Date);
       await new Promise((resolve) => setTimeout(resolve, 5));
-      await confirmMatchResult(db, { gameId: game.id, matchId, userId: c.id });
-      expect(await confirmedAt()).toEqual(first);
+      await confirmMatchResult(db, { gameId: game.id, matchId, userId: a.id });
+      expect(await confirmedAt()).toEqual(entered);
+      const match = await db.query.matches.findFirst({
+        where: eq(matches.id, matchId),
+      });
+      expect(match?.status).toBe(MatchStatusEnum.COMPLETED);
     } finally {
       await close();
     }
   });
 
-  it("refuses a seated player who is not an Organizer completing the Match alone", async () => {
+  it("keeps the Organizer's Complete to Organizers: a seated player confirms the score instead", async () => {
     const { db, close } = await createPgliteDb();
     try {
       const { game, matchId, sets, a, b } = await setUpSeatedFriendlyMatch(db);
@@ -353,12 +351,18 @@ describe("Match result confirmation (ADR-0011)", () => {
         userId: a.id,
       });
       expect(organizerView.matches[0]?.canComplete).toBe(true);
+
+      await confirmMatchResult(db, { gameId: game.id, matchId, userId: b.id });
+      const confirmed = await db.query.matches.findFirst({
+        where: eq(matches.id, matchId),
+      });
+      expect(confirmed?.status).toBe(MatchStatusEnum.COMPLETED);
     } finally {
       await close();
     }
   });
 
-  it("clears the others' confirmations when a Set is removed, so the losing side cannot flip the result", async () => {
+  it("clears the others' confirmations when a Set is removed and records the remover's: what is left waits for one confirmation", async () => {
     const { db, close } = await createPgliteDb();
     try {
       const { game, matchId, sets, b, c, d } =
@@ -390,10 +394,7 @@ describe("Match result confirmation (ADR-0011)", () => {
       await removeSet(db, { ...base, setId: sets[0]!.id, userId: d.id });
       await removeSet(db, { ...base, setId: sets[2]!.id, userId: d.id });
       expect(await confirmedUserIds(db, matchId)).toEqual([d.id]);
-
-      // d's partner cannot complete the flipped result for the other side.
-      await confirmMatchResult(db, { ...base, userId: c.id });
-      const match = await db.query.matches.findFirst({
+      let match = await db.query.matches.findFirst({
         where: eq(matches.id, matchId),
       });
       expect(match?.status).toBe(MatchStatusEnum.PENDING);
@@ -402,6 +403,17 @@ describe("Match result confirmation (ADR-0011)", () => {
           where: eq(ratingEvents.matchId, matchId),
         }),
       ).toHaveLength(0);
+
+      await confirmMatchResult(db, { ...base, userId: c.id });
+      match = await db.query.matches.findFirst({
+        where: eq(matches.id, matchId),
+      });
+      expect(match?.status).toBe(MatchStatusEnum.COMPLETED);
+      expect(
+        await db.query.ratingEvents.findMany({
+          where: eq(ratingEvents.matchId, matchId),
+        }),
+      ).toHaveLength(4);
     } finally {
       await close();
     }
@@ -450,10 +462,10 @@ describe("Match result confirmation (ADR-0011)", () => {
     }
   });
 
-  it("refuses an already-completed Match", async () => {
+  it("answers ok on an already-completed Match for anyone who may confirm, and still refuses everyone else", async () => {
     const { db, close } = await createPgliteDb();
     try {
-      const { game, matchId, sets, a, b, c, d } =
+      const { game, matchId, sets, a, b, c, outsider } =
         await setUpSeatedFriendlyMatch(db);
       const firstSet = sets[0];
       if (!firstSet) {
@@ -467,15 +479,29 @@ describe("Match result confirmation (ADR-0011)", () => {
         slot1GamesWon: 6,
         slot2GamesWon: 2,
       });
-      // Organizer force-completes without full confirmation.
       await completeMatch(db, { gameId: game.id, matchId, userId: a.id });
 
-      // The other side never agreed, so their tap is refused.
+      for (const userId of [a.id, b.id, c.id]) {
+        await expect(
+          confirmMatchResult(db, { gameId: game.id, matchId, userId }),
+        ).resolves.toEqual({ ok: true });
+      }
       await expect(
-        confirmMatchResult(db, { gameId: game.id, matchId, userId: c.id }),
-      ).rejects.toBeInstanceOf(TRPCError);
-      void b;
-      void d;
+        confirmMatchResult(db, {
+          gameId: game.id,
+          matchId,
+          userId: outsider.id,
+        }),
+      ).rejects.toMatchObject({
+        code: "BAD_REQUEST",
+        message: messagesFor("en").game.errors.matchCompleted,
+      });
+      expect(await confirmedUserIds(db, matchId)).toEqual([a.id]);
+      expect(
+        await db.query.ratingEvents.findMany({
+          where: eq(ratingEvents.matchId, matchId),
+        }),
+      ).toHaveLength(4);
     } finally {
       await close();
     }
@@ -575,11 +601,10 @@ describe("Match result confirmation (ADR-0011)", () => {
     }
   });
 
-  it("lets the other side correct a later Set: the Apps resend every Set in order, and the unchanged first one must not complete the Match", async () => {
+  it("lets the other side correct a later Set through the per-Set door: an older client resends every Set in order, and nothing completes before one confirmation", async () => {
     const { db, close } = await createPgliteDb();
     try {
-      const { game, matchId, sets, b, c, d } =
-        await setUpSeatedFriendlyMatch(db);
+      const { game, matchId, sets, b, c } = await setUpSeatedFriendlyMatch(db);
       const base = { gameId: game.id, matchId };
       const entered = [
         { setId: sets[0]!.id, slot1GamesWon: 6, slot2GamesWon: 2 },
@@ -617,15 +642,67 @@ describe("Match result confirmation (ADR-0011)", () => {
         }),
       ).toHaveLength(0);
 
-      // The corrected score still takes one tap from the side that entered
-      // the first one.
       await confirmMatchResult(db, { ...base, userId: b.id });
       match = await db.query.matches.findFirst({
         where: eq(matches.id, matchId),
         with: { sets: true },
       });
       expect(match?.status).toBe(MatchStatusEnum.COMPLETED);
-      void d;
+      expect(
+        await db.query.ratingEvents.findMany({
+          where: eq(ratingEvents.matchId, matchId),
+        }),
+      ).toHaveLength(4);
+    } finally {
+      await close();
+    }
+  });
+
+  it("completes a Match reopened as wrong, which kept its score, on one seated player's confirmation", async () => {
+    const { db, close } = await createPgliteDb();
+    try {
+      const { game, matchId, sets, a, c, d } =
+        await setUpSeatedFriendlyMatch(db);
+      const base = { gameId: game.id, matchId };
+      await scoreSet(db, {
+        ...base,
+        setId: sets[0]!.id,
+        userId: a.id,
+        slot1GamesWon: 6,
+        slot2GamesWon: 2,
+      });
+      await confirmMatchResult(db, { ...base, userId: c.id });
+      await reportWrongScore(db, { ...base, userId: a.id });
+
+      let match = await db.query.matches.findFirst({
+        where: eq(matches.id, matchId),
+        with: { sets: { orderBy: (table, { asc }) => [asc(table.setNumber)] } },
+      });
+      expect(match?.status).toBe(MatchStatusEnum.PENDING);
+      expect([
+        match?.sets[0]?.slot1GamesWon,
+        match?.sets[0]?.slot2GamesWon,
+      ]).toEqual([6, 2]);
+      expect(await confirmedUserIds(db, matchId)).toEqual([]);
+      expect(
+        await db.query.ratingEvents.findMany({
+          where: eq(ratingEvents.matchId, matchId),
+        }),
+      ).toHaveLength(0);
+
+      await confirmMatchResult(db, { ...base, userId: d.id });
+
+      match = await db.query.matches.findFirst({
+        where: eq(matches.id, matchId),
+        with: { sets: true },
+      });
+      expect(match?.status).toBe(MatchStatusEnum.COMPLETED);
+      expect(await confirmedUserIds(db, matchId)).toEqual([d.id]);
+      expect(
+        await db.query.ratingEvents.findMany({
+          where: eq(ratingEvents.matchId, matchId),
+        }),
+      ).toHaveLength(4);
     } finally {
       await close();
     }
@@ -670,7 +747,7 @@ describe("Match result confirmation (ADR-0011)", () => {
     const { db, close } = await createPgliteDb();
     try {
       for (const path of ["confirmation", "force-complete"] as const) {
-        const { game, matchId, sets, a, b, c, d } =
+        const { game, matchId, sets, a, c } =
           await setUpSeatedFriendlyMatch(db);
         const firstSet = sets[0];
         if (!firstSet) {
@@ -699,9 +776,11 @@ describe("Match result confirmation (ADR-0011)", () => {
         });
 
         if (path === "confirmation") {
-          for (const userId of [b.id, c.id, d.id]) {
-            await confirmMatchResult(db, { gameId: game.id, matchId, userId });
-          }
+          await confirmMatchResult(db, {
+            gameId: game.id,
+            matchId,
+            userId: c.id,
+          });
         } else {
           await completeMatch(db, { gameId: game.id, matchId, userId: a.id });
         }
@@ -810,7 +889,7 @@ async function ratedUserIds(database: TestDatabase, matchId: string) {
 }
 
 describe("Match result confirmation with Unclaimed players (D14)", () => {
-  it("completes and rates once the three account holders confirm", async () => {
+  it("completes and rates on one account holder's confirmation, the Unclaimed player included", async () => {
     const { db, close } = await createPgliteDb();
     try {
       const f = await setUpMatchWithUnclaimed(db, {
@@ -829,13 +908,15 @@ describe("Match result confirmation with Unclaimed players (D14)", () => {
         slot1GamesWon: 6,
         slot2GamesWon: 2,
       });
-      await confirmMatchResult(db, {
-        gameId: f.game.id,
-        matchId: f.matchId,
-        userId: f.b.id,
-      });
       expect(await matchStatus(db, f.matchId)).not.toBe(
         MatchStatusEnum.COMPLETED,
+      );
+      const details = await gameById(db, {
+        gameId: f.game.id,
+        userId: f.c.id,
+      });
+      expect(details.matchResultConfirmation?.requiredUserIds.sort()).toEqual(
+        [f.a.id, f.b.id, f.c.id].sort(),
       );
 
       await confirmMatchResult(db, {
@@ -857,14 +938,13 @@ describe("Match result confirmation with Unclaimed players (D14)", () => {
     }
   });
 
-  it("completes a side of two Unclaimed players once the other side and an Organizer confirm", async () => {
+  it("refuses a confirmation in an Unclaimed player's name", async () => {
     const { db, close } = await createPgliteDb();
     try {
       const f = await setUpMatchWithUnclaimed(db, {
-        unclaimed: ["c", "d"],
+        unclaimed: ["d"],
         organizerSeated: false,
       });
-
       await scoreSet(db, {
         gameId: f.game.id,
         matchId: f.matchId,
@@ -873,36 +953,67 @@ describe("Match result confirmation with Unclaimed players (D14)", () => {
         slot1GamesWon: 6,
         slot2GamesWon: 2,
       });
-      await confirmMatchResult(db, {
-        gameId: f.game.id,
-        matchId: f.matchId,
-        userId: f.b.id,
-      });
-      expect(await matchStatus(db, f.matchId)).not.toBe(
-        MatchStatusEnum.COMPLETED,
-      );
 
-      const details = await gameById(db, {
-        gameId: f.game.id,
-        userId: f.organizer.id,
-      });
-      expect(details.matchResultConfirmation?.requiredUserIds.sort()).toEqual(
-        [f.a.id, f.b.id].sort(),
-      );
-      expect(details.matchResultConfirmation?.organizerSides).toEqual([
-        { slot: 2, confirmed: false },
-      ]);
+      await expect(
+        confirmMatchResult(db, {
+          gameId: f.game.id,
+          matchId: f.matchId,
+          userId: f.d.id,
+        }),
+      ).rejects.toMatchObject({ code: "FORBIDDEN" });
 
-      await confirmMatchResult(db, {
-        gameId: f.game.id,
-        matchId: f.matchId,
-        userId: f.organizer.id,
-      });
+      expect(await matchStatus(db, f.matchId)).toBe(MatchStatusEnum.PENDING);
+      expect(await ratedUserIds(db, f.matchId)).toEqual([]);
+    } finally {
+      await close();
+    }
+  });
 
-      expect(await matchStatus(db, f.matchId)).toBe(MatchStatusEnum.COMPLETED);
-      expect(await ratedUserIds(db, f.matchId)).toEqual(
-        [f.a.id, f.b.id, f.c.id, f.d.id].sort(),
-      );
+  it("completes a Match against two Unclaimed players on one confirmation, from the account holders' side or from an Organizer", async () => {
+    const { db, close } = await createPgliteDb();
+    try {
+      for (const confirmer of ["b", "organizer"] as const) {
+        const f = await setUpMatchWithUnclaimed(db, {
+          unclaimed: ["c", "d"],
+          organizerSeated: false,
+        });
+
+        await scoreSet(db, {
+          gameId: f.game.id,
+          matchId: f.matchId,
+          setId: f.firstSetId,
+          userId: f.a.id,
+          slot1GamesWon: 6,
+          slot2GamesWon: 2,
+        });
+        expect(await matchStatus(db, f.matchId)).not.toBe(
+          MatchStatusEnum.COMPLETED,
+        );
+
+        const details = await gameById(db, {
+          gameId: f.game.id,
+          userId: f.organizer.id,
+        });
+        expect(details.matchResultConfirmation?.requiredUserIds.sort()).toEqual(
+          [f.a.id, f.b.id].sort(),
+        );
+        expect(details.matchResultConfirmation?.organizerSides).toEqual([
+          { slot: 2, confirmed: false },
+        ]);
+
+        await confirmMatchResult(db, {
+          gameId: f.game.id,
+          matchId: f.matchId,
+          userId: f[confirmer].id,
+        });
+
+        expect(await matchStatus(db, f.matchId)).toBe(
+          MatchStatusEnum.COMPLETED,
+        );
+        expect(await ratedUserIds(db, f.matchId)).toEqual(
+          [f.a.id, f.b.id, f.c.id, f.d.id].sort(),
+        );
+      }
     } finally {
       await close();
     }
@@ -1024,7 +1135,7 @@ describe("an Organizer's confirmation is final (ADR-0044)", () => {
     }
   });
 
-  it("keeps a seated Organizer's score entry waiting until they confirm", async () => {
+  it("keeps a Set entered by a seated Organizer waiting until they confirm", async () => {
     const { db, close } = await createPgliteDb();
     try {
       const f = await setUpMatchWithUnclaimed(db, {
@@ -1090,6 +1201,12 @@ describe("an Organizer's confirmation is final (ADR-0044)", () => {
         userId: appointed.id,
       });
       expect(await matchStatus(db, f.matchId)).toBe(MatchStatusEnum.COMPLETED);
+      const details = await gameById(db, {
+        gameId: f.game.id,
+        userId: f.c.id,
+      });
+      expect(details.matchResultConfirmation?.confirmedByOrganizer).toBe(false);
+      expect(details.matchResultConfirmation?.confirmedAt).toBeInstanceOf(Date);
     } finally {
       await close();
     }

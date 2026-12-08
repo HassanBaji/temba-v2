@@ -49,8 +49,8 @@ function scoreOf(draft: GamesDraft): TournamentScore | null {
 
 /**
  * A tournament score is the games each team won, as one Set (ADR-0062), saved
- * through `games.enterTournamentScore`, which asks the other team to confirm.
- * That team confirms it through `games.confirmMatchResult`, or corrects it.
+ * through `games.enterTournamentScore`, which confirms it (ADR-0123). A Match
+ * reopened with its score is confirmed through `games.confirmMatchResult`.
  */
 function MatchScore({
   match,

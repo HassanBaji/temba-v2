@@ -13,10 +13,7 @@ import { type db } from "#src/db";
 import { requireGame } from "#src/games/access";
 import { knockoutLevelMessage } from "#src/games/knockout-advance";
 import { matchVerifierStampOf } from "#src/games/match-result-confirmations";
-import {
-  runMatchCompletionEffect,
-  standUnconfirmedIfConfirmWindowClosed,
-} from "#src/games/run-match-completion-effect";
+import { runMatchCompletionEffect } from "#src/games/run-match-completion-effect";
 import {
   verifierStampRefusal,
   type VerifierStampRefusal,
@@ -59,9 +56,7 @@ function refusalError(refusal: VerifierStampRefusal, locale: Locale) {
  * confirmation by a neutral party, so the Match completes at once and rates
  * as it would on the players' agreement, at the Game's own weight. The
  * Verifier must not be seated in the Match, and its score must be entered. A
- * Public Game's score whose 24 hours ran out stands without counting, as a
- * late confirmation does (ADR-0071). A repeat by the same Verifier changes
- * nothing.
+ * repeat by the same Verifier changes nothing.
  */
 export async function stampMatch(
   database: DbClient,
@@ -97,12 +92,6 @@ export async function stampMatch(
   const venueId = game.venueId;
   if (!venueId) {
     throw refusalError("not_verifier", locale);
-  }
-
-  if (
-    await standUnconfirmedIfConfirmWindowClosed(database, game, match.id, now)
-  ) {
-    return { ok: true as const };
   }
 
   await database.transaction(async (tx) => {

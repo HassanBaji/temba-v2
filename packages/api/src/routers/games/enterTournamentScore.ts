@@ -24,7 +24,7 @@ import {
 } from "#src/games/match-result-confirmations";
 import { requireMatchOnGame } from "#src/games/require-match-on-game";
 import { runMatchCompletionEffect } from "#src/games/run-match-completion-effect";
-import { askOtherTeamToConfirm, seatedSlot } from "#src/games/tournament-score";
+import { seatedSlot } from "#src/games/tournament-score";
 import { reportWrongScore } from "#src/routers/games/reportWrongScore";
 import { removeJob } from "#src/jobs/enqueue";
 import { scoreStandsJobKey } from "#src/jobs/specs";
@@ -36,10 +36,10 @@ type DbClient = typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 /**
  * Games won by each team in a tournament Match, as one Set (ADR-0062).
- * A seated player's score waits for one tap from the other team, and stands
- * on its own after ten minutes. An Organizer sets the score outright, whether
- * or not they play in the Match (ADR-0075), including over a confirmed one,
- * which is first reopened under the usual wrong-score rule.
+ * Whoever enters the score confirms it, a seated player as an Organizer
+ * does, and the Match completes at once (ADR-0123). Only an Organizer sets
+ * a score over a confirmed one, playing in the Match or not (ADR-0075); it
+ * is first reopened under the usual wrong-score rule.
  */
 export async function enterTournamentScore(
   database: DbClient,
@@ -92,8 +92,6 @@ export async function enterTournamentScore(
       message: messagesFor(locale).tournament.errors.scoreTeamsOrOrganizer,
     });
   }
-  const final = organizer;
-
   const now = new Date();
   // Checked under the Match lock and before any reopening, so a refused
   // score leaves a confirmed one, its ratings and its Knockout winner as
@@ -106,7 +104,7 @@ export async function enterTournamentScore(
         message: messagesFor(locale).game.errors.matchCancelled,
       });
     }
-    if (locked.status === MatchStatusEnum.COMPLETED && !final) {
+    if (locked.status === MatchStatusEnum.COMPLETED && !organizer) {
       throw new TRPCError({
         code: "FORBIDDEN",
         message: messagesFor(locale).tournament.errors.scoreConfirmed,
@@ -170,23 +168,11 @@ export async function enterTournamentScore(
     if (slot != null) {
       await recordMatchResultConfirmation(tx, match.id, args.userId);
     }
-    if (final) {
-      await removeJob(tx, scoreStandsJobKey(match.id));
-      await runMatchCompletionEffect(tx, game, match.id);
-    }
+    await removeJob(tx, scoreStandsJobKey(match.id));
+    await runMatchCompletionEffect(tx, game, match.id);
   });
 
-  if (final) {
-    return { ok: true as const, final: true };
-  }
-  await askOtherTeamToConfirm(database, {
-    game,
-    match,
-    enteringSlot: slot ?? 1,
-    actorUserId: args.userId,
-    enteredAt: now,
-  });
-  return { ok: true as const, final: false };
+  return { ok: true as const, final: true };
 }
 
 export const enterTournamentScoreProcedure = protectedProcedure

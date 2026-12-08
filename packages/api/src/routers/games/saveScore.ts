@@ -2,18 +2,12 @@ import { TRPCError } from "@trpc/server";
 import { asc, eq } from "drizzle-orm";
 import { z } from "zod";
 
-import {
-  MatchStatusEnum,
-  matchScoreChanges,
-  matchSets,
-  matches,
-} from "@repo/db";
+import { matchScoreChanges, matchSets } from "@repo/db";
 
 import {
   FRIENDLY_SET_GAMES_MAX,
   FRIENDLY_SET_GAMES_MIN,
 } from "@repo/domain/friendly-game-results";
-import { isPublicGame } from "@repo/domain/game-rating-scope";
 import { matchOutcome } from "@repo/domain/match-outcome";
 import {
   SCORE_CHANGE_REASONS,
@@ -27,10 +21,7 @@ import { type db } from "#src/db";
 import { isGameOrganizer, requireGame } from "#src/games/access";
 import { assertMayWriteSets } from "#src/games/assert-may-write-sets";
 import { bothSlottedTeamsComplete } from "#src/games/both-slotted-teams-complete";
-import {
-  notifyOtherSideOfScore,
-  settleConfirmationsAfterSetChange,
-} from "#src/games/confirmations-after-set-change";
+import { settleConfirmationsAfterSetChange } from "#src/games/confirmations-after-set-change";
 import { lockMatch } from "#src/games/lock-rows";
 import { requireMatchOnGame } from "#src/games/require-match-on-game";
 
@@ -44,13 +35,12 @@ type ScoreToSave = {
 
 /**
  * Saves a padel Match's Sets in one call, so the score is entered or changed
- * as a whole and never confirmed half-way through (ADR-0115). Whoever saves
- * it is confirmed, which confirms their side, and every other confirmation
- * goes. Changing a score that already had a result keeps what it replaced
- * and the optional reason, and asks the other side to confirm the new one.
- * Sets left out keep their games. The same score saved again changes
- * nothing, except on a Public Game, where it agrees with the score
- * (ADR-0071).
+ * as a whole (ADR-0115). Whoever saves it confirms it, and the Match
+ * completes at once (ADR-0123): a player who thinks it wrong raises a Match
+ * dispute. Changing a score that already had a result, on a Match reopened
+ * by a wrong-score report or an upheld dispute, keeps what it replaced and
+ * the optional reason. Sets left out keep their games. The same score saved
+ * again agrees with it, which completes a reopened Match too.
  */
 export async function saveScore(
   database: DbClient,
@@ -136,11 +126,10 @@ export async function saveScore(
       match: locked,
       userId: args.userId,
       scoreChanged,
+      wholeScore: true,
     });
 
-    const replacedAResult =
-      scoreChanged && matchOutcome(stored).result !== "none";
-    if (replacedAResult) {
+    if (scoreChanged && matchOutcome(stored).result !== "none") {
       await tx.insert(matchScoreChanges).values({
         matchId: locked.id,
         changedByUserId: args.userId,
@@ -152,18 +141,6 @@ export async function saveScore(
         })),
         createdAt: now,
       });
-      const after = await tx.query.matches.findFirst({
-        where: eq(matches.id, locked.id),
-        columns: { status: true },
-      });
-      // A Public Game's changed score already asked them, with its 24 hours.
-      if (after?.status === MatchStatusEnum.PENDING && !isPublicGame(game)) {
-        await notifyOtherSideOfScore(tx, {
-          game,
-          match: locked,
-          userId: args.userId,
-        });
-      }
     }
     return { ok: true as const, changed: scoreChanged };
   });

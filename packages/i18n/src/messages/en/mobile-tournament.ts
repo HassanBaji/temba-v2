@@ -66,8 +66,7 @@ export const mobileTournament = {
   },
   score: {
     sectionTitle: "Score your Matches",
-    sectionNote:
-      "Enter the games each team won. The other team gets a tap to confirm.",
+    sectionNote: "Enter the games each team won. Saving a score confirms it.",
     completeFailed: "Could not complete the Match",
     box: (team: string, set: string) => `${team}, ${set}`,
     saveScore: "Save score",
@@ -239,7 +238,7 @@ export const mobileTournament = {
     scorers: "Scorers",
     title: "Score",
     placeholderNote:
-      "Entered by either side after the game, confirmed by the other.",
+      "Entered by either side after the game. It counts as soon as it is saved.",
     enterScore: "Enter score",
     confirmed: "Confirmed",
     waitingToConfirm: "Waiting to confirm",
@@ -256,11 +255,9 @@ export const mobileTournament = {
     loadFailed: "The game could not be loaded",
     closed: "The score is closed",
     closedLine:
-      "The score opens at kick-off for players on the teams and the organizer, until both sides confirm it.",
-    oneFromConfirms: (team: string) =>
-      `One player from ${team} confirms the score, the log and the cards.`,
-    oneFromEachConfirms:
-      "One player from each side confirms the score, the log and the cards.",
+      "The score opens at kick-off for players on the teams and the organizer, until one of them saves it.",
+    savingConfirms:
+      "Saving confirms the score, the log and the cards. A player who disagrees can dispute it.",
     saveScore: "Save score",
     editScore: "Edit score",
     scoreMissing: "Score missing",

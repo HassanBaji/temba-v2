@@ -10,7 +10,6 @@ import {
   matchGoals,
   matchSets,
 } from "@repo/db";
-import { isPublicGame } from "@repo/domain/game-rating-scope";
 import { squadsReadyForScore } from "@repo/domain/matchday-squad";
 import { DEFAULT_LOCALE, type Locale } from "@repo/i18n/locale";
 import { messagesFor } from "@repo/i18n/messages";
@@ -49,18 +48,11 @@ import {
   footballSides,
 } from "#src/games/football-lineup";
 import {
-  askOtherSideToConfirm,
-  keepPublicGameConfirmation,
-} from "#src/games/confirmations-after-set-change";
-import {
   clearMatchResultConfirmationsExceptUser,
-  matchResultFullyConfirmed,
+  keepMatchResultConfirmation,
   recordMatchResultConfirmation,
 } from "#src/games/match-result-confirmations";
-import {
-  runMatchCompletionEffect,
-  standUnconfirmedIfConfirmWindowClosed,
-} from "#src/games/run-match-completion-effect";
+import { runMatchCompletionEffect } from "#src/games/run-match-completion-effect";
 
 type DbClient = typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
 
@@ -209,7 +201,7 @@ async function checkAndWriteScore(
   const scoreChanged =
     existing?.slot1GamesWon !== args.slot1Goals ||
     existing.slot2GamesWon !== args.slot2Goals;
-  // Goals feed OVR (ADR-0069), so who scored is part of what both sides agree.
+  // Goals feed OVR (ADR-0069), so who scored is part of the Score.
   const scorersChanged = !sameScorers(
     await database.query.matchGoals.findMany({
       where: eq(matchGoals.matchId, match.id),
@@ -268,34 +260,13 @@ async function checkAndWriteScore(
         );
       }
     }
-    const changed = scoreChanged || scorersChanged || logChanged;
-    if (changed) {
+    // The earliest confirmation is who entered the Score, so a changed one
+    // starts again from whoever changed it.
+    if (scoreChanged || scorersChanged || logChanged) {
       await clearMatchResultConfirmationsExceptUser(tx, match.id, args.userId);
-    }
-    if (isPublicGame(game)) {
-      // The enterer is confirmed and the other side's 24 hours start; the
-      // same Score saved again moves neither, and after the 24 hours lets
-      // the Score stand without counting (ADR-0071).
-      if (changed) {
-        await recordMatchResultConfirmation(tx, match.id, args.userId);
-        await askOtherSideToConfirm(tx, { game, match, userId: args.userId });
-      } else if (
-        !(await standUnconfirmedIfConfirmWindowClosed(
-          tx,
-          game,
-          match.id,
-          now,
-        )) &&
-        onSide
-      ) {
-        await keepPublicGameConfirmation(tx, {
-          game,
-          match,
-          userId: args.userId,
-        });
-      }
-    } else if (onSide) {
       await recordMatchResultConfirmation(tx, match.id, args.userId);
+    } else {
+      await keepMatchResultConfirmation(tx, match.id, args.userId);
     }
   });
   return match;
@@ -304,11 +275,10 @@ async function checkAndWriteScore(
 /**
  * Saves a football Match's Score (stored as its one Set, goals as games won)
  * and, optionally, who scored and the Match log of goals, own goals and
- * cards, which must add up to the Score and its scorers. A player on either side or an Organizer may
- * enter it once the Game has kicked off. The player who enters a Score
- * confirms it for their side; a changed Score, list of who scored or Match
- * log asks the other side again. On a Public Game that also restarts the
- * other side's 24 hours to confirm.
+ * cards, which must add up to the Score and its scorers. A player on either
+ * side or an Organizer may enter it once the Game has kicked off. Whoever
+ * enters it confirms it, and the Match completes at once (ADR-0123): a
+ * player who thinks it wrong raises a Match dispute.
  * On a Challenge Game the Game row is locked first, as `nameChallengeSquad`
  * locks it, so a squad save and a first Score cannot both pass their checks.
  */
@@ -330,9 +300,7 @@ export async function saveFootballScore(
       })
     : await checkAndWriteScore(database, game, args, now);
 
-  if (await matchResultFullyConfirmed(database, match)) {
-    await runMatchCompletionEffect(database, game, match.id);
-  }
+  await runMatchCompletionEffect(database, game, match.id);
   return { ok: true as const };
 }
 

@@ -221,7 +221,7 @@ export const webTournament = {
     editScore: "تعديل النتيجة",
     enterScore: "إدخال النتيجة",
     scorers: "المسجّلون",
-    emptyNote: "يُدخلها أحد الفريقين بعد المباراة، ويؤكّدها الفريق الآخر.",
+    emptyNote: "يُدخلها أحد الفريقين بعد المباراة. تُحتسب فور حفظها.",
     goalsOutput: (team: string) => `أهداف ${team}`,
     oneGoalFewer: (team: string) => `هدف أقل لـ${team}`,
     oneGoalMore: (team: string) => `هدف أكثر لـ${team}`,
@@ -229,10 +229,9 @@ export const webTournament = {
     loadFailed: "تعذّر تحميل المباراة",
     closedTitle: "النتيجة مغلقة",
     closedBody:
-      "تُفتح النتيجة عند البداية للاعبي الفريقين والمنظّم، حتى يؤكّدها الفريقان.",
+      "تُفتح النتيجة عند البداية للاعبي الفريقين والمنظّم، حتى يحفظها أحدهم.",
     saveScore: "حفظ النتيجة",
-    otherConfirms: (team: string) =>
-      `لاعب واحد من ${team} يؤكّد النتيجة والسجل والبطاقات.`,
-    eachSideConfirms: "لاعب واحد من كل فريق يؤكّد النتيجة والسجل والبطاقات.",
+    savingConfirms:
+      "الحفظ يؤكّد النتيجة والسجل والبطاقات. من لا يوافق من اللاعبين يمكنه الاعتراض.",
   },
 } satisfies typeof source;

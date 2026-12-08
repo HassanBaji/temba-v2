@@ -130,9 +130,6 @@ export function FootballScoreScreen({ gameId }: { gameId: string }) {
       .sort(byKeeperThenLevel);
   const everyone = [...members(1), ...members(2)];
   const score = logScore(lines);
-  const viewerSide = board.data.viewer.sideIndex;
-  const otherName =
-    viewerSide === 1 ? names.slot2 : viewerSide === 2 ? names.slot1 : null;
   const step = (side: Side, delta: -1 | 1) =>
     delta > 0 ? log.addUnknownGoal(side) : log.removeLatestGoal(side);
   const redFor =
@@ -145,9 +142,7 @@ export function FootballScoreScreen({ gameId }: { gameId: string }) {
   ]
     .filter(Boolean)
     .join(messages.tournament.listSeparator);
-  const confirmLine = otherName
-    ? m.oneFromConfirms(otherName)
-    : m.oneFromEachConfirms;
+  const confirmLine = m.savingConfirms;
   const editing = lines.find((line) => line.id === editingId) ?? null;
 
   return (

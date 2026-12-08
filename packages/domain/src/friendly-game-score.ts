@@ -154,8 +154,8 @@ export function scoreFooterNote(
   }
   if (phase === "final") {
     return confirmedAtLabel
-      ? m.confirmedByBothSidesOn(confirmedAtLabel)
-      : m.confirmedByBothSides;
+      ? m.confirmedOn(confirmedAtLabel)
+      : m.confirmedNoDate;
   }
   if (scoreIsOpen(phase)) {
     return m.noScoreYet;
@@ -166,9 +166,10 @@ export function scoreFooterNote(
 export type ScoreOrganizerSide = { slot: 1 | 2; confirmed: boolean };
 
 /**
- * One player from each side confirms a Match (ADR-0114).
- * `sideConfirmedUserIds` are the account holders whose side is confirmed, by
- * their own tap or a partner's; `requiredUserIds` are all who may confirm.
+ * Who stands behind a Match's score: whoever entered it, and anyone who
+ * confirmed it while it was pending (ADR-0123). `sideConfirmedUserIds` are
+ * the account holders whose side is confirmed, by their own tap or a
+ * partner's; `requiredUserIds` are all who may confirm.
  */
 export type ScoreConfirmation = {
   confirmedUserIds: string[];

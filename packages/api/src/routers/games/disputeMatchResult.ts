@@ -16,7 +16,7 @@ import { DEFAULT_LOCALE, type Locale } from "@repo/i18n/locale";
 import { protectedProcedure } from "#src/trpc";
 import { resolveAppUser } from "#src/auth/resolve-app-user";
 import { type db } from "#src/db";
-import { requireGame } from "#src/games/access";
+import { gameAdminUserIds, requireGame } from "#src/games/access";
 import {
   matchDisputeRefusal,
   type MatchDisputeRefusal,
@@ -28,11 +28,6 @@ type DbClient = typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
 function refusalError(refusal: MatchDisputeRefusal, locale: Locale) {
   const errors = messagesFor(locale).rating.dispute.errors;
   switch (refusal) {
-    case "not_counted":
-      return new TRPCError({
-        code: "PRECONDITION_FAILED",
-        message: errors.notCounted,
-      });
     case "not_seated":
       return new TRPCError({ code: "FORBIDDEN", message: errors.notSeated });
     case "not_completed":
@@ -51,10 +46,12 @@ function refusalError(refusal: MatchDisputeRefusal, locale: Locale) {
 }
 
 /**
- * A seated player says a Match that counted for Temba Level is wrong. The
- * dispute waits for an Operator, and every Operator is told, found through
- * `user.is_operator` (ADR-0081). One open dispute per Match; the partial
- * unique index settles two players racing.
+ * A seated player says a completed Match is wrong. The dispute waits for an
+ * Operator, and every Operator is told, found through `user.is_operator`
+ * (ADR-0081). The Game's Organizers, the Group owner among them, are told
+ * too, since one of them may reopen the score themselves (ADR-0123). One
+ * open dispute per Match; the partial unique index settles two players
+ * racing.
  */
 export async function disputeMatchResult(
   database: DbClient,
@@ -99,7 +96,6 @@ export async function disputeMatchResult(
       });
     }
     const refusal = await matchDisputeRefusal(tx, {
-      game,
       match: locked,
       userId: args.userId,
       now,
@@ -130,6 +126,21 @@ export async function disputeMatchResult(
         audience: "admin" as const,
       })),
       excludeUserIds: [args.userId],
+      actorUserId: args.userId,
+      gameId: game.id,
+      matchDisputeId: dispute.id,
+    });
+    const organizerIds = await gameAdminUserIds(tx, game);
+    await notify(tx, {
+      type: "match_dispute_raised_organizer",
+      recipients: organizerIds.map((userId) => ({
+        userId,
+        audience: "admin" as const,
+      })),
+      excludeUserIds: [
+        args.userId,
+        ...operators.map((operator) => operator.id),
+      ],
       actorUserId: args.userId,
       gameId: game.id,
       matchDisputeId: dispute.id,

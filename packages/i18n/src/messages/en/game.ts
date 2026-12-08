@@ -68,6 +68,7 @@ export const game = {
     inviteAPlayer: "Invite a player",
     addTheScore: "Add the score",
     countsOnceOtherSideConfirms: "Counts once the other side confirms",
+    countsWhenSaved: "It counts as soon as you save it",
     addResult: "Add result",
     levelUpdated: "Level updated",
     shareResult: "Share result",
@@ -282,11 +283,10 @@ export const game = {
     entered: (label: string, games: number) => `${label}: ${games}`,
     notEntered: (label: string) => `${label}: not entered yet`,
     confirmedByOrganizer: "Confirmed by the Organizer. Nothing else needed.",
-    confirmedByBothSidesOn: (date: string) =>
-      `Confirmed by both sides on ${date}. Nothing else needed.`,
-    confirmedByBothSides: "Confirmed by both sides. Nothing else needed.",
+    confirmedOn: (date: string) => `Confirmed on ${date}. Nothing else needed.`,
+    confirmedNoDate: "Confirmed. Nothing else needed.",
     noScoreYet:
-      "No score yet. Anyone who played can add it. One player from the other side confirms before it counts towards your level.",
+      "No score yet. Anyone who played can add it. It counts as soon as it is saved, so check it first.",
     scoringOpens:
       "Scoring opens when the court is full. Fill the last spot and you'll be able to enter a result after the game.",
     player: "Player",
@@ -317,8 +317,8 @@ export const game = {
     nothingChanged: "Nothing changed yet. Change a box above.",
     setsChanged: (n: number, firstSet: number) =>
       plural("en", n, {
-        one: `Set ${firstSet} changed. The other side will be asked to confirm.`,
-        other: "{n} sets changed. The other side will be asked to confirm.",
+        one: `Set ${firstSet} changed. Sending it confirms the new score.`,
+        other: "{n} sets changed. Sending them confirms the new score.",
       }),
     dispute: "Dispute and edit",
     confirm: "Confirm score",
@@ -602,6 +602,7 @@ export const game = {
     score: "Score",
     enteredBy: (name: string) => `Entered by ${name}`,
     byBothSides: "By both sides",
+    whenEntered: "When it was entered",
     teams: "Teams",
     bibs: "Bibs",
     bibsLine: (first: string, second: string) =>

@@ -669,6 +669,25 @@ describe("notificationCopy for the MVP", () => {
     assert.equal(raised?.subline, "It finished 4–3");
   });
 
+  it("tells the Game's Organizers of a dispute in the same words", () => {
+    const raised = notificationCopy(
+      {
+        type: "match_dispute_raised_organizer",
+        audience: "admin",
+        actor: { name: "Diego" },
+        group: null,
+        game,
+        dispute: { status: "open", note: "It finished 4–3" },
+      },
+      "en",
+    );
+    assert.equal(
+      raised?.title.map((part) => part.text).join(""),
+      "Diego disputed the result of Thursday Padel",
+    );
+    assert.equal(raised?.subline, "It finished 4–3");
+  });
+
   it("tells the player and the Organizers how an Operator decided", () => {
     const decided = (
       status: string,

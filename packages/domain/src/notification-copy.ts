@@ -663,7 +663,8 @@ export function notificationCopy(
     };
   }
   if (
-    item.type === "match_dispute_raised" &&
+    (item.type === "match_dispute_raised" ||
+      item.type === "match_dispute_raised_organizer") &&
     item.audience === "admin" &&
     item.game &&
     item.dispute

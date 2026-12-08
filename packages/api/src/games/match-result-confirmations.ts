@@ -10,7 +10,6 @@ import {
   matchVerifierStamps,
 } from "@repo/db";
 
-import { isPublicGame } from "@repo/domain/game-rating-scope";
 import { isFootballGame } from "@repo/domain/game-shape";
 import type { ScoreEntry } from "@repo/domain/score-review";
 
@@ -129,7 +128,7 @@ export function sideHasNoAccountHolder(side: MatchSideSeats): boolean {
 
 /**
  * The seated User ids with an account on a Match's two Game teams: the
- * players who may confirm, one of whom per side is enough (ADR-0114).
+ * players who may confirm, any one of whom is enough (ADR-0123).
  * Unclaimed players never confirm.
  */
 export async function matchSeatedUserIds(
@@ -187,9 +186,8 @@ export async function recordMatchResultConfirmation(
 }
 
 /**
- * Records a seated User's agreement with the score as it stands. A repeat
- * keeps the first `confirmedAt`, which is when a tournament score stands from
- * (ADR-0062), so a second tap cannot restart the other team's ten minutes.
+ * Records a User's agreement with the score as it stands. A repeat keeps the
+ * first `confirmedAt`, so the earliest row stays the score's entry.
  */
 export async function keepMatchResultConfirmation(
   database: DbClient,
@@ -296,12 +294,11 @@ export async function scoreEntryOf(
 }
 
 /**
- * The moment a Match's confirmations were completed: the latest `confirmedAt`
+ * The moment a Match's result was confirmed: the latest `confirmedAt`
  * among its confirmation rows and its Verifier stamp.
  * `runMatchCompletionEffect` completes and rates a Match in the same
- * transaction as the confirmation that reaches the required count
- * (ADR-0011), so once a Match is `completed`, this timestamp is that
- * completion moment. `null` when the Match has no confirmation rows
+ * transaction as the confirmation that completes it (ADR-0123), so once a
+ * Match is `completed`, this timestamp is that completion moment. `null` when the Match has no confirmation rows
  * yet. Read-only additive helper (game-details redesign, TEM-181) — no new
  * table, just an existing column already written by
  * `recordMatchResultConfirmation`.
@@ -432,14 +429,13 @@ export async function matchSlotsActedFor(
 
 /**
  * The sides of a Match whose players have confirmed its result, by slot.
- * A Match is agreed once one player from each side confirms; a side
- * with no account holder counts once an Organizer confirms for it. On a
- * football Challenge Game a side also counts once someone who acts for its
- * Team confirms, and one User's confirmation counts for one side only, so
- * the Match needs two Users, one for each Team (ADR-0069): a named player
- * for their own side, anyone else for the Team they captain or the one Team
- * they act for. Someone who acts for both Teams counts for the first side
- * nobody else has confirmed.
+ * One confirmation completes a Match (ADR-0123), so this only says whose
+ * side it came from; a side with no account holder counts once an Organizer
+ * confirms for it. On a football Challenge Game a side also counts once
+ * someone who acts for its Team confirms, and one User's confirmation counts
+ * for one side only: a named player for their own side, anyone else for the
+ * Team they captain or the one Team they act for. Someone who acts for both
+ * Teams counts for the first side nobody else has confirmed.
  */
 export async function matchSlotsConfirmed(
   database: DbClient,
@@ -484,60 +480,4 @@ export async function matchSlotsConfirmed(
     agree(agreed.slot1 ? 2 : 1);
   }
   return agreed;
-}
-
-/**
- * Whether the Match's result is agreed: one player with an account from each
- * side (ADR-0114). A side with no account holder is agreed by an Organizer's
- * confirmation. A Verifier stamp is a final confirmation on its own
- * (ADR-0072).
- */
-export async function matchResultFullyConfirmed(
-  database: DbClient,
-  match: MatchRow,
-): Promise<boolean> {
-  if (await matchVerifierStampOf(database, match.id)) {
-    return true;
-  }
-  const sides = await matchSlotsConfirmed(database, match);
-  return sides.slot1 && sides.slot2;
-}
-
-export const PUBLIC_GAME_CONFIRM_WINDOW_MS = 24 * 60 * 60 * 1000;
-
-/**
- * When a Public Game's entered score stands unconfirmed: 24 hours after it
- * was entered (ADR-0071). A changed score keeps only its enterer's
- * confirmation, so the earliest one left is the entry. `null` while the
- * Match has no confirmation.
- */
-export async function publicGameConfirmWindowClosesAt(
-  database: DbClient,
-  matchId: string,
-): Promise<Date | null> {
-  const confirmations = await database.query.matchResultConfirmations.findMany({
-    where: eq(matchResultConfirmations.matchId, matchId),
-    columns: { confirmedAt: true },
-  });
-  if (confirmations.length === 0) {
-    return null;
-  }
-  const enteredAt = Math.min(
-    ...confirmations.map((row) => row.confirmedAt.getTime()),
-  );
-  return new Date(enteredAt + PUBLIC_GAME_CONFIRM_WINDOW_MS);
-}
-
-/** Whether a Public Game's 24 hours to confirm its entered score have run out. */
-export async function publicGameConfirmWindowClosed(
-  database: DbClient,
-  game: { isPublic?: boolean | null; groupId: string | null },
-  matchId: string,
-  now: Date,
-): Promise<boolean> {
-  if (!isPublicGame(game)) {
-    return false;
-  }
-  const closesAt = await publicGameConfirmWindowClosesAt(database, matchId);
-  return closesAt != null && closesAt.getTime() <= now.getTime();
 }

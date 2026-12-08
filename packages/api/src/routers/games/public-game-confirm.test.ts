@@ -12,7 +12,6 @@ import {
 import { createPgliteDb, type TestDatabase } from "@repo/db/testing";
 import { messagesFor } from "@repo/i18n/messages";
 
-import { PUBLIC_GAME_CONFIRM_WINDOW_MS } from "#src/games/match-result-confirmations";
 import { recordJobs } from "#src/jobs/job-sink.test-support";
 import { confirmWindowJobKey } from "#src/jobs/specs";
 import { gameById } from "#src/routers/games/byId";
@@ -20,7 +19,12 @@ import { completeMatch } from "#src/routers/games/completeMatch";
 import { confirmMatchResult } from "#src/routers/games/confirmMatchResult";
 import { seatedPublicGame } from "#src/routers/games/public-game.test-support";
 import { reportWrongScore } from "#src/routers/games/reportWrongScore";
+import { saveScore } from "#src/routers/games/saveScore";
 import { scoreSet } from "#src/routers/games/scoreSet";
+
+const DAY = 24 * 60 * 60 * 1000;
+
+type PublicGame = Awaited<ReturnType<typeof seatedPublicGame>>;
 
 async function withDb(run: (db: TestDatabase) => Promise<void>) {
   const { db, close } = await createPgliteDb();
@@ -53,31 +57,101 @@ async function backdateConfirmations(
     .where(eq(matchResultConfirmations.matchId, matchId));
 }
 
-describe("Public Game score confirmation (ADR-0071)", () => {
+async function askedToConfirm(db: TestDatabase, gameId: string) {
+  const rows = await db.query.notifications.findMany({
+    where: and(
+      eq(notifications.gameId, gameId),
+      eq(notifications.type, "match_score_to_confirm"),
+    ),
+  });
+  return rows.map((row) => row.recipientUserId).sort();
+}
+
+function saveWhole(
+  db: TestDatabase,
+  g: PublicGame,
+  userId: string,
+  score = { slot1GamesWon: 6, slot2GamesWon: 3 },
+) {
+  return saveScore(db, {
+    gameId: g.gameId,
+    matchId: g.matchId,
+    userId,
+    sets: [{ setId: g.setId, ...score }],
+  });
+}
+
+function saveOneSet(
+  db: TestDatabase,
+  g: PublicGame,
+  userId: string,
+  score = { slot1GamesWon: 6, slot2GamesWon: 3 },
+) {
+  return scoreSet(db, {
+    gameId: g.gameId,
+    matchId: g.matchId,
+    setId: g.setId,
+    userId,
+    ...score,
+  });
+}
+
+describe("Public Game score confirmation (ADR-0123)", () => {
   const jobs = recordJobs();
 
-  it("does not complete on the creator's entry and confirmation alone", async () => {
+  function windowJob(matchId: string) {
+    return jobs.added.find((job) => job.key === confirmWindowJobKey(matchId));
+  }
+
+  async function expectCountedForTembaLevel(db: TestDatabase, g: PublicGame) {
+    const match = await matchRow(db, g.matchId);
+    expect(match?.status).toBe(MatchStatusEnum.COMPLETED);
+    expect(match?.stoodUnconfirmedAt).toBeNull();
+    const events = await db.query.ratingEvents.findMany({
+      where: eq(ratingEvents.matchId, g.matchId),
+    });
+    expect(events.map((event) => event.userId).sort()).toEqual(
+      [g.creator, g.b, g.c, g.d].sort(),
+    );
+    expect(events.every((event) => event.weight === 1)).toBe(true);
+  }
+
+  async function expectNoClock(db: TestDatabase, g: PublicGame) {
+    expect(windowJob(g.matchId)).toBeUndefined();
+    expect(await askedToConfirm(db, g.gameId)).toEqual([]);
+    const details = await gameById(db, { gameId: g.gameId, userId: g.c });
+    expect(details.confirmWindow).toBeNull();
+  }
+
+  it("counts for Temba Level as soon as one player saves the score", async () => {
     await withDb(async (db) => {
       const g = await seatedPublicGame(db);
-      const enteredAt = Date.now();
-      await scoreSet(db, {
-        gameId: g.gameId,
-        matchId: g.matchId,
-        setId: g.setId,
-        userId: g.creator,
-        slot1GamesWon: 6,
-        slot2GamesWon: 3,
-      });
-      await confirmMatchResult(db, {
-        gameId: g.gameId,
-        matchId: g.matchId,
-        userId: g.creator,
-      });
-      await confirmMatchResult(db, {
-        gameId: g.gameId,
-        matchId: g.matchId,
-        userId: g.b,
-      });
+      await saveWhole(db, g, g.c);
+
+      await expectCountedForTembaLevel(db, g);
+      expect(await confirmedUserIds(db, g.matchId)).toEqual([g.c]);
+      await expectNoClock(db, g);
+      const details = await gameById(db, { gameId: g.gameId, userId: g.d });
+      expect(details.matches[0]?.stoodUnconfirmed).toBe(false);
+      expect(details.matchResultConfirmation?.confirmedByOrganizer).toBe(false);
+    });
+  });
+
+  it("counts on its creator's entry too", async () => {
+    await withDb(async (db) => {
+      const g = await seatedPublicGame(db);
+      await saveWhole(db, g, g.creator);
+
+      await expectCountedForTembaLevel(db, g);
+      expect(await confirmedUserIds(db, g.matchId)).toEqual([g.creator]);
+      await expectNoClock(db, g);
+    });
+  });
+
+  it("leaves a score entered one Set at a time pending, with no clock and no Organizer's door for its creator", async () => {
+    await withDb(async (db) => {
+      const g = await seatedPublicGame(db);
+      await saveOneSet(db, g, g.creator);
       await expect(
         completeMatch(db, {
           gameId: g.gameId,
@@ -101,59 +175,21 @@ describe("Public Game score confirmation (ADR-0071)", () => {
         MatchStatusEnum.PENDING,
       );
       expect(await confirmedUserIds(db, g.matchId)).toEqual([g.creator]);
-
-      const window = jobs.added.find(
-        (job) => job.key === confirmWindowJobKey(g.matchId),
-      );
-      expect(window).toMatchObject({
-        name: "match.confirm-window",
-        mode: "replace",
-        payload: { matchId: g.matchId },
-      });
-      expect(window!.runAt!.getTime()).toBeGreaterThanOrEqual(
-        enteredAt + PUBLIC_GAME_CONFIRM_WINDOW_MS,
-      );
-
-      const asked = await db.query.notifications.findMany({
-        where: and(
-          eq(notifications.gameId, g.gameId),
-          eq(notifications.type, "match_score_to_confirm"),
-        ),
-      });
-      expect(asked.map((row) => row.recipientUserId).sort()).toEqual(
-        [g.c, g.d].sort(),
-      );
+      await expectNoClock(db, g);
     });
   });
 
-  it("completes on the other side's confirmation and rates at weight 1", async () => {
+  it("completes a score entered one Set at a time on one confirmation and rates at weight 1", async () => {
     await withDb(async (db) => {
       const g = await seatedPublicGame(db);
-      await scoreSet(db, {
-        gameId: g.gameId,
-        matchId: g.matchId,
-        setId: g.setId,
-        userId: g.creator,
-        slot1GamesWon: 6,
-        slot2GamesWon: 3,
-      });
+      await saveOneSet(db, g, g.creator);
       await confirmMatchResult(db, {
         gameId: g.gameId,
         matchId: g.matchId,
         userId: g.c,
       });
 
-      const match = await matchRow(db, g.matchId);
-      expect(match?.status).toBe(MatchStatusEnum.COMPLETED);
-      expect(match?.stoodUnconfirmedAt).toBeNull();
-      const events = await db.query.ratingEvents.findMany({
-        where: eq(ratingEvents.matchId, g.matchId),
-      });
-      expect(events.map((event) => event.userId).sort()).toEqual(
-        [g.creator, g.b, g.c, g.d].sort(),
-      );
-      expect(events.every((event) => event.weight === 1)).toBe(true);
-
+      await expectCountedForTembaLevel(db, g);
       const details = await gameById(db, {
         gameId: g.gameId,
         userId: g.c,
@@ -164,83 +200,52 @@ describe("Public Game score confirmation (ADR-0071)", () => {
     });
   });
 
-  it("clears confirmations and restarts the 24 hours on a changed score", async () => {
+  it("completes on a confirmation from the side that entered the score", async () => {
     await withDb(async (db) => {
       const g = await seatedPublicGame(db);
-      await scoreSet(db, {
+      await saveOneSet(db, g, g.creator);
+      await confirmMatchResult(db, {
         gameId: g.gameId,
         matchId: g.matchId,
-        setId: g.setId,
-        userId: g.creator,
-        slot1GamesWon: 6,
-        slot2GamesWon: 3,
+        userId: g.b,
       });
-      const enteredAt = new Date(Date.now() - 20 * 60 * 60 * 1000);
-      await backdateConfirmations(db, g.matchId, enteredAt);
-      jobs.clear();
 
-      const changedAt = Date.now();
-      await scoreSet(db, {
-        gameId: g.gameId,
-        matchId: g.matchId,
-        setId: g.setId,
-        userId: g.c,
-        slot1GamesWon: 3,
-        slot2GamesWon: 6,
-      });
+      await expectCountedForTembaLevel(db, g);
+      expect(await confirmedUserIds(db, g.matchId)).toEqual(
+        [g.creator, g.b].sort(),
+      );
+    });
+  });
+
+  it("keeps only the confirmation of whoever changed a Set, and starts no clock", async () => {
+    await withDb(async (db) => {
+      const g = await seatedPublicGame(db);
+      await saveOneSet(db, g, g.creator);
+      await saveOneSet(db, g, g.c, { slot1GamesWon: 3, slot2GamesWon: 6 });
+
       expect(await confirmedUserIds(db, g.matchId)).toEqual([g.c]);
-      const window = jobs.added.find(
-        (job) => job.key === confirmWindowJobKey(g.matchId),
+      expect((await matchRow(db, g.matchId))?.status).toBe(
+        MatchStatusEnum.PENDING,
       );
-      expect(window!.runAt!.getTime()).toBeGreaterThanOrEqual(
-        changedAt + PUBLIC_GAME_CONFIRM_WINDOW_MS,
-      );
-
-      const forCreator = await gameById(db, {
-        gameId: g.gameId,
-        userId: g.creator,
-      });
-      expect(forCreator.confirmWindow?.closesAt.getTime()).toBe(
-        window!.runAt!.getTime(),
-      );
-      expect(forCreator.confirmWindow?.viewerMayConfirm).toBe(true);
-      const forD = await gameById(db, { gameId: g.gameId, userId: g.d });
-      expect(forD.confirmWindow?.viewerMayConfirm).toBe(false);
+      await expectNoClock(db, g);
 
       await confirmMatchResult(db, {
         gameId: g.gameId,
         matchId: g.matchId,
         userId: g.d,
       });
-      expect((await matchRow(db, g.matchId))?.status).toBe(
-        MatchStatusEnum.PENDING,
-      );
-      await confirmMatchResult(db, {
-        gameId: g.gameId,
-        matchId: g.matchId,
-        userId: g.b,
-      });
-      expect((await matchRow(db, g.matchId))?.status).toBe(
-        MatchStatusEnum.COMPLETED,
-      );
+      await expectCountedForTembaLevel(db, g);
     });
   });
 
-  it("lets a confirmation after the 24 hours stand without counting", async () => {
+  it("counts a confirmation however long after the score was entered", async () => {
     await withDb(async (db) => {
       const g = await seatedPublicGame(db);
-      await scoreSet(db, {
-        gameId: g.gameId,
-        matchId: g.matchId,
-        setId: g.setId,
-        userId: g.creator,
-        slot1GamesWon: 6,
-        slot2GamesWon: 3,
-      });
+      await saveOneSet(db, g, g.creator);
       await backdateConfirmations(
         db,
         g.matchId,
-        new Date(Date.now() - PUBLIC_GAME_CONFIRM_WINDOW_MS - 60_000),
+        new Date(Date.now() - DAY - 60_000),
       );
       await confirmMatchResult(db, {
         gameId: g.gameId,
@@ -248,76 +253,39 @@ describe("Public Game score confirmation (ADR-0071)", () => {
         userId: g.c,
       });
 
-      const match = await matchRow(db, g.matchId);
-      expect(match?.status).toBe(MatchStatusEnum.COMPLETED);
-      expect(match?.stoodUnconfirmedAt).not.toBeNull();
-      expect(
-        await db.query.ratingEvents.findMany({
-          where: eq(ratingEvents.matchId, g.matchId),
-        }),
-      ).toHaveLength(0);
+      await expectCountedForTembaLevel(db, g);
       const details = await gameById(db, {
         gameId: g.gameId,
         userId: g.c,
       });
-      expect(details.matches[0]?.stoodUnconfirmed).toBe(true);
+      expect(details.matches[0]?.stoodUnconfirmed).toBe(false);
       expect(details.matchResultConfirmation?.confirmedByOrganizer).toBe(false);
     });
   });
 
-  it("lets the same score saved by the other side after the 24 hours stand without counting", async () => {
+  it("counts the same score saved by the other side however long after it was entered", async () => {
     await withDb(async (db) => {
       const g = await seatedPublicGame(db);
-      const score = { slot1GamesWon: 6, slot2GamesWon: 3 };
-      await scoreSet(db, {
-        gameId: g.gameId,
-        matchId: g.matchId,
-        setId: g.setId,
-        userId: g.creator,
-        ...score,
-      });
+      await saveOneSet(db, g, g.creator);
       await backdateConfirmations(
         db,
         g.matchId,
-        new Date(Date.now() - PUBLIC_GAME_CONFIRM_WINDOW_MS - 60_000),
+        new Date(Date.now() - DAY - 60_000),
       );
-      await scoreSet(db, {
-        gameId: g.gameId,
-        matchId: g.matchId,
-        setId: g.setId,
-        userId: g.c,
-        ...score,
-      });
+      await saveWhole(db, g, g.c);
 
-      const match = await matchRow(db, g.matchId);
-      expect(match?.status).toBe(MatchStatusEnum.COMPLETED);
-      expect(match?.stoodUnconfirmedAt).not.toBeNull();
-      expect(
-        await db.query.ratingEvents.findMany({
-          where: eq(ratingEvents.matchId, g.matchId),
-        }),
-      ).toHaveLength(0);
-      expect(await confirmedUserIds(db, g.matchId)).toEqual([g.creator]);
+      await expectCountedForTembaLevel(db, g);
+      expect(await confirmedUserIds(db, g.matchId)).toEqual(
+        [g.creator, g.c].sort(),
+      );
     });
   });
 
   describe("a Match reopened by a wrong-score report", () => {
-    /** Entered 6-3 by the creator, confirmed by `c`, then reopened: the Sets stay and the confirmations go. */
+    /** Saved 6-3 by `c`, then reopened by the creator: the Sets stay and the confirmations go. */
     async function reopened(db: TestDatabase) {
       const g = await seatedPublicGame(db);
-      await scoreSet(db, {
-        gameId: g.gameId,
-        matchId: g.matchId,
-        setId: g.setId,
-        userId: g.creator,
-        slot1GamesWon: 6,
-        slot2GamesWon: 3,
-      });
-      await confirmMatchResult(db, {
-        gameId: g.gameId,
-        matchId: g.matchId,
-        userId: g.c,
-      });
+      await saveWhole(db, g, g.c);
       await reportWrongScore(db, {
         gameId: g.gameId,
         matchId: g.matchId,
@@ -327,112 +295,55 @@ describe("Public Game score confirmation (ADR-0071)", () => {
         MatchStatusEnum.PENDING,
       );
       expect(await confirmedUserIds(db, g.matchId)).toEqual([]);
+      expect(
+        await db.query.ratingEvents.findMany({
+          where: eq(ratingEvents.matchId, g.matchId),
+        }),
+      ).toHaveLength(0);
       await db.delete(notifications);
       jobs.clear();
       return g;
     }
 
-    async function askedToConfirm(db: TestDatabase, gameId: string) {
-      const rows = await db.query.notifications.findMany({
-        where: and(
-          eq(notifications.gameId, gameId),
-          eq(notifications.type, "match_score_to_confirm"),
-        ),
-      });
-      return rows.map((row) => row.recipientUserId).sort();
-    }
-
-    function windowJob(matchId: string) {
-      return jobs.added.find((job) => job.key === confirmWindowJobKey(matchId));
-    }
-
-    it("starts the 24 hours and asks the other side on a confirm tap", async () => {
+    it("counts again on one confirm tap", async () => {
       await withDb(async (db) => {
         const g = await reopened(db);
-        const tappedAt = Date.now();
         await confirmMatchResult(db, {
           gameId: g.gameId,
           matchId: g.matchId,
           userId: g.c,
         });
 
-        expect((await matchRow(db, g.matchId))?.status).toBe(
-          MatchStatusEnum.PENDING,
-        );
-        expect(windowJob(g.matchId)).toMatchObject({
-          name: "match.confirm-window",
-          payload: { matchId: g.matchId },
-        });
-        expect(windowJob(g.matchId)!.runAt!.getTime()).toBeGreaterThanOrEqual(
-          tappedAt + PUBLIC_GAME_CONFIRM_WINDOW_MS,
-        );
-        expect(await askedToConfirm(db, g.gameId)).toEqual(
-          [g.creator, g.b].sort(),
-        );
-        const forCreator = await gameById(db, {
-          gameId: g.gameId,
-          userId: g.creator,
-        });
-        expect(forCreator.confirmWindow).toMatchObject({
-          closesAt: windowJob(g.matchId)!.runAt,
-          viewerMayConfirm: true,
-        });
-
-        jobs.clear();
-        await confirmMatchResult(db, {
-          gameId: g.gameId,
-          matchId: g.matchId,
-          userId: g.d,
-        });
-        expect(windowJob(g.matchId)).toBeUndefined();
-        expect(await askedToConfirm(db, g.gameId)).toHaveLength(2);
-
-        await confirmMatchResult(db, {
-          gameId: g.gameId,
-          matchId: g.matchId,
-          userId: g.b,
-        });
-        const match = await matchRow(db, g.matchId);
-        expect(match?.status).toBe(MatchStatusEnum.COMPLETED);
-        expect(match?.stoodUnconfirmedAt).toBeNull();
-        expect(
-          await db.query.ratingEvents.findMany({
-            where: eq(ratingEvents.matchId, g.matchId),
-          }),
-        ).toHaveLength(4);
+        await expectCountedForTembaLevel(db, g);
+        expect(await confirmedUserIds(db, g.matchId)).toEqual([g.c]);
+        await expectNoClock(db, g);
       });
     });
 
-    it("starts the 24 hours and asks the other side when the same score is saved again", async () => {
+    it("counts again when the same score is saved whole, and not when its Set is saved unchanged", async () => {
       await withDb(async (db) => {
         const g = await reopened(db);
-        const savedAt = Date.now();
-        await scoreSet(db, {
-          gameId: g.gameId,
-          matchId: g.matchId,
-          setId: g.setId,
-          userId: g.creator,
-          slot1GamesWon: 6,
-          slot2GamesWon: 3,
-        });
-
-        expect(await confirmedUserIds(db, g.matchId)).toEqual([g.creator]);
-        expect(windowJob(g.matchId)!.runAt!.getTime()).toBeGreaterThanOrEqual(
-          savedAt + PUBLIC_GAME_CONFIRM_WINDOW_MS,
+        await saveOneSet(db, g, g.creator);
+        expect((await matchRow(db, g.matchId))?.status).toBe(
+          MatchStatusEnum.PENDING,
         );
-        expect(await askedToConfirm(db, g.gameId)).toEqual([g.c, g.d].sort());
+        expect(await confirmedUserIds(db, g.matchId)).toEqual([]);
 
-        jobs.clear();
-        await scoreSet(db, {
-          gameId: g.gameId,
-          matchId: g.matchId,
-          setId: g.setId,
-          userId: g.b,
-          slot1GamesWon: 6,
-          slot2GamesWon: 3,
-        });
-        expect(windowJob(g.matchId)).toBeUndefined();
-        expect(await askedToConfirm(db, g.gameId)).toHaveLength(2);
+        await saveWhole(db, g, g.creator);
+        await expectCountedForTembaLevel(db, g);
+        expect(await confirmedUserIds(db, g.matchId)).toEqual([g.creator]);
+        await expectNoClock(db, g);
+      });
+    });
+
+    it("counts again when a changed score is saved", async () => {
+      await withDb(async (db) => {
+        const g = await reopened(db);
+        await saveWhole(db, g, g.b, { slot1GamesWon: 6, slot2GamesWon: 4 });
+
+        await expectCountedForTembaLevel(db, g);
+        expect(await confirmedUserIds(db, g.matchId)).toEqual([g.b]);
+        await expectNoClock(db, g);
       });
     });
   });

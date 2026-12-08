@@ -80,6 +80,7 @@ export const NOTIFICATION_TYPE_VALUES = [
   "football_pick_room_opened",
   "football_pick_reminder",
   "football_pick_done",
+  "match_dispute_raised_organizer",
 ] as const;
 
 export type NotificationType = (typeof NOTIFICATION_TYPE_VALUES)[number];

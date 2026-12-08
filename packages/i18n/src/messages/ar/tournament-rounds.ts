@@ -286,8 +286,8 @@ export const tournamentRounds = {
   },
   score: {
     title: (round: number, court: string) => `الجولة ${round}، ${court}`,
-    lead: (minutes: number | null, opponents: string) =>
-      `${gamesWonIn(minutes)} يؤكّد ${opponents} بضغطة؛ وإن لم يفعلوا خلال 10 دقائق تُعتمد.`,
+    lead: (minutes: number | null) =>
+      `${gamesWonIn(minutes)} الحفظ يؤكّد النتيجة. بعدها لا يغيّرها إلا المنظّم.`,
     leadOrganizer: (minutes: number | null) =>
       `${gamesWonIn(minutes)} بصفتك المنظّم، نتيجتك نهائية.`,
     games: "أشواط",

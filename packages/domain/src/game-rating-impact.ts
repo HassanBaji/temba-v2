@@ -42,7 +42,7 @@ export function ratingScopeOf(game: {
 /**
  * The tag a Game card or row carries: its scope, none when a padel Game is
  * Temba rated. A football Game that counts says so (ADR-0069), and so does a
- * Public Game, which counts only once both sides confirm (ADR-0071).
+ * Public Game (ADR-0071).
  */
 export function ratingScopeTag(
   game: {

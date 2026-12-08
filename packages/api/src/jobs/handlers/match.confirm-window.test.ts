@@ -10,9 +10,8 @@ import {
 } from "@repo/db/schema";
 import { createPgliteDb, type TestDatabase } from "@repo/db/testing";
 
-import { PUBLIC_GAME_CONFIRM_WINDOW_MS } from "#src/games/match-result-confirmations";
 import { recordJobs } from "#src/jobs/job-sink.test-support";
-import { confirmWindowJobKey } from "#src/jobs/specs";
+import { setUpMatch } from "#src/ratings/group-rated-match.test-support";
 import { listMyMatchHistoryRows } from "#src/routers/games/listMyMatchHistory";
 import { seatedPublicGame } from "#src/routers/games/public-game.test-support";
 import { scoreSet } from "#src/routers/games/scoreSet";
@@ -32,7 +31,11 @@ function asDb(database: TestDatabase): Db {
   return database as unknown as Db;
 }
 
-async function enteredPublicGame(db: TestDatabase) {
+/**
+ * A Public Game whose creator entered 6-3 through the per-Set door, which
+ * records them and completes nothing: a score as it waited before ADR-0123.
+ */
+async function waitingPublicGame(db: TestDatabase) {
   const g = await seatedPublicGame(db);
   await scoreSet(db, {
     gameId: g.gameId,
@@ -42,16 +45,17 @@ async function enteredPublicGame(db: TestDatabase) {
     slot1GamesWon: 6,
     slot2GamesWon: 3,
   });
-  const [row] = await db
-    .select({ confirmedAt: matchResultConfirmations.confirmedAt })
-    .from(matchResultConfirmations)
-    .where(eq(matchResultConfirmations.matchId, g.matchId));
-  return {
-    ...g,
-    closesAt: new Date(
-      row!.confirmedAt.getTime() + PUBLIC_GAME_CONFIRM_WINDOW_MS,
-    ),
-  };
+  return g;
+}
+
+async function matchRow(db: TestDatabase, matchId: string) {
+  return db.query.matches.findFirst({ where: eq(matches.id, matchId) });
+}
+
+async function ratingEventsOf(db: TestDatabase, matchId: string) {
+  return db.query.ratingEvents.findMany({
+    where: eq(ratingEvents.matchId, matchId),
+  });
 }
 
 describe("match.confirm-window", () => {
@@ -62,54 +66,84 @@ describe("match.confirm-window", () => {
     expect(payloadSchema.safeParse({ matchId: "nope" }).success).toBe(false);
   });
 
-  it("completes an unconfirmed score after 24 hours, in Match history, with no rating event", async () => {
+  it("completes a score left waiting, counted for Temba Level, and enqueues itself no more", async () => {
     await withDb(async (db) => {
-      const g = await enteredPublicGame(db);
-      await handle(asDb(db), { matchId: g.matchId }, undefined, g.closesAt);
+      const g = await waitingPublicGame(db);
+      expect((await matchRow(db, g.matchId))?.status).toBe(
+        MatchStatusEnum.PENDING,
+      );
+      jobs.clear();
+      await handle(asDb(db), { matchId: g.matchId });
 
-      const match = await db.query.matches.findFirst({
-        where: eq(matches.id, g.matchId),
-      });
+      const match = await matchRow(db, g.matchId);
       expect(match?.status).toBe(MatchStatusEnum.COMPLETED);
-      expect(match?.stoodUnconfirmedAt).not.toBeNull();
-      expect(
-        await db.query.ratingEvents.findMany({
-          where: eq(ratingEvents.matchId, g.matchId),
-        }),
-      ).toHaveLength(0);
+      expect(match?.stoodUnconfirmedAt).toBeNull();
+      const events = await ratingEventsOf(db, g.matchId);
+      expect(events.map((event) => event.userId).sort()).toEqual(
+        [g.creator, g.b, g.c, g.d].sort(),
+      );
+      expect(jobs.added.filter((job) => job.name === jobName)).toEqual([]);
 
-      const later = new Date(g.closesAt.getTime() + 60_000);
-      const history = await listMyMatchHistoryRows(db, g.c, later);
+      const afterItsWindow = new Date(Date.now() + 24 * 60 * 60 * 1000);
+      const history = await listMyMatchHistoryRows(db, g.c, afterItsWindow);
       expect(history.map((row) => row.matchId)).toContain(g.matchId);
 
-      await handle(asDb(db), { matchId: g.matchId }, undefined, later);
-      const again = await db.query.matches.findFirst({
-        where: eq(matches.id, g.matchId),
-      });
-      expect(again?.stoodUnconfirmedAt).toEqual(match?.stoodUnconfirmedAt);
+      await handle(asDb(db), { matchId: g.matchId });
+      expect(await matchRow(db, g.matchId)).toEqual(match);
+      expect(await ratingEventsOf(db, g.matchId)).toHaveLength(4);
     });
   });
 
-  it("moves itself to the window's close when it wakes early", async () => {
+  it("leaves a cancelled Match cancelled", async () => {
     await withDb(async (db) => {
-      const g = await enteredPublicGame(db);
-      jobs.clear();
-      await handle(
-        asDb(db),
-        { matchId: g.matchId },
-        undefined,
-        new Date(g.closesAt.getTime() - 1000),
+      const g = await waitingPublicGame(db);
+      await db
+        .update(matches)
+        .set({ status: MatchStatusEnum.CANCELLED })
+        .where(eq(matches.id, g.matchId));
+      await handle(asDb(db), { matchId: g.matchId });
+
+      expect((await matchRow(db, g.matchId))?.status).toBe(
+        MatchStatusEnum.CANCELLED,
+      );
+      expect(await ratingEventsOf(db, g.matchId)).toHaveLength(0);
+    });
+  });
+
+  it("leaves a Match with no result, or with a score nobody stands behind, pending", async () => {
+    await withDb(async (db) => {
+      const unscored = await seatedPublicGame(db);
+      await handle(asDb(db), { matchId: unscored.matchId });
+      expect((await matchRow(db, unscored.matchId))?.status).toBe(
+        MatchStatusEnum.PENDING,
       );
 
-      const match = await db.query.matches.findFirst({
-        where: eq(matches.id, g.matchId),
-      });
-      expect(match?.status).toBe(MatchStatusEnum.PENDING);
-      expect(jobs.added).toHaveLength(1);
-      expect(jobs.added[0]).toMatchObject({
-        key: confirmWindowJobKey(g.matchId),
-        runAt: g.closesAt,
-      });
+      const g = await waitingPublicGame(db);
+      await db
+        .delete(matchResultConfirmations)
+        .where(eq(matchResultConfirmations.matchId, g.matchId));
+      await handle(asDb(db), { matchId: g.matchId });
+      expect((await matchRow(db, g.matchId))?.status).toBe(
+        MatchStatusEnum.PENDING,
+      );
+      expect(await ratingEventsOf(db, g.matchId)).toHaveLength(0);
+    });
+  });
+
+  it("leaves a Game that is not a Public Game alone", async () => {
+    await withDb(async (db) => {
+      const g = await setUpMatch(db, { rated: true, groupRated: false });
+      expect(
+        await db.query.matchResultConfirmations.findMany({
+          where: eq(matchResultConfirmations.matchId, g.matchId),
+        }),
+      ).toHaveLength(1);
+      await handle(asDb(db), { matchId: g.matchId });
+
+      expect((await matchRow(db, g.matchId))?.status).toBe(
+        MatchStatusEnum.PENDING,
+      );
+      expect(await ratingEventsOf(db, g.matchId)).toHaveLength(0);
     });
   });
 });

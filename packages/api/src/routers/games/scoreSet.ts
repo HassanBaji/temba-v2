@@ -22,6 +22,12 @@ import { requireMatchOnGame } from "#src/games/require-match-on-game";
 
 type DbClient = typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
 
+/**
+ * Saves one Set. Kept for older clients and for Matches whose Sets an
+ * Organizer adds one at a time: this door cannot tell a whole score from its
+ * first Set, so it records who entered the Set and completes nothing. One
+ * confirmation, or the Organizer's Complete, does (ADR-0123).
+ */
 export async function scoreSet(
   database: DbClient,
   args: {
@@ -97,6 +103,7 @@ export async function scoreSet(
       scoreChanged:
         set.slot1GamesWon !== args.slot1GamesWon ||
         set.slot2GamesWon !== args.slot2GamesWon,
+      wholeScore: false,
     });
   });
 

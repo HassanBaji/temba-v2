@@ -6,6 +6,7 @@ import {
   MatchStatusEnum,
   games,
   matches,
+  matchResultConfirmations,
   matchVerifierStamps,
   ratingEvents,
   user,
@@ -65,7 +66,10 @@ async function verifierAt(db: TestDatabase, venueId: string, name = "Sara") {
   return userId;
 }
 
-/** The creator enters 6-3, which confirms their side only. */
+/**
+ * The creator enters 6-3 through the per-Set door, so the Match waits on a
+ * confirmation.
+ */
 async function enteredPublicGame(db: TestDatabase) {
   const g = await seatedPublicGame(db);
   await scoreSet(db, {
@@ -92,7 +96,7 @@ async function eventsOf(db: TestDatabase, matchId: string) {
 describe("games.stampMatch (ADR-0072)", () => {
   const jobs = recordJobs();
 
-  it("completes a Public Game Match only one side confirmed, and it counts", async () => {
+  it("completes a Public Game Match that waits on a confirmation, and it counts", async () => {
     await withDb(async (db) => {
       const g = await enteredPublicGame(db);
       const verifier = await verifierAt(db, g.venueId);
@@ -103,6 +107,10 @@ describe("games.stampMatch (ADR-0072)", () => {
       const before = await gameById(db, { gameId: g.gameId, userId: verifier });
       expect(before.matches[0]?.canStamp).toBe(true);
       expect(before.matches[0]?.stamp).toBeNull();
+      expect(before.confirmWindow).toBeNull();
+      expect(jobs.added.map((job) => job.key)).not.toContain(
+        confirmWindowJobKey(g.matchId),
+      );
 
       await stampMatch(db, { matchId: g.matchId, userId: verifier });
 
@@ -256,7 +264,7 @@ describe("games.stampMatch (ADR-0072)", () => {
     });
   });
 
-  it("lets a stamp after the 24 hours stand without counting", async () => {
+  it("counts however long after the score was entered: nothing waits on a clock", async () => {
     await withDb(async (db) => {
       const g = await enteredPublicGame(db);
       const verifier = await verifierAt(db, g.venueId);
@@ -266,17 +274,17 @@ describe("games.stampMatch (ADR-0072)", () => {
 
       const match = await matchRow(db, g.matchId);
       expect(match?.status).toBe(MatchStatusEnum.COMPLETED);
-      expect(match?.stoodUnconfirmedAt).not.toBeNull();
-      expect(await eventsOf(db, g.matchId)).toHaveLength(0);
+      expect(match?.stoodUnconfirmedAt).toBeNull();
+      expect(await eventsOf(db, g.matchId)).toHaveLength(4);
       expect(
         await db.query.matchVerifierStamps.findFirst({
           where: eq(matchVerifierStamps.matchId, g.matchId),
         }),
-      ).toBeUndefined();
+      ).toMatchObject({ verifierUserId: verifier, createdAt: late });
     });
   });
 
-  it("goes when a wrong score is reported, so the corrected score needs agreeing again", async () => {
+  it("goes when a wrong score is reported, so the reopened score needs confirming again", async () => {
     await withDb(async (db) => {
       const g = await enteredPublicGame(db);
       const verifier = await verifierAt(db, g.venueId);
@@ -298,6 +306,49 @@ describe("games.stampMatch (ADR-0072)", () => {
       ).toBeUndefined();
       const details = await gameById(db, { gameId: g.gameId, userId: g.c });
       expect(details.matches[0]?.stamp).toBeNull();
+    });
+  });
+
+  it("completes a Match reopened as wrong, which kept its score and has no confirmation", async () => {
+    await withDb(async (db) => {
+      const g = await enteredPublicGame(db);
+      const verifier = await verifierAt(db, g.venueId);
+      await confirmMatchResult(db, {
+        gameId: g.gameId,
+        matchId: g.matchId,
+        userId: g.b,
+      });
+      await reportWrongScore(db, {
+        gameId: g.gameId,
+        matchId: g.matchId,
+        userId: g.creator,
+      });
+      expect((await matchRow(db, g.matchId))?.status).toBe(
+        MatchStatusEnum.PENDING,
+      );
+      expect(
+        await db.query.matchResultConfirmations.findMany({
+          where: eq(matchResultConfirmations.matchId, g.matchId),
+        }),
+      ).toEqual([]);
+      expect(await eventsOf(db, g.matchId)).toHaveLength(0);
+      const reopened = await gameById(db, {
+        gameId: g.gameId,
+        userId: verifier,
+      });
+      expect(reopened.matches[0]?.canStamp).toBe(true);
+
+      await stampMatch(db, { matchId: g.matchId, userId: verifier });
+
+      expect((await matchRow(db, g.matchId))?.status).toBe(
+        MatchStatusEnum.COMPLETED,
+      );
+      expect(await eventsOf(db, g.matchId)).toHaveLength(4);
+      const details = await gameById(db, { gameId: g.gameId, userId: g.c });
+      expect(details.matches[0]?.stamp).toMatchObject({
+        verifierUserId: verifier,
+      });
+      expect(details.matchResultConfirmation?.confirmedByOrganizer).toBe(false);
     });
   });
 });

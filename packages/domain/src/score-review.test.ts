@@ -306,12 +306,12 @@ describe("scoreReviewBar", () => {
     );
     assert.equal(
       changed?.subline,
-      "Set 2 changed. The other side will be asked to confirm.",
+      "Set 2 changed. Sending it confirms the new score.",
     );
     assert.equal(changed?.actions[1]?.enabled, true);
     assert.equal(
       scoreReviewBar({ ...editing, changedSetNumbers: [1, 2] }, "en")?.subline,
-      "2 sets changed. The other side will be asked to confirm.",
+      "2 sets changed. Sending them confirms the new score.",
     );
     assert.equal(
       scoreReviewBar(

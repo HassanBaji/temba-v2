@@ -100,7 +100,11 @@ describe("notificationPath", () => {
   });
 
   it("opens the Game for a Match dispute, raised or decided", () => {
-    for (const type of ["match_dispute_raised", "match_dispute_decided"]) {
+    for (const type of [
+      "match_dispute_raised",
+      "match_dispute_raised_organizer",
+      "match_dispute_decided",
+    ]) {
       expect(notificationPath({ type, group: null, game })).toBe("/games/x1");
     }
   });

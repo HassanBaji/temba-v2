@@ -9,74 +9,35 @@ import { protectedProcedure } from "#src/trpc";
 import { resolveAppUser } from "#src/auth/resolve-app-user";
 import { type db } from "#src/db";
 import { requireGame } from "#src/games/access";
-import { keepPublicGameConfirmation } from "#src/games/confirmations-after-set-change";
 import { confirmsAsOrganizer } from "#src/games/confirms-as-organizer";
 import {
   knockoutLevelMessage,
   knockoutMatchIsLevel,
 } from "#src/games/knockout-advance";
-import { isPublicGame } from "@repo/domain/game-rating-scope";
 import { matchOutcome } from "@repo/domain/match-outcome";
 import { messagesFor } from "@repo/i18n/messages";
 import {
   keepMatchResultConfirmation,
-  matchResultFullyConfirmed,
   matchSideSeats,
   matchSlotsActedFor,
-  matchSlotsConfirmed,
   type MatchSlot,
 } from "#src/games/match-result-confirmations";
 import { requireMatchOnGame } from "#src/games/require-match-on-game";
-import {
-  runMatchCompletionEffect,
-  standUnconfirmedIfConfirmWindowClosed,
-} from "#src/games/run-match-completion-effect";
-import { seatedSlot } from "#src/games/tournament-score";
-import { userIsOnMatchSlots } from "#src/games/user-is-on-match-slots";
-import { type MatchRow } from "#src/games/utils";
+import { runMatchCompletionEffect } from "#src/games/run-match-completion-effect";
 
 type DbClient = typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 /**
- * A Match is agreed by one player from each side, so a side that already agreed
- * has nothing to add: another tap from it must not move the moment its score
- * stands from (ADR-0062). The User's side is the one they are seated on or,
- * on a football Challenge Game they are not named to, each side whose Team
- * they act for.
- */
-async function sideAlreadyAgreed(
-  database: DbClient,
-  match: MatchRow,
-  userId: string,
-  actedFor: readonly MatchSlot[],
-) {
-  const seated = seatedSlot(await matchSideSeats(database, match), userId);
-  const slots = seated == null ? actedFor : [seated];
-  if (slots.length === 0) {
-    return false;
-  }
-  const agreed = await matchSlotsConfirmed(database, match);
-  return slots.every((slot) => (slot === 1 ? agreed.slot1 : agreed.slot2));
-}
-
-/**
- * A User's confirmation that a Match's entered Sets are correct (ADR-0011).
- * A seated User confirms for their side, and the Match completes once one
- * player from each side has agreed (ADR-0114). An Organizer's confirmation is final: it completes the
- * Match at once, without waiting on the players (ADR-0044); the players of a
- * padel Challenge Game organize it but confirm as players, and on a football
- * Challenge Game that counts for Temba Level whoever acts for a Team
- * confirms for that Team's side only, and someone who acts for both Teams
- * for one side, so the Match waits for a second User on the other Team
- * (ADR-0069). On a Public Game one player from each side confirms and
- * nobody's word is final; the first confirmation on a reopened Match starts
- * the other side's 24 hours, and a confirmation after them lets the score
- * stand without counting (ADR-0071). `slot` is kept for
- * clients that still name the side an Organizer confirms for; it is refused
- * from anyone else. The Match must already have a result and must not be
- * cancelled. Idempotent per Match+User: a repeat changes nothing, and a
- * tap after the Match completed succeeds when the caller's side already
- * agreed or the caller is an Organizer.
+ * A User's confirmation that a Match's entered Sets are correct. One
+ * confirmation completes the Match (ADR-0123): from a seated User with an
+ * account, from an Organizer, or, on a football Challenge Game, from whoever
+ * acts for one of its Teams. A score saved whole is already confirmed by
+ * whoever saved it, so this door is for a Match reopened by a wrong-score
+ * report or an upheld dispute, which keeps its score, and for a score
+ * entered one Set at a time. `slot` is kept for clients that still name the
+ * side an Organizer confirms for; it is refused from anyone else. The Match
+ * must already have a result and must not be cancelled. Idempotent: a tap
+ * after the Match completed succeeds for anyone who may confirm it.
  */
 export async function confirmMatchResult(
   database: DbClient,
@@ -86,11 +47,9 @@ export async function confirmMatchResult(
     userId: string;
     slot?: MatchSlot;
     locale?: Locale;
-    now?: Date;
   },
 ) {
   const locale = args.locale ?? DEFAULT_LOCALE;
-  const now = args.now ?? new Date();
   const game = await requireGame(database, args.gameId, locale);
   const match = await requireMatchOnGame(
     database,
@@ -105,20 +64,19 @@ export async function confirmMatchResult(
       message: messagesFor(locale).game.errors.confirmCancelledMatch,
     });
   }
-  const [seated, organizer] = await Promise.all([
-    userIsOnMatchSlots(database, match, args.userId),
+  const [sides, organizer] = await Promise.all([
+    matchSideSeats(database, match),
     confirmsAsOrganizer(database, game, args.userId),
   ]);
+  const seated = sides.some((side) =>
+    side.accountHolderIds.includes(args.userId),
+  );
   const actedFor = organizer
     ? []
     : await matchSlotsActedFor(database, match, args.userId);
   const confirmsForSide = seated || actedFor.length > 0;
   if (match.status === MatchStatusEnum.COMPLETED) {
-    if (
-      organizer ||
-      (confirmsForSide &&
-        (await sideAlreadyAgreed(database, match, args.userId, actedFor)))
-    ) {
+    if (organizer || confirmsForSide) {
       return { ok: true as const };
     }
     throw new TRPCError({
@@ -159,28 +117,10 @@ export async function confirmMatchResult(
     });
   }
 
-  if (
-    await standUnconfirmedIfConfirmWindowClosed(database, game, match.id, now)
-  ) {
-    return { ok: true as const };
+  if (confirmsForSide) {
+    await keepMatchResultConfirmation(database, match.id, args.userId);
   }
-
-  if (
-    confirmsForSide &&
-    !(await sideAlreadyAgreed(database, match, args.userId, actedFor))
-  ) {
-    if (isPublicGame(game)) {
-      await database.transaction((tx) =>
-        keepPublicGameConfirmation(tx, { game, match, userId: args.userId }),
-      );
-    } else {
-      await keepMatchResultConfirmation(database, match.id, args.userId);
-    }
-  }
-
-  if (organizer || (await matchResultFullyConfirmed(database, match))) {
-    await runMatchCompletionEffect(database, game, match.id);
-  }
+  await runMatchCompletionEffect(database, game, match.id);
 
   return { ok: true as const };
 }

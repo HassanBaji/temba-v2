@@ -3,7 +3,9 @@ import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 
 import {
+  GroupMemberRoleEnum,
   MatchStatusEnum,
+  groupMembers,
   matchDisputes,
   matches,
   notifications,
@@ -36,7 +38,7 @@ async function withDb(run: (db: TestDatabase) => Promise<void>) {
   }
 }
 
-/** A padel Match on a Game that counts for Temba Level, confirmed by both sides. */
+/** A completed padel Match, on a Game that counts for Temba Level unless the flags say otherwise. */
 async function countedPadelMatch(
   db: TestDatabase,
   flags = { rated: true, groupRated: false },
@@ -61,7 +63,7 @@ async function refusal(promise: Promise<unknown>) {
 }
 
 describe("games.disputeMatchResult", () => {
-  it("opens a dispute for a seated player and tells every Operator", async () => {
+  it("opens a dispute for a seated player and tells every Operator and the Group owner", async () => {
     await withDb(async (db) => {
       const m = await countedPadelMatch(db);
       const operator = await insertOperator(db, "operator");
@@ -98,6 +100,17 @@ describe("games.disputeMatchResult", () => {
       expect(rows).toHaveLength(1);
       expect(rows[0]).toMatchObject({
         recipientUserId: operator.id,
+        audience: "admin",
+        actorUserId: m.c.id,
+        gameId: m.gameId,
+        matchDisputeId: disputeId,
+      });
+      const toOrganizers = await db.query.notifications.findMany({
+        where: eq(notifications.type, "match_dispute_raised_organizer"),
+      });
+      expect(toOrganizers).toHaveLength(1);
+      expect(toOrganizers[0]).toMatchObject({
+        recipientUserId: m.a.id,
         audience: "admin",
         actorUserId: m.c.id,
         gameId: m.gameId,
@@ -147,47 +160,83 @@ describe("games.disputeMatchResult", () => {
     });
   });
 
-  it("refuses a Match on an Unrated Game", async () => {
+  it("tells the Appointed Organizers too, an Operator among them once, and never the player who raised it", async () => {
+    await withDb(async (db) => {
+      const m = await countedPadelMatch(db);
+      const appointed = await insertUser(db, "appointed");
+      const operatorOrganizer = await insertOperator(db, "operator organizer");
+      await db.insert(groupMembers).values([
+        {
+          groupId: m.groupId,
+          userId: appointed.id,
+          role: GroupMemberRoleEnum.ORGANIZER,
+        },
+        {
+          groupId: m.groupId,
+          userId: operatorOrganizer.id,
+          role: GroupMemberRoleEnum.ORGANIZER,
+        },
+      ]);
+
+      await disputeMatchResult(db, {
+        matchId: m.matchId,
+        userId: m.a.id,
+        note: "Wrong",
+      });
+
+      const rows = await db.query.notifications.findMany({
+        columns: { type: true, recipientUserId: true },
+      });
+      const told = (type: string) =>
+        rows
+          .filter((row) => row.type === type)
+          .map((row) => row.recipientUserId)
+          .sort();
+      expect(told("match_dispute_raised")).toEqual([operatorOrganizer.id]);
+      expect(told("match_dispute_raised_organizer")).toEqual([appointed.id]);
+    });
+  });
+
+  it("lets a seated player dispute a Match on an Unrated Game", async () => {
     await withDb(async (db) => {
       const m = await countedPadelMatch(db, {
         rated: false,
         groupRated: false,
       });
 
-      const error = await refusal(
-        disputeMatchResult(db, {
-          matchId: m.matchId,
-          userId: m.b.id,
-          note: "Wrong",
-        }),
-      );
-      expect(error.code).toBe("PRECONDITION_FAILED");
-      expect(error.message).toBe(errors.notCounted);
       const view = await gameById(db, { gameId: m.gameId, userId: m.b.id });
-      expect(view.matches[0]?.canDispute).toBe(false);
+      expect(view.matches[0]?.canDispute).toBe(true);
+      const { disputeId } = await disputeMatchResult(db, {
+        matchId: m.matchId,
+        userId: m.b.id,
+        note: "Wrong",
+      });
+      expect(
+        await db.query.matchDisputes.findFirst({
+          where: eq(matchDisputes.id, disputeId),
+        }),
+      ).toMatchObject({ matchId: m.matchId, status: "open" });
     });
   });
 
-  it("refuses a Match on a tier Game", async () => {
+  it("lets a seated player dispute a Match on a tier Game", async () => {
     await withDb(async (db) => {
       const f = await footballGame(db);
       const a = await addMember(f, "a");
       const b = await addMember(f, "b");
       const matchId = await playScore(f, [a], [b], { slot1: 1, slot2: 0 });
 
-      const error = await refusal(
-        disputeMatchResult(db, {
-          matchId,
-          userId: a,
-          note: "Wrong",
+      await disputeMatchResult(db, { matchId, userId: a, note: "Wrong" });
+
+      expect(
+        await db.query.matchDisputes.findMany({
+          where: eq(matchDisputes.matchId, matchId),
         }),
-      );
-      expect(error.code).toBe("PRECONDITION_FAILED");
-      expect(error.message).toBe(errors.notCounted);
+      ).toHaveLength(1);
     });
   });
 
-  it("refuses a score that stood without the other side, which never counted", async () => {
+  it("lets a seated player dispute a score that stood unconfirmed under the old rule", async () => {
     await withDb(async (db) => {
       const m = await countedPadelMatch(db);
       await db
@@ -195,15 +244,13 @@ describe("games.disputeMatchResult", () => {
         .set({ stoodUnconfirmedAt: m.completedAt })
         .where(eq(matches.id, m.matchId));
 
-      const error = await refusal(
-        disputeMatchResult(db, {
-          matchId: m.matchId,
-          userId: m.c.id,
-          note: "Wrong",
-        }),
-      );
-      expect(error.code).toBe("PRECONDITION_FAILED");
-      expect(error.message).toBe(errors.notCounted);
+      await disputeMatchResult(db, {
+        matchId: m.matchId,
+        userId: m.c.id,
+        note: "Wrong",
+      });
+
+      expect(await db.query.matchDisputes.findMany()).toHaveLength(1);
     });
   });
 

@@ -762,9 +762,9 @@ export const rating = {
     sheetTitle: "Dispute this result",
     sheetDescription: (days: number) =>
       plural("en", days, {
-        one: "For a result that counted for Temba Level, within 1 day of the game. If an operator agrees, the score opens again and its Level moves are taken back.",
+        one: "Within 1 day of the game. Temba and the game’s organizers are told. If an operator agrees, the score opens again and any Level moves are taken back.",
         other:
-          "For a result that counted for Temba Level, within {n} days of the game. If an operator agrees, the score opens again and its Level moves are taken back.",
+          "Within {n} days of the game. Temba and the game’s organizers are told. If an operator agrees, the score opens again and any Level moves are taken back.",
       }),
     noteLabel: "What’s wrong",
     notePlaceholder: "The score was 6–4, 3–6, 6–2",
@@ -773,7 +773,6 @@ export const rating = {
     openByViewer: "You disputed this result. Temba will decide.",
     openByOther: "A player disputed this result. Temba will decide.",
     errors: {
-      notCounted: "Only a result that counted for Temba Level can be disputed.",
       notSeated: "Only a player of this match can dispute it.",
       notCompleted: "Only a finished match can be disputed.",
       tooLate: (days: number) =>
@@ -883,7 +882,7 @@ export const rating = {
     createAction: "Create a public game",
     sport: "Sport",
     countsNote:
-      "Both sides confirm the score within 24 hours. If not, it stands and doesn’t count.",
+      "The score counts as soon as a player enters it. A player who disagrees can dispute it.",
     confirmWindow: {
       hours: (n: number) =>
         plural("en", n, { one: "1 hour", other: "{n} hours" }),

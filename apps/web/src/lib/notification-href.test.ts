@@ -215,7 +215,7 @@ describe("notificationHref", () => {
     }
   });
 
-  it("opens the Operator Disputes page for a raised dispute, and the Game once decided", () => {
+  it("opens the Operator Disputes page for a raised dispute, and the Game for its Organizers and once decided", () => {
     assert.equal(
       notificationHref({
         type: "match_dispute_raised",
@@ -223,6 +223,14 @@ describe("notificationHref", () => {
         game: { id: "g1" },
       }),
       "/dashboard/operator/disputes",
+    );
+    assert.equal(
+      notificationHref({
+        type: "match_dispute_raised_organizer",
+        group: null,
+        game: { id: "g1" },
+      }),
+      "/dashboard/games/g1",
     );
     assert.equal(
       notificationHref({

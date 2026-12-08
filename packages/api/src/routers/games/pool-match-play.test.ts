@@ -8,11 +8,15 @@ import {
   groupMembers,
   groups,
   matches,
+  matchResultConfirmations,
+  notifications,
   ratingEvents,
   user,
   venues,
 } from "@repo/db/schema";
 
+import { recordJobs } from "#src/jobs/job-sink.test-support";
+import { scoreStandsJobKey } from "#src/jobs/specs";
 import { gameById } from "#src/routers/games/byId";
 import { confirmMatchResult } from "#src/routers/games/confirmMatchResult";
 import { createTournament } from "#src/routers/games/createTournament";
@@ -22,9 +26,11 @@ import { listCourts } from "#src/routers/games/listCourts";
 import { listMyMatchHistoryRows } from "#src/routers/games/listMyMatchHistory";
 import { postPoolDraw } from "#src/routers/games/postPoolDraw";
 import { registerSeat } from "#src/routers/games/registerSeat";
+import { reportWrongScore } from "#src/routers/games/reportWrongScore";
 import { tournamentRounds } from "#src/routers/games/tournamentRounds";
 import { updateGameCourts } from "#src/routers/games/updateCourts";
 import { updateMatch } from "#src/routers/games/updateMatch";
+import { messagesFor } from "@repo/i18n/messages";
 import { createPgliteDb, type TestDatabase } from "@repo/db/testing";
 
 const NOW = new Date("2026-09-20T16:00:00.000Z");
@@ -251,7 +257,9 @@ function occupants(match: {
 }
 
 describe("Pool Match play", () => {
-  it("lets a User enter Sets and one player of the other Game team confirm, rating the Match", async () => {
+  const jobs = recordJobs();
+
+  it("completes and rates a Pool Match on a seated player's entry, with nobody asked to confirm", async () => {
     const { db, close } = await createPgliteDb();
     try {
       const seeded = await seedPostedTournament(db, "score");
@@ -265,7 +273,7 @@ describe("Pool Match play", () => {
         ? teams.slot2
         : teams.slot1;
 
-      await enterTournamentScore(db, {
+      const entered = await enterTournamentScore(db, {
         gameId: seeded.gameId,
         matchId: match.id,
         userId: viewer.id,
@@ -273,29 +281,47 @@ describe("Pool Match play", () => {
         slot2GamesWon: 2,
       });
 
-      let row = await db.query.matches.findFirst({
-        where: eq(matches.id, match.id),
-      });
-      expect(row?.status).not.toBe(MatchStatusEnum.COMPLETED);
-
-      const confirmer = otherTeam[0];
-      if (!confirmer) {
-        throw new Error("Expected an opponent");
-      }
-      await confirmMatchResult(db, {
-        gameId: seeded.gameId,
-        matchId: match.id,
-        userId: confirmer,
-      });
-
-      row = await db.query.matches.findFirst({
+      expect(entered).toEqual({ ok: true, final: true });
+      const row = await db.query.matches.findFirst({
         where: eq(matches.id, match.id),
       });
       expect(row?.status).toBe(MatchStatusEnum.COMPLETED);
+      expect(row?.stoodUnconfirmedAt).toBeNull();
       const events = await db.query.ratingEvents.findMany({
         where: eq(ratingEvents.matchId, match.id),
       });
       expect(events).toHaveLength(4);
+      const confirmations = await db.query.matchResultConfirmations.findMany({
+        where: eq(matchResultConfirmations.matchId, match.id),
+      });
+      expect(confirmations.map((confirmation) => confirmation.userId)).toEqual([
+        viewer.id,
+      ]);
+      expect(jobs.added.map((job) => job.key)).not.toContain(
+        scoreStandsJobKey(match.id),
+      );
+      expect(
+        await db.query.notifications.findMany({
+          where: eq(notifications.type, "match_score_to_confirm"),
+        }),
+      ).toEqual([]);
+
+      const opponent = otherTeam[0];
+      if (!opponent) {
+        throw new Error("Expected an opponent");
+      }
+      await expect(
+        confirmMatchResult(db, {
+          gameId: seeded.gameId,
+          matchId: match.id,
+          userId: opponent,
+        }),
+      ).resolves.toEqual({ ok: true });
+      expect(
+        await db.query.ratingEvents.findMany({
+          where: eq(ratingEvents.matchId, match.id),
+        }),
+      ).toHaveLength(4);
 
       const history = await listMyMatchHistoryRows(db, viewer.id, NOW);
       expect(history.map((item) => item.matchId)).toContain(match.id);
@@ -304,7 +330,79 @@ describe("Pool Match play", () => {
     }
   });
 
-  it("offers the other team, and an Organizer off court, the pending score to confirm", async () => {
+  it("refuses a seated player's score over a completed Pool Match, and lets an Organizer set it", async () => {
+    const { db, close } = await createPgliteDb();
+    try {
+      const seeded = await seedPostedTournament(db, "overwrite");
+      const viewer = seeded.players[0];
+      if (!viewer) {
+        throw new Error("Expected a seated viewer");
+      }
+      const match = await viewerRound1Match(db, seeded.gameId, viewer.id);
+      const teams = occupants(match);
+      const opponent = (
+        teams.slot1.includes(viewer.id) ? teams.slot2 : teams.slot1
+      )[0];
+      if (!opponent) {
+        throw new Error("Expected an opponent");
+      }
+      const base = { gameId: seeded.gameId, matchId: match.id };
+      await enterTournamentScore(db, {
+        ...base,
+        userId: viewer.id,
+        slot1GamesWon: 6,
+        slot2GamesWon: 2,
+      });
+
+      await expect(
+        enterTournamentScore(db, {
+          ...base,
+          userId: opponent,
+          slot1GamesWon: 2,
+          slot2GamesWon: 6,
+        }),
+      ).rejects.toMatchObject({
+        code: "FORBIDDEN",
+        message: messagesFor("en").tournament.errors.scoreConfirmed,
+      });
+      const scoreOf = async () => {
+        const row = await db.query.matches.findFirst({
+          where: eq(matches.id, match.id),
+          with: { sets: true },
+        });
+        return {
+          status: row?.status,
+          games: row?.sets.map((set) => [set.slot1GamesWon, set.slot2GamesWon]),
+        };
+      };
+      expect(await scoreOf()).toEqual({
+        status: MatchStatusEnum.COMPLETED,
+        games: [[6, 2]],
+      });
+
+      await expect(
+        enterTournamentScore(db, {
+          ...base,
+          userId: seeded.owner.id,
+          slot1GamesWon: 6,
+          slot2GamesWon: 4,
+        }),
+      ).resolves.toEqual({ ok: true, final: true });
+      expect(await scoreOf()).toEqual({
+        status: MatchStatusEnum.COMPLETED,
+        games: [[6, 4]],
+      });
+      expect(
+        await db.query.ratingEvents.findMany({
+          where: eq(ratingEvents.matchId, match.id),
+        }),
+      ).toHaveLength(4);
+    } finally {
+      await close();
+    }
+  });
+
+  it("offers nobody an entered score to confirm, and everyone seated and an Organizer off court one reopened as wrong", async () => {
     const { db, close } = await createPgliteDb();
     try {
       const seeded = await seedPostedTournament(db, "confirmable");
@@ -322,6 +420,7 @@ describe("Pool Match play", () => {
       if (!teammate || !opponent) {
         throw new Error("Expected a teammate and an opponent");
       }
+      const everyone = [viewer.id, teammate, opponent, seeded.owner.id];
       async function canConfirm(userId: string) {
         const game = await gameById(db, { gameId: seeded.gameId, userId });
         const fromDetails = game.matches.find(
@@ -348,18 +447,33 @@ describe("Pool Match play", () => {
         slot2GamesWon: 3,
       });
 
-      expect(await canConfirm(viewer.id)).toBe(false);
-      expect(await canConfirm(teammate)).toBe(false);
-      expect(await canConfirm(opponent)).toBe(true);
-      expect(await canConfirm(seeded.owner.id)).toBe(true);
+      for (const userId of everyone) {
+        expect(await canConfirm(userId)).toBe(false);
+      }
+
+      await reportWrongScore(db, {
+        gameId: seeded.gameId,
+        matchId: match.id,
+        userId: seeded.owner.id,
+      });
+
+      for (const userId of everyone) {
+        expect(await canConfirm(userId)).toBe(true);
+      }
 
       await confirmMatchResult(db, {
         gameId: seeded.gameId,
         matchId: match.id,
-        userId: opponent,
+        userId: teammate,
       });
 
-      expect(await canConfirm(opponent)).toBe(false);
+      const row = await db.query.matches.findFirst({
+        where: eq(matches.id, match.id),
+      });
+      expect(row?.status).toBe(MatchStatusEnum.COMPLETED);
+      for (const userId of everyone) {
+        expect(await canConfirm(userId)).toBe(false);
+      }
     } finally {
       await close();
     }
@@ -374,8 +488,6 @@ describe("Pool Match play", () => {
         throw new Error("Expected a seated viewer");
       }
       const match = await viewerRound1Match(db, seeded.gameId, viewer.id);
-      const teams = occupants(match);
-      const everyone = [...teams.slot1, ...teams.slot2];
 
       await enterTournamentScore(db, {
         gameId: seeded.gameId,
@@ -383,18 +495,6 @@ describe("Pool Match play", () => {
         userId: viewer.id,
         slot1GamesWon: 5,
         slot2GamesWon: 5,
-      });
-
-      const opponent = everyone.find(
-        (id) => teams.slot1.includes(viewer.id) !== teams.slot1.includes(id),
-      );
-      if (!opponent) {
-        throw new Error("Expected an opponent");
-      }
-      await confirmMatchResult(db, {
-        gameId: seeded.gameId,
-        matchId: match.id,
-        userId: opponent,
       });
 
       const row = await db.query.matches.findFirst({

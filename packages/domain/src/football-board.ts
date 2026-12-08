@@ -866,8 +866,8 @@ export function confirmationLine(
 ) {
   const m = messagesFor(locale).football.board;
   if (completed) {
-    return confirmed.slot1 && confirmed.slot2
-      ? m.bothSidesConfirmed
+    return confirmed.slot1 || confirmed.slot2
+      ? m.scoreConfirmed
       : m.confirmedByOrganizer;
   }
   const byOrganizer = (slot: Side) =>

@@ -88,7 +88,7 @@ export const football = {
       plural("en", n, { one: "1 not rated", other: "{n} not rated" }),
     tileNew: "new",
     tileNewSpoken: "New, not rated yet",
-    bothSidesConfirmed: "Both sides confirmed.",
+    scoreConfirmed: "Score confirmed.",
     confirmedByOrganizer: "Confirmed by the Organizer.",
     waitingOrganizerFor: (team: string) =>
       `the Organizer to confirm for ${team}`,
@@ -98,7 +98,7 @@ export const football = {
       `Waiting for ${first} and ${second}.`,
     waitingOrganizerBoth:
       "Waiting for the Organizer to confirm for both sides.",
-    waitingEachSide: "Waiting for one player from each side to confirm.",
+    waitingEachSide: "Waiting for a player to confirm.",
     youPlayInAs: (team: string, code: string) =>
       `You play in ${team} as ${code}.`,
     youPlayIn: (team: string) => `You play in ${team}.`,

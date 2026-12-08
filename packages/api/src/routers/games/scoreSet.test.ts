@@ -7,12 +7,16 @@ import {
   gameTeamPlayers,
   gameTeams,
   groups,
+  MatchStatusEnum,
   matches,
+  matchResultConfirmations,
   matchSets,
+  ratingEvents,
   user,
   venues,
 } from "@repo/db/schema";
 
+import { confirmMatchResult } from "#src/routers/games/confirmMatchResult";
 import { scoreSet } from "#src/routers/games/scoreSet";
 import { createFriendlyGame } from "#src/games/create-friendly";
 import { createPgliteDb, type TestDatabase } from "@repo/db/testing";
@@ -206,6 +210,131 @@ describe("scoreSet bounds", () => {
           slot2GamesWon,
         }),
       ).resolves.toEqual({ ok: true });
+    } finally {
+      await close();
+    }
+  });
+});
+
+async function confirmedUserIds(database: TestDatabase, matchId: string) {
+  const rows = await database.query.matchResultConfirmations.findMany({
+    where: eq(matchResultConfirmations.matchId, matchId),
+  });
+  return rows.map((row) => row.userId).sort();
+}
+
+async function matchStatus(database: TestDatabase, matchId: string) {
+  const match = await database.query.matches.findFirst({
+    where: eq(matches.id, matchId),
+    columns: { status: true },
+  });
+  return match?.status;
+}
+
+async function ratingEventCount(database: TestDatabase, matchId: string) {
+  const events = await database.query.ratingEvents.findMany({
+    where: eq(ratingEvents.matchId, matchId),
+    columns: { id: true },
+  });
+  return events.length;
+}
+
+describe("scoreSet confirmation (ADR-0123)", () => {
+  it("records who entered the Set and leaves the Match pending, even once its Sets decide it", async () => {
+    const { db, close } = await createPgliteDb();
+    try {
+      const { game, matchId, sets, a } = await setUpSeatedFriendlyMatch(db);
+      const base = { gameId: game.id, matchId, userId: a.id };
+
+      await scoreSet(db, {
+        ...base,
+        setId: sets[0]!.id,
+        slot1GamesWon: 6,
+        slot2GamesWon: 2,
+      });
+      await scoreSet(db, {
+        ...base,
+        setId: sets[1]!.id,
+        slot1GamesWon: 6,
+        slot2GamesWon: 3,
+      });
+
+      expect(await confirmedUserIds(db, matchId)).toEqual([a.id]);
+      expect(await matchStatus(db, matchId)).toBe(MatchStatusEnum.PENDING);
+      expect(await ratingEventCount(db, matchId)).toBe(0);
+    } finally {
+      await close();
+    }
+  });
+
+  it("leaves the Match pending when the other side changes a Set, keeping only the changer's confirmation", async () => {
+    const { db, close } = await createPgliteDb();
+    try {
+      const { game, matchId, sets, a, c } = await setUpSeatedFriendlyMatch(db);
+      const base = { gameId: game.id, matchId, setId: sets[0]!.id };
+      await scoreSet(db, {
+        ...base,
+        userId: a.id,
+        slot1GamesWon: 6,
+        slot2GamesWon: 2,
+      });
+
+      await scoreSet(db, {
+        ...base,
+        userId: c.id,
+        slot1GamesWon: 6,
+        slot2GamesWon: 4,
+      });
+
+      expect(await confirmedUserIds(db, matchId)).toEqual([c.id]);
+      expect(await matchStatus(db, matchId)).toBe(MatchStatusEnum.PENDING);
+      expect(await ratingEventCount(db, matchId)).toBe(0);
+    } finally {
+      await close();
+    }
+  });
+
+  it("records nothing when a Set is saved with the games it already had", async () => {
+    const { db, close } = await createPgliteDb();
+    try {
+      const { game, matchId, sets, a, c } = await setUpSeatedFriendlyMatch(db);
+      const base = { gameId: game.id, matchId, setId: sets[0]!.id };
+      const sameScore = { slot1GamesWon: 6, slot2GamesWon: 2 };
+      await scoreSet(db, { ...base, userId: a.id, ...sameScore });
+
+      await scoreSet(db, { ...base, userId: c.id, ...sameScore });
+
+      expect(await confirmedUserIds(db, matchId)).toEqual([a.id]);
+      expect(await matchStatus(db, matchId)).toBe(MatchStatusEnum.PENDING);
+    } finally {
+      await close();
+    }
+  });
+
+  it("completes and rates on one confirmation, from the enterer as from anyone else seated", async () => {
+    const { db, close } = await createPgliteDb();
+    try {
+      for (const confirmer of ["a", "b", "c"] as const) {
+        const seated = await setUpSeatedFriendlyMatch(db);
+        const { game, matchId, sets, a } = seated;
+        await scoreSet(db, {
+          gameId: game.id,
+          matchId,
+          setId: sets[0]!.id,
+          userId: a.id,
+          slot1GamesWon: 6,
+          slot2GamesWon: 2,
+        });
+
+        await confirmMatchResult(db, {
+          gameId: game.id,
+          matchId,
+          userId: seated[confirmer].id,
+        });
+
+        expect(await matchStatus(db, matchId)).toBe(MatchStatusEnum.COMPLETED);
+        expect(await ratingEventCount(db, matchId)).toBe(4);
+      }
     } finally {
       await close();
     }

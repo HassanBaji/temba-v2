@@ -6,28 +6,23 @@ import { MatchStatusEnum, games, matches, matchSets, type Db } from "@repo/db";
 import { isPublicGame } from "@repo/domain/game-rating-scope";
 import { matchOutcome } from "@repo/domain/match-outcome";
 
-import {
-  matchResultFullyConfirmed,
-  publicGameConfirmWindowClosesAt,
-} from "#src/games/match-result-confirmations";
+import { matchResultConfirmedUserIds } from "#src/games/match-result-confirmations";
 import { runMatchCompletionEffect } from "#src/games/run-match-completion-effect";
-import { enqueueAt } from "#src/jobs/enqueue";
-import { JOB, MAX_ATTEMPTS, confirmWindowJob } from "#src/jobs/specs";
+import { JOB, MAX_ATTEMPTS } from "#src/jobs/specs";
 
 export const jobName = JOB.confirmWindow;
 export const payloadSchema = z.object({ matchId: z.string().uuid() });
 export const maxAttempts = MAX_ATTEMPTS.confirmWindow;
 
 /**
- * A Public Game's score the other side has not confirmed stands 24 hours
- * after it was entered, and counts for nothing (ADR-0071). A changed score
- * restarts the clock, so a Job that wakes early moves itself to the new time.
+ * A Job left from when a Public Game's entered score waited 24 hours for the
+ * other side (ADR-0071). No door enqueues it now: a score is confirmed by
+ * whoever enters it (ADR-0123), so one still waiting when the Job wakes is
+ * completed the same way.
  */
 export async function handle(
   db: Db,
   payload: z.infer<typeof payloadSchema>,
-  _helpers?: unknown,
-  now: Date = new Date(),
 ): Promise<void> {
   const match = await db.query.matches.findFirst({
     where: eq(matches.id, payload.matchId),
@@ -51,15 +46,8 @@ export async function handle(
   if (matchOutcome(sets).result === "none") {
     return;
   }
-  const closesAt = await publicGameConfirmWindowClosesAt(db, match.id);
-  if (!closesAt) {
+  if ((await matchResultConfirmedUserIds(db, match.id)).length === 0) {
     return;
   }
-  if (closesAt.getTime() > now.getTime()) {
-    await enqueueAt(db, confirmWindowJob(match.id), closesAt);
-    return;
-  }
-  await runMatchCompletionEffect(db, game, match.id, {
-    stoodUnconfirmed: !(await matchResultFullyConfirmed(db, match)),
-  });
+  await runMatchCompletionEffect(db, game, match.id);
 }

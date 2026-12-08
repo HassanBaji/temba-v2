@@ -65,6 +65,7 @@ export const game = {
     inviteAPlayer: "ادعُ لاعبًا",
     addTheScore: "أضف النتيجة",
     countsOnceOtherSideConfirms: "تُحتسب بعد تأكيد الفريق الآخر",
+    countsWhenSaved: "تُحتسب فور حفظها",
     addResult: "إضافة النتيجة",
     levelUpdated: "تم تحديث المستوى",
     shareResult: "مشاركة النتيجة",
@@ -331,11 +332,10 @@ export const game = {
     entered: (label: string, games: number) => `${label}: ${games}`,
     notEntered: (label: string) => `${label}: لم تُدخل بعد`,
     confirmedByOrganizer: "أكّدها المنظّم. لا حاجة إلى شيء آخر.",
-    confirmedByBothSidesOn: (date: string) =>
-      `أكّدها الفريقان في ${date}. لا حاجة إلى شيء آخر.`,
-    confirmedByBothSides: "أكّدها الفريقان. لا حاجة إلى شيء آخر.",
+    confirmedOn: (date: string) => `تأكّدت في ${date}. لا حاجة إلى شيء آخر.`,
+    confirmedNoDate: "تأكّدت. لا حاجة إلى شيء آخر.",
     noScoreYet:
-      "لا نتيجة بعد. يمكن لأي لاعب شارك إضافتها. يؤكدها لاعب واحد من الفريق الآخر قبل أن تُحتسب في مستواك.",
+      "لا نتيجة بعد. يمكن لأي لاعب شارك إضافتها. تُحتسب فور حفظها، فراجعها أولًا.",
     scoringOpens:
       "يُفتح تسجيل النتيجة عند امتلاء الملعب. املأ المكان الأخير وستتمكن من إدخال النتيجة بعد المباراة.",
     player: "لاعب",
@@ -366,11 +366,11 @@ export const game = {
     nothingChanged: "لم يتغيّر شيء بعد. غيّر خانة في الأعلى.",
     setsChanged: (n: number, firstSet: number) =>
       plural("ar", n, {
-        one: `تغيّر الشوط ${firstSet}. سيُطلب من الفريق الآخر التأكيد.`,
-        two: "تغيّر شوطان. سيُطلب من الفريق الآخر التأكيد.",
-        few: "تغيّرت {n} أشواط. سيُطلب من الفريق الآخر التأكيد.",
-        many: "تغيّر {n} شوطًا. سيُطلب من الفريق الآخر التأكيد.",
-        other: "تغيّر {n} شوط. سيُطلب من الفريق الآخر التأكيد.",
+        one: `تغيّر الشوط ${firstSet}. إرسالها يؤكّد النتيجة الجديدة.`,
+        two: "تغيّر شوطان. إرسالها يؤكّد النتيجة الجديدة.",
+        few: "تغيّرت {n} أشواط. إرسالها يؤكّد النتيجة الجديدة.",
+        many: "تغيّر {n} شوطًا. إرسالها يؤكّد النتيجة الجديدة.",
+        other: "تغيّر {n} شوط. إرسالها يؤكّد النتيجة الجديدة.",
       }),
     dispute: "اعترض وعدّل",
     confirm: "أكّد النتيجة",
@@ -699,6 +699,7 @@ export const game = {
     score: "النتيجة",
     enteredBy: (name: string) => `أدخلها ${isolate(name)}`,
     byBothSides: "من كلا الجانبين",
+    whenEntered: "عند إدخالها",
     teams: "الفرق",
     bibs: "الصدريات",
     bibsLine: (first: string, second: string) =>

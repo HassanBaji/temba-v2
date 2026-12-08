@@ -10,16 +10,12 @@ import {
 } from "@repo/domain/tournament-round-state";
 
 import { type db } from "#src/db";
-import { type GameRow } from "#src/games/access";
 import {
   matchSideSeats,
   type MatchSideSeats,
   type MatchSlot,
 } from "#src/games/match-result-confirmations";
 import { type MatchRow } from "#src/games/utils";
-import { enqueueAt } from "#src/jobs/enqueue";
-import { scoreStandsJob } from "#src/jobs/specs";
-import { notify } from "#src/notifications/notify";
 
 type DbClient = typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
 
@@ -68,43 +64,6 @@ export async function enteredScore(
     enteredAt: latest.confirmedAt,
     standsAt: scoreStandsAt(latest.confirmedAt),
   };
-}
-
-/**
- * Starts the other team's ten minutes: the stand Job, and a Notification to
- * each of their account holders.
- */
-export async function askOtherTeamToConfirm(
-  database: DbClient,
-  args: {
-    game: Pick<GameRow, "id" | "groupId">;
-    match: MatchRow;
-    enteringSlot: MatchSlot;
-    actorUserId: string;
-    enteredAt: Date;
-  },
-) {
-  await enqueueAt(
-    database,
-    scoreStandsJob(args.match.id),
-    scoreStandsAt(args.enteredAt),
-  );
-  const sides = await matchSideSeats(database, args.match);
-  const other = sides.find((side) => side.slot !== args.enteringSlot);
-  if (!other) {
-    return;
-  }
-  await notify(database, {
-    type: "match_score_to_confirm",
-    recipients: other.accountHolderIds.map((userId) => ({
-      userId,
-      audience: "player" as const,
-    })),
-    excludeUserIds: [args.actorUserId],
-    actorUserId: args.actorUserId,
-    groupId: args.game.groupId,
-    gameId: args.game.id,
-  });
 }
 
 export function seatedSlot(

@@ -404,7 +404,7 @@ describe("ratingScopeNotice on a football Game that counts", () => {
 });
 
 describe("a Public Game's Rating scope", () => {
-  it("is tagged as counting for Temba Level once both sides confirm", () => {
+  it("is tagged as counting for Temba Level as soon as it is entered", () => {
     assert.equal(
       ratingScopeTag(
         { rated: true, ratingScope: "temba", sport: "padel", publicGame: true },
@@ -414,7 +414,7 @@ describe("a Public Game's Rating scope", () => {
     );
     assert.deepEqual(ratingScopeNotice("temba", "en", "padel", true), {
       title: "Counts for Temba Level",
-      line: "Both sides confirm the score within 24 hours. If not, it stands and doesn’t count.",
+      line: "The score counts as soon as a player enters it. A player who disagrees can dispute it.",
     });
   });
 });

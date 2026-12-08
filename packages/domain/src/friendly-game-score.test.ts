@@ -129,19 +129,19 @@ describe("score helpers", () => {
     );
     assert.match(
       scoreFooterNote("ongoing", null, "en"),
-      /One player from the other side confirms/,
+      /It counts as soon as it is saved/,
     );
     assert.match(
       scoreFooterNote("needs_results", null, "en"),
-      /One player from the other side confirms/,
+      /It counts as soon as it is saved/,
     );
     assert.equal(
       scoreFooterNote("final", "Mon 5 Oct", "en"),
-      "Confirmed by both sides on Mon 5 Oct. Nothing else needed.",
+      "Confirmed on Mon 5 Oct. Nothing else needed.",
     );
     assert.equal(
       scoreFooterNote("final", null, "en"),
-      "Confirmed by both sides. Nothing else needed.",
+      "Confirmed. Nothing else needed.",
     );
     assert.equal(
       scoreFooterNote("final", "Mon 5 Oct", "en", true),

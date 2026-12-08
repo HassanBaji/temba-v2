@@ -130,6 +130,7 @@ export function notificationEmailDestination(
       item.type === "mvp_tie_break" ||
       item.type === "performance_ratings_closed" ||
       item.type === "match_dispute_decided" ||
+      item.type === "match_dispute_raised_organizer" ||
       item.type === "group_join_requested" ||
       item.type === "group_join_approved" ||
       item.type === "group_join_declined" ||

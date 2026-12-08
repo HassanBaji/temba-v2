@@ -7,7 +7,6 @@ import { matchOutcome } from "@repo/domain/match-outcome";
 import { type db } from "#src/db";
 import { canViewGame, type GameRow } from "#src/games/access";
 import { knockoutMatchIsLevel } from "#src/games/knockout-advance";
-import { publicGameConfirmWindowClosed } from "#src/games/match-result-confirmations";
 import { userIsOnMatchSlots } from "#src/games/user-is-on-match-slots";
 import { type MatchRow } from "#src/games/utils";
 
@@ -95,21 +94,10 @@ export async function verifierStampRefusal(
   return null;
 }
 
-/**
- * Whether the User may stamp the Match now: nothing refuses it, and on a
- * Public Game its 24-hour confirm window is still open (ADR-0071).
- */
+/** Whether the User may stamp the Match now: nothing refuses it. */
 export async function mayStampNow(
   database: DbClient,
   args: { game: GameRow; match: MatchRow; userId: string; now: Date },
 ): Promise<boolean> {
-  if ((await verifierStampRefusal(database, args)) != null) {
-    return false;
-  }
-  return !(await publicGameConfirmWindowClosed(
-    database,
-    args.game,
-    args.match.id,
-    args.now,
-  ));
+  return (await verifierStampRefusal(database, args)) == null;
 }

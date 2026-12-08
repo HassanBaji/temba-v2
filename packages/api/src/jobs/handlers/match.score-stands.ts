@@ -7,23 +7,21 @@ import { matchOutcome } from "@repo/domain/match-outcome";
 
 import { enteredScore } from "#src/games/tournament-score";
 import { runMatchCompletionEffect } from "#src/games/run-match-completion-effect";
-import { enqueueAt } from "#src/jobs/enqueue";
-import { JOB, MAX_ATTEMPTS, scoreStandsJob } from "#src/jobs/specs";
+import { JOB, MAX_ATTEMPTS } from "#src/jobs/specs";
 
 export const jobName = JOB.scoreStands;
 export const payloadSchema = z.object({ matchId: z.string().uuid() });
 export const maxAttempts = MAX_ATTEMPTS.scoreStands;
 
 /**
- * A tournament score the other team has not answered stands ten minutes
- * after it was entered (ADR-0062). A correction restarts the clock, so a Job
- * that wakes early moves itself to the new time.
+ * A Job left from when a tournament score waited ten minutes for the other
+ * team (ADR-0062). No door enqueues it now: a score is confirmed by whoever
+ * enters it (ADR-0123), so one still waiting when the Job wakes is completed
+ * the same way.
  */
 export async function handle(
   db: Db,
   payload: z.infer<typeof payloadSchema>,
-  _helpers?: unknown,
-  now: Date = new Date(),
 ): Promise<void> {
   const match = await db.query.matches.findFirst({
     where: eq(matches.id, payload.matchId),
@@ -41,12 +39,7 @@ export async function handle(
   if (matchOutcome(sets).result === "none") {
     return;
   }
-  const entered = await enteredScore(db, match);
-  if (!entered) {
-    return;
-  }
-  if (entered.standsAt.getTime() > now.getTime()) {
-    await enqueueAt(db, scoreStandsJob(match.id), entered.standsAt);
+  if (!(await enteredScore(db, match))) {
     return;
   }
   const game = await db.query.games.findFirst({

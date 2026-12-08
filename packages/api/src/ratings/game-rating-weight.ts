@@ -16,8 +16,8 @@ export type RatedMatchWeight =
   | typeof LOOSE_OR_GROUPLESS_RATING_WEIGHT;
 
 /**
- * A Rated Match's weight: 1 on a Club Group and on a Public Game, whose score
- * both sides confirmed (ADR-0071), 0.5 on any other Group or none.
+ * A Rated Match's weight: 1 on a Club Group and on a Public Game (ADR-0071),
+ * 0.5 on any other Group or none.
  */
 export async function ratingWeightForGame(
   database: DbClient,

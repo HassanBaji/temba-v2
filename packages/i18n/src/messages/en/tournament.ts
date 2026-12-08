@@ -248,7 +248,7 @@ export const tournament = {
     drawsPoolsWhenFull: "draws the groups once they are full",
     drawsKnockoutWhenFull: "draws the knockout once they are full",
     closingLine:
-      "Every Round is an ordinary Match. Scores are entered the usual way and the other team confirms.",
+      "Every Round is an ordinary Match. Scores are entered the usual way and count as soon as they are saved.",
     organizerRow: "Organizer",
     groupRow: "Group",
     priceRow: "Price",

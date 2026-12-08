@@ -13,6 +13,7 @@ import {
   venues,
 } from "@repo/db/schema";
 import { createPgliteDb, type TestDatabase } from "@repo/db/testing";
+import { messagesFor } from "@repo/i18n/messages";
 
 import { listMyGamesHubRows } from "#src/games/list-my-games";
 import { confirmMatchResult } from "#src/routers/games/confirmMatchResult";
@@ -22,6 +23,7 @@ import { kick } from "#src/routers/games/kick";
 import { leaveGame } from "#src/routers/games/leave";
 import { publishFootballTeams } from "#src/routers/games/publishFootballTeams";
 import { register } from "#src/routers/games/register";
+import { reportWrongScore } from "#src/routers/games/reportWrongScore";
 import { saveFootballScore } from "#src/routers/games/saveFootballScore";
 import { setFootballRole } from "#src/routers/games/setFootballRole";
 import { loadGroupStandings } from "#src/standing/load-group-standing";
@@ -160,6 +162,26 @@ function publish(
 }
 
 const AFTER_KICKOFF = () => new Date(Date.now() + 3 * HOUR);
+
+const SCORE_LOCKED = {
+  code: "FORBIDDEN",
+  message: messagesFor("en").football.errors.scoreLocked,
+};
+
+async function matchIdOf(f: Fixture) {
+  const match = await f.db.query.matches.findFirst({
+    where: eq(matches.gameId, f.gameId),
+  });
+  return match!.id;
+}
+
+async function reopenAsWrong(f: Fixture) {
+  await reportWrongScore(f.db, {
+    gameId: f.gameId,
+    matchId: await matchIdOf(f),
+    userId: f.organizer.id,
+  });
+}
 
 describe("joining a football Game as keeper or outfield", () => {
   it("stores the role and preferred position and caps keepers at two", async () => {
@@ -371,7 +393,7 @@ describe("football Score and goals", () => {
     });
   });
 
-  it("is agreed once one player from each side confirms, and keeps the goals", async () => {
+  it("completes on one player's entry and keeps the goals", async () => {
     await withFootballGame(async (f) => {
       const [a, b, c, d] = await addPlayers(f, 4);
       await publish(f, [a!, b!], [c!, d!]);
@@ -391,64 +413,48 @@ describe("football Score and goals", () => {
         AFTER_KICKOFF(),
       );
 
-      const pending = await footballBoard(f.db, {
-        gameId: f.gameId,
-        userId: a!.id,
-      });
-      expect(pending.match?.score).toEqual({ slot1: 4, slot2: 3 });
-      expect(pending.match?.confirmed).toEqual({ slot1: false, slot2: true });
-      expect(pending.match?.enteredByName).toBe("p2");
-      expect(pending.viewer.canConfirm).toBe(true);
-      expect(pending.viewer.canMakeTeams).toBe(false);
+      const done = await footballBoard(
+        f.db,
+        { gameId: f.gameId, userId: a!.id },
+        AFTER_KICKOFF(),
+      );
+      expect(done.match?.status).toBe("completed");
+      expect(done.match?.score).toEqual({ slot1: 4, slot2: 3 });
+      expect(done.match?.confirmed).toEqual({ slot1: false, slot2: true });
+      expect(done.match?.enteredByName).toBe("p2");
+      expect(done.match?.confirmedByName).toBeNull();
+      expect(done.viewer.canConfirm).toBe(false);
+      expect(done.viewer.canEnterScore).toBe(false);
+      expect(done.viewer.canMakeTeams).toBe(false);
       expect(
-        pending.players.map((player) => [player.userId, player.goals]),
+        done.players.map((player) => [player.userId, player.goals]),
       ).toEqual([
         [a!.id, 3],
         [b!.id, 1],
         [c!.id, 0],
         [d!.id, 2],
       ]);
-      const teammate = await footballBoard(f.db, {
-        gameId: f.gameId,
-        userId: d!.id,
-      });
-      expect(teammate.viewer.canConfirm).toBe(false);
       await expect(publish(f, [a!, c!], [b!, d!])).rejects.toThrow(
         "teams are fixed",
       );
 
-      const match = await f.db.query.matches.findFirst({
-        where: eq(matches.gameId, f.gameId),
-      });
-      await confirmMatchResult(f.db, {
-        gameId: f.gameId,
-        matchId: match!.id,
-        userId: b!.id,
-      });
-      const done = await footballBoard(f.db, {
+      await expect(
+        confirmMatchResult(f.db, {
+          gameId: f.gameId,
+          matchId: await matchIdOf(f),
+          userId: b!.id,
+        }),
+      ).resolves.toEqual({ ok: true });
+      const tapped = await footballBoard(f.db, {
         gameId: f.gameId,
         userId: a!.id,
       });
-      expect(done.match?.status).toBe("completed");
-      expect(done.viewer.canConfirm).toBe(false);
-      expect(done.viewer.canEnterScore).toBe(false);
-      await expect(
-        saveFootballScore(
-          f.db,
-          {
-            gameId: f.gameId,
-            userId: a!.id,
-            slot1Goals: 5,
-            slot2Goals: 3,
-            scorers: [],
-          },
-          AFTER_KICKOFF(),
-        ),
-      ).rejects.toThrow("can no longer change");
+      expect(tapped.match?.confirmed).toEqual({ slot1: false, slot2: true });
+      expect(tapped.match?.confirmedByName).toBeNull();
     });
   });
 
-  it("asks the other side again when the Score changes", async () => {
+  it("refuses a save over a completed Score, from a player or the Organizer", async () => {
     await withFootballGame(async (f) => {
       const [a, b, c, d] = await addPlayers(f, 4);
       await publish(f, [a!, b!], [c!, d!]);
@@ -458,29 +464,95 @@ describe("football Score and goals", () => {
           { gameId: f.gameId, userId, slot1Goals, slot2Goals: 1, scorers: [] },
           AFTER_KICKOFF(),
         );
-      await save(f.organizer.id, 2);
-      const unconfirmed = await footballBoard(f.db, {
-        gameId: f.gameId,
-        userId: a!.id,
-      });
-      expect(unconfirmed.match?.confirmed).toEqual({
-        slot1: false,
-        slot2: false,
-      });
       await save(a!.id, 2);
+      for (const userId of [a!.id, c!.id, f.organizer.id]) {
+        await expect(save(userId, 3)).rejects.toMatchObject(SCORE_LOCKED);
+        await expect(save(userId, 2)).rejects.toMatchObject(SCORE_LOCKED);
+      }
+
+      const board = await footballBoard(f.db, {
+        gameId: f.gameId,
+        userId: c!.id,
+      });
+      expect(board.match?.status).toBe("completed");
+      expect(board.match?.score).toEqual({ slot1: 2, slot2: 1 });
+      expect(board.match?.enteredByName).toBe("p0");
+    });
+  });
+
+  it("completes again when a changed Score is saved after a wrong-score report", async () => {
+    await withFootballGame(async (f) => {
+      const [a, b, c, d] = await addPlayers(f, 4);
+      await publish(f, [a!, b!], [c!, d!]);
+      const save = (userId: string, slot1Goals: number) =>
+        saveFootballScore(
+          f.db,
+          { gameId: f.gameId, userId, slot1Goals, slot2Goals: 1, scorers: [] },
+          AFTER_KICKOFF(),
+        );
+      await save(a!.id, 2);
+      await reopenAsWrong(f);
+
+      const reopened = await footballBoard(
+        f.db,
+        { gameId: f.gameId, userId: c!.id },
+        AFTER_KICKOFF(),
+      );
+      expect(reopened.match?.status).not.toBe("completed");
+      expect(reopened.match?.score).toEqual({ slot1: 2, slot2: 1 });
+      expect(reopened.match?.confirmed).toEqual({ slot1: false, slot2: false });
+      expect(reopened.match?.enteredByName).toBeNull();
+      expect(reopened.viewer.canConfirm).toBe(true);
+      expect(reopened.viewer.canEnterScore).toBe(true);
+
       await save(c!.id, 3);
       const changed = await footballBoard(f.db, {
         gameId: f.gameId,
         userId: a!.id,
       });
+      expect(changed.match?.status).toBe("completed");
+      expect(changed.match?.score).toEqual({ slot1: 3, slot2: 1 });
       expect(changed.match?.confirmed).toEqual({ slot1: false, slot2: true });
-      expect(changed.match?.status).not.toBe("completed");
+      expect(changed.match?.enteredByName).toBe("p2");
+    });
+  });
+
+  it("completes a reopened Score on one confirmation from either side", async () => {
+    await withFootballGame(async (f) => {
+      const [a, b, c, d] = await addPlayers(f, 4);
+      await publish(f, [a!, b!], [c!, d!]);
+      await saveFootballScore(
+        f.db,
+        {
+          gameId: f.gameId,
+          userId: a!.id,
+          slot1Goals: 2,
+          slot2Goals: 1,
+          scorers: [],
+        },
+        AFTER_KICKOFF(),
+      );
+      await reopenAsWrong(f);
+      await confirmMatchResult(f.db, {
+        gameId: f.gameId,
+        matchId: await matchIdOf(f),
+        userId: d!.id,
+      });
+
+      const done = await footballBoard(f.db, {
+        gameId: f.gameId,
+        userId: a!.id,
+      });
+      expect(done.match?.status).toBe("completed");
+      expect(done.match?.score).toEqual({ slot1: 2, slot2: 1 });
+      expect(done.match?.confirmed).toEqual({ slot1: false, slot2: true });
+      expect(done.viewer.canConfirm).toBe(false);
     });
   });
 });
 
 describe("a changed Scorer list (R5)", () => {
-  it("returns the Match to pending when who scored changes after both sides confirmed", async () => {
+  it("completes again with the new scorers when who scored changes on a reopened Score", async () => {
     await withFootballGame(async (f) => {
       const [a, b, c, d] = await addPlayers(f, 4);
       await publish(f, [a!, b!], [c!, d!]);
@@ -497,6 +569,28 @@ describe("a changed Scorer list (R5)", () => {
         { userId: a!.id, goals: 2 },
         { userId: c!.id, goals: 1 },
       ]);
+      await expect(
+        save(c!.id, [
+          { userId: b!.id, goals: 2 },
+          { userId: c!.id, goals: 1 },
+        ]),
+      ).rejects.toMatchObject(SCORE_LOCKED);
+
+      await reopenAsWrong(f);
+      const reopened = await footballBoard(f.db, {
+        gameId: f.gameId,
+        userId: a!.id,
+      });
+      expect(reopened.match?.status).not.toBe("completed");
+      expect(
+        reopened.players.map((player) => [player.userId, player.goals]),
+      ).toEqual([
+        [a!.id, 2],
+        [b!.id, 0],
+        [c!.id, 1],
+        [d!.id, 0],
+      ]);
+
       await save(c!.id, [
         { userId: b!.id, goals: 2 },
         { userId: c!.id, goals: 1 },
@@ -505,33 +599,27 @@ describe("a changed Scorer list (R5)", () => {
         gameId: f.gameId,
         userId: a!.id,
       });
-      expect(changed.match?.status).not.toBe("completed");
-      expect(changed.match?.confirmed).toEqual({ slot1: false, slot2: true });
-      expect(changed.viewer.canConfirm).toBe(true);
-
-      await save(b!.id, [
-        { userId: c!.id, goals: 1 },
-        { userId: b!.id, goals: 2 },
+      expect(changed.match?.status).toBe("completed");
+      expect(changed.match?.enteredByName).toBe("p2");
+      expect(
+        changed.players.map((player) => [player.userId, player.goals]),
+      ).toEqual([
+        [a!.id, 0],
+        [b!.id, 2],
+        [c!.id, 1],
+        [d!.id, 0],
       ]);
-      const agreed = await footballBoard(f.db, {
-        gameId: f.gameId,
-        userId: a!.id,
-      });
-      expect(agreed.match?.status).toBe("completed");
     });
   });
 });
 
 describe("football Score with a side of Unclaimed players (D14)", () => {
-  it("waits on the Organizer for that side, whose confirmation completes the Score", async () => {
+  it("completes on a player's entry, and on the Organizer's confirmation once it is reopened", async () => {
     await withFootballGame(async (f) => {
       const [a, b] = await addPlayers(f, 2);
       const c = await addUnclaimedPlayer(f, "+97336124501");
       const d = await addUnclaimedPlayer(f, "+97336124502");
       await publish(f, [a!, b!], [c, d]);
-      const match = await f.db.query.matches.findFirst({
-        where: eq(matches.gameId, f.gameId),
-      });
       await saveFootballScore(
         f.db,
         {
@@ -544,25 +632,35 @@ describe("football Score with a side of Unclaimed players (D14)", () => {
         AFTER_KICKOFF(),
       );
 
-      const waiting = await footballBoard(f.db, {
+      const entered = await footballBoard(f.db, {
         gameId: f.gameId,
         userId: f.organizer.id,
       });
-      expect(waiting.match?.confirmed).toEqual({ slot1: true, slot2: false });
-      expect(waiting.match?.organizerSides).toEqual([
+      expect(entered.match?.status).toBe("completed");
+      expect(entered.match?.confirmed).toEqual({ slot1: true, slot2: false });
+      expect(entered.match?.organizerSides).toEqual([
         { slot: 2, confirmed: false },
       ]);
-      expect(waiting.match?.status).not.toBe("completed");
-      expect(waiting.viewer.canConfirmAsOrganizer).toBe(true);
+      expect(entered.viewer.canConfirmAsOrganizer).toBe(false);
+
+      await reopenAsWrong(f);
+      const reopened = await footballBoard(f.db, {
+        gameId: f.gameId,
+        userId: f.organizer.id,
+      });
+      expect(reopened.match?.status).not.toBe("completed");
+      expect(reopened.match?.score).toEqual({ slot1: 2, slot2: 1 });
+      expect(reopened.viewer.canConfirmAsOrganizer).toBe(true);
       const player = await footballBoard(f.db, {
         gameId: f.gameId,
         userId: b!.id,
       });
       expect(player.viewer.canConfirmAsOrganizer).toBe(false);
+      expect(player.viewer.canConfirm).toBe(true);
 
       await confirmMatchResult(f.db, {
         gameId: f.gameId,
-        matchId: match!.id,
+        matchId: await matchIdOf(f),
         userId: f.organizer.id,
       });
       const done = await footballBoard(f.db, {
@@ -575,14 +673,11 @@ describe("football Score with a side of Unclaimed players (D14)", () => {
   });
 });
 
-describe("an Organizer's football Score confirmation (ADR-0044)", () => {
-  it("completes the Score without either side confirming", async () => {
+describe("an Organizer's football Score (ADR-0123)", () => {
+  it("completes on the entry of an Organizer who is not playing, with neither side confirming", async () => {
     await withFootballGame(async (f) => {
       const [a, b, c, d] = await addPlayers(f, 4);
       await publish(f, [a!, b!], [c!, d!]);
-      const match = await f.db.query.matches.findFirst({
-        where: eq(matches.gameId, f.gameId),
-      });
       await saveFootballScore(
         f.db,
         {
@@ -590,40 +685,34 @@ describe("an Organizer's football Score confirmation (ADR-0044)", () => {
           userId: f.organizer.id,
           slot1Goals: 3,
           slot2Goals: 1,
-          scorers: [],
+          scorers: [{ userId: a!.id, goals: 2 }],
         },
         AFTER_KICKOFF(),
       );
-      const entered = await footballBoard(f.db, {
-        gameId: f.gameId,
-        userId: f.organizer.id,
-      });
-      expect(entered.match?.status).not.toBe("completed");
 
-      await confirmMatchResult(f.db, {
-        gameId: f.gameId,
-        matchId: match!.id,
-        userId: f.organizer.id,
-      });
       const done = await footballBoard(f.db, {
         gameId: f.gameId,
         userId: a!.id,
       });
       expect(done.match?.status).toBe("completed");
+      expect(done.match?.score).toEqual({ slot1: 3, slot2: 1 });
       expect(done.match?.confirmed).toEqual({ slot1: false, slot2: false });
+      expect(done.match?.enteredByName).toBe("organizer");
+      expect(done.match?.confirmedByName).toBeNull();
+      expect(
+        done.players.find((player) => player.userId === a!.id)?.goals,
+      ).toBe(2);
+      expect(done.viewer.canConfirm).toBe(false);
     });
   });
 });
 
-describe("an agreed football Score in the Group Standing", () => {
-  async function agreeScore(
+describe("a football Score in the Group Standing", () => {
+  async function enterScore(
     f: Fixture,
     slot1Goals: number,
     slot2Goals: number,
   ) {
-    const match = await f.db.query.matches.findFirst({
-      where: eq(matches.gameId, f.gameId),
-    });
     await saveFootballScore(
       f.db,
       {
@@ -635,12 +724,7 @@ describe("an agreed football Score in the Group Standing", () => {
       },
       AFTER_KICKOFF(),
     );
-    await confirmMatchResult(f.db, {
-      gameId: f.gameId,
-      matchId: match!.id,
-      userId: f.organizer.id,
-    });
-    return match!.id;
+    return matchIdOf(f);
   }
 
   async function standingByUserId(f: Fixture) {
@@ -661,7 +745,7 @@ describe("an agreed football Score in the Group Standing", () => {
     await withFootballGame(async (f) => {
       const [a, b, c, d] = await addPlayers(f, 4);
       await publish(f, [a!, b!], [c!, d!]);
-      const matchId = await agreeScore(f, 3, 1);
+      const matchId = await enterScore(f, 3, 1);
 
       const standing = await standingByUserId(f);
       for (const winner of [a!, b!]) {
@@ -692,7 +776,7 @@ describe("an agreed football Score in the Group Standing", () => {
     await withFootballGame(async (f) => {
       const [a, b, c, d] = await addPlayers(f, 4);
       await publish(f, [a!, b!], [c!, d!]);
-      await agreeScore(f, 2, 2);
+      await enterScore(f, 2, 2);
 
       const standing = await standingByUserId(f);
       for (const player of [a!, b!, c!, d!]) {
@@ -708,7 +792,7 @@ describe("an agreed football Score in the Group Standing", () => {
 });
 
 describe("football rows in My Games", () => {
-  it("carry the teams and stay listed after kick-off until the Score is agreed", async () => {
+  it("carry the teams and stay listed after kick-off until the Score is entered, and again while it is reopened", async () => {
     await withFootballGame(async (f) => {
       const [a, b, c, d] = await addPlayers(f, 4);
       await f.db
@@ -738,6 +822,15 @@ describe("football rows in My Games", () => {
       });
       expect(row?.football?.needsViewerConfirmation).toBe(false);
 
+      const later = new Date(f.windowEnd.getTime() + HOUR);
+      const rowFor = async (userId: string) =>
+        (await listMyGamesHubRows(f.db, userId, later)).find(
+          (item) => item.id === f.gameId,
+        );
+      const unscored = await rowFor(a!.id);
+      expect(unscored?.football?.score).toBeNull();
+      expect(unscored?.football?.needsViewerConfirmation).toBe(false);
+
       await saveFootballScore(
         f.db,
         {
@@ -749,19 +842,16 @@ describe("football rows in My Games", () => {
         },
         AFTER_KICKOFF(),
       );
-      const later = new Date(f.windowEnd.getTime() + HOUR);
-      const after = await listMyGamesHubRows(f.db, a!.id, later);
-      const pending = after.find((item) => item.id === f.gameId);
-      expect(pending?.football?.score).toEqual({ slot1: 1, slot2: 1 });
-      expect(pending?.football?.needsViewerConfirmation).toBe(true);
-      expect(pending?.football?.enteredByName).toBe("p2");
+      expect(await rowFor(a!.id)).toBeUndefined();
+
+      await reopenAsWrong(f);
+      const reopened = await rowFor(a!.id);
+      expect(reopened?.football?.score).toEqual({ slot1: 1, slot2: 1 });
+      expect(reopened?.football?.needsViewerConfirmation).toBe(true);
+      expect(reopened?.football?.enteredByName).toBeNull();
 
       const outsider = await insertUser(f.db, "outsider");
-      expect(
-        (await listMyGamesHubRows(f.db, outsider.id, later)).some(
-          (item) => item.id === f.gameId,
-        ),
-      ).toBe(false);
+      expect(await rowFor(outsider.id)).toBeUndefined();
     });
   });
 });
@@ -832,6 +922,7 @@ describe("football Match log", () => {
         gameId: f.gameId,
         userId: b!.id,
       });
+      expect(board.match?.status).toBe("completed");
       expect(
         board.match?.log.map((line) => [
           line.kind,
@@ -902,7 +993,7 @@ describe("football Match log", () => {
     });
   });
 
-  it("asks the other side again when only the log changes", async () => {
+  it("completes on a player's entry with its log, and again when only the log changes on a reopened Score", async () => {
     await withFootballGame(async (f) => {
       const [a, b, c, d] = await addPlayers(f, 4);
       await publish(f, [a!, b!], [c!, d!]);
@@ -928,17 +1019,30 @@ describe("football Match log", () => {
           AFTER_KICKOFF(),
         );
       await save(a!.id, [warning]);
-      await save(c!.id, [warning]);
-      const agreed = await footballBoard(f.db, {
+      const entered = await footballBoard(f.db, {
+        gameId: f.gameId,
+        userId: b!.id,
+      });
+      expect(entered.match?.status).toBe("completed");
+      expect(entered.match?.log.map((line) => line.minute)).toEqual([11]);
+      await expect(
+        save(c!.id, [{ ...warning, minute: 12 }]),
+      ).rejects.toMatchObject(SCORE_LOCKED);
+
+      await reopenAsWrong(f);
+      await save(c!.id, [{ ...warning, minute: 12 }]);
+      const changed = await footballBoard(f.db, {
         gameId: f.gameId,
         userId: a!.id,
       });
-      expect(agreed.match?.status).toBe("completed");
-      expect(agreed.match?.log).toHaveLength(1);
+      expect(changed.match?.status).toBe("completed");
+      expect(changed.match?.log.map((line) => line.minute)).toEqual([12]);
+      expect(changed.match?.confirmed).toEqual({ slot1: false, slot2: true });
+      expect(changed.match?.enteredByName).toBe("p2");
     });
   });
 
-  it("re-asks for confirmation on a changed card and keeps the log when an older client saves the same Score", async () => {
+  it("keeps the log when an older client saves the same Score on a reopened Match, and drops it with a changed one", async () => {
     await withFootballGame(async (f) => {
       const [a, b, c, d] = await addPlayers(f, 4);
       await publish(f, [a!, b!], [c!, d!]);
@@ -961,37 +1065,34 @@ describe("football Match log", () => {
         { ...base, userId: a!.id, log: [warning] },
         AFTER_KICKOFF(),
       );
+
+      await reopenAsWrong(f);
       await saveFootballScore(
         f.db,
-        { ...base, userId: a!.id, log: [{ ...warning, minute: 12 }] },
+        { ...base, userId: b!.id },
         AFTER_KICKOFF(),
       );
       let board = await footballBoard(f.db, {
         gameId: f.gameId,
         userId: a!.id,
       });
-      expect(board.match?.log.map((line) => line.minute)).toEqual([12]);
-      expect(board.match?.confirmed).toEqual({ slot1: true, slot2: false });
+      expect(board.match?.status).toBe("completed");
+      expect(board.match?.log.map((line) => line.minute)).toEqual([11]);
+      expect(board.match?.enteredByName).toBe("p1");
 
-      await saveFootballScore(
-        f.db,
-        { ...base, userId: b!.id },
-        AFTER_KICKOFF(),
-      );
-      board = await footballBoard(f.db, { gameId: f.gameId, userId: a!.id });
-      expect(board.match?.log).toHaveLength(1);
-
+      await reopenAsWrong(f);
       await saveFootballScore(
         f.db,
         { ...base, slot1Goals: 1, userId: b!.id },
         AFTER_KICKOFF(),
       );
       board = await footballBoard(f.db, { gameId: f.gameId, userId: a!.id });
+      expect(board.match?.status).toBe("completed");
       expect(board.match?.log).toEqual([]);
     });
   });
 
-  it("shows the log to its sides and Organizers until the Score is confirmed, then to everyone on the Game", async () => {
+  it("shows the log to everyone on the Game once the Score is entered, and only to its sides and Organizers while it is reopened", async () => {
     await withFootballGame(async (f) => {
       const [a, b, c, d] = await addPlayers(f, 4);
       await publish(f, [a!, b!], [c!, d!]);
@@ -1027,16 +1128,16 @@ describe("football Match log", () => {
       const logSeenBy = async (userId: string) =>
         (await footballBoard(f.db, { gameId: f.gameId, userId })).match?.log
           .length;
+      expect(await logSeenBy(watcher.id)).toBe(1);
+
+      await reopenAsWrong(f);
       expect(await logSeenBy(c!.id)).toBe(1);
       expect(await logSeenBy(f.organizer.id)).toBe(1);
       expect(await logSeenBy(watcher.id)).toBe(0);
 
-      const match = await f.db.query.matches.findFirst({
-        where: eq(matches.gameId, f.gameId),
-      });
       await confirmMatchResult(f.db, {
         gameId: f.gameId,
-        matchId: match!.id,
+        matchId: await matchIdOf(f),
         userId: c!.id,
       });
       expect(await logSeenBy(watcher.id)).toBe(1);

@@ -324,9 +324,8 @@ export async function applyRatedMatch(
     result,
     now,
   });
-  // A padel Friendly game on a Verified Group, or a Public Game whose score
-  // both sides confirmed, asks its four players to rate each other and check
-  // each other's Level. The Level has already moved; the ratings move
+  // A padel Friendly game on a Verified Group, or a Public Game, asks its
+  // four players to rate each other and check each other's Level. The Level has already moved; the ratings move
   // Reliability and the Level check moves the Level again when the window
   // settles (ADR-0095, ADR-0101). A Public Game's window exists for the Level
   // check, so it opens none while the check is off.

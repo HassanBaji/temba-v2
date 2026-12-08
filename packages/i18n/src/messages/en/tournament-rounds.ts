@@ -231,8 +231,8 @@ export const tournamentRounds = {
   },
   score: {
     title: (round: number, court: string) => `Round ${round}, ${court}`,
-    lead: (minutes: number | null, opponents: string) =>
-      `${gamesWonIn(minutes)} ${opponents} get a tap to confirm; if they don't within 10 minutes, it stands.`,
+    lead: (minutes: number | null) =>
+      `${gamesWonIn(minutes)} Saving confirms the score. After that only the organizer can change it.`,
     leadOrganizer: (minutes: number | null) =>
       `${gamesWonIn(minutes)} As the organizer, your score is final.`,
     games: "games",

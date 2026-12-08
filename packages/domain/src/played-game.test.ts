@@ -300,6 +300,37 @@ describe("playedPadelModel", () => {
     });
   });
 
+  it("says a padel score one pair entered was confirmed when it was entered", () => {
+    const base = {
+      ...place,
+      sides,
+      viewerUserId: VIEWER,
+      match,
+      groupName: null,
+      rated: false,
+      ratingImpact: null,
+    };
+    const everyone = ["user-hassan", "user-khalid", "user-maryam", VIEWER];
+    const confirmedFact = (sideConfirmedUserIds: string[]) =>
+      playedPadelModel(
+        {
+          ...base,
+          confirmation: {
+            confirmedByOrganizer: false,
+            requiredUserIds: everyone,
+            sideConfirmedUserIds,
+          },
+        },
+        "en",
+      ).facts.find((fact) => fact.label === "Confirmed")?.value;
+
+    assert.equal(
+      confirmedFact(["user-hassan", "user-khalid"]),
+      "When it was entered",
+    );
+    assert.equal(confirmedFact(everyone), "By both pairs");
+  });
+
   it("falls back to team labels for a viewer who did not play", () => {
     const watcher = playedPadelModel(
       {
@@ -590,7 +621,7 @@ describe("playedFootballModel", () => {
         players: footballPlayers.map((row) => ({ ...row, goals: 0 })),
         bibs: { slot1: "red", slot2: "sky" },
         score: { slot1: 2, slot2: 2 },
-        confirmed: { slot1: true, slot2: false },
+        confirmed: { slot1: false, slot2: false },
         enteredByName: null,
         teamsMethod: "level",
         sideSize: null,
@@ -614,6 +645,32 @@ describe("playedFootballModel", () => {
     assert.deepEqual(draw.facts[0], {
       label: "Confirmed",
       value: "By the organizer",
+    });
+  });
+
+  it("says a score one player entered was confirmed when it was entered", () => {
+    const entered = playedFootballModel(
+      {
+        windowStart: null,
+        windowEnd: null,
+        venue: null,
+        courtName: null,
+        players: footballPlayers,
+        bibs: { slot1: "black", slot2: "white" },
+        score: { slot1: 6, slot2: 7 },
+        confirmed: { slot1: true, slot2: false },
+        enteredByName: "Nematulla Said",
+        teamsMethod: "manual",
+        sideSize: 6,
+        groupName: null,
+        rated: false,
+        ratingImpact: null,
+      },
+      "en",
+    );
+    assert.deepEqual(entered.facts[1], {
+      label: "Confirmed",
+      value: "When it was entered",
     });
   });
 });

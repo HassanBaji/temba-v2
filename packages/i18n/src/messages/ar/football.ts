@@ -137,7 +137,7 @@ export const football = {
       }),
     tileNew: "جديد",
     tileNewSpoken: "جديد، لم يُقيَّم بعد",
-    bothSidesConfirmed: "أكّد الفريقان.",
+    scoreConfirmed: "النتيجة مؤكّدة.",
     confirmedByOrganizer: "أكّده المنظّم.",
     waitingOrganizerFor: (team: string) => `تأكيد المنظّم عن ${team}`,
     waitingPlayerFrom: (team: string) => `تأكيد لاعب واحد من ${team}`,
@@ -145,7 +145,7 @@ export const football = {
     waitingForBoth: (first: string, second: string) =>
       `بانتظار ${first} و${second}.`,
     waitingOrganizerBoth: "بانتظار تأكيد المنظّم عن الفريقين.",
-    waitingEachSide: "بانتظار تأكيد لاعب واحد من كل فريق.",
+    waitingEachSide: "بانتظار تأكيد أحد اللاعبين.",
     youPlayInAs: (team: string, code: string) =>
       `تلعب في ${team} بمركز ${code}.`,
     youPlayIn: (team: string) => `تلعب في ${team}.`,

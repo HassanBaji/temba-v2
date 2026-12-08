@@ -235,7 +235,6 @@ export function TournamentScoreDrawer({
     actions.notFinished.isPending;
   const court = match?.courtName ?? "";
   const final = isOrganizer;
-  const opponents = teamShortName(secondTeam);
 
   async function save() {
     if (!match?.matchId) {
@@ -321,7 +320,7 @@ export function TournamentScoreDrawer({
                       )
                     : final
                       ? m.score.leadOrganizer(matchMinutes)
-                      : m.score.lead(matchMinutes, opponents)}
+                      : m.score.lead(matchMinutes)}
                 </DrawerDescription>
               </div>
               <CloseButton variant="boxed" onClick={onClose} disabled={busy} />

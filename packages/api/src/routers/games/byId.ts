@@ -79,7 +79,6 @@ import {
   scoreEntryOf,
   matchSideSeats,
   matchSlotsConfirmed,
-  publicGameConfirmWindowClosesAt,
   type MatchSlot,
 } from "#src/games/match-result-confirmations";
 import { listGameSeatHolds } from "#src/games/seat-holds";
@@ -90,10 +89,7 @@ import {
   mayStampNow,
 } from "#src/games/verifier-stamp";
 import { matchDisputeRefusal } from "#src/games/match-dispute";
-import {
-  seatedSlot,
-  viewerMayConfirmEnteredScore,
-} from "#src/games/tournament-score";
+import { viewerMayConfirmEnteredScore } from "#src/games/tournament-score";
 import { userAllowedByLevelRange } from "#src/games/user-allowed-by-level-range";
 import {
   isIndividualSeatGame,
@@ -152,7 +148,7 @@ import { mayRenameUnclaimedPlayer } from "#src/unclaimed-players/may-rename-uncl
 
 import { listLevelRangeRequests } from "./listLevelRangeRequests";
 import { publicGameDoor } from "#src/games/public-door";
-import { gameRatingScope, isPublicGame } from "@repo/domain/game-rating-scope";
+import { gameRatingScope } from "@repo/domain/game-rating-scope";
 import {
   ratingWindowState,
   type RatingWindowMode,
@@ -635,8 +631,8 @@ export async function gameById(
     (await mayStampNow(database, { game, match, userId: args.userId, now }));
 
   // The open Match dispute on each Match, and whether the viewer may raise
-  // one: a seated player of a Match that counted for Temba Level, within
-  // seven days of its completion.
+  // one: a seated player of a completed Match, within seven days of its
+  // completion.
   const openDisputeRows =
     matchRows.length === 0
       ? []
@@ -672,7 +668,6 @@ export async function gameById(
     match.status === MatchStatusEnum.COMPLETED &&
     !openDisputeByMatchId.has(match.id) &&
     (await matchDisputeRefusal(database, {
-      game,
       match,
       userId: args.userId,
       now,
@@ -1099,25 +1094,25 @@ export async function gameById(
   let matchResultConfirmation: {
     confirmedUserIds: string[];
     // Every account holder seated on the Match: who may confirm. The name
-    // is from when all of them had to (ADR-0011); one per side is enough
-    // now (ADR-0114).
+    // is from when all of them had to (ADR-0011); any one is enough now
+    // (ADR-0123).
     requiredUserIds: string[];
     viewerHasConfirmed: boolean;
-    // Account holders whose side is confirmed, by their own tap or a
-    // partner's: one player from each side confirms a Match (ADR-0114).
+    // Account holders whose side confirmed, by their own entry or tap or a
+    // partner's. One confirmation completes a Match (ADR-0123).
     sideConfirmedUserIds: string[];
     // Who put in the score the Match waits on, and what it replaced when it
     // was a change to an entered score (ADR-0115).
     scoreEntry: ScoreEntry | null;
-    // Final-phase-only Score section footer copy (TEM-181): "Confirmed by
-    // both sides on [date]." The latest confirmation row's timestamp,
+    // Final-phase-only Score section footer copy (TEM-181): "Confirmed on
+    // [date]." The latest confirmation row's timestamp,
     // not a proxy off `match.updatedAt` (which any unrelated Match edit,
     // e.g. a court change, could also touch) — additive read of an existing
     // column, no schema change.
     confirmedAt: Date | null;
     organizerSides?: { slot: MatchSlot; confirmed: boolean }[];
-    // A final Match that a side's players did not confirm was confirmed by
-    // an Organizer (ADR-0044).
+    // A final Match that no seated player entered or confirmed was
+    // confirmed by an Organizer (ADR-0044).
     confirmedByOrganizer: boolean;
     // Whether the viewer's confirmation is final. A padel Challenge Game's
     // players organize it but confirm as players.
@@ -1195,10 +1190,8 @@ export async function gameById(
     );
     const confirmedByOrganizer =
       phase === "final" &&
-      !isPublicGame(game) &&
       !stampByMatchId.has(friendlyMatch.id) &&
-      (requiredUserIds.length === 0 ||
-        !(confirmedSlots.slot1 && confirmedSlots.slot2));
+      !(confirmedSlots.slot1 || confirmedSlots.slot2);
     const confirmedAt =
       phase === "final" && !confirmedByOrganizer
         ? await matchResultConfirmationCompletedAt(database, friendlyMatch.id)
@@ -1325,38 +1318,13 @@ export async function gameById(
     }
   }
 
-  // A Public Game's entered score waits 24 hours for the other side, then
-  // stands without counting (ADR-0071).
-  let confirmWindow: {
+  // Kept for clients that read it: a Public Game's entered score no longer
+  // waits 24 hours for the other side (ADR-0123).
+  const confirmWindow = null as {
     matchId: string;
     closesAt: Date;
     viewerMayConfirm: boolean;
-  } | null = null;
-  if (
-    isPublicGame(game) &&
-    friendlyMatch?.status === MatchStatusEnum.PENDING &&
-    friendlyMatch.notFinishedAt == null &&
-    matchOutcome(friendlyMatch.sets).result !== "none"
-  ) {
-    const closesAt = await publicGameConfirmWindowClosesAt(
-      database,
-      friendlyMatch.id,
-    );
-    if (closesAt) {
-      const [sides, agreed] = await Promise.all([
-        matchSideSeats(database, friendlyMatch),
-        matchSlotsConfirmed(database, friendlyMatch),
-      ]);
-      const viewerSlot = seatedSlot(sides, args.userId);
-      confirmWindow = {
-        matchId: friendlyMatch.id,
-        closesAt,
-        viewerMayConfirm:
-          viewerSlot != null &&
-          !(viewerSlot === 1 ? agreed.slot1 : agreed.slot2),
-      };
-    }
-  }
+  } | null;
 
   // The Match's Rating window and whether the viewer may rate on it. One
   // that counts for Temba Level moves OVR when it settles on football, and

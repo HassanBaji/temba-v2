@@ -409,6 +409,20 @@ describe("renderNotificationEmail", () => {
     ).toEqual({ kind: "game", path: `/dashboard/games/${GAME.id}` });
   });
 
+  it("sends an Organizer's copy of a raised Match dispute to the Game", () => {
+    const raised = render(
+      item({
+        type: "match_dispute_raised_organizer",
+        game: GAME,
+        dispute: { status: "open", note: "It finished 4–3" },
+      }),
+    );
+    expect(raised.html).toContain(
+      `href="${ORIGIN}/dashboard/games/${GAME.id}"`,
+    );
+    expect(raised.text).toContain("It finished 4–3");
+  });
+
   it("sends a confirmed Level to the Ratings page on its sport", () => {
     const email = render(
       item({

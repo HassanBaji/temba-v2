@@ -177,7 +177,8 @@ export const webTournament = {
     editScore: "Edit score",
     enterScore: "Enter score",
     scorers: "Scorers",
-    emptyNote: "Entered by either side after the game, confirmed by the other.",
+    emptyNote:
+      "Entered by either side after the game. It counts as soon as it is saved.",
     goalsOutput: (team: string) => `${team} goals`,
     oneGoalFewer: (team: string) => `One goal fewer for ${team}`,
     oneGoalMore: (team: string) => `One goal more for ${team}`,
@@ -185,11 +186,9 @@ export const webTournament = {
     loadFailed: "The game could not be loaded",
     closedTitle: "The score is closed",
     closedBody:
-      "The score opens at kick-off for players on the teams and the organizer, until both sides confirm it.",
+      "The score opens at kick-off for players on the teams and the organizer, until one of them saves it.",
     saveScore: "Save score",
-    otherConfirms: (team: string) =>
-      `One player from ${team} confirms the score, the log and the cards.`,
-    eachSideConfirms:
-      "One player from each side confirms the score, the log and the cards.",
+    savingConfirms:
+      "Saving confirms the score, the log and the cards. A player who disagrees can dispute it.",
   },
 };

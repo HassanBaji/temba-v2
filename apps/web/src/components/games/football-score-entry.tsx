@@ -212,9 +212,6 @@ export function FootballScoreEntry({ gameId }: { gameId: string }) {
   } else {
     const players = board.data.players;
     const names = bibNames(teams.bibs, locale);
-    const viewerSide = board.data.viewer.sideIndex;
-    const otherName =
-      viewerSide === 1 ? names.slot2 : viewerSide === 2 ? names.slot1 : null;
     const lines = editor.lines;
     const score = logScore(lines);
     const step = (side: Side, delta: -1 | 1) =>
@@ -270,7 +267,7 @@ export function FootballScoreEntry({ gameId }: { gameId: string }) {
             {t.saveScore}
           </Button>
           <p className="text-muted-foreground text-meta text-center">
-            {otherName ? t.otherConfirms(otherName) : t.eachSideConfirms}
+            {t.savingConfirms}
           </p>
         </div>
       </div>
