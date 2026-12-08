@@ -711,7 +711,7 @@ describe("an Organizer's correction of a confirmed Knockout score", () => {
 });
 
 describe("a Verifier's stamp on a Knockout Match (ADR-0072)", () => {
-  it("opens the private tournament to stamp the entered score, which advances the winner", async () => {
+  it("opens the private tournament to stamp a score reopened as wrong, which advances the winner", async () => {
     const { db, close } = await createPgliteDb();
     try {
       const seeded = await seedPostedKnockout(db, "verifier-stamp");
@@ -728,12 +728,16 @@ describe("a Verifier's stamp on a Knockout Match (ADR-0072)", () => {
       });
       const q2 = await matchAt(db, seeded.gameId, 1, 2);
       const [side4Left] = seeded.players(4);
+      const asVerifier = () =>
+        gameById(db, { gameId: seeded.gameId, userId: verifier.id });
+      const stampable = async () =>
+        (await asVerifier()).matches.flatMap((match) =>
+          match.canStamp ? [match.id] : [],
+        );
+      const fedSlot = async () =>
+        (await matchAt(db, seeded.gameId, 2, 1)).slot2GameTeamId;
 
-      const before = await gameById(db, {
-        gameId: seeded.gameId,
-        userId: verifier.id,
-      });
-      expect(before.matches.some((match) => match.canStamp)).toBe(false);
+      expect(await stampable()).toEqual([]);
 
       await enterTournamentScore(db, {
         gameId: seeded.gameId,
@@ -742,15 +746,29 @@ describe("a Verifier's stamp on a Knockout Match (ADR-0072)", () => {
         slot1GamesWon: 3,
         slot2GamesWon: 6,
       });
-      const entered = await gameById(db, {
+      expect((await matchAt(db, seeded.gameId, 1, 2)).status).toBe(
+        MatchStatusEnum.COMPLETED,
+      );
+      expect(await fedSlot()).toBe(seeded.team(5));
+      expect(await stampable()).toEqual([]);
+      await expectRefused(
+        () => stampMatch(db, { matchId: q2.id, userId: verifier.id }),
+        "BAD_REQUEST",
+        messagesFor("en").game.errors.matchCompleted,
+      );
+
+      await reportWrongScore(db, {
         gameId: seeded.gameId,
-        userId: verifier.id,
+        matchId: q2.id,
+        userId: seeded.owner.id,
       });
+      expect(await fedSlot()).toBeNull();
+      const reopened = await asVerifier();
       expect(
-        entered.matches.flatMap((match) => (match.canStamp ? [match.id] : [])),
+        reopened.matches.flatMap((match) => (match.canStamp ? [match.id] : [])),
       ).toEqual([q2.id]);
       expect(
-        entered.matches.every(
+        reopened.matches.every(
           (match) =>
             !match.canScoreSets &&
             !match.canConfirmScore &&
@@ -776,13 +794,9 @@ describe("a Verifier's stamp on a Knockout Match (ADR-0072)", () => {
       expect((await matchAt(db, seeded.gameId, 1, 2)).status).toBe(
         MatchStatusEnum.COMPLETED,
       );
-      expect((await matchAt(db, seeded.gameId, 2, 1)).slot2GameTeamId).toBe(
-        seeded.team(5),
-      );
-      const stamped = await gameById(db, {
-        gameId: seeded.gameId,
-        userId: verifier.id,
-      });
+      expect(await fedSlot()).toBe(seeded.team(5));
+      expect(await ratingEventCount(db, q2.id)).toBe(4);
+      const stamped = await asVerifier();
       expect(stamped.matches.find((match) => match.id === q2.id)).toMatchObject(
         {
           canStamp: false,

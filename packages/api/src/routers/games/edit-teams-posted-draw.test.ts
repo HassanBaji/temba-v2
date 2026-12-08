@@ -21,6 +21,7 @@ import { editTeams } from "#src/routers/games/editTeams";
 import { kick } from "#src/routers/games/kick";
 import { postPoolDraw } from "#src/routers/games/postPoolDraw";
 import { registerSeat } from "#src/games/new-player-registers.test-support";
+import { reportWrongScore } from "#src/routers/games/reportWrongScore";
 import { createPgliteDb, type TestDatabase } from "@repo/db/testing";
 import { messagesFor } from "@repo/i18n/messages";
 
@@ -437,10 +438,10 @@ describe("editTeams after a posted Pool draw", () => {
     }
   });
 
-  it("keeps a pair together while its score waits to be confirmed", async () => {
+  it("keeps a pair together once its score is entered, and while one reopened as wrong waits to be confirmed", async () => {
     const { db, close } = await createPgliteDb();
     try {
-      const seeded = await seedPostedEvenOneDay(db, "pending");
+      const seeded = await seedPostedEvenOneDay(db, "scored");
       const [match] = await db.query.matches.findMany({
         where: eq(matches.gameId, seeded.gameId),
       });
@@ -461,6 +462,25 @@ describe("editTeams after a posted Pool draw", () => {
           seat.sideIndex === playing[0] && seat.userId !== scorer.userId,
       )!;
       const outsider = line.find((seat) => !playing.includes(seat.sideIndex))!;
+      const statusOf = async () =>
+        (
+          await db.query.matches.findFirst({
+            where: eq(matches.id, match!.id),
+            columns: { status: true },
+          })
+        )?.status;
+      const refusesSplittingThePair = () =>
+        expectRefused(
+          () =>
+            editTeams(db, {
+              gameId: seeded.gameId,
+              organizerUserId: seeded.owner.id,
+              seats: swapped(line, scorer.userId, outsider.userId),
+              notifyPlayers: false,
+            }),
+          "FORBIDDEN",
+          messagesFor("en").editTeams.refused.locked,
+        );
 
       vi.setSystemTime(new Date("2026-09-20T15:00:00"));
       await enterTournamentScore(db, {
@@ -470,23 +490,22 @@ describe("editTeams after a posted Pool draw", () => {
         slot1GamesWon: 6,
         slot2GamesWon: 3,
       });
-      const pending = await db.query.matches.findFirst({
-        where: eq(matches.id, match!.id),
-        columns: { status: true },
-      });
-      expect(pending?.status).toBe("pending");
+      expect(await statusOf()).toBe("completed");
+      await refusesSplittingThePair();
 
-      await expectRefused(
-        () =>
-          editTeams(db, {
-            gameId: seeded.gameId,
-            organizerUserId: seeded.owner.id,
-            seats: swapped(line, scorer.userId, outsider.userId),
-            notifyPlayers: false,
-          }),
-        "FORBIDDEN",
-        messagesFor("en").editTeams.refused.locked,
-      );
+      await reportWrongScore(db, {
+        gameId: seeded.gameId,
+        matchId: match!.id,
+        userId: seeded.owner.id,
+      });
+      expect(await statusOf()).toBe("pending");
+      expect(
+        await db.query.matchSets.findMany({
+          where: eq(matchSets.matchId, match!.id),
+          columns: { slot1GamesWon: true, slot2GamesWon: true },
+        }),
+      ).toEqual([{ slot1GamesWon: 6, slot2GamesWon: 3 }]);
+      await refusesSplittingThePair();
 
       await editTeams(db, {
         gameId: seeded.gameId,

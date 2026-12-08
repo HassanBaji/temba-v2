@@ -10,6 +10,7 @@ import {
 
 import { createPgliteDb } from "@repo/db/testing";
 import { americanoWinners } from "@repo/domain/tournament-americano";
+import { messagesFor } from "@repo/i18n/messages";
 
 import {
   asDb,
@@ -92,7 +93,7 @@ describe("americanoBoard", () => {
     expect(mine!.slot2PlayerIds).toHaveLength(2);
   });
 
-  it("scores a Match through the tournament doors: one pair enters, the other confirms, both players get its games", async () => {
+  it("scores a Match through the tournament door: one pair enters, it counts at once, both players get its games", async () => {
     const { database, organizer, gameId, people, userOf } =
       await madeAmericano();
     vi.setSystemTime(new Date("2026-09-25T09:20:00"));
@@ -105,7 +106,7 @@ describe("americanoBoard", () => {
       ).rounds[0]!.matches[0]!;
       expect(first.state).toBe("on_court");
       const enterer = userOf.get(first.slot1PlayerIds[0]!)!;
-      const confirmer = userOf.get(first.slot2PlayerIds[0]!)!;
+      const opponent = userOf.get(first.slot2PlayerIds[0]!)!;
       const entered = await enterTournamentScore(asDb(database), {
         gameId,
         matchId: first.matchId,
@@ -113,28 +114,48 @@ describe("americanoBoard", () => {
         slot1GamesWon: 6,
         slot2GamesWon: 4,
       });
-      expect(entered).toEqual({ ok: true, final: false });
+      expect(entered).toEqual({ ok: true, final: true });
 
-      const pending = await americanoBoard(asDb(database), {
+      const asOpponent = await americanoBoard(asDb(database), {
         gameId,
-        userId: confirmer,
+        userId: opponent,
       });
-      const waiting = pending.rounds[0]!.matches[0]!;
-      expect(waiting.state).toBe("awaiting_confirmation");
-      expect(waiting.canConfirm).toBe(true);
-      expect(waiting.enteredBySlot).toBe(1);
-      expect(pending.table.every((row) => row.played === 0)).toBe(true);
+      expect(asOpponent.rounds[0]!.matches[0]).toMatchObject({
+        state: "confirmed",
+        slot1GamesWon: 6,
+        slot2GamesWon: 4,
+        enteredBySlot: null,
+        standsAt: null,
+        canEnterScore: false,
+        canConfirm: false,
+        canMarkNotFinished: false,
+      });
+      await expect(
+        enterTournamentScore(asDb(database), {
+          gameId,
+          matchId: first.matchId,
+          userId: opponent,
+          slot1GamesWon: 4,
+          slot2GamesWon: 6,
+        }),
+      ).rejects.toMatchObject({
+        code: "FORBIDDEN",
+        message: messagesFor("en").tournament.errors.scoreConfirmed,
+      });
+      await expect(
+        confirmMatchResult(asDb(database), {
+          gameId,
+          matchId: first.matchId,
+          userId: opponent,
+        }),
+      ).resolves.toEqual({ ok: true });
 
-      await confirmMatchResult(asDb(database), {
-        gameId,
-        matchId: first.matchId,
-        userId: confirmer,
-      });
       const board = await americanoBoard(asDb(database), {
         gameId,
         userId: people[0]!.id,
       });
       expect(board.rounds[0]!.matches[0]!.state).toBe("confirmed");
+      expect(board.table.reduce((sum, row) => sum + row.played, 0)).toBe(4);
       const winners = board.table.slice(0, 2);
       expect(winners.map((row) => row.playerId).sort()).toEqual(
         [...first.slot1PlayerIds].sort(),

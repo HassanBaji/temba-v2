@@ -776,9 +776,11 @@ describe("tournament scores", () => {
         gameId: seeded.gameId,
         userId: seeded.owner.id,
       });
-      expect(tables?.pools[0]?.rows.map((row) => row.points).sort()).toEqual([
-        0, 0, 0, 3,
-      ]);
+      expect(
+        tables?.pools[0]?.rows.flatMap((row) =>
+          row.played ? [row.points] : [],
+        ),
+      ).toEqual([3, 0]);
 
       for (const userId of [seeded.teammate.id, seeded.opponent.id]) {
         await expect(
