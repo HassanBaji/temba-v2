@@ -1,0 +1,1 @@
+ALTER TABLE "matches" ADD COLUMN "score_stood_at" timestamp;

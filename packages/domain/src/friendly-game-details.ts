@@ -83,6 +83,7 @@ export type FriendlyGameDetailsConfirmation = {
   confirmedAt: Date | null;
   organizerSides?: { slot: 1 | 2; confirmed: boolean }[];
   confirmedByOrganizer?: boolean;
+  scoreStood?: boolean;
   viewerConfirmsAsOrganizer?: boolean;
 };
 
@@ -169,7 +170,11 @@ export type FriendlyGameDetails = {
   rated: boolean;
   ratingScope?: GameRatingScope;
   isPublic?: boolean;
-  confirmWindow?: { closesAt: Date; viewerMayConfirm: boolean } | null;
+  confirmWindow?: {
+    closesAt: Date;
+    viewerMayConfirm: boolean;
+    counts?: boolean;
+  } | null;
   booking?: FriendlyGameDetailsBooking | null;
   ratingImpact: FriendlyGameDetailsRatingImpact | null;
   /** The Match's Rating window and whether the viewer may rate on it (ADR-0095). */

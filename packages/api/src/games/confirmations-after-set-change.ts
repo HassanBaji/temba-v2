@@ -11,7 +11,10 @@ import { knockoutMatchIsLevel } from "#src/games/knockout-advance";
 import {
   clearMatchResultConfirmations,
   clearMatchResultConfirmationsExceptUser,
+  friendlyScoreStands,
+  friendlyScoreStandsAt,
   keepMatchResultConfirmation,
+  matchResultConfirmedUserIds,
   matchResultFullyConfirmed,
   matchSideSeats,
   publicGameConfirmWindowClosesAt,
@@ -23,7 +26,12 @@ import {
 } from "#src/games/run-match-completion-effect";
 import { type MatchRow } from "#src/games/utils";
 import { enqueueAt, removeJob } from "#src/jobs/enqueue";
-import { confirmWindowJob, confirmWindowJobKey } from "#src/jobs/specs";
+import {
+  confirmWindowJob,
+  confirmWindowJobKey,
+  friendlyScoreStandsJob,
+  friendlyScoreStandsJobKey,
+} from "#src/jobs/specs";
 import { notify } from "#src/notifications/notify";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -92,6 +100,42 @@ export async function keepPublicGameConfirmation(
 }
 
 /**
+ * Starts the two hours after which a Friendly game's entered score stands:
+ * the Job that completes the Match, and a Notification to the other side's
+ * account holders, since a clock nobody was told about is no check
+ * (ADR-0123).
+ */
+export async function askOtherSideBeforeScoreStands(
+  tx: Tx,
+  args: { game: GameRow; match: MatchRow; userId: string },
+) {
+  const standsAt = await friendlyScoreStandsAt(tx, args.game, args.match.id);
+  if (!standsAt) {
+    return;
+  }
+  await enqueueAt(tx, friendlyScoreStandsJob(args.match.id), standsAt);
+  await notifyOtherSideOfScore(tx, args);
+}
+
+/**
+ * Records a User's agreement with a Friendly game's score as it stands. The
+ * first agreement on a Match starts the other side's two hours: a Match
+ * reopened by a wrong-score report keeps its Sets and has no confirmation,
+ * so no changed score comes to start them (ADR-0123).
+ */
+export async function keepFriendlyGameConfirmation(
+  tx: Tx,
+  args: { game: GameRow; match: MatchRow; userId: string },
+) {
+  const isFirst =
+    (await matchResultConfirmedUserIds(tx, args.match.id)).length === 0;
+  await keepMatchResultConfirmation(tx, args.match.id, args.userId);
+  if (isFirst && !(await matchResultFullyConfirmed(tx, args.match))) {
+    await askOtherSideBeforeScoreStands(tx, args);
+  }
+}
+
+/**
  * The note of what a changed score replaced describes the score as it
  * stands (ADR-0115), so it goes with that score.
  */
@@ -112,7 +156,9 @@ export async function clearMatchScoreChange(tx: Tx, matchId: string) {
  * A Public Game is the exception: a changed score restarts the other side's
  * 24 hours, and saving the same score again does not move them: it is an
  * agreement with the score, so after the 24 hours it lets the score stand
- * without counting (ADR-0071).
+ * without counting (ADR-0071). On any other Friendly game but a Challenge
+ * Game, a changed score starts the two hours after which it stands and
+ * counts (ADR-0123).
  */
 export async function settleConfirmationsAfterSetChange(
   tx: Tx,
@@ -138,6 +184,9 @@ export async function settleConfirmationsAfterSetChange(
     await clearMatchResultConfirmations(tx, args.match.id);
     if (isPublicGame(args.game)) {
       await removeJob(tx, confirmWindowJobKey(args.match.id));
+    }
+    if (friendlyScoreStands(args.game)) {
+      await removeJob(tx, friendlyScoreStandsJobKey(args.match.id));
     }
     return;
   }
@@ -172,5 +221,8 @@ export async function settleConfirmationsAfterSetChange(
   }
   if (isPublicGame(args.game) && args.scoreChanged) {
     await askOtherSideToConfirm(tx, args);
+  }
+  if (friendlyScoreStands(args.game)) {
+    await askOtherSideBeforeScoreStands(tx, args);
   }
 }

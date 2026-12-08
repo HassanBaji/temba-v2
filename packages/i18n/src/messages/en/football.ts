@@ -90,6 +90,7 @@ export const football = {
     tileNewSpoken: "New, not rated yet",
     bothSidesConfirmed: "Both sides confirmed.",
     confirmedByOrganizer: "Confirmed by the Organizer.",
+    scoreStood: "The other side didn't answer in two hours. The score stands.",
     waitingOrganizerFor: (team: string) =>
       `the Organizer to confirm for ${team}`,
     waitingPlayerFrom: (team: string) => `one player from ${team} to confirm`,

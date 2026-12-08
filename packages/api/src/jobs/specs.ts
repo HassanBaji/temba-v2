@@ -17,6 +17,7 @@ export const JOB = {
   scoreStands: "match.score-stands",
   ratingWindowSettle: "rating-window.settle",
   confirmWindow: "match.confirm-window",
+  friendlyScoreStands: "match.friendly-score-stands",
 } as const;
 
 export const MAX_ATTEMPTS = {
@@ -35,6 +36,7 @@ export const MAX_ATTEMPTS = {
   scoreStands: 5,
   ratingWindowSettle: 5,
   confirmWindow: 5,
+  friendlyScoreStands: 5,
 } as const;
 
 export const POLL_INTERVAL_SECONDS = { first: 45, second: 90, steady: 120 };
@@ -253,6 +255,21 @@ export function confirmWindowJob(matchId: string): JobSpec {
     key: confirmWindowJobKey(matchId),
     payload: { matchId },
     maxAttempts: MAX_ATTEMPTS.confirmWindow,
+    mode: "replace",
+  };
+}
+
+export function friendlyScoreStandsJobKey(matchId: string) {
+  return `match:friendly-score-stands:${matchId}`;
+}
+
+/** Completes a Friendly game's Match whose entered score the other side did not answer; enqueued two hours after the later of the Game's finish and the entry. */
+export function friendlyScoreStandsJob(matchId: string): JobSpec {
+  return {
+    name: JOB.friendlyScoreStands,
+    key: friendlyScoreStandsJobKey(matchId),
+    payload: { matchId },
+    maxAttempts: MAX_ATTEMPTS.friendlyScoreStands,
     mode: "replace",
   };
 }

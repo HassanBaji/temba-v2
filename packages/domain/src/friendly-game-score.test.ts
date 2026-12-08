@@ -149,6 +149,13 @@ describe("score helpers", () => {
     );
   });
 
+  it("says a score stood when the other side did not answer", () => {
+    assert.equal(
+      scoreFooterNote("final", null, "en", false, null, true),
+      "The other side didn't answer in two hours, so the score stands. Nothing else needed.",
+    );
+  });
+
   it("names the Verifier who stamped the score", () => {
     assert.equal(
       scoreFooterNote("final", "Mon 5 Oct", "en", false, "Sara"),
@@ -341,6 +348,33 @@ describe("scoreConfirmWindowLine", () => {
         "en",
       ),
       "Not confirmed in time. It did not count.",
+    );
+  });
+
+  it("says a Friendly game's score stands and counts", () => {
+    assert.equal(
+      scoreConfirmWindowLine(
+        { closesAt, viewerMayConfirm: true, counts: true },
+        hoursBefore(1.5),
+        "en",
+      ),
+      "1 hour left to confirm or correct it. After that the score stands and counts.",
+    );
+    assert.equal(
+      scoreConfirmWindowLine(
+        { closesAt, viewerMayConfirm: false, counts: true },
+        hoursBefore(0.25),
+        "en",
+      ),
+      "15 minutes left for the other side to confirm or correct it. After that the score stands and counts.",
+    );
+    assert.equal(
+      scoreConfirmWindowLine(
+        { closesAt, viewerMayConfirm: true, counts: true },
+        hoursBefore(0),
+        "en",
+      ),
+      "Time is up. The score stands.",
     );
   });
 });

@@ -9,7 +9,10 @@ import { protectedProcedure } from "#src/trpc";
 import { resolveAppUser } from "#src/auth/resolve-app-user";
 import { type db } from "#src/db";
 import { requireGame } from "#src/games/access";
-import { keepPublicGameConfirmation } from "#src/games/confirmations-after-set-change";
+import {
+  keepFriendlyGameConfirmation,
+  keepPublicGameConfirmation,
+} from "#src/games/confirmations-after-set-change";
 import { confirmsAsOrganizer } from "#src/games/confirms-as-organizer";
 import {
   knockoutLevelMessage,
@@ -19,6 +22,7 @@ import { isPublicGame } from "@repo/domain/game-rating-scope";
 import { matchOutcome } from "@repo/domain/match-outcome";
 import { messagesFor } from "@repo/i18n/messages";
 import {
+  friendlyScoreStands,
   keepMatchResultConfirmation,
   matchResultFullyConfirmed,
   matchSideSeats,
@@ -71,7 +75,9 @@ async function sideAlreadyAgreed(
  * (ADR-0069). On a Public Game one player from each side confirms and
  * nobody's word is final; the first confirmation on a reopened Match starts
  * the other side's 24 hours, and a confirmation after them lets the score
- * stand without counting (ADR-0071). `slot` is kept for
+ * stand without counting (ADR-0071). On any other Friendly game but a
+ * Challenge Game the first confirmation on a reopened Match starts the two
+ * hours after which the score stands and counts (ADR-0123). `slot` is kept for
  * clients that still name the side an Organizer confirms for; it is refused
  * from anyone else. The Match must already have a result and must not be
  * cancelled. Idempotent per Match+User: a repeat changes nothing, and a
@@ -172,6 +178,10 @@ export async function confirmMatchResult(
     if (isPublicGame(game)) {
       await database.transaction((tx) =>
         keepPublicGameConfirmation(tx, { game, match, userId: args.userId }),
+      );
+    } else if (friendlyScoreStands(game) && !organizer) {
+      await database.transaction((tx) =>
+        keepFriendlyGameConfirmation(tx, { game, match, userId: args.userId }),
       );
     } else {
       await keepMatchResultConfirmation(database, match.id, args.userId);

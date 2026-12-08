@@ -442,6 +442,7 @@ export async function footballBoard(
           score,
           confirmed: slotsConfirmed,
           organizerSides,
+          scoreStood: match.scoreStoodAt != null,
           enteredByName: confirmations[0]?.user.name ?? null,
           confirmedByName: confirmations[1]?.user.name ?? null,
           log,
