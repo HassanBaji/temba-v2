@@ -57,6 +57,17 @@ export const sportContext = {
     football: "Padel may still have some. Switch from Home.",
     padel: "Football may still have some. Switch from Home.",
   },
+  hubs: {
+    noPublicGames: {
+      football: "No public football games right now.",
+      padel: "No public padel games right now.",
+    },
+    noChallengesOfYours: {
+      football: "No football challenges of yours yet.",
+      padel: "No padel challenges of yours yet.",
+    },
+    filteredChallengesCopy: "Try another level, area or day.",
+  },
   groupTier: {
     title: "Group tier",
     points: "Points",
@@ -71,6 +82,11 @@ export const sportContext = {
     court: "The court",
     openSeat: "Open",
     net: "Net",
+  },
+  home: {
+    teamFilled: (filled: number, size: number) => `${filled} of ${size}`,
+    teamPlayers: (n: number) =>
+      plural("en", n, { one: "1 player", other: "{n} players" }),
   },
   notificationSport: (sport: string) => `${sport} notification`,
 };

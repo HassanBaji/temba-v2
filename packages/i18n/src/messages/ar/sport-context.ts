@@ -58,6 +58,17 @@ export const sportContext = {
     football: "قد يكون في البادل شيء. بدّل من الرئيسية.",
     padel: "قد يكون في كرة القدم شيء. بدّل من الرئيسية.",
   },
+  hubs: {
+    noPublicGames: {
+      football: "لا مباريات كرة قدم عامة الآن.",
+      padel: "لا مباريات بادل عامة الآن.",
+    },
+    noChallengesOfYours: {
+      football: "لا تحديات كرة قدم لك بعد.",
+      padel: "لا تحديات بادل لك بعد.",
+    },
+    filteredChallengesCopy: "جرّب مستوى أو منطقة أو يومًا آخر.",
+  },
   groupTier: {
     title: "فئة المجموعة",
     points: "النقاط",
@@ -72,6 +83,18 @@ export const sportContext = {
     court: "ملعب البادل",
     openSeat: "متاح",
     net: "الشبكة",
+  },
+  home: {
+    teamFilled: (filled: number, size: number) =>
+      `${isolate(String(filled))} من ${isolate(String(size))}`,
+    teamPlayers: (n: number) =>
+      plural("ar", n, {
+        one: "لاعب واحد",
+        two: "لاعبان",
+        few: "{n} لاعبين",
+        many: "{n} لاعبًا",
+        other: "{n} لاعب",
+      }),
   },
   notificationSport: (sport: string) => `إشعار ${sport}`,
 } satisfies typeof source;
