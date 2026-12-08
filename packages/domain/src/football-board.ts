@@ -863,8 +863,12 @@ export function confirmationLine(
   completed: boolean,
   locale: Locale,
   organizerSides: readonly { slot: Side }[] = [],
+  scoreStood = false,
 ) {
   const m = messagesFor(locale).football.board;
+  if (completed && scoreStood) {
+    return m.scoreStood;
+  }
   if (completed) {
     return confirmed.slot1 && confirmed.slot2
       ? m.bothSidesConfirmed

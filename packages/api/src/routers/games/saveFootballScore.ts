@@ -49,11 +49,14 @@ import {
   footballSides,
 } from "#src/games/football-lineup";
 import {
+  askOtherSideBeforeScoreStands,
   askOtherSideToConfirm,
   keepPublicGameConfirmation,
 } from "#src/games/confirmations-after-set-change";
 import {
   clearMatchResultConfirmationsExceptUser,
+  friendlyScoreStands,
+  matchResultConfirmedUserIds,
   matchResultFullyConfirmed,
   recordMatchResultConfirmation,
 } from "#src/games/match-result-confirmations";
@@ -295,7 +298,22 @@ async function checkAndWriteScore(
         });
       }
     } else if (onSide) {
+      const isFirst =
+        (await matchResultConfirmedUserIds(tx, match.id)).length === 0;
       await recordMatchResultConfirmation(tx, match.id, args.userId);
+      // A changed Score, or the first agreement on a reopened Match, starts
+      // the two hours after which a Friendly game's Score stands (ADR-0123).
+      if (
+        friendlyScoreStands(game) &&
+        (changed || isFirst) &&
+        !(await matchResultFullyConfirmed(tx, match))
+      ) {
+        await askOtherSideBeforeScoreStands(tx, {
+          game,
+          match,
+          userId: args.userId,
+        });
+      }
     }
   });
   return match;
@@ -308,7 +326,8 @@ async function checkAndWriteScore(
  * enter it once the Game has kicked off. The player who enters a Score
  * confirms it for their side; a changed Score, list of who scored or Match
  * log asks the other side again. On a Public Game that also restarts the
- * other side's 24 hours to confirm.
+ * other side's 24 hours to confirm, and on any other Friendly game but a
+ * Challenge Game the two hours after which the Score stands (ADR-0123).
  * On a Challenge Game the Game row is locked first, as `nameChallengeSquad`
  * locks it, so a squad save and a first Score cannot both pass their checks.
  */

@@ -582,6 +582,16 @@ describe("score confirmation", () => {
     expect(
       confirmationLine({ slot1: true, slot2: false }, names, true, "en"),
     ).toBe("Confirmed by the Organizer.");
+    expect(
+      confirmationLine(
+        { slot1: true, slot2: false },
+        names,
+        true,
+        "en",
+        [],
+        true,
+      ),
+    ).toBe("The other side didn't answer in two hours. The score stands.");
   });
 
   it("names the Organizer for a side with no account holder", () => {

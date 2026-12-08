@@ -10,6 +10,7 @@ import * as challengeSquadDue from "./handlers/challenge.squad-due";
 import * as notificationEmail from "./handlers/notification.email";
 import * as marksSettleMvp from "./handlers/marks.settle-mvp";
 import * as matchConfirmWindow from "./handlers/match.confirm-window";
+import * as matchFriendlyScoreStands from "./handlers/match.friendly-score-stands";
 import * as matchScoreStands from "./handlers/match.score-stands";
 import * as paymentCreateCharge from "./handlers/payment.create-charge";
 import * as paymentPollCharge from "./handlers/payment.poll-charge";
@@ -28,6 +29,7 @@ const handlers: Record<string, JobHandler> = {
   [notificationEmail.jobName]: notificationEmail,
   [marksSettleMvp.jobName]: marksSettleMvp,
   [matchConfirmWindow.jobName]: matchConfirmWindow,
+  [matchFriendlyScoreStands.jobName]: matchFriendlyScoreStands,
   [matchScoreStands.jobName]: matchScoreStands,
   [paymentCreateCharge.jobName]: paymentCreateCharge,
   [paymentPollCharge.jobName]: paymentPollCharge,

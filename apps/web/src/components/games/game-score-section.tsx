@@ -177,11 +177,13 @@ function ScoreFooterNote({
   confirmedAtLabel,
   confirmedByOrganizer,
   stampedByName,
+  scoreStood,
 }: {
   phase: GameScoreSectionPhase;
   confirmedAtLabel: string | null;
   confirmedByOrganizer: boolean;
   stampedByName: string | null;
+  scoreStood: boolean;
 }) {
   const locale = useLocale();
   const { isFinal } = scorePhaseFlags(phase);
@@ -191,6 +193,7 @@ function ScoreFooterNote({
     locale,
     confirmedByOrganizer,
     stampedByName,
+    scoreStood,
   );
 
   return (
@@ -709,6 +712,7 @@ export function GameScoreSection({
               matchResultConfirmation?.confirmedByOrganizer ?? false
             }
             stampedByName={match.stamp?.verifierName ?? null}
+            scoreStood={matchResultConfirmation?.scoreStood ?? false}
           />
         )}
       </div>

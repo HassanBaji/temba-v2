@@ -32,6 +32,7 @@ import {
   settleConfirmationsAfterSetChange,
 } from "#src/games/confirmations-after-set-change";
 import { lockMatch } from "#src/games/lock-rows";
+import { friendlyScoreStands } from "#src/games/match-result-confirmations";
 import { requireMatchOnGame } from "#src/games/require-match-on-game";
 
 type DbClient = typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -48,6 +49,8 @@ type ScoreToSave = {
  * it is confirmed, which confirms their side, and every other confirmation
  * goes. Changing a score that already had a result keeps what it replaced
  * and the optional reason, and asks the other side to confirm the new one.
+ * On a Friendly game a first entry asks them too, and starts the two hours
+ * after which the score stands (ADR-0123).
  * Sets left out keep their games. The same score saved again changes
  * nothing, except on a Public Game, where it agrees with the score
  * (ADR-0071).
@@ -156,8 +159,13 @@ export async function saveScore(
         where: eq(matches.id, locked.id),
         columns: { status: true },
       });
-      // A Public Game's changed score already asked them, with its 24 hours.
-      if (after?.status === MatchStatusEnum.PENDING && !isPublicGame(game)) {
+      // A Public Game's changed score already asked them, with its 24 hours,
+      // and a Friendly game's with its two hours.
+      if (
+        after?.status === MatchStatusEnum.PENDING &&
+        !isPublicGame(game) &&
+        !friendlyScoreStands(game)
+      ) {
         await notifyOtherSideOfScore(tx, {
           game,
           match: locked,

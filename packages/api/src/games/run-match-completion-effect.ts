@@ -33,13 +33,14 @@ type DbClient = typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
  *
  * `stoodUnconfirmed` completes a Public Game's Match whose other side did
  * not confirm in time: it stays in Match history and moves no Level
- * (ADR-0071).
+ * (ADR-0071). `scoreStood` completes a Friendly game's Match the other side
+ * did not answer in two hours: it counts as a confirmed one does (ADR-0123).
  */
 export async function runMatchCompletionEffect(
   database: DbClient,
   game: GameRow,
   matchId: string,
-  options: { stoodUnconfirmed?: boolean } = {},
+  options: { stoodUnconfirmed?: boolean; scoreStood?: boolean } = {},
 ): Promise<void> {
   await database.transaction(async (tx) => {
     const [locked] = await tx
@@ -76,6 +77,7 @@ export async function runMatchCompletionEffect(
         status: MatchStatusEnum.COMPLETED,
         completedAt: now,
         stoodUnconfirmedAt: options.stoodUnconfirmed ? now : null,
+        scoreStoodAt: options.scoreStood ? now : null,
         updatedAt: now,
       })
       .where(eq(matches.id, locked.id));

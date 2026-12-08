@@ -136,6 +136,7 @@ export type FootballScoreCardProps = {
     score: { slot1: number; slot2: number } | null;
     confirmed: { slot1: boolean; slot2: boolean };
     organizerSides?: { slot: 1 | 2; confirmed: boolean }[];
+    scoreStood?: boolean;
     enteredByName: string | null;
     /** The Match log, oldest first. */
     log?: readonly MatchLogLine[];
@@ -237,6 +238,7 @@ export function FootballScoreCard(props: FootballScoreCardProps) {
               completed,
               locale,
               props.match?.organizerSides,
+              props.match?.scoreStood,
             )}
             {props.match?.enteredByName && log.length === 0
               ? ` ${m.enteredBy(props.match.enteredByName)}`

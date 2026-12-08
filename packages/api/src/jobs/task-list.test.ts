@@ -89,6 +89,7 @@ describe("task list", () => {
       "challenge.squad-due",
       "marks.settle-mvp",
       "match.confirm-window",
+      "match.friendly-score-stands",
       "match.score-stands",
       "notification.email",
       "payment.create-charge",

@@ -483,6 +483,7 @@ export async function reportWrongScore(
         status: MatchStatusEnum.PENDING,
         completedAt: null,
         stoodUnconfirmedAt: null,
+        scoreStoodAt: null,
         updatedAt: now,
       })
       .where(eq(matches.id, locked.id));
