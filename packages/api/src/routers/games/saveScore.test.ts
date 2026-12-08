@@ -69,6 +69,10 @@ describe("games.saveScore", () => {
     await withDb(async (db) => {
       const m = await scoredMatch(db);
       const [first, second] = m.sets;
+      // a's first entry asked the other side (ADR-0123).
+      expect(await askedToConfirm(db, m.gameId)).toEqual(
+        [m.c.id, m.d.id].sort(),
+      );
 
       const saved = await saveScore(db, {
         ...m.base,
@@ -84,7 +88,7 @@ describe("games.saveScore", () => {
       expect(await confirmedUserIds(db, m.matchId)).toEqual([m.c.id]);
       expect(await statusOf(db, m.matchId)).toBe(MatchStatusEnum.PENDING);
       expect(await askedToConfirm(db, m.gameId)).toEqual(
-        [m.a.id, m.b.id].sort(),
+        [m.a.id, m.b.id, m.c.id, m.d.id].sort(),
       );
 
       const view = await gameById(db, { gameId: m.gameId, userId: m.b.id });
@@ -123,7 +127,10 @@ describe("games.saveScore", () => {
       expect(await confirmedUserIds(db, m.matchId)).toEqual([m.a.id]);
       expect(await statusOf(db, m.matchId)).toBe(MatchStatusEnum.PENDING);
       expect(await db.query.matchScoreChanges.findMany()).toEqual([]);
-      expect(await askedToConfirm(db, m.gameId)).toEqual([]);
+      // Only a's first entry asked anyone (ADR-0123).
+      expect(await askedToConfirm(db, m.gameId)).toEqual(
+        [m.c.id, m.d.id].sort(),
+      );
     });
   });
 
