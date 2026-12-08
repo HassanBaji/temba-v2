@@ -7,6 +7,7 @@ import { EntityMonogram } from "~/components/common/entity-monogram";
 import { ErrorState } from "~/components/common/error-state";
 import { ListPageSkeleton } from "~/components/common/page-skeleton";
 import { useLocale, useMessages } from "~/components/locale-provider";
+import { OtherSportMayHave } from "~/components/sport-context/other-sport-may-have";
 import { Button } from "~/components/ui/button";
 import { Hatch } from "~/components/ui/hatch";
 import { Surface } from "~/components/ui/surface";
@@ -16,6 +17,7 @@ import {
   type ChallengeTeamInviteInput,
   type ChallengeTeamRowInput,
 } from "@repo/domain/challenges-tab";
+import type { Sport } from "@repo/domain/sport";
 import {
   teamCreateFromGroupOptions,
   type TeamGroupTagInput,
@@ -114,44 +116,51 @@ function InvitedTo({
   );
 }
 
-/** 1d's tiles: you, then the seats a padel pair and a football side still need. */
-function SeatsSketch({ viewerName }: { viewerName: string | null }) {
+/** 1d's tiles: you, then the seats a Team of the active sport still needs. */
+function SeatsSketch({
+  viewerName,
+  sport,
+}: {
+  viewerName: string | null;
+  sport: Sport;
+}) {
   const m = useMessages();
   const you = viewerName ?? m.challenge.tab.teams.you;
   return (
     <div aria-hidden="true" className="flex flex-wrap items-center gap-2.5">
-      <span className="flex gap-1">
-        <EntityMonogram name={you} size="md" tone="inverse" />
-        <Hatch tone="ink" radius="md" className="size-8.5 block" />
-      </span>
+      {sport === "padel" ? (
+        <span className="flex gap-1">
+          <EntityMonogram name={you} size="md" tone="inverse" />
+          <Hatch tone="ink" radius="md" className="size-8.5 block" />
+        </span>
+      ) : (
+        <span className="flex gap-1">
+          <EntityMonogram name={you} size="2xs" tone="inverse" />
+          {Array.from({ length: 5 }, (_, index) => (
+            <Hatch
+              key={index}
+              tone="ink"
+              radius="slot"
+              className="block size-5"
+            />
+          ))}
+        </span>
+      )}
       <span className="text-eyebrow text-dim">
-        {m.challenge.tab.sports.padel}
-      </span>
-      <span className="bg-dimrule mx-1 h-6 w-px" />
-      <span className="flex gap-1">
-        <EntityMonogram name={you} size="2xs" tone="inverse" />
-        {Array.from({ length: 5 }, (_, index) => (
-          <Hatch
-            key={index}
-            tone="ink"
-            radius="slot"
-            className="block size-5"
-          />
-        ))}
-      </span>
-      <span className="text-eyebrow text-dim">
-        {m.challenge.tab.sports.football}
+        {m.challenge.tab.sports[sport]}
       </span>
     </div>
   );
 }
 
-/** 1d: no Team yet. The ways to make one on black, then what you can do until then. */
+/** 1d: no Team of the active sport yet. The ways to make one on black, then what you can do until then. */
 function NoTeamYet({
+  sport,
   organizedGroups,
   viewerName,
   invited,
 }: {
+  sport: Sport;
   organizedGroups: readonly TeamGroupTagInput[];
   viewerName: string | null;
   invited: boolean;
@@ -168,13 +177,14 @@ function NoTeamYet({
       >
         <div>
           <h2 className="font-expanded text-h2 leading-[1.05]">
-            {copy.emptyTitle}
+            {m.sportContext.noTeams[sport]}
           </h2>
           <p className="text-body text-dim mt-2 leading-normal">
             {copy.emptyCopy}
           </p>
+          <OtherSportMayHave className="text-dim mt-2" />
         </div>
-        <SeatsSketch viewerName={viewerName} />
+        <SeatsSketch viewerName={viewerName} sport={sport} />
         <Button
           asChild
           variant="inverse"
@@ -227,8 +237,12 @@ function NoTeamYet({
   );
 }
 
-/** 1c: your Teams with their records, Create team, the Teams you're invited to, and the footnote. */
+/**
+ * 1c: your Teams with their records, Create team, the Teams you're invited to,
+ * and the footnote. Teams, invites and Groups are already the active sport's.
+ */
 export function ChallengeTeamsSegment({
+  sport,
   teams,
   teamsLoading,
   teamsError,
@@ -241,6 +255,7 @@ export function ChallengeTeamsSegment({
   onRetryTeams,
   onRetryInvites,
 }: {
+  sport: Sport;
   teams: ChallengeTeamRowInput[] | undefined;
   teamsLoading: boolean;
   teamsError: { message: string } | null;
@@ -282,6 +297,7 @@ export function ChallengeTeamsSegment({
     return (
       <div className="space-y-5.5">
         <NoTeamYet
+          sport={sport}
           organizedGroups={organizedGroups}
           viewerName={viewerName}
           invited={(invites?.length ?? 0) > 0}

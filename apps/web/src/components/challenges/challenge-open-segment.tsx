@@ -11,39 +11,42 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu";
-import {
-  challengeBoardFilterGroups,
-  challengeBoardHasFilters,
-  challengeCardView,
-  type ChallengeBoardFilterKey,
-  type ChallengeBoardFilters,
-} from "@repo/domain/challenge-card";
+import { challengeCardView } from "@repo/domain/challenge-card";
+import type { Sport } from "@repo/domain/sport";
 import { pageBleed } from "~/lib/page-layout";
 import { cn } from "~/lib/utils";
 import type { RouterOutputs } from "~/trpc/react";
 
 import { ChallengeCard } from "./challenge-card";
+import {
+  boardFilterGroups,
+  boardHasFilters,
+  type BoardFilterKey,
+  type BoardFilters,
+} from "./challenges-sport-model";
 import { ChallengeSegmentEmpty } from "./challenge-segment-empty";
 
 type Board = RouterOutputs["challenges"]["listOpen"];
 
 const ANY = "any";
 
-/** Sport, Level, Area and Day as labelled boxes in one scrolling row. */
+/** Level, Area and Day as labelled boxes in one scrolling row. */
 function FilterRow({
   filters,
+  sport,
   areas,
   onFilter,
   onClear,
 }: {
-  filters: ChallengeBoardFilters;
+  filters: BoardFilters;
+  sport: Sport;
   areas: readonly string[];
-  onFilter: (key: ChallengeBoardFilterKey, value: string | null) => void;
+  onFilter: (key: BoardFilterKey, value: string | null) => void;
   onClear: () => void;
 }) {
   const m = useMessages();
   const locale = useLocale();
-  const groups = challengeBoardFilterGroups(filters, areas, locale);
+  const groups = boardFilterGroups(filters, sport, areas, locale);
   return (
     <div
       role="group"
@@ -85,7 +88,7 @@ function FilterRow({
           </DropdownMenuContent>
         </DropdownMenu>
       ))}
-      {challengeBoardHasFilters(filters) ? (
+      {boardHasFilters(filters) ? (
         <Button
           type="button"
           size="sm"
@@ -100,9 +103,10 @@ function FilterRow({
   );
 }
 
-/** 1a: the Open feed under its filters, with the footnote on hatched seats. */
+/** 1a: the active sport's Open feed under its filters, with the footnote on hatched seats. */
 export function ChallengeOpenSegment({
   board,
+  sport,
   loading,
   error,
   filters,
@@ -112,10 +116,11 @@ export function ChallengeOpenSegment({
   onGoToTeams,
 }: {
   board: Board | undefined;
+  sport: Sport;
   loading: boolean;
   error: { message: string } | null;
-  filters: ChallengeBoardFilters;
-  onFilter: (key: ChallengeBoardFilterKey, value: string | null) => void;
+  filters: BoardFilters;
+  onFilter: (key: BoardFilterKey, value: string | null) => void;
   onClearFilters: () => void;
   onRetry: () => void;
   onGoToTeams: () => void;
@@ -135,15 +140,22 @@ export function ChallengeOpenSegment({
   if (loading || !board) {
     return <ListPageSkeleton />;
   }
-  const filtered = challengeBoardHasFilters(filters);
+  const filtered = boardHasFilters(filters);
   if (board.challenges.length === 0 && !filtered) {
-    return <ChallengeSegmentEmpty segment="open" onGoToTeams={onGoToTeams} />;
+    return (
+      <ChallengeSegmentEmpty
+        segment="open"
+        sport={sport}
+        onGoToTeams={onGoToTeams}
+      />
+    );
   }
   const now = new Date();
   return (
     <div className="space-y-4">
       <FilterRow
         filters={filters}
+        sport={sport}
         areas={board.areas}
         onFilter={onFilter}
         onClear={onClearFilters}
@@ -154,7 +166,7 @@ export function ChallengeOpenSegment({
             {m.challenge.open.filteredEmptyTitle}
           </p>
           <p className="text-meta text-muted-foreground">
-            {m.challenge.open.filteredEmptyCopy}
+            {m.sportContext.hubs.filteredChallengesCopy}
           </p>
         </div>
       ) : (

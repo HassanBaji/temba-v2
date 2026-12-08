@@ -4,20 +4,18 @@ import Link from "next/link";
 import { NotSetCell } from "~/components/temba/not-set-cell";
 import { ResultMark } from "~/components/temba/result-mark";
 import { Button } from "~/components/ui/button";
-import type { SportFilter } from "@repo/domain/football-hub";
 import {
   GAMES_HISTORY_PREVIEW_MARKS,
   gamesHistoryEmptyCopy,
-  gamesHistoryEmptyTitle,
   gamesHistoryPreviewFigures,
   gamesHubEmptyLine,
   gamesHubEmptySeats,
-  gamesHubEmptyTitle,
   publicGamesEmptyLine,
-  publicGamesEmptyTitle,
 } from "@repo/domain/games-hub-empty-states";
 import { groupsTabQuery } from "@repo/domain/groups-tab";
+import type { Sport } from "@repo/domain/sport";
 import { useLocale, useMessages } from "~/components/locale-provider";
+import { OtherSportMayHave } from "~/components/sport-context/other-sport-may-have";
 import { cardFrame } from "~/lib/page-layout";
 
 function EmptyHeading({ title, line }: { title: string; line: string }) {
@@ -25,19 +23,17 @@ function EmptyHeading({ title, line }: { title: string; line: string }) {
     <div className="flex flex-col gap-2">
       <h2 className="font-expanded text-h1 leading-tight">{title}</h2>
       <p className="text-body text-muted-foreground">{line}</p>
+      <OtherSportMayHave />
     </div>
   );
 }
 
 /**
- * The Upcoming tab before any Game, in the "Group empty states" language: the
- * next Game drawn as a placeholder card with every seat hatched.
+ * The Upcoming tab with no Game of the active sport, in the "Group empty
+ * states" language: the next Game drawn as a placeholder card with every seat
+ * hatched.
  */
-export function GamesHubUpcomingEmpty({
-  sportFilter,
-}: {
-  sportFilter: SportFilter;
-}) {
+export function GamesHubUpcomingEmpty({ sport }: { sport: Sport }) {
   const locale = useLocale();
   const m = useMessages();
   return (
@@ -49,13 +45,13 @@ export function GamesHubUpcomingEmpty({
             <span>{m.webGame.hubEmpty.notScheduled}</span>
           </p>
           <div aria-hidden="true" className="flex flex-wrap gap-1.5">
-            {Array.from({ length: gamesHubEmptySeats(sportFilter) }, (_, i) => (
+            {Array.from({ length: gamesHubEmptySeats(sport) }, (_, i) => (
               <span key={i} className="hatch size-[34px] rounded-[9px]" />
             ))}
           </div>
           <EmptyHeading
-            title={gamesHubEmptyTitle(locale)}
-            line={gamesHubEmptyLine(sportFilter, locale)}
+            title={m.sportContext.noGamesComingUp[sport]}
+            line={gamesHubEmptyLine(sport, locale)}
           />
         </div>
         <dl className="border-rule divide-rule grid grid-cols-2 divide-x border-t">
@@ -86,14 +82,10 @@ export function GamesHubUpcomingEmpty({
 }
 
 /**
- * The Public tab with no Public Game to show: an open Game drawn with every
- * seat hatched, and the way to make one.
+ * The Public tab with no Public Game of the active sport to show: an open Game
+ * drawn with every seat hatched, and the way to make one.
  */
-export function GamesHubPublicEmpty({
-  sportFilter,
-}: {
-  sportFilter: SportFilter;
-}) {
+export function GamesHubPublicEmpty({ sport }: { sport: Sport }) {
   const locale = useLocale();
   const m = useMessages();
   return (
@@ -101,13 +93,13 @@ export function GamesHubPublicEmpty({
       <section className={cardFrame}>
         <div className="flex flex-col gap-[18px] p-5">
           <div aria-hidden="true" className="flex flex-wrap gap-1.5">
-            {Array.from({ length: gamesHubEmptySeats(sportFilter) }, (_, i) => (
+            {Array.from({ length: gamesHubEmptySeats(sport) }, (_, i) => (
               <span key={i} className="hatch size-[34px] rounded-[9px]" />
             ))}
           </div>
           <EmptyHeading
-            title={publicGamesEmptyTitle(locale)}
-            line={publicGamesEmptyLine(sportFilter, locale)}
+            title={m.sportContext.hubs.noPublicGames[sport]}
+            line={publicGamesEmptyLine(sport, locale)}
           />
         </div>
       </section>
@@ -119,10 +111,10 @@ export function GamesHubPublicEmpty({
 }
 
 /**
- * The Played tab before the first result: the recent form drawn with
- * not-played marks and its figures at zero.
+ * The Played tab before the active sport's first result: the recent form
+ * drawn with not-played marks and its figures at zero.
  */
-export function GamesHubPlayedEmpty() {
+export function GamesHubPlayedEmpty({ sport }: { sport: Sport }) {
   const locale = useLocale();
   const m = useMessages();
   return (
@@ -143,7 +135,7 @@ export function GamesHubPlayedEmpty() {
           ))}
         </div>
         <EmptyHeading
-          title={gamesHistoryEmptyTitle(locale)}
+          title={m.sportContext.noGamesPlayed[sport]}
           line={gamesHistoryEmptyCopy(locale)}
         />
       </div>
