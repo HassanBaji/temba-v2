@@ -63,13 +63,17 @@ async function insertMember(f: Fixture, name: string) {
   return member;
 }
 
-async function insertVenue(database: TestDatabase) {
+async function insertVenue(
+  database: TestDatabase,
+  sports: ("padel" | "football")[] = ["padel"],
+) {
   const [row] = await database
     .insert(venues)
     .values({
       name: `Venue ${crypto.randomUUID()}`,
       city: "Manama",
       country: "BH",
+      sports,
     })
     .returning({ id: venues.id });
   if (!row) {
@@ -137,7 +141,7 @@ async function withFootball(
   const { db, close } = await createPgliteDb();
   try {
     const organizer = await insertUser(db, "organizer");
-    const venue = await insertVenue(db);
+    const venue = await insertVenue(db, ["padel", "football"]);
     const pitch = await insertCourt(db, venue.id, "football");
     const padelCourt = await insertCourt(db, venue.id, "padel");
     const group = await insertGroup(db, {
@@ -747,17 +751,22 @@ describe("games.updateCaps on a football Game", () => {
 });
 
 describe("Court and Venue pickers follow the sport", () => {
-  it("filters the create Venues and the Game's Courts by sport", async () => {
+  it("lists the create Venues by Venue sports and their Courts by sport", async () => {
     await withFootball(async (f) => {
       const padelOnlyVenue = await insertVenue(f.db);
       await insertCourt(f.db, padelOnlyVenue.id, "padel");
+      const footballOnlyVenue = await insertVenue(f.db, ["football"]);
 
       const football = await listCreateVenuesForUser(f.db, {
         userId: f.organizer.id,
         groupId: f.group.id,
       });
-      expect(football.venues.map((venue) => venue.id)).toEqual([f.venueId]);
-      expect(football.venues[0]?.courts).toEqual([
+      expect(football.venues.map((venue) => venue.id).sort()).toEqual(
+        [f.venueId, footballOnlyVenue.id].sort(),
+      );
+      const shared = football.venues.find((venue) => venue.id === f.venueId);
+      expect(shared?.sports).toEqual(["padel", "football"]);
+      expect(shared?.courts).toEqual([
         expect.objectContaining({ id: f.pitchId, sport: "football" }),
       ]);
 
@@ -769,7 +778,9 @@ describe("Court and Venue pickers follow the sport", () => {
         userId: f.organizer.id,
         groupId: padelGroup.id,
       });
-      expect(padel.venues).toHaveLength(2);
+      expect(padel.venues.map((venue) => venue.id).sort()).toEqual(
+        [f.venueId, padelOnlyVenue.id].sort(),
+      );
       for (const venue of padel.venues) {
         expect(venue.courts.every((court) => court.sport === "padel")).toBe(
           true,

@@ -30,6 +30,7 @@ import { setDisplayPhotosProcedure as setDisplayPhotos } from "./setDisplayPhoto
 import { setOpeningHoursProcedure as setOpeningHours } from "./setOpeningHours";
 import { setPartnerProcedure as setPartner } from "./setPartner";
 import { setPricingRulesProcedure as setPricingRules } from "./setPricingRules";
+import { setSportsProcedure as setSports } from "./setSports";
 import { softArchiveProcedure as softArchive } from "./softArchive";
 import { unarchiveProcedure as unarchive } from "./unarchive";
 import { update } from "./update";
@@ -68,6 +69,7 @@ export const venuesRouter = createTRPCRouter({
   softArchive,
   unarchive,
   setPartner,
+  setSports,
   addVerifier,
   removeVerifier,
   listVerifiers,

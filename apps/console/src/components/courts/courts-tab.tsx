@@ -75,7 +75,7 @@ function CourtNameDialog({
   title,
   description,
   initialName,
-  withSport,
+  sports = [],
   confirmLabel,
   pending,
   error,
@@ -86,21 +86,24 @@ function CourtNameDialog({
   title: string;
   description: string;
   initialName: string;
-  withSport?: boolean;
+  /** The Venue sports a new Court may have; a choice shows only for two. */
+  sports?: readonly Sport[];
   confirmLabel: string;
   pending: boolean;
   error: string | null;
-  onSubmit: (name: string, sport: Sport) => void;
+  onSubmit: (name: string, sport: Sport | undefined) => void;
 }) {
   const { consoleCourts: m, common } = useMessages();
   const locale = useLocale();
   const [name, setName] = React.useState(initialName);
-  const [sport, setSport] = React.useState<Sport>("padel");
+  const [pickedSport, setPickedSport] = React.useState<Sport | null>(null);
+  const sport =
+    pickedSport && sports.includes(pickedSport) ? pickedSport : sports[0];
 
   React.useEffect(() => {
     if (open) {
       setName(initialName);
-      setSport("padel");
+      setPickedSport(null);
     }
   }, [open, initialName]);
 
@@ -153,7 +156,7 @@ function CourtNameDialog({
               </p>
             ) : null}
           </div>
-          {withSport ? (
+          {sports.length > 1 ? (
             <div className="flex flex-col gap-2">
               <Label htmlFor="court-sport" className="text-meta">
                 {m.sport}
@@ -161,9 +164,11 @@ function CourtNameDialog({
               <NativeSelect
                 id="court-sport"
                 value={sport}
-                onChange={(event) => setSport(event.target.value as Sport)}
+                onChange={(event) =>
+                  setPickedSport(event.target.value as Sport)
+                }
               >
-                {SPORTS.map((value) => (
+                {sports.map((value) => (
                   <option key={value} value={value}>
                     {sportLabel(value, locale)}
                   </option>
@@ -228,7 +233,7 @@ export function AddCourtDialog({
       title={m.addCourt}
       description={m.addDescription}
       initialName=""
-      withSport
+      sports={venue.sports}
       confirmLabel={m.addCourt}
       pending={addCourt.isPending}
       error={addCourt.error ? mutationErrorMessage(addCourt.error) : null}
@@ -338,6 +343,9 @@ export function CourtCards() {
     <>
       <ul className="grid grid-cols-4 gap-3.5">
         {venue.courts.map((court) => {
+          const sportChoices = SPORTS.filter(
+            (sport) => venue.sports.includes(sport) || sport === court.sport,
+          );
           const availability = courtAvailability({
             courtId: court.id,
             closures: venue.closures,
@@ -368,23 +376,25 @@ export function CourtCards() {
                   onDelete={() => setDeleteId(court.id)}
                 />
               </div>
-              <NativeSelect
-                aria-label={m.sportOf(court.name)}
-                value={court.sport}
-                disabled={setCourtSport.isPending}
-                onChange={(event) =>
-                  setCourtSport.mutate({
-                    id: court.id,
-                    sport: event.target.value as Sport,
-                  })
-                }
-              >
-                {SPORTS.map((value) => (
-                  <option key={value} value={value}>
-                    {sportLabel(value, locale)}
-                  </option>
-                ))}
-              </NativeSelect>
+              {sportChoices.length > 1 ? (
+                <NativeSelect
+                  aria-label={m.sportOf(court.name)}
+                  value={court.sport}
+                  disabled={setCourtSport.isPending}
+                  onChange={(event) =>
+                    setCourtSport.mutate({
+                      id: court.id,
+                      sport: event.target.value as Sport,
+                    })
+                  }
+                >
+                  {sportChoices.map((value) => (
+                    <option key={value} value={value}>
+                      {sportLabel(value, locale)}
+                    </option>
+                  ))}
+                </NativeSelect>
+              ) : null}
             </li>
           );
         })}

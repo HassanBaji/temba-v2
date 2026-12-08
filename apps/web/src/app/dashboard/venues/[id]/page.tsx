@@ -53,6 +53,12 @@ import {
   coordToInput,
   parseOptionalCoord,
 } from "@repo/domain/parse-optional-coord";
+import {
+  VENUE_SPORTS_CHOICES,
+  venueSportsChoice,
+  venueSportsOfChoice,
+  type VenueSportsChoice,
+} from "@repo/domain/venue-sports";
 import { api } from "~/trpc/react";
 import { OWN_ERROR_UI } from "~/trpc/query-client";
 
@@ -75,7 +81,7 @@ export default function VenueHomePage({
   const [longitude, setLongitude] = React.useState("");
   const [hydratedId, setHydratedId] = React.useState<string | null>(null);
   const [newCourtName, setNewCourtName] = React.useState("");
-  const [newCourtSport, setNewCourtSport] = React.useState<Sport>("padel");
+  const [newCourtSport, setNewCourtSport] = React.useState<Sport | null>(null);
   const [courtNames, setCourtNames] = React.useState<Record<string, string>>(
     {},
   );
@@ -137,7 +143,7 @@ export default function VenueHomePage({
     onSuccess: async () => {
       toast.success(v.toast.courtAdded);
       setNewCourtName("");
-      setNewCourtSport("padel");
+      setNewCourtSport(null);
       await utils.venues.byId.invalidate({ id });
     },
     onError: (error) => {
@@ -229,6 +235,17 @@ export default function VenueHomePage({
     },
   });
 
+  const setSports = api.venues.setSports.useMutation({
+    onSuccess: async () => {
+      toast.success(v.sports.updatedToast);
+      await utils.venues.byId.invalidate({ id });
+      await utils.venues.list.invalidate();
+    },
+    onError: (error) => {
+      toast.error(error.message);
+    },
+  });
+
   function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (updateVenue.isPending) {
@@ -246,10 +263,18 @@ export default function VenueHomePage({
 
   function onAddCourt(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (addCourt.isPending) {
+    if (addCourt.isPending || !venue.data) {
       return;
     }
-    addCourt.mutate({ venueId: id, name: newCourtName, sport: newCourtSport });
+    const offered = venue.data.sports;
+    addCourt.mutate({
+      venueId: id,
+      name: newCourtName,
+      sport:
+        newCourtSport && offered.includes(newCourtSport)
+          ? newCourtSport
+          : offered[0],
+    });
   }
 
   function onLogoPicked(file: File | null) {
@@ -307,6 +332,10 @@ export default function VenueHomePage({
   const deleteCourtName =
     data.courts.find((court) => court.id === deleteCourtId)?.name ??
     v.courtFallback;
+  const pickedCourtSport =
+    newCourtSport && data.sports.includes(newCourtSport)
+      ? newCourtSport
+      : data.sports[0];
 
   return (
     <DashboardShell title={v.title} hidePageHeader isSubPage>
@@ -379,6 +408,34 @@ export default function VenueHomePage({
             </p>
           ) : null}
         </Section>
+
+        <Section
+          title={v.sports.title}
+          description={v.sports.description}
+          action={
+            <Select
+              value={venueSportsChoice(data.sports)}
+              disabled={setSports.isPending}
+              onValueChange={(next) =>
+                setSports.mutate({
+                  venueId: id,
+                  sports: venueSportsOfChoice(next as VenueSportsChoice),
+                })
+              }
+            >
+              <SelectTrigger aria-label={v.sports.title} className="w-48">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {VENUE_SPORTS_CHOICES.map((choice) => (
+                  <SelectItem key={choice} value={choice}>
+                    {m.venue.sports[choice]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          }
+        />
 
         <VenueLinkedGroupsSection venueId={id} venueName={venueName} />
 
@@ -595,25 +652,27 @@ export default function VenueHomePage({
                       : undefined
                   }
                 />
-                <Select
-                  value={newCourtSport}
-                  onValueChange={(next) => setNewCourtSport(next as Sport)}
-                >
-                  <SelectTrigger
-                    id="new-court-sport"
-                    aria-label={m.team.sportLabel}
-                    className="w-full sm:w-40"
+                {data.sports.length > 1 ? (
+                  <Select
+                    value={pickedCourtSport}
+                    onValueChange={(next) => setNewCourtSport(next as Sport)}
                   >
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {SPORTS.map((value) => (
-                      <SelectItem key={value} value={value}>
-                        {sportLabel(value, locale) ?? value}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                    <SelectTrigger
+                      id="new-court-sport"
+                      aria-label={m.team.sportLabel}
+                      className="w-full sm:w-40"
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {data.sports.map((value) => (
+                        <SelectItem key={value} value={value}>
+                          {sportLabel(value, locale) ?? value}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                ) : null}
                 <Button type="submit" disabled={addCourt.isPending}>
                   {addCourt.isPending ? v.courts.adding : v.courts.add}
                 </Button>
@@ -637,6 +696,10 @@ export default function VenueHomePage({
                   renameCourt.error && renameCourt.variables?.id === court.id
                     ? fieldErrorMessage(renameCourt.error, "name")
                     : undefined;
+                const courtSportChoices = SPORTS.filter(
+                  (sport) =>
+                    data.sports.includes(sport) || sport === court.sport,
+                );
                 return (
                   <li
                     key={court.id}
@@ -668,36 +731,38 @@ export default function VenueHomePage({
                         {renameError}
                       </FieldError>
                     </Field>
-                    <Field className="sm:w-40">
-                      <FieldLabel htmlFor={`court-sport-${court.id}`}>
-                        {m.team.sportLabel}
-                      </FieldLabel>
-                      <Select
-                        value={court.sport}
-                        disabled={setCourtSport.isPending}
-                        onValueChange={(next) =>
-                          setCourtSport.mutate({
-                            id: court.id,
-                            sport: next as Sport,
-                          })
-                        }
-                      >
-                        <SelectTrigger
-                          id={`court-sport-${court.id}`}
-                          aria-label={v.courts.courtSport(court.name)}
-                          className="w-full"
+                    {courtSportChoices.length > 1 ? (
+                      <Field className="sm:w-40">
+                        <FieldLabel htmlFor={`court-sport-${court.id}`}>
+                          {m.team.sportLabel}
+                        </FieldLabel>
+                        <Select
+                          value={court.sport}
+                          disabled={setCourtSport.isPending}
+                          onValueChange={(next) =>
+                            setCourtSport.mutate({
+                              id: court.id,
+                              sport: next as Sport,
+                            })
+                          }
                         >
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {SPORTS.map((value) => (
-                            <SelectItem key={value} value={value}>
-                              {sportLabel(value, locale) ?? value}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </Field>
+                          <SelectTrigger
+                            id={`court-sport-${court.id}`}
+                            aria-label={v.courts.courtSport(court.name)}
+                            className="w-full"
+                          >
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {courtSportChoices.map((value) => (
+                              <SelectItem key={value} value={value}>
+                                {sportLabel(value, locale) ?? value}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </Field>
+                    ) : null}
                     <div className="flex gap-2">
                       <Button
                         type="button"

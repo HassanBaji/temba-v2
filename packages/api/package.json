@@ -151,6 +151,7 @@
     "test": "vitest run",
     "db:seed": "tsx scripts/seed.ts",
     "db:seed:football-pitches": "tsx --env-file-if-exists=.env scripts/seed-football-pitches.ts",
+    "db:tag-venue-sports": "tsx --env-file-if-exists=.env scripts/tag-venue-sports.ts",
     "db:backfill-operators": "tsx --env-file-if-exists=.env scripts/backfill-operators.ts",
     "db:backfill-friendly-score-stands": "tsx --env-file-if-exists=.env scripts/backfill-friendly-score-stands.ts",
     "db:replay-padel-ratings": "tsx --env-file-if-exists=.env scripts/replay-padel-ratings.ts",

@@ -2,7 +2,7 @@ import { TRPCError } from "@trpc/server";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 
-import { courts } from "@repo/db";
+import { courts, venues } from "@repo/db";
 import { type Sport } from "@repo/domain/sport";
 import { sportSchema } from "@repo/validators/sport";
 import { messagesFor } from "@repo/i18n/messages";
@@ -42,6 +42,18 @@ export async function setCourtSport(
     ...args.actor,
     locale,
   });
+
+  const venue = await database.query.venues.findFirst({
+    where: eq(venues.id, existing.venueId),
+    columns: { sports: true },
+  });
+  if (!venue?.sports.includes(args.sport)) {
+    throw new TRPCError({
+      code: "BAD_REQUEST",
+      message:
+        messagesFor(locale).venue.errors.courtSportNotOffered[args.sport],
+    });
+  }
 
   const [updated] = await database
     .update(courts)

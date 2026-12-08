@@ -1,5 +1,10 @@
 import { plural } from "../../plural";
 export const venue = {
+  sports: {
+    padel: "Padel only",
+    football: "Football only",
+    both: "Padel and football",
+  },
   errors: {
     notFound: "Venue not found",
     courtNotFound: "Court not found",
@@ -63,5 +68,14 @@ export const venue = {
     archivedNoPartner: "An archived Venue cannot be a partner Venue",
     addCourtFirst: "Add a Court before accepting bookings",
     invalidCancellationPolicy: "Invalid Cancellation policy",
+    courtSportNotOffered: {
+      padel: "This Venue does not offer padel",
+      football: "This Venue does not offer football",
+    },
+    sportHasCourts: {
+      padel: "This Venue still has padel Courts. Change or delete them first.",
+      football:
+        "This Venue still has football pitches. Change or delete them first.",
+    },
   },
 };

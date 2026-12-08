@@ -1,14 +1,14 @@
 import type { DbClient, DbTx } from "@repo/db";
-import { and, eq, exists, inArray } from "drizzle-orm";
+import { and, arrayContains, inArray } from "drizzle-orm";
 
-import { courts, venues } from "@repo/db";
+import { venues } from "@repo/db";
 import type { Sport } from "@repo/domain/sport";
 
 import { liveVenuesWhere } from "#src/soft-archive/adapter";
 
 type DbOrTx = DbClient | DbTx;
 
-/** Live Venues with at least one Court of the sport, by name; narrowed to `venueIds` when given. */
+/** Live Venues whose Venue sports include the sport, by name; narrowed to `venueIds` when given. */
 export async function liveVenuesOfferingSport(
   database: DbOrTx,
   sport: Sport,
@@ -24,12 +24,7 @@ export async function liveVenuesOfferingSport(
       and(
         liveVenuesWhere(),
         venueIds ? inArray(venues.id, [...venueIds]) : undefined,
-        exists(
-          database
-            .select({ id: courts.id })
-            .from(courts)
-            .where(and(eq(courts.venueId, venues.id), eq(courts.sport, sport))),
-        ),
+        arrayContains(venues.sports, [sport]),
       ),
     )
     .orderBy(venues.name, venues.id);

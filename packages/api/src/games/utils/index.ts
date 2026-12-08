@@ -179,6 +179,8 @@ export type GameCreateVenueOption = {
   archivedAt: Date | null;
   /** A partner Venue hosts Public Games (ADR-0071). */
   isPartner: boolean;
+  /** Venue sports: the sports the Venue is listed under (ADR-0124). */
+  sports: Sport[];
   courts: { id: string; name: string; sport: Sport }[];
 };
 

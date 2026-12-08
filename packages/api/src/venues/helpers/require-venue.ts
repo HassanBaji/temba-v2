@@ -16,7 +16,7 @@ export async function requireVenue(
 ) {
   const venue = await database.query.venues.findFirst({
     where: eq(venues.id, id),
-    columns: { id: true, archivedAt: true },
+    columns: { id: true, archivedAt: true, sports: true },
   });
 
   if (!venue) {

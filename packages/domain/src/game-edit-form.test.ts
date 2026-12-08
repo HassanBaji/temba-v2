@@ -352,11 +352,13 @@ describe("place section", () => {
       {
         id: "v2",
         name: "Marina",
+        sports: ["padel", "football"],
         courts: [
           { id: "p1", name: "Pitch 1", sport: "football" },
           { id: "c1", name: "Court 1", sport: "padel" },
         ],
       },
+      { id: "v3", name: "Padel House", sports: ["padel"], courts: [] },
     ];
     expect(
       gameEditVenueChoices(venues, "football", { id: "v1", name: "Old" }),
@@ -368,7 +370,25 @@ describe("place section", () => {
       gameEditVenueChoices(venues, "padel", { id: "v2", name: "Marina" }),
     ).toEqual([
       { id: "v2", name: "Marina", courts: [{ id: "c1", name: "Court 1" }] },
+      { id: "v3", name: "Padel House", courts: [] },
     ]);
+  });
+
+  it("keeps the Game's own Venue when it no longer offers the sport", () => {
+    const venues = [
+      {
+        id: "v3",
+        name: "Padel House",
+        sports: ["padel"],
+        courts: [{ id: "c1", name: "Court 1", sport: "padel" }],
+      },
+    ];
+    expect(
+      gameEditVenueChoices(venues, "football", {
+        id: "v3",
+        name: "Padel House",
+      }),
+    ).toEqual([{ id: "v3", name: "Padel House", courts: [] }]);
   });
 });
 

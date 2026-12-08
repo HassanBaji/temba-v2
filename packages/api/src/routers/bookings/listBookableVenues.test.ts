@@ -237,6 +237,10 @@ describe("bookings.listBookableVenues by sport", () => {
         .update(courts)
         .set({ sport: "football" })
         .where(eq(courts.id, f.court2));
+      await db
+        .update(venues)
+        .set({ sports: ["padel", "football"] })
+        .where(eq(venues.id, f.venueId));
 
       const beforeSport = await listBookableVenues(db, { now: NOW });
       expect(beforeSport[0]).toMatchObject({
@@ -272,6 +276,14 @@ describe("bookings.listBookableVenues by sport", () => {
         .update(courts)
         .set({ sport: "football" })
         .where(eq(courts.id, f.court1));
+      expect(
+        await listBookableVenues(db, { sport: "football", now: NOW }),
+      ).toEqual([]);
+
+      await db
+        .update(venues)
+        .set({ sports: ["padel", "football"] })
+        .where(eq(venues.id, f.venueId));
       const football = await listBookableVenues(db, {
         sport: "football",
         now: NOW,
@@ -299,6 +311,10 @@ describe("bookings.listBookableVenues by sport", () => {
         .update(courts)
         .set({ sport: "football" })
         .where(eq(courts.id, f.court2));
+      await db
+        .update(venues)
+        .set({ sports: ["padel", "football"] })
+        .where(eq(venues.id, f.venueId));
       expect(
         await listBookableVenues(db, { sport: "football", now: NOW }),
       ).toEqual([]);

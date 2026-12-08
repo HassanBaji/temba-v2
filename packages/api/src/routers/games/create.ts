@@ -1,12 +1,11 @@
 import { TRPCError } from "@trpc/server";
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { z } from "zod";
 
 import {
   GameFormatEnum,
   GameRegistrationModeEnum,
   GameSportEnum,
-  courts,
   gameCourts,
   games,
   venues,
@@ -376,7 +375,7 @@ async function publicGameVenue(
   const errors = messagesFor(locale).game.errors;
   const venue = await database.query.venues.findFirst({
     where: eq(venues.id, venueId),
-    columns: { id: true, partnerAt: true },
+    columns: { id: true, partnerAt: true, sports: true },
   });
   if (!venue) {
     throw new TRPCError({
@@ -384,11 +383,7 @@ async function publicGameVenue(
       message: messagesFor(locale).venue.errors.notFound,
     });
   }
-  const court = await database.query.courts.findFirst({
-    where: and(eq(courts.venueId, venueId), eq(courts.sport, sport)),
-    columns: { id: true },
-  });
-  if (!court) {
+  if (!venue.sports.includes(sport)) {
     throw new TRPCError({
       code: "BAD_REQUEST",
       message:

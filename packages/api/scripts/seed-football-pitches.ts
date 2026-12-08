@@ -1,8 +1,8 @@
 /**
- * Adds the Bahrain football pitches in ./football-pitches.ts as Venues with
- * football Courts. Unlike db:seed it wipes nothing: a Venue whose name, city
- * and country already exist is left untouched, so the script is safe to rerun
- * and never overwrites what an Operator has since edited.
+ * Adds the Bahrain football pitches in ./football-pitches.ts as football-only
+ * Venues with football Courts. Unlike db:seed it wipes nothing: a Venue whose
+ * name, city and country already exist is left untouched, so the script is
+ * safe to rerun and never overwrites what an Operator has since edited.
  *
  * Venues are created closed for bookings and without managers.
  *
@@ -56,6 +56,7 @@ async function seedVenue(entry: FootballPitchVenue) {
     country: FOOTBALL_PITCHES_COUNTRY,
     latitude: entry.latitude,
     longitude: entry.longitude,
+    sports: ["football"],
   });
   if (entry.phone || entry.website) {
     await updateVenueDetails(db, {
