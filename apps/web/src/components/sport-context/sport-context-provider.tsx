@@ -23,6 +23,8 @@ import { useLocale } from "~/components/locale-provider";
 import { api } from "~/trpc/react";
 
 const SPORT_STORAGE_KEY = "temba.sportContext";
+/** The sport the App was last in, to paint before the User's sports are read. */
+const LAST_SPORT_STORAGE_KEY = "temba.sportContext.last";
 
 type SportContextValue = {
   /** The sport the App is in on this browser. */
@@ -33,7 +35,7 @@ type SportContextValue = {
   canSwitch: boolean;
   /** The sport of each of the User's Groups, for the sheet's counts. */
   groupSports: (string | null)[];
-  /** False until this browser's stored sport has been read. */
+  /** False until this browser's sport is known: stored, or read from the User's sports. */
   ready: boolean;
   /** The player's own pick, from the "Your sports" sheet. */
   select: (sport: Sport) => void;
@@ -64,9 +66,18 @@ export function useEnterSport(sport: string | null | undefined) {
   }, [enter, ready, sport]);
 }
 
-function storeSport(sport: Sport) {
+function readSport(key: string): Sport | null {
   try {
-    window.localStorage.setItem(SPORT_STORAGE_KEY, sport);
+    const value = window.localStorage.getItem(key);
+    return isSport(value) ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeSport(key: string, sport: Sport) {
+  try {
+    window.localStorage.setItem(key, sport);
   } catch {
     // The choice holds for this visit only.
   }
@@ -80,16 +91,13 @@ export function SportContextProvider({
 }) {
   const locale = useLocale();
   const [stored, setStored] = useState<Sport | null>(null);
-  const [ready, setReady] = useState(false);
+  const [last, setLast] = useState<Sport | null>(null);
+  const [storageRead, setStorageRead] = useState(false);
 
   useEffect(() => {
-    try {
-      const value = window.localStorage.getItem(SPORT_STORAGE_KEY);
-      setStored(isSport(value) ? value : null);
-    } catch {
-      setStored(null);
-    }
-    setReady(true);
+    setStored(readSport(SPORT_STORAGE_KEY));
+    setLast(readSport(LAST_SPORT_STORAGE_KEY));
+    setStorageRead(true);
   }, []);
 
   const onboarding = api.users.onboardingState.useQuery();
@@ -114,14 +122,26 @@ export function SportContextProvider({
   // Until the User's sports are read, trust the browser: it was right last time.
   const sport = known
     ? activeSport(stored, sports)
-    : (stored ?? activeSport(null, []));
+    : (stored ?? last ?? activeSport(null, []));
+
+  // A first visit knows no sport: wait for the User's sports rather than paint
+  // football for a padel player. A failed read still settles.
+  const settled = !onboarding.isPending && !groups.isPending;
+  const ready = storageRead && (stored !== null || last !== null || settled);
+
+  useEffect(() => {
+    if (storageRead && known && last !== sport) {
+      setLast(sport);
+      writeSport(LAST_SPORT_STORAGE_KEY, sport);
+    }
+  }, [storageRead, known, last, sport]);
 
   const current = useRef(sport);
   current.current = sport;
 
   const select = useCallback((next: Sport) => {
     setStored(next);
-    storeSport(next);
+    writeSport(SPORT_STORAGE_KEY, next);
   }, []);
 
   const enter = useCallback(
@@ -132,7 +152,7 @@ export function SportContextProvider({
       }
       current.current = next;
       setStored(next);
-      storeSport(next);
+      writeSport(SPORT_STORAGE_KEY, next);
       toast(switchedToSportMessage(next, locale));
     },
     [locale],

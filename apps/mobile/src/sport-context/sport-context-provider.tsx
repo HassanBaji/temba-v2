@@ -19,7 +19,12 @@ import {
 import { useLocale } from "../i18n/locale-provider";
 import { useToast } from "../primitives/toast";
 import { api } from "../trpc/react";
-import { loadStoredSport, storeSport } from "./sport-context-store";
+import {
+  loadLastSport,
+  loadStoredSport,
+  storeLastSport,
+  storeSport,
+} from "./sport-context-store";
 
 type SportContextValue = {
   /** The sport the App is in on this device. */
@@ -67,16 +72,20 @@ export function SportContextProvider({
   const locale = useLocale();
   const toast = useToast();
   const [stored, setStored] = useState<Sport | null>(null);
+  const [last, setLast] = useState<Sport | null>(null);
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
-    void loadStoredSport().then((loaded) => {
-      if (!cancelled) {
-        setStored(loaded);
-        setReady(true);
-      }
-    });
+    void Promise.all([loadStoredSport(), loadLastSport()]).then(
+      ([loadedStored, loadedLast]) => {
+        if (!cancelled) {
+          setStored(loadedStored);
+          setLast(loadedLast);
+          setReady(true);
+        }
+      },
+    );
     return () => {
       cancelled = true;
     };
@@ -104,7 +113,14 @@ export function SportContextProvider({
   // Until the User's sports are read, trust the device: it was right last time.
   const sport = known
     ? activeSport(stored, sports)
-    : (stored ?? activeSport(null, []));
+    : (stored ?? last ?? activeSport(null, []));
+
+  useEffect(() => {
+    if (ready && known && last !== sport) {
+      setLast(sport);
+      void storeLastSport(sport);
+    }
+  }, [ready, known, last, sport]);
 
   const current = useRef(sport);
   current.current = sport;
