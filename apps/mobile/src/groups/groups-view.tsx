@@ -4,23 +4,19 @@ import type {
   GroupPublicRowData,
 } from "@repo/domain/group-data";
 import type { GroupJoinDoor } from "@repo/domain/group-join";
-import {
-  PUBLIC_GROUP_SPORT_FILTERS,
-  publicGroupSportFilterLabel,
-  type PublicGroupSportFilter,
-} from "@repo/domain/sport";
+import type { Sport } from "@repo/domain/sport";
 import { Plus } from "lucide-react-native";
 import { Pressable, View } from "react-native";
 
 import type { Slot } from "../home/home-model";
 import { useLocale, useMessages } from "../i18n/locale-provider";
-import { ChoiceRow } from "../lib/choice-row";
 import { Avatar } from "../primitives/avatar";
 import { Button } from "../primitives/button";
 import { Hairline } from "../primitives/hairline";
 import { Hatch } from "../primitives/hatch";
 import { HeaderIconButton, ScreenHeader } from "../primitives/screen-header";
 import { Skeleton } from "../primitives/skeleton";
+import { SportEyebrow } from "../sport-context/sport-eyebrow";
 import { Surface } from "../primitives/surface";
 import { Text } from "../primitives/text";
 import { MyGroupsEmpty, PublicGroupsEmpty } from "./groups-empty";
@@ -36,8 +32,9 @@ const NEXT_GAME_WIDTH = 52;
 export type GroupsViewProps = {
   tab: GroupsTab;
   onTabChange: (tab: GroupsTab) => void;
-  sportFilter: PublicGroupSportFilter;
-  onSportFilterChange: (filter: PublicGroupSportFilter) => void;
+  /** The Sport context: both lists are already this sport's. */
+  sport: Sport;
+  canSwitch: boolean;
   mine: Slot<GroupMineRowData[]>;
   publicGroups: Slot<GroupPublicRowData[]>;
   apiOrigin: string;
@@ -255,6 +252,8 @@ function MineList(props: GroupsViewProps) {
   if (mine.value.length === 0) {
     return (
       <MyGroupsEmpty
+        sport={props.sport}
+        canSwitch={props.canSwitch}
         onCreate={props.onCreate}
         onBrowsePublic={() => props.onTabChange("public")}
       />
@@ -272,25 +271,6 @@ function MineList(props: GroupsViewProps) {
         </View>
       ))}
     </Surface>
-  );
-}
-
-function SportFilter(
-  props: Pick<GroupsViewProps, "sportFilter" | "onSportFilterChange">,
-) {
-  const locale = useLocale();
-  const m = useMessages();
-  return (
-    <ChoiceRow
-      label={m.mobileGroup.list.filterBySport}
-      choices={PUBLIC_GROUP_SPORT_FILTERS.map((filter) => ({
-        value: filter,
-        label: publicGroupSportFilterLabel(filter, locale),
-      }))}
-      value={props.sportFilter}
-      onSelect={props.onSportFilterChange}
-      disabled={false}
-    />
   );
 }
 
@@ -313,7 +293,8 @@ function PublicList(props: GroupsViewProps) {
   if (publicGroups.value.length === 0) {
     return (
       <PublicGroupsEmpty
-        sportFilter={props.sportFilter}
+        sport={props.sport}
+        canSwitch={props.canSwitch}
         onCreate={props.onCreate}
       />
     );
@@ -345,6 +326,7 @@ export function GroupsView(props: GroupsViewProps) {
   return (
     <View style={{ gap: spacing.compact }}>
       <ScreenHeader
+        eyebrow={<SportEyebrow />}
         title={m.common.groups}
         actions={
           <HeaderIconButton
@@ -358,13 +340,7 @@ export function GroupsView(props: GroupsViewProps) {
       {props.tab === "mine" ? (
         <MineList {...props} />
       ) : (
-        <>
-          <SportFilter
-            sportFilter={props.sportFilter}
-            onSportFilterChange={props.onSportFilterChange}
-          />
-          <PublicList {...props} />
-        </>
+        <PublicList {...props} />
       )}
     </View>
   );

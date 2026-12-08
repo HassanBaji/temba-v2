@@ -10,6 +10,7 @@ import { Pressable, View } from "react-native";
 import { useLocale, useMessages } from "../i18n/locale-provider";
 import { hairline } from "../primitives/hairline-width";
 import { ScreenHeader } from "../primitives/screen-header";
+import { SportEyebrow } from "../sport-context/sport-eyebrow";
 import { Text } from "../primitives/text";
 import { useColors } from "../theme/theme-provider";
 import { MineSegment, type MineSegmentProps } from "./mine-segment";
@@ -24,8 +25,11 @@ export type ChallengesViewProps = TeamsSegmentProps & {
   tab: ChallengesTab;
   onTabChange: (tab: ChallengesTab) => void;
   counts: ChallengesCounts;
-  open: Omit<OpenSegmentProps, "onGoToTeams">;
-  mine: Omit<MineSegmentProps, "onGoToTeams" | "onOpenChallenge">;
+  open: Omit<OpenSegmentProps, "onGoToTeams" | "sport" | "canSwitch">;
+  mine: Omit<
+    MineSegmentProps,
+    "onGoToTeams" | "onOpenChallenge" | "sport" | "canSwitch"
+  >;
 };
 
 /** The black square that posts a challenge. */
@@ -114,6 +118,7 @@ export function ChallengesView(props: ChallengesViewProps) {
   return (
     <View style={{ gap: HEADER_GAP }}>
       <ScreenHeader
+        eyebrow={<SportEyebrow />}
         title={m.common.challenges}
         actions={<PostButton onPress={props.open.onPost} />}
       />
@@ -127,11 +132,15 @@ export function ChallengesView(props: ChallengesViewProps) {
       ) : props.tab === "open" ? (
         <OpenSegment
           {...props.open}
+          sport={props.sport}
+          canSwitch={props.canSwitch}
           onGoToTeams={() => props.onTabChange("teams")}
         />
       ) : (
         <MineSegment
           {...props.mine}
+          sport={props.sport}
+          canSwitch={props.canSwitch}
           onOpenChallenge={props.open.onOpenChallenge}
           onGoToTeams={() => props.onTabChange("teams")}
         />

@@ -1,6 +1,7 @@
 import { radii, sizes, spacing, type Palette } from "@repo/design-tokens";
 import type { CardSeatPosition } from "@repo/domain/game-card";
 import type { HubGameRow, HubHistoryRow } from "@repo/domain/hub-game-row";
+import type { Sport } from "@repo/domain/sport";
 import { Plus } from "lucide-react-native";
 import { Pressable, View } from "react-native";
 
@@ -12,19 +13,14 @@ import { Skeleton } from "../primitives/skeleton";
 import { Surface } from "../primitives/surface";
 import { Text } from "../primitives/text";
 import type { Slot } from "../home/home-model";
-import { SportGlyph } from "../lib/sport-glyph";
+import { SportEyebrow } from "../sport-context/sport-eyebrow";
 import { useColors } from "../theme/theme-provider";
 import {
   FootballGameCard,
   type FootballCardActions,
 } from "./football-game-card";
 import { GameCard, type GameCardActions } from "./game-card";
-import {
-  filterBySport,
-  footballSections,
-  sportFilters,
-  type SportFilter,
-} from "@repo/domain/football-hub";
+import { footballSections } from "@repo/domain/football-hub";
 import { hubItems, tabCount, type GamesTab } from "./games-model";
 import { PlayedEmpty, PublicEmpty, UpcomingEmpty } from "./games-empty";
 import { HistoryCard } from "./history-card";
@@ -44,6 +40,9 @@ const LIST_GAP = 12;
 export type GamesViewProps = {
   tab: GamesTab;
   onTabChange: (tab: GamesTab) => void;
+  /** The Sport context: every list here is already this sport's. */
+  sport: Sport;
+  canSwitch: boolean;
   myGames: Slot<HubGameRow[]>;
   publicGames: Slot<HubGameRow[]>;
   history: Slot<HubHistoryRow[]>;
@@ -63,8 +62,6 @@ export type GamesViewProps = {
   ) => void;
   onJoinWaitlist: (game: HubGameRow) => void;
   onRegister: (gameId: string) => void;
-  sportFilter: SportFilter;
-  onSportFilterChange: (filter: SportFilter) => void;
   football: Omit<FootballCardActions, "onOpen" | "onJoinWaitlist">;
   onLoadMore: () => void;
   onCreate: () => void;
@@ -117,13 +114,11 @@ function segmentBarStyle(colors: Palette) {
 }
 
 function Segment({
-  role,
   selected,
   first,
   onPress,
   children,
 }: {
-  role: "tab" | "radio";
   selected: boolean;
   first: boolean;
   onPress: () => void;
@@ -132,8 +127,8 @@ function Segment({
   const colors = useColors();
   return (
     <Pressable
-      accessibilityRole={role}
-      accessibilityState={role === "tab" ? { selected } : { checked: selected }}
+      accessibilityRole="tab"
+      accessibilityState={{ selected }}
       onPress={onPress}
       style={({ pressed }) => ({
         flex: 1,
@@ -180,7 +175,6 @@ function TabButtons({
         return (
           <Segment
             key={entry.key}
-            role="tab"
             selected={selected}
             first={index === 0}
             onPress={() => onTabChange(entry.key)}
@@ -196,50 +190,6 @@ function TabButtons({
                 {entry.count ? (
                   <Text style={{ color }}>{entry.count}</Text>
                 ) : null}
-              </>
-            )}
-          </Segment>
-        );
-      })}
-    </View>
-  );
-}
-
-function SportFilterRow({
-  filter,
-  onChange,
-}: {
-  filter: SportFilter;
-  onChange: (filter: SportFilter) => void;
-}) {
-  const locale = useLocale();
-  const m = useMessages().mobileTournament.games;
-  const colors = useColors();
-  return (
-    <View
-      accessibilityRole="radiogroup"
-      accessibilityLabel={m.sport}
-      style={segmentBarStyle(colors)}
-    >
-      {sportFilters(locale).map((entry, index) => {
-        const selected = entry.key === filter;
-        return (
-          <Segment
-            key={entry.key}
-            role="radio"
-            selected={selected}
-            first={index === 0}
-            onPress={() => onChange(entry.key)}
-          >
-            {(color) => (
-              <>
-                <SportGlyph sport={entry.key} color={color} size={18} />
-                <Text
-                  weight={selected ? "semibold" : "regular"}
-                  style={{ color }}
-                >
-                  {entry.label}
-                </Text>
               </>
             )}
           </Segment>
@@ -283,6 +233,7 @@ export function GamesView(props: GamesViewProps) {
   return (
     <View style={{ gap: spacing.compact }}>
       <ScreenHeader
+        eyebrow={<SportEyebrow />}
         title={m.common.games}
         actions={
           <HeaderIconButton
@@ -299,12 +250,6 @@ export function GamesView(props: GamesViewProps) {
         publicCount={publicCount}
         historyCount={historyCount}
       />
-      {tab !== "history" ? (
-        <SportFilterRow
-          filter={props.sportFilter}
-          onChange={props.onSportFilterChange}
-        />
-      ) : null}
       {tab === "my-games" ? (
         <HubGamesList
           {...props}
@@ -312,7 +257,8 @@ export function GamesView(props: GamesViewProps) {
           actions={actions}
           empty={
             <UpcomingEmpty
-              sportFilter={props.sportFilter}
+              sport={props.sport}
+              canSwitch={props.canSwitch}
               onCreate={props.onCreate}
               onFindGroup={props.onFindGroup}
             />
@@ -326,7 +272,8 @@ export function GamesView(props: GamesViewProps) {
             actions={actions}
             empty={
               <PublicEmpty
-                sportFilter={props.sportFilter}
+                sport={props.sport}
+                canSwitch={props.canSwitch}
                 onCreate={props.onCreate}
               />
             }
@@ -369,11 +316,11 @@ function HubGamesList(
   if (games.status === "error") {
     return <Failure message={games.message} onRetry={props.onRetry} />;
   }
-  const rows = filterBySport(games.value, props.sportFilter);
+  const rows = games.value;
   if (rows.length === 0) {
     return props.empty;
   }
-  if (props.sportFilter === "football") {
+  if (props.sport === "football") {
     return (
       <View style={{ gap: spacing.section }}>
         {footballSections(rows, now, locale).map((section) => (
@@ -459,7 +406,7 @@ function HistoryList(props: GamesViewProps) {
     return <Failure message={history.message} onRetry={props.onRetry} />;
   }
   if (history.value.length === 0) {
-    return <PlayedEmpty />;
+    return <PlayedEmpty sport={props.sport} canSwitch={props.canSwitch} />;
   }
   return (
     <View style={{ gap: LIST_GAP }}>

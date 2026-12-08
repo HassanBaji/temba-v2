@@ -1,16 +1,13 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 
 import { groupsTabFromQuery } from "@repo/domain/groups-tab";
-import {
-  DEFAULT_PUBLIC_GROUP_SPORT_FILTER,
-  publicGroupSportFilterInput,
-  type PublicGroupSportFilter,
-} from "@repo/domain/sport";
+import { inSport } from "@repo/domain/sport-context";
 
 import { slotOf } from "../lib/slot-of";
 import { apiOrigin } from "../lib/api-origin-runtime";
 import { Screen } from "../primitives/screen";
+import { useSportContext } from "../sport-context/sport-context-provider";
 import { api } from "../trpc/react";
 import { groupPath, type GroupsTab } from "./groups-model";
 import { GroupsView } from "./groups-view";
@@ -25,15 +22,17 @@ export function GroupsScreen() {
   const tab = groupsTabFromQuery(params.tab);
   const setTab = (next: GroupsTab) =>
     router.setParams({ tab: next === "mine" ? undefined : next });
-  const [sportFilter, setSportFilter] = useState<PublicGroupSportFilter>(
-    DEFAULT_PUBLIC_GROUP_SPORT_FILTER,
-  );
+  const { sport, canSwitch } = useSportContext();
   const [refreshing, setRefreshing] = useState(false);
   const { join, pendingGroupId, requestSheet } = useGroupJoin();
 
   const mine = api.groups.mine.useQuery(undefined, REFETCH_ON_FOREGROUND);
+  const mineInSport = useMemo(
+    () => mine.data && inSport(mine.data, sport),
+    [mine.data, sport],
+  );
   const publicGroups = api.groups.listPublic.useQuery(
-    publicGroupSportFilterInput(sportFilter),
+    { sport },
     {
       ...REFETCH_ON_FOREGROUND,
       enabled: tab === "public",
@@ -62,9 +61,13 @@ export function GroupsScreen() {
       <GroupsView
         tab={tab}
         onTabChange={setTab}
-        sportFilter={sportFilter}
-        onSportFilterChange={setSportFilter}
-        mine={slotOf(mine)}
+        sport={sport}
+        canSwitch={canSwitch}
+        mine={slotOf({
+          data: mineInSport,
+          error: mine.error,
+          isLoading: mine.isLoading,
+        })}
         publicGroups={slotOf(publicGroups)}
         apiOrigin={apiOrigin}
         pendingGroupId={pendingGroupId}

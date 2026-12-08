@@ -1,11 +1,6 @@
 import { radii, spacing } from "@repo/design-tokens";
-import {
-  challengeBoardFilterGroups,
-  challengeBoardHasFilters,
-  challengeCardView,
-  type ChallengeBoardFilterKey,
-  type ChallengeBoardFilters,
-} from "@repo/domain/challenge-card";
+import { challengeCardView } from "@repo/domain/challenge-card";
+import type { Sport } from "@repo/domain/sport";
 import { useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 
@@ -21,7 +16,14 @@ import { Surface } from "../primitives/surface";
 import { Text } from "../primitives/text";
 import { useColors } from "../theme/theme-provider";
 import { ChallengeCard } from "./challenge-card";
-import { challengeCardInput, type OpenChallenge } from "./challenges-model";
+import {
+  boardFilterGroups,
+  boardHasFilters,
+  challengeCardInput,
+  type BoardFilterKey,
+  type BoardFilters,
+  type OpenChallenge,
+} from "./challenges-model";
 import { SegmentEmpty } from "./segment-empty";
 
 const FILTER_HEIGHT = 40;
@@ -29,8 +31,11 @@ const FILTER_MIN_WIDTH = 72;
 
 export type OpenSegmentProps = {
   board: Slot<{ challenges: OpenChallenge[]; areas: string[] }>;
-  filters: ChallengeBoardFilters;
-  onFilter: (key: ChallengeBoardFilterKey, value: string | null) => void;
+  /** The Sport context: the board is already this sport's. */
+  sport: Sport;
+  canSwitch: boolean;
+  filters: BoardFilters;
+  onFilter: (key: BoardFilterKey, value: string | null) => void;
   onClearFilters: () => void;
   onOpenChallenge: (challengeId: string) => void;
   onAcceptChallenge: (challengeId: string) => void;
@@ -39,7 +44,7 @@ export type OpenSegmentProps = {
   onRetry: () => void;
 };
 
-/** A labelled box: "Sport" over "All". */
+/** A labelled box: "Level" over "Any". */
 function FilterBox({
   label,
   value,
@@ -82,19 +87,23 @@ function FilterBox({
   );
 }
 
-/** Sport, Level, Area and Day in one scrolling row; each opens a sheet of choices. */
+/** Level, Area and Day in one scrolling row; each opens a sheet of choices. */
 function FilterRow({
   filters,
+  sport,
   areas,
   onFilter,
   onClearFilters,
-}: Pick<OpenSegmentProps, "filters" | "onFilter" | "onClearFilters"> & {
+}: Pick<
+  OpenSegmentProps,
+  "filters" | "sport" | "onFilter" | "onClearFilters"
+> & {
   areas: readonly string[];
 }) {
   const m = useMessages();
   const locale = useLocale();
-  const [openKey, setOpenKey] = useState<ChallengeBoardFilterKey | null>(null);
-  const groups = challengeBoardFilterGroups(filters, areas, locale);
+  const [openKey, setOpenKey] = useState<BoardFilterKey | null>(null);
+  const groups = boardFilterGroups(filters, sport, areas, locale);
   const open = groups.find((group) => group.key === openKey) ?? null;
   return (
     <>
@@ -121,7 +130,7 @@ function FilterRow({
             onPress={() => setOpenKey(group.key)}
           />
         ))}
-        {challengeBoardHasFilters(filters) ? (
+        {boardHasFilters(filters) ? (
           <ChoiceChip
             label={m.challenge.filters.clear}
             dashed
@@ -181,14 +190,22 @@ export function OpenSegment(props: OpenSegmentProps) {
       />
     );
   }
-  const filtered = challengeBoardHasFilters(props.filters);
+  const filtered = boardHasFilters(props.filters);
   if (board.value.challenges.length === 0 && !filtered) {
-    return <SegmentEmpty segment="open" onGoToTeams={props.onGoToTeams} />;
+    return (
+      <SegmentEmpty
+        segment="open"
+        sport={props.sport}
+        canSwitch={props.canSwitch}
+        onGoToTeams={props.onGoToTeams}
+      />
+    );
   }
   return (
     <View style={{ gap: 16 }}>
       <FilterRow
         filters={props.filters}
+        sport={props.sport}
         areas={board.value.areas}
         onFilter={props.onFilter}
         onClearFilters={props.onClearFilters}
@@ -197,7 +214,7 @@ export function OpenSegment(props: OpenSegmentProps) {
         <Surface style={{ gap: 4, padding: spacing.compact }}>
           <Text weight="semibold">{m.challenge.open.filteredEmptyTitle}</Text>
           <Text size="meta" tone="muted">
-            {m.challenge.open.filteredEmptyCopy}
+            {m.sportContext.hubs.filteredChallengesCopy}
           </Text>
         </Surface>
       ) : (
