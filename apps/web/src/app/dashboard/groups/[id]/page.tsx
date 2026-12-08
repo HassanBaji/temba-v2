@@ -41,6 +41,7 @@ import {
 } from "@repo/domain/standing-share";
 import { GroupStandingTab } from "~/components/groups/group-standing-tab";
 import { InviteDoorDialog } from "~/components/invites/invite-door-dialog";
+import { useEnterSport } from "~/components/sport-context/sport-context-provider";
 import { Button } from "~/components/ui/button";
 import { Tabs, TabsContent } from "~/components/ui/tabs";
 import {
@@ -67,6 +68,7 @@ import {
   groupHomeOverflowItems,
 } from "@repo/domain/group-home-cta";
 import { groupHomeTabFromQuery } from "@repo/domain/group-home-tab";
+import { sportOrDefault } from "@repo/domain/sport";
 import {
   ENTITY_IMAGE_ACCEPT,
   entityImageFileError,
@@ -166,6 +168,7 @@ export default function GroupHomePage({
         previous?.id === id ? previous : undefined,
     },
   );
+  useEnterSport(group.data ? sportOrDefault(group.data.sport) : undefined);
   const pendingLinkRequests = api.groups.pendingLinkRequests.useQuery(
     undefined,
     { enabled: (group.data?.pendingLinkRequestCount ?? 0) > 0 },

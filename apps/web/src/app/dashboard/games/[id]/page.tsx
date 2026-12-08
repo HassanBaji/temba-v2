@@ -26,6 +26,10 @@ import { AddPlayerDialog } from "~/components/games/add-player-dialog";
 import { EditTeamsDialog } from "~/components/games/edit-teams-dialog";
 import { OpenSpotDialog } from "~/components/games/open-spot-dialog";
 import { FootballGameDetails } from "~/components/games/football-game-details";
+import {
+  GameBarSport,
+  GameBarSportProvider,
+} from "~/components/games/game-bar-sport";
 import { GameActionsSheet } from "~/components/games/game-actions-sheet";
 import { GameDetailsSkeleton } from "~/components/games/game-details-skeleton";
 import {
@@ -84,7 +88,9 @@ import { useGameEdit } from "~/components/games/use-game-edit";
 import { useGameEditSeries } from "~/components/games/use-game-edit-series";
 import { SeriesFactRows } from "~/components/series/series-fact-rows";
 import { SeriesGameCard } from "~/components/series/series-game-card";
+import { useEnterSport } from "~/components/sport-context/sport-context-provider";
 import { isPublicGame } from "@repo/domain/game-rating-scope";
+import { sportOrDefault } from "@repo/domain/sport";
 import { gameEditSectionsFor } from "@repo/domain/game-edit-form";
 import { joinActionLabel } from "@repo/domain/game-join-settings";
 import {
@@ -202,17 +208,32 @@ const EMPTY_EDIT_SOURCE = {
   seasonId: null,
 };
 
-export default function GameHomePage({
-  params,
-  searchParams,
-}: {
+type GameHomePageProps = {
   params: Promise<{ id: string }>;
   searchParams: Promise<{
     tab?: string | string[];
     join?: string | string[];
     intent?: string | string[];
   }>;
-}) {
+};
+
+/**
+ * Opening a Game puts the App in its sport (ADR-0124), and every top bar the
+ * Game draws names that sport.
+ */
+export default function GameHomePage(props: GameHomePageProps) {
+  const { id } = use(props.params);
+  const game = api.games.byId.useQuery({ id }).data;
+  const sport = game ? sportOrDefault(game.sport) : undefined;
+  useEnterSport(sport);
+  return (
+    <GameBarSportProvider sport={sport}>
+      <GameHome {...props} />
+    </GameBarSportProvider>
+  );
+}
+
+function GameHome({ params, searchParams }: GameHomePageProps) {
   const { id } = use(params);
   const query = use(searchParams);
   const tabParam = Array.isArray(query.tab) ? query.tab[0] : query.tab;
@@ -1292,6 +1313,7 @@ export default function GameHomePage({
     <GameTvCardProvider card={tv.card}>
       <DashboardShell
         title={shellTitle}
+        barTitle={<GameBarSport tone="paper" />}
         hidePageHeader
         hideMobileTopBar={usesDrawnTournamentChrome || usesFriendlyChrome}
         isSubPage={true}

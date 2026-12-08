@@ -8,6 +8,11 @@ import type { GameJoinSettings } from "@repo/domain/game-join-settings";
 
 import { UserAvatar } from "~/components/common/user-avatar";
 import { ChallengeTag } from "~/components/games/challenge-tag";
+import {
+  GameBarSport,
+  gameBarLayout,
+  useGameBarSport,
+} from "~/components/games/game-bar-sport";
 import { JoinSettingsHeroTags } from "~/components/games/join-settings-tags";
 import { PageTitle } from "~/components/layout/page-title";
 import {
@@ -128,16 +133,18 @@ export function TournamentHero({
   actions?: ReactNode;
 }) {
   const m = useMessages();
+  const titled = useGameBarSport() != null;
   return (
     <Surface
       as="article"
       tone="ink"
       className={cn("py-[22px] md:-mt-6", pageBleed)}
     >
-      <div className="flex items-center justify-between">
+      <div className={gameBarLayout(titled)}>
         <BackButton variant="boxed" surface="ink" href={backHref} />
+        <GameBarSport tone="ink" />
         {tags || onShare || actions ? (
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 justify-self-end">
             {tags}
             {onShare ? (
               <button
