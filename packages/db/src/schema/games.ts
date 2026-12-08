@@ -67,6 +67,8 @@ export const games = pgTable(
       .notNull()
       .references(() => venues.id, { onDelete: "restrict" }),
     isPublic: boolean("is_public").notNull().default(false),
+    /** On a Group's Game shown in Public: a new player asks the Group first, or joins it straight away (ADR-0122). */
+    newPlayersAsk: boolean("new_players_ask").notNull().default(true),
     /** Organizers approve who joins: Register and the Invite link send a Game join request (ADR-0121). */
     requiresApproval: boolean("requires_approval").notNull().default(false),
     /** A Hidden Game: left off the Game lists, and joined only through an Invite door or an Organizer's add (ADR-0121). */

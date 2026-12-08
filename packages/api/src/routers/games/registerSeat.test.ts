@@ -18,7 +18,7 @@ import { cancelGame } from "#src/routers/games/cancel";
 import { closeRegistration } from "#src/routers/games/closeRegistration";
 import { leaveGame } from "#src/routers/games/leave";
 import { moveSeat } from "#src/routers/games/moveSeat";
-import { registerSeat } from "#src/routers/games/registerSeat";
+import { registerSeat } from "#src/games/new-player-registers.test-support";
 import { setSeatSide } from "#src/routers/games/setSeatSide";
 import { setTeamSides } from "#src/routers/games/setTeamSides";
 

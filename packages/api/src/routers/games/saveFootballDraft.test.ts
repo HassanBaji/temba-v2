@@ -2,24 +2,27 @@ import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 
 import {
-  GroupMemberRoleEnum,
   challenges,
   courts,
   footballLineupDraftPlayers,
   footballLineupDrafts,
   gamePlayers,
-  gameTeams,
   games,
+  gameTeams,
+  GroupMemberRoleEnum,
   groupMembers,
   groups,
   matches,
+  ratings,
   teams,
   user,
-  venueVerifiers,
   venues,
+  venueVerifiers,
 } from "@repo/db/schema";
 import { createPgliteDb, type TestDatabase } from "@repo/db/testing";
 import { footballDraftSummary } from "@repo/domain/football-draft";
+import { muFromOvr } from "@repo/domain/football-ovr";
+import { INITIAL_SIGMA } from "@repo/domain/level";
 import { messagesFor } from "@repo/i18n/messages";
 
 import {
@@ -620,19 +623,35 @@ describe("who reads footballBoard.draft", () => {
         .values({ venueId: venue!.id, name: "Pitch 1", sport: "football" })
         .returning({ id: courts.id });
       const kickoff = new Date(Date.now() + HOUR);
-      const created = await createGame(db, {
-        createdBy: creator.id,
-        isPublic: true,
-        sport: "football",
-        format: "friendly_game",
-        registrationMode: "individual",
-        venueId: venue!.id,
-        courtId: pitch!.id,
-        windowStart: kickoff,
-        windowEnd: new Date(kickoff.getTime() + HOUR),
-      });
+      const created = await createGame(
+        db,
+        {
+          createdBy: creator.id,
+          isPublic: true,
+          sport: "football",
+          format: "friendly_game",
+          registrationMode: "individual",
+          venueId: venue!.id,
+          courtId: pitch!.id,
+          levelMinTenths: 35,
+          levelMaxTenths: 56,
+          windowStart: kickoff,
+          windowEnd: new Date(kickoff.getTime() + HOUR),
+        },
+        { operator: true },
+      );
       const player = await insertUser(db, "player");
       const viewer = await insertUser(db, "viewer");
+      await db.insert(ratings).values(
+        [creator, player].map((rated) => ({
+          userId: rated.id,
+          sport: "football" as const,
+          mu: muFromOvr(70),
+          phi: 150,
+          sigma: INITIAL_SIGMA,
+          levelBand: "C1" as const,
+        })),
+      );
       await register(db, { gameId: created.id, userId: creator.id });
       await register(db, { gameId: created.id, userId: player.id });
 

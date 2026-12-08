@@ -334,6 +334,15 @@ export const game = {
     confirmedByBothSidesOn: (date: string) =>
       `أكّدها الفريقان في ${date}. لا حاجة إلى شيء آخر.`,
     confirmedByBothSides: "أكّدها الفريقان. لا حاجة إلى شيء آخر.",
+    scoreStood:
+      "لم يردّ الفريق الآخر خلال ساعتين، فبقيت النتيجة. لا حاجة إلى شيء آخر.",
+    standsWindow: {
+      yours: (left: string) =>
+        `بقي ${left} لتأكيدها أو تصحيحها. بعد ذلك تبقى النتيجة وتُحتسب.`,
+      theirs: (left: string) =>
+        `بقي ${left} ليؤكدها الفريق الآخر أو يصحّحها. بعد ذلك تبقى النتيجة وتُحتسب.`,
+      due: "انتهى الوقت. تبقى النتيجة.",
+    },
     noScoreYet:
       "لا نتيجة بعد. يمكن لأي لاعب شارك إضافتها. يؤكدها لاعب واحد من الفريق الآخر قبل أن تُحتسب في مستواك.",
     scoringOpens:
@@ -672,6 +681,7 @@ export const game = {
     confirmed: "التأكيد",
     byTheOrganizer: "من المنظّم",
     byBothPairs: "من كلا الثنائيين",
+    scoreStood: "لم يُردّ عليها خلال ساعتين",
     format: "الصيغة",
     sets: (n: number) =>
       plural("ar", n, {
@@ -735,7 +745,6 @@ export const game = {
     pickFootballPitch: "اختر ملعب كرة قدم",
     padelCourtRequired: "يجب أن يكون الملعب ملعب بادل",
     publicGameOnly: "المباراة بلا مجموعة يجب أن تكون مباراة ودية عامة",
-    publicGamePartnerVenue: "يجب أن تكون المباراة العامة في نادٍ شريك",
     publicGamePadelVenue: "تحتاج المباراة العامة إلى نادٍ يقدّم البادل",
     publicGameFootballVenue: "تحتاج المباراة العامة إلى نادٍ يقدّم كرة القدم",
     publicGameSportOnly: "المباراة العامة وحدها تختار رياضتها",

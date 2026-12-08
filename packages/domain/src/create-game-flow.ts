@@ -188,7 +188,8 @@ export function createRatingChoiceShown(args: {
 /**
  * Whether the create flow offers a Level range: always on padel, and on
  * football only for a Game that counts for Temba Level (ADR-0069), since the
- * range gates joining on that Level.
+ * range gates joining on that Level. A Public Game always has one: anyone may
+ * take a seat on it (ADR-0122). `isPublic` is read only with no Group.
  */
 export function createLevelRangeShown(args: {
   sport: Sport;
@@ -198,6 +199,9 @@ export function createLevelRangeShown(args: {
   isPublic?: boolean;
 }) {
   if (args.sport !== "football") {
+    return true;
+  }
+  if (args.isPublic && !args.hasGroup) {
     return true;
   }
   return ratingFlagsAtCreate(args).rated;
@@ -384,11 +388,15 @@ export type FriendlyGameDraft = {
 };
 
 /**
- * A Public Game is a groupless Friendly game at a partner Venue (ADR-0071),
- * so the create flow offers it only on the Friendly game type.
+ * A Public Game is a groupless Friendly game (ADR-0071) that only an Operator
+ * creates (ADR-0122), so the create flow offers it to an Operator, on the
+ * Friendly game type, and never from inside a Group.
  */
-export function publicGameOffered(type: CreateGameTypeId | null) {
-  return type === "friendly_game";
+export function publicGameOffered(
+  type: CreateGameTypeId | null,
+  viewer: { operator: boolean; fromGroup?: boolean } = { operator: true },
+) {
+  return type === "friendly_game" && viewer.operator && !viewer.fromGroup;
 }
 
 export function isPublicGameDraft(draft: {
@@ -707,7 +715,7 @@ export function createVenueCopy(
     venues: { archivedAt: Date | string | null }[];
   },
   locale: Locale,
-  options?: { manyCourts?: boolean; sport?: Sport; publicGame?: boolean },
+  options?: { manyCourts?: boolean; sport?: Sport },
 ) {
   const m = messagesFor(locale).createGame.venue;
   const football = options?.sport === "football";
@@ -727,7 +735,7 @@ export function createVenueCopy(
     }
     return m.lockedLinked(optional);
   }
-  return options?.publicGame ? m.pickPartner(optional) : m.pick(optional);
+  return m.pick(optional);
 }
 
 export function venueCardMeta(
@@ -1145,7 +1153,35 @@ export function changeCreateGroup(
     courtId: "none",
     courtIds: [],
     isPublic: false,
+    newPlayersAsk: true,
   };
+}
+
+/**
+ * Show it in Public too: a Verified Group's Game listed in Public, where a
+ * new player joins the Group to take a seat (ADR-0122). Such a Game cannot
+ * be a Hidden Game, so turning it on drops that setting.
+ */
+export function showGroupGameInPublic(
+  draft: CreateGameDraft,
+  shown: boolean,
+): CreateGameDraft {
+  if (!draft.groupId) {
+    return draft;
+  }
+  return {
+    ...draft,
+    isPublic: shown,
+    isHidden: shown ? false : draft.isHidden,
+  };
+}
+
+/** Whether the draft is a Group's Game that is also shown in Public. */
+export function isGroupGameShownInPublic(draft: {
+  groupId: string;
+  isPublic?: boolean;
+}) {
+  return Boolean(draft.groupId) && draft.isPublic === true;
 }
 
 /** Picking Public game drops the Group and its Venue: a Public Game has none. */
@@ -1229,6 +1265,7 @@ export type CreateGroupOption = {
   venueName: string | null;
   sport?: string | null;
   verified: boolean;
+  memberCount?: number;
 };
 
 export type CreateVenuePicker = {
@@ -1239,6 +1276,8 @@ export type CreateVenuePicker = {
     name: string;
     city: string;
     archivedAt: Date | string | null;
+    /** A partner Venue: a Public Game played here counts (ADR-0122). */
+    isPartner?: boolean;
     courts: { id: string; name: string }[];
   }[];
   recentCourtIds: readonly string[];

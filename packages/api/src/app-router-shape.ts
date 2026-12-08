@@ -183,7 +183,8 @@ type ExpectedGames =
   | "inviteLinkByShortCode"
   | "previewInviteLink"
   | "acceptInviteLink"
-  | "joinGroupFromInviteLink";
+  | "joinGroupFromInviteLink"
+  | "joinGroupFromPublicGame";
 
 type ExpectedGroups =
   | "createLoosePublic"

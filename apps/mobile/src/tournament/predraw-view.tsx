@@ -27,6 +27,7 @@ import { Pressable, View } from "react-native";
 import { Card } from "../home/card";
 import { ChallengeTag } from "../game-details/challenge-tag";
 import { JoinNoticeCard } from "../game-details/join-notice-card";
+import { PublicDoorCard } from "../game-details/public-door";
 import { LevelRequestCard } from "../game-details/level-request-card";
 import { JoinSettingsTags } from "../games/join-settings-tags";
 import { useLocale, useMessages } from "../i18n/locale-provider";
@@ -739,7 +740,11 @@ export function PreDrawView({
           onRequest={handlers.onRequestLevel}
         />
       ) : null}
-      <JoinNoticeCard gameId={game.id} game={game} />
+      {game.publicDoor ? (
+        <PublicDoorCard door={game.publicDoor} game={game} />
+      ) : (
+        <JoinNoticeCard gameId={game.id} game={game} />
+      )}
     </>
   );
   const rounds = (caption?: string) => (

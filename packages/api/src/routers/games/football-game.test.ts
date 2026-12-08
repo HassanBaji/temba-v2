@@ -212,7 +212,7 @@ describe("games.create on a football Group", () => {
 
   it("stays Unrated whatever the caller sends", async () => {
     await withFootball(async (f) => {
-      const game = await createFootball(f, { rated: true, isPublic: true });
+      const game = await createFootball(f, { rated: true });
       expect(game.rated).toBe(false);
     });
   });

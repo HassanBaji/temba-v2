@@ -1238,6 +1238,8 @@ describe("the join settings on submit", () => {
         ...game,
         groupId: "",
         isPublic: true,
+        levelMin: "C",
+        levelMax: "B",
         requiresApproval: true,
         isHidden: true,
       },
@@ -1249,6 +1251,134 @@ describe("the join settings on submit", () => {
       assert.equal(result.input.requiresApproval, true);
       assert.equal("isHidden" in result.input, false);
     }
+  });
+
+  it("never hides a Group's Game that is shown in Public", () => {
+    const result = validateFriendlyGameSubmit(
+      { ...game, isPublic: true, isHidden: true },
+      NOW,
+      "en",
+      { groupVerified: true },
+    );
+    assert.ok(result.ok);
+    if (result.ok) {
+      assert.equal(result.input.isPublic, true);
+      assert.equal("isHidden" in result.input, false);
+    }
+  });
+});
+
+describe("a Group's Game shown in Public on submit", () => {
+  it("sends isPublic with the Group, and asks new players first by default", () => {
+    const result = validateFriendlyGameSubmit(
+      { ...game, isPublic: true, newPlayersAsk: true },
+      NOW,
+      "en",
+      { groupVerified: true },
+    );
+    assert.ok(result.ok);
+    if (result.ok) {
+      assert.equal(result.input.groupId, "group-1");
+      assert.equal(result.input.isPublic, true);
+      assert.equal("newPlayersAsk" in result.input, false);
+    }
+  });
+
+  it("sends Join straight away only when it was picked", () => {
+    const friendly = validateFriendlyGameSubmit(
+      { ...game, isPublic: true, newPlayersAsk: false },
+      NOW,
+      "en",
+      { groupVerified: true },
+    );
+    const footballGame = validateFootballGameSubmit(
+      { ...football, isPublic: true, newPlayersAsk: false },
+      NOW,
+      "en",
+      { groupVerified: true },
+    );
+    const social = validateFriendlyTournamentSubmit(
+      { ...tournament, isPublic: true, newPlayersAsk: false },
+      NOW,
+      true,
+      "en",
+    );
+    assert.ok(friendly.ok && footballGame.ok && social.ok);
+    if (friendly.ok && footballGame.ok && social.ok) {
+      for (const input of [friendly.input, footballGame.input, social.input]) {
+        assert.equal(input.isPublic, true);
+        assert.equal(input.newPlayersAsk, false);
+      }
+    }
+  });
+
+  it("stays private on a Group that is not Verified", () => {
+    const result = validateFriendlyGameSubmit(
+      { ...game, isPublic: true, newPlayersAsk: false },
+      NOW,
+      "en",
+      { groupVerified: false },
+    );
+    assert.ok(result.ok);
+    if (result.ok) {
+      assert.equal(result.input.isPublic, false);
+      assert.equal("newPlayersAsk" in result.input, false);
+    }
+  });
+
+  it("leaves the setting out of a Game that is not shown in Public", () => {
+    const result = validateFriendlyGameSubmit(
+      { ...game, newPlayersAsk: false },
+      NOW,
+      "en",
+      { groupVerified: true },
+    );
+    assert.ok(result.ok);
+    if (result.ok) {
+      assert.equal(result.input.isPublic, false);
+      assert.equal("newPlayersAsk" in result.input, false);
+    }
+  });
+});
+
+describe("a Public Game's Level range on submit", () => {
+  it("needs both ends on padel", () => {
+    for (const range of [
+      { levelMin: "none", levelMax: "none" },
+      { levelMin: "C", levelMax: "none" },
+      { levelMin: "none", levelMax: "B" },
+    ] as const) {
+      const result = validateFriendlyGameSubmit(
+        { ...game, groupId: "", isPublic: true, ...range },
+        NOW,
+        "en",
+      );
+      assert.equal(result.ok, false);
+      if (!result.ok) {
+        assert.equal(result.field, "levelMinTenths");
+        assert.equal(result.step, 4);
+      }
+    }
+  });
+
+  it("needs both ends on football", () => {
+    const result = validateFootballGameSubmit(
+      { ...football, groupId: "", isPublic: true, levelMin: "C+" },
+      NOW,
+      "en",
+      { levelRange: true },
+    );
+    assert.equal(result.ok ? null : result.field, "levelMinTenths");
+  });
+
+  it("stays optional on a Group's Game shown in Public", () => {
+    const result = validateFriendlyGameSubmit(
+      { ...game, isPublic: true },
+      NOW,
+      "en",
+      { groupVerified: true },
+    );
+    assert.ok(result.ok);
   });
 });
 

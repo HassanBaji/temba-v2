@@ -16,6 +16,7 @@ import {
   keepNamedCourts,
   openLevelRange,
   resetCreateBranch,
+  showGroupGameInPublic,
   selectDurationFinish,
   selectStartSlot,
   reconcileWindowForDay,
@@ -65,6 +66,9 @@ export type CreateAction =
   | { kind: "setStep"; step: CreateFlowStep }
   | { kind: "setGroup"; groupId: string; sport?: string | null }
   | { kind: "choosePublic" }
+  | { kind: "chooseGroupGame" }
+  | { kind: "showInPublic"; shown: boolean }
+  | { kind: "setNewPlayersAsk"; asks: boolean }
   | { kind: "setPublicSport"; sport: Sport }
   | { kind: "setSideSize"; sideSize: number }
   | { kind: "setPlayersAllowed"; playersAllowed: number }
@@ -98,7 +102,6 @@ export type CreateAction =
   | { kind: "setMatchMinutes"; minutes: string }
   | { kind: "setName"; name: string }
   | { kind: "setCustomName"; customName: string }
-  | { kind: "setPublic"; isPublic: boolean }
   | { kind: "setAllowSolo"; allowSoloRegister: boolean }
   | { kind: "setHowPeopleJoin"; mode: HowPeopleJoin }
   | { kind: "setRated"; rated: boolean }
@@ -122,9 +125,9 @@ export type JoinSettingsDraft = Pick<
   "groupId" | "isPublic" | "requiresApproval" | "isHidden"
 >;
 
-/** The join settings as the draft may send them: only a Group's Game can be a Hidden Game (ADR-0121). */
+/** The join settings as the draft may send them: a Game shown in Public cannot be a Hidden Game (ADR-0121, ADR-0122). */
 export function createJoinSettings(draft: JoinSettingsDraft) {
-  const hiddenOffered = !isPublicGameDraft(draft);
+  const hiddenOffered = draft.isPublic !== true;
   return {
     hiddenOffered,
     requiresApproval: draft.requiresApproval,
@@ -231,6 +234,14 @@ export function createReducer(
         seriesId: null,
       };
     }
+    case "chooseGroupGame":
+      return isPublicGameDraft(draft)
+        ? { ...state, draft: changeCreateGroup(draft, ""), seriesId: null }
+        : state;
+    case "showInPublic":
+      return { ...state, draft: showGroupGameInPublic(draft, action.shown) };
+    case "setNewPlayersAsk":
+      return patch(state, { newPlayersAsk: action.asks });
     case "setPublicSport":
       return {
         ...state,
@@ -357,8 +368,6 @@ export function createReducer(
       return patch(state, { name: action.name, nameTouched: true });
     case "setCustomName":
       return patch(state, { customName: action.customName });
-    case "setPublic":
-      return patch(state, { isPublic: action.isPublic });
     case "setAllowSolo":
       return patch(state, { allowSoloRegister: action.allowSoloRegister });
     case "setHowPeopleJoin":
@@ -552,6 +561,7 @@ export function submitRequest(
         rated: state.draft.rated,
         isPublic: isPublicGameDraft(state.draft),
       }),
+      groupVerified,
     });
     return football.ok
       ? {
@@ -563,7 +573,9 @@ export function submitRequest(
         }
       : issueResult(football);
   }
-  const result = validateFriendlyGameSubmit(state.draft, now, locale);
+  const result = validateFriendlyGameSubmit(state.draft, now, locale, {
+    groupVerified,
+  });
   return result.ok
     ? {
         ok: true,

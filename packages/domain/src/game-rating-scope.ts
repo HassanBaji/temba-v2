@@ -47,8 +47,10 @@ export function groupHasTier(group: {
  * the Temba Level, and on any other Group is Unrated: padel Groups keep only a
  * Standing (ADR-0066). A football Game on a tier Group moves Tier points, and
  * on a Verified Group the Temba Level only (ADR-0069). A Public Game moves
- * the Temba Level once both sides confirm (ADR-0071). `rated` is the
- * creator's choice, false for Unrated.
+ * the Temba Level once both sides confirm (ADR-0071), and only at a partner
+ * Venue (ADR-0122). `rated` is the creator's choice, false for Unrated.
+ * `isPublic` is read only with no Group: a Group's Game shown in Public
+ * rates as its Group does.
  */
 export function ratingFlagsAtCreate(args: {
   hasGroup: boolean;
@@ -56,9 +58,11 @@ export function ratingFlagsAtCreate(args: {
   sport: Sport;
   rated: boolean;
   isPublic?: boolean;
+  /** A Public Game's Venue is a partner Venue. */
+  partnerVenue?: boolean;
 }): { rated: boolean; groupRated: boolean } {
-  if (args.isPublic) {
-    return { rated: true, groupRated: false };
+  if (args.isPublic && !args.hasGroup) {
+    return { rated: args.partnerVenue === true, groupRated: false };
   }
   if (args.sport === "football") {
     const counts = args.hasGroup && args.rated;

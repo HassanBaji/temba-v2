@@ -54,6 +54,7 @@ import {
   registeredUserCount,
   requireGame,
   userMayRegisterOnHiddenGame,
+  newPlayerJoinsThroughGroup,
   userPassesJoinGate,
 } from "#src/games/access";
 import { scoredWithOwnDoor } from "#src/games/assert-may-write-sets";
@@ -77,10 +78,13 @@ import {
   matchSeatedUserIds,
   scoreEntryOf,
   matchSideSeats,
+  friendlyScoreStands,
+  friendlyScoreStandsAt,
   matchSlotsConfirmed,
   publicGameConfirmWindowClosesAt,
   type MatchSlot,
 } from "#src/games/match-result-confirmations";
+import { standFriendlyScoresIfDue } from "#src/games/friendly-score-stands";
 import { listGameSeatHolds } from "#src/games/seat-holds";
 import { socialCourtNamer, socialCourtsOf } from "#src/games/social-courts";
 import {
@@ -150,6 +154,7 @@ import { maskPhone } from "#src/unclaimed-players/mask-phone";
 import { mayRenameUnclaimedPlayer } from "#src/unclaimed-players/may-rename-unclaimed-player";
 
 import { listLevelRangeRequests } from "./listLevelRangeRequests";
+import { publicGameDoor } from "#src/games/public-door";
 import { gameRatingScope, isPublicGame } from "@repo/domain/game-rating-scope";
 import {
   ratingWindowState,
@@ -551,6 +556,7 @@ export async function gameById(
   const viewsToStampOnly = reach === "stamp_only";
 
   const now = new Date();
+  await standFriendlyScoresIfDue(database, game, now);
   const viewerPlaceAward = game.finalOrderPostedAt
     ? await database.query.kingPlaceAwards.findFirst({
         where: and(
@@ -563,7 +569,15 @@ export async function gameById(
   const organizer = await isGameOrganizer(database, game, args.userId);
   const viewerConfirmsAsOrganizer =
     organizer && (await confirmsAsOrganizer(database, game, args.userId));
-  const passesGate = await userPassesJoinGate(database, game, args.userId);
+  const publicDoor = viewsToStampOnly
+    ? null
+    : await publicGameDoor(database, game, args.userId, now);
+  // A new player on a Group's Game shown in Public takes a seat through the
+  // Group, so the Register doors are not theirs (ADR-0122).
+  const passesGate =
+    publicDoor === null &&
+    !(await newPlayerJoinsThroughGroup(database, game, args.userId)) &&
+    (await userPassesJoinGate(database, game, args.userId));
   const alreadyOnGame = await userAlreadyOnGame(database, game.id, args.userId);
   const userCount = await registeredUserCount(database, game.id);
   const teamCount = await registeredGameTeamCount(database, game.id);
@@ -1109,6 +1123,9 @@ export async function gameById(
     // A final Match that a side's players did not confirm was confirmed by
     // an Organizer (ADR-0044).
     confirmedByOrganizer: boolean;
+    // A final Match whose entered score stood: the other side did not answer
+    // it in two hours (ADR-0123).
+    scoreStood: boolean;
     // Whether the viewer's confirmation is final. A padel Challenge Game's
     // players organize it but confirm as players.
     viewerConfirmsAsOrganizer: boolean;
@@ -1183,14 +1200,16 @@ export async function gameById(
         ? side.accountHolderIds
         : [],
     );
+    const scoreStood = phase === "final" && friendlyMatch.scoreStoodAt != null;
     const confirmedByOrganizer =
       phase === "final" &&
       !isPublicGame(game) &&
+      !scoreStood &&
       !stampByMatchId.has(friendlyMatch.id) &&
       (requiredUserIds.length === 0 ||
         !(confirmedSlots.slot1 && confirmedSlots.slot2));
     const confirmedAt =
-      phase === "final" && !confirmedByOrganizer
+      phase === "final" && !confirmedByOrganizer && !scoreStood
         ? await matchResultConfirmationCompletedAt(database, friendlyMatch.id)
         : null;
     matchResultConfirmation = {
@@ -1203,6 +1222,7 @@ export async function gameById(
       confirmedAt,
       organizerSides,
       confirmedByOrganizer,
+      scoreStood,
       viewerConfirmsAsOrganizer,
     };
 
@@ -1316,22 +1336,25 @@ export async function gameById(
   }
 
   // A Public Game's entered score waits 24 hours for the other side, then
-  // stands without counting (ADR-0071).
+  // stands without counting (ADR-0071). Any other Friendly game's but a
+  // Challenge Game's stands and counts two hours after the Game's finish
+  // time, or after its entry when that is later (ADR-0123).
   let confirmWindow: {
     matchId: string;
     closesAt: Date;
     viewerMayConfirm: boolean;
+    /** Whether the score counts once it stands. */
+    counts: boolean;
   } | null = null;
   if (
-    isPublicGame(game) &&
+    (isPublicGame(game) || friendlyScoreStands(game)) &&
     friendlyMatch?.status === MatchStatusEnum.PENDING &&
     friendlyMatch.notFinishedAt == null &&
     matchOutcome(friendlyMatch.sets).result !== "none"
   ) {
-    const closesAt = await publicGameConfirmWindowClosesAt(
-      database,
-      friendlyMatch.id,
-    );
+    const closesAt = isPublicGame(game)
+      ? await publicGameConfirmWindowClosesAt(database, friendlyMatch.id)
+      : await friendlyScoreStandsAt(database, game, friendlyMatch.id);
     if (closesAt) {
       const [sides, agreed] = await Promise.all([
         matchSideSeats(database, friendlyMatch),
@@ -1344,6 +1367,7 @@ export async function gameById(
         viewerMayConfirm:
           viewerSlot != null &&
           !(viewerSlot === 1 ? agreed.slot1 : agreed.slot2),
+        counts: !isPublicGame(game),
       };
     }
   }
@@ -1435,6 +1459,10 @@ export async function gameById(
     registrationMode: game.registrationMode,
     allowSoloRegister: game.allowSoloRegister,
     isPublic: game.isPublic,
+    /** On a Group's Game shown in Public: a new player asks the Group first (ADR-0122). */
+    newPlayersAsk: game.newPlayersAsk,
+    /** The Group door of a Group's Game shown in Public; null for a member and on any other Game. */
+    publicDoor,
     rated: game.rated,
     ratingScope: gameRatingScope(game),
     groupId: game.groupId,

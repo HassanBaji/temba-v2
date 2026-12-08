@@ -46,6 +46,7 @@ import { addSet } from "#src/routers/games/addSet";
 import { cancelGame } from "#src/routers/games/cancel";
 import { confirmMatchResult } from "#src/routers/games/confirmMatchResult";
 import { createGame } from "#src/routers/games/create";
+import { joinGroupFromPublicGame } from "#src/routers/games/joinGroupFromPublicGame";
 import { createInviteLink as createGameInviteLink } from "#src/routers/games/createInviteLink";
 import { createTournament } from "#src/routers/games/createTournament";
 import { disputeMatchResult } from "#src/routers/games/disputeMatchResult";
@@ -98,6 +99,7 @@ import { softArchive as softArchiveVenue } from "#src/routers/venues/softArchive
 import { updateBookingSettings } from "#src/routers/venues/updateBookingSettings";
 import { updateCancellationPolicy } from "#src/routers/venues/updateCancellationPolicy";
 
+import { LEVEL_TENTHS_MAX, LEVEL_TENTHS_MIN } from "@repo/domain/level-range";
 import {
   displayLabelFromStoredBand,
   nextDistinctDisplayRung,
@@ -149,6 +151,7 @@ async function step<T>(label: string, run: () => Promise<T>): Promise<T> {
 }
 
 const HOUR = 60 * 60 * 1000;
+const OPERATOR = { operator: true };
 const DAY = 24 * HOUR;
 
 /** Today at `hour`:`minute` local time, shifted by `days`. */
@@ -976,17 +979,23 @@ async function seedPublicGame(u: Users, v: Venues) {
       position: "left" | "right";
     }[],
   ) => {
-    const played = await createGame(db, {
-      createdBy: u.omar!.id,
-      customName,
-      isPublic: true,
-      format: "friendly_game",
-      registrationMode: "individual",
-      windowStart: at(1, 19),
-      windowEnd: at(1, 20, 30),
-      venueId: v.central.id,
-      courtId: v.central.courtIds[0] ?? null,
-    });
+    const played = await createGame(
+      db,
+      {
+        createdBy: u.omar!.id,
+        customName,
+        isPublic: true,
+        format: "friendly_game",
+        registrationMode: "individual",
+        windowStart: at(1, 19),
+        windowEnd: at(1, 20, 30),
+        venueId: v.central.id,
+        courtId: v.central.courtIds[0] ?? null,
+        levelMinTenths: LEVEL_TENTHS_MIN,
+        levelMaxTenths: LEVEL_TENTHS_MAX,
+      },
+      OPERATOR,
+    );
     for (const seat of seats) {
       await registerSeat(db, {
         gameId: played.id,
@@ -1020,19 +1029,23 @@ async function seedPublicGame(u: Users, v: Venues) {
     { key: "tom", side: 2, position: "left" },
   ]);
 
-  const created = await createGame(db, {
-    createdBy: u.omar!.id,
-    customName: "Open padel at Padel Central",
-    isPublic: true,
-    format: "friendly_game",
-    registrationMode: "individual",
-    windowStart: at(3, 19),
-    windowEnd: at(3, 20, 30),
-    venueId: v.central.id,
-    courtId: v.central.courtIds[0] ?? null,
-    levelMinTenths: 20,
-    levelMaxTenths: 55,
-  });
+  const created = await createGame(
+    db,
+    {
+      createdBy: u.omar!.id,
+      customName: "Open padel at Padel Central",
+      isPublic: true,
+      format: "friendly_game",
+      registrationMode: "individual",
+      windowStart: at(3, 19),
+      windowEnd: at(3, 20, 30),
+      venueId: v.central.id,
+      courtId: v.central.courtIds[0] ?? null,
+      levelMinTenths: 20,
+      levelMaxTenths: 55,
+    },
+    OPERATOR,
+  );
   await registerSeat(db, {
     gameId: created.id,
     userId: u.omar!.id,
@@ -1047,22 +1060,26 @@ async function seedPublicGame(u: Users, v: Venues) {
  * its score counts for Temba Level once a player from each side confirms.
  */
 async function seedPublicFootballGame(u: Users, v: Venues) {
-  const created = await createGame(db, {
-    createdBy: u.tom!.id,
-    customName: "Public five-a-side",
-    isPublic: true,
-    sport: "football",
-    format: "friendly_game",
-    registrationMode: "individual",
-    windowStart: at(2, 20),
-    windowEnd: at(2, 21),
-    venueId: v.pitches.id,
-    courtId: v.pitches.courtIds[0] ?? null,
-    sideSize: 5,
-    playersAllowed: 10,
-    levelMinTenths: 28,
-    levelMaxTenths: 55,
-  });
+  const created = await createGame(
+    db,
+    {
+      createdBy: u.tom!.id,
+      customName: "Public five-a-side",
+      isPublic: true,
+      sport: "football",
+      format: "friendly_game",
+      registrationMode: "individual",
+      windowStart: at(2, 20),
+      windowEnd: at(2, 21),
+      venueId: v.pitches.id,
+      courtId: v.pitches.courtIds[0] ?? null,
+      sideSize: 5,
+      playersAllowed: 10,
+      levelMinTenths: 28,
+      levelMaxTenths: 55,
+    },
+    OPERATOR,
+  );
   for (const key of ["tom", "diego", "leo"]) {
     await register(db, { gameId: created.id, userId: u[key]!.id });
   }
@@ -2673,6 +2690,85 @@ async function seedVerifiedPadel(u: Users, v: Venues) {
   }
   await settleWindow(played.matchId);
   await seedProveIt(u, v, group.id);
+  await seedShownInPublic(u, v, group.id);
+}
+
+/**
+ * Two Games shown in Public (ADR-0122). Yours, on Padel Central Club, asks
+ * new players first: Lina asked to join and play and Priya to just join, so
+ * both wait in its Requests queue. Sofia's Group lets new players join
+ * straight away, and you are not a member, so you find its Game on the
+ * Public tab behind the Group door.
+ */
+async function seedShownInPublic(u: Users, v: Venues, groupId: string) {
+  const shown = async (
+    createdBy: string,
+    group: string,
+    name: string,
+    start: Date,
+    newPlayersAsk: boolean,
+  ) =>
+    createGame(db, {
+      createdBy,
+      customName: name,
+      groupId: group,
+      isPublic: true,
+      newPlayersAsk,
+      format: "friendly_game",
+      registrationMode: "individual",
+      windowStart: start,
+      windowEnd: new Date(start.getTime() + 90 * 60 * 1000),
+      venueId: v.central.id,
+      courtId: v.central.courtIds[0] ?? null,
+    });
+  const yours = await shown(
+    u.me!.id,
+    groupId,
+    "Friday club padel",
+    at(4, 19),
+    true,
+  );
+  await registerSeat(db, {
+    gameId: yours.id,
+    userId: u.me!.id,
+    sideIndex: 1,
+    position: "right",
+  });
+  await joinGroupFromPublicGame(db, {
+    gameId: yours.id,
+    userId: u.lina!.id,
+    takeSeat: true,
+  });
+  await joinGroupFromPublicGame(db, {
+    gameId: yours.id,
+    userId: u.priya!.id,
+    takeSeat: false,
+  });
+
+  const theirs = await createLoosePublic(db, {
+    name: "Seef Padel Social",
+    description: "Verified padel, open to new players.",
+    sport: "padel",
+    userId: u.sofia!.id,
+  });
+  await db
+    .update(groups)
+    .set({ verifiedAt: new Date() })
+    .where(eq(groups.id, theirs.id));
+  await joinPublic(db, { groupId: theirs.id, userId: u.jonas!.id });
+  const open = await shown(
+    u.sofia!.id,
+    theirs.id,
+    "Open padel night",
+    at(5, 20),
+    false,
+  );
+  await registerSeat(db, {
+    gameId: open.id,
+    userId: u.sofia!.id,
+    sideIndex: 1,
+    position: "right",
+  });
 }
 
 async function settleWindow(matchId: string) {

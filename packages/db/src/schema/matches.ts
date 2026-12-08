@@ -64,6 +64,8 @@ export const matches = pgTable(
     notFinishedAt: timestamp("not_finished_at"),
     /** A Public Game's Match completed when the other side did not confirm in 24 hours. It never moves a Level (ADR-0071). */
     stoodUnconfirmedAt: timestamp("stood_unconfirmed_at"),
+    /** A Friendly game's Match completed when the other side did not answer its entered score in two hours. It counts (ADR-0123). */
+    scoreStoodAt: timestamp("score_stood_at"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },

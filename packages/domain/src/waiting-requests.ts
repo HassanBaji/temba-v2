@@ -59,13 +59,15 @@ export type WaitingRequest =
       game: WaitingRequestGame;
       seatHeldUntil: Date | string;
       group: { id: string; name: string | null };
+      /** True when the seat was asked for from the Game's Public listing (ADR-0122). */
+      fromPublic?: boolean;
       invitedBy: { id: string; name: string | null } | null;
       invitedByViewer: boolean;
     })
   | (WaitingRequestBase & {
       kind: "group_join";
       group: { id: string; name: string | null; sport: Sport };
-      source: "invite_link" | "group_page" | null;
+      source: "invite_link" | "group_page" | "public_game" | null;
       invitedBy: { id: string; name: string | null } | null;
       invitedByViewer: boolean;
       note: string | null;
@@ -222,6 +224,9 @@ function linkSentence(
   if (request.source === "group_page") {
     return m.groupPage;
   }
+  if (request.source === "public_game") {
+    return messagesFor(locale).publicGames.requests.joinOnly;
+  }
   if (request.invitedByViewer) {
     return m.yourLink;
   }
@@ -277,6 +282,10 @@ export function waitingRequestContext(request: WaitingRequest, locale: Locale) {
     return [member, levelSentence(request, locale)]
       .filter((part) => part != null)
       .join(" ");
+  }
+  if (request.kind === "seat_hold" && request.fromPublic) {
+    const publicCopy = messagesFor(locale).publicGames.requests;
+    return `${publicCopy.joinAndPlay} ${publicCopy.approveNote}`;
   }
   if (request.kind === "seat_hold") {
     const group = groupNameOf(request.group.name, locale);

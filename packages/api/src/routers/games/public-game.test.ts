@@ -25,6 +25,8 @@ import { INITIAL_SIGMA, muFromLevel } from "@repo/domain/level";
 import { messagesFor } from "@repo/i18n/messages";
 
 const errors = messagesFor("en").game.errors;
+const publicErrors = messagesFor("en").publicGames.errors;
+const OPERATOR = { operator: true };
 
 async function insertUser(database: TestDatabase, email: string) {
   const [row] = await database
@@ -94,6 +96,8 @@ function publicGameInput(createdBy: string, venueId: string) {
     format: "friendly_game" as const,
     registrationMode: "individual" as const,
     venueId,
+    levelMinTenths: 30,
+    levelMaxTenths: 45,
     ...tomorrow(),
   };
 }
@@ -104,12 +108,16 @@ describe("Public Game create", () => {
     try {
       const creator = await insertUser(db, "public-create@example.com");
       const venue = await insertVenue(db, { partner: true });
-      const created = await createGame(db, {
-        ...publicGameInput(creator.id, venue.id),
-        courtId: venue.courtId,
-        levelMinTenths: 30,
-        levelMaxTenths: 45,
-      });
+      const created = await createGame(
+        db,
+        {
+          ...publicGameInput(creator.id, venue.id),
+          courtId: venue.courtId,
+          levelMinTenths: 30,
+          levelMaxTenths: 45,
+        },
+        OPERATOR,
+      );
 
       const row = await db.query.games.findFirst({
         where: eq(games.id, created.id),
@@ -135,17 +143,73 @@ describe("Public Game create", () => {
     }
   });
 
-  it("refuses a Public Game at a Venue that is not a partner", async () => {
+  it("creates an Unrated Public Game at a Venue that is not a partner", async () => {
     const { db, close } = await createPgliteDb();
     try {
       const creator = await insertUser(db, "public-not-partner@example.com");
       const venue = await insertVenue(db, { partner: false });
+      const created = await createGame(
+        db,
+        publicGameInput(creator.id, venue.id),
+        OPERATOR,
+      );
+      const row = await db.query.games.findFirst({
+        where: eq(games.id, created.id),
+      });
+      expect(row).toMatchObject({
+        groupId: null,
+        isPublic: true,
+        rated: false,
+        groupRated: false,
+      });
+    } finally {
+      await close();
+    }
+  });
+
+  it("refuses a Public Game from anyone but an Operator", async () => {
+    const { db, close } = await createPgliteDb();
+    try {
+      const creator = await insertUser(db, "public-not-operator@example.com");
+      const venue = await insertVenue(db, { partner: true });
       await expect(
         createGame(db, publicGameInput(creator.id, venue.id)),
       ).rejects.toMatchObject({
         code: "FORBIDDEN",
-        message: errors.publicGamePartnerVenue,
+        message: publicErrors.operatorOnly,
       } satisfies Partial<TRPCError>);
+      await expect(
+        createGame(db, publicGameInput(creator.id, venue.id), {
+          operator: false,
+        }),
+      ).rejects.toMatchObject({ code: "FORBIDDEN" });
+      expect(await db.query.games.findMany()).toHaveLength(0);
+    } finally {
+      await close();
+    }
+  });
+
+  it("refuses a Public Game without both ends of its Level range", async () => {
+    const { db, close } = await createPgliteDb();
+    try {
+      const creator = await insertUser(db, "public-no-range@example.com");
+      const venue = await insertVenue(db, { partner: true });
+      for (const range of [
+        { levelMinTenths: null, levelMaxTenths: null },
+        { levelMinTenths: 30, levelMaxTenths: null },
+        { levelMinTenths: null, levelMaxTenths: 45 },
+      ]) {
+        await expect(
+          createGame(
+            db,
+            { ...publicGameInput(creator.id, venue.id), ...range },
+            OPERATOR,
+          ),
+        ).rejects.toMatchObject({
+          code: "BAD_REQUEST",
+          message: publicErrors.needsRange,
+        } satisfies Partial<TRPCError>);
+      }
       expect(await db.query.games.findMany()).toHaveLength(0);
     } finally {
       await close();
@@ -158,7 +222,7 @@ describe("Public Game create", () => {
       const creator = await insertUser(db, "public-football@example.com");
       const venue = await insertVenue(db, { partner: true, sport: "football" });
       await expect(
-        createGame(db, publicGameInput(creator.id, venue.id)),
+        createGame(db, publicGameInput(creator.id, venue.id), OPERATOR),
       ).rejects.toThrow(errors.publicGamePadelVenue);
     } finally {
       await close();
@@ -206,11 +270,15 @@ describe("Public Game join", () => {
       const outside = await insertUser(db, "public-gate-out@example.com");
       await insertRating(db, outside.id, 5.5);
       const venue = await insertVenue(db, { partner: true });
-      const created = await createGame(db, {
-        ...publicGameInput(creator.id, venue.id),
-        levelMinTenths: 30,
-        levelMaxTenths: 45,
-      });
+      const created = await createGame(
+        db,
+        {
+          ...publicGameInput(creator.id, venue.id),
+          levelMinTenths: 30,
+          levelMaxTenths: 45,
+        },
+        OPERATOR,
+      );
 
       const listed = (await listPublicHubRows(db, outside.id)).find(
         (row) => row.id === created.id,
@@ -245,11 +313,15 @@ describe("Public Game join", () => {
       const player = await insertUser(db, "public-join-player@example.com");
       await insertRating(db, player.id, 4.0);
       const venue = await insertVenue(db, { partner: true });
-      const created = await createGame(db, {
-        ...publicGameInput(creator.id, venue.id),
-        levelMinTenths: 30,
-        levelMaxTenths: 45,
-      });
+      const created = await createGame(
+        db,
+        {
+          ...publicGameInput(creator.id, venue.id),
+          levelMinTenths: 30,
+          levelMaxTenths: 45,
+        },
+        OPERATOR,
+      );
 
       const before = await listPublicHubRows(db, player.id);
       expect(before.find((row) => row.id === created.id)).toMatchObject({
@@ -296,11 +368,15 @@ describe("Public Game join", () => {
       await insertRating(db, partner.id, 3.5);
       await insertRating(db, strayPartner.id, 6.0);
       const venue = await insertVenue(db, { partner: true });
-      const created = await createGame(db, {
-        ...publicGameInput(creator.id, venue.id),
-        levelMinTenths: 30,
-        levelMaxTenths: 45,
-      });
+      const created = await createGame(
+        db,
+        {
+          ...publicGameInput(creator.id, venue.id),
+          levelMinTenths: 30,
+          levelMaxTenths: 45,
+        },
+        OPERATOR,
+      );
 
       await expect(
         registerWithPartner(db, {
@@ -339,6 +415,7 @@ describe("Public Game join", () => {
       const created = await createGame(
         db,
         publicGameInput(creator.id, venue.id),
+        OPERATOR,
       );
       const listed = await listPublicHubRows(db, creator.id);
       expect(listed.map((row) => row.id)).not.toContain(created.id);
@@ -398,7 +475,7 @@ describe("Public Game join", () => {
 });
 
 describe("Public Game Venue picker", () => {
-  it("lists only partner Venues that offer padel, each with its partner mark", async () => {
+  it("lists every Venue that offers padel, partner Venues first, each with its partner mark", async () => {
     const { db, close } = await createPgliteDb();
     try {
       const creator = await insertUser(db, "public-picker@example.com");
@@ -414,8 +491,14 @@ describe("Public Game Venue picker", () => {
         publicGame: true,
       });
       expect(picker.locked).toBe(false);
-      expect(picker.venues.map((venue) => venue.id)).toEqual([partner.id]);
-      expect(picker.venues[0]?.isPartner).toBe(true);
+      expect(picker.venues.map((venue) => venue.id)).toEqual([
+        partner.id,
+        plain.id,
+      ]);
+      expect(picker.venues.map((venue) => venue.isPartner)).toEqual([
+        true,
+        false,
+      ]);
 
       const catalog = await listCreateVenuesForUser(db, {
         userId: creator.id,

@@ -25,6 +25,7 @@ import { footballBoardProcedure as footballBoard } from "./footballBoard";
 import { footballPlayerCardProcedure as footballPlayerCard } from "./footballPlayerCard";
 import { getInviteLinkProcedure as getInviteLink } from "./getInviteLink";
 import { joinGroupFromInviteLinkProcedure as joinGroupFromInviteLink } from "./joinGroupFromInviteLink";
+import { joinGroupFromPublicGameProcedure as joinGroupFromPublicGame } from "./joinGroupFromPublicGame";
 import { kickProcedure as kick } from "./kick";
 import { leave } from "./leave";
 import { leaveWaitlistProcedure as leaveWaitlist } from "./leaveWaitlist";
@@ -242,4 +243,5 @@ export const gamesRouter = createTRPCRouter({
   previewInviteLink,
   acceptInviteLink,
   joinGroupFromInviteLink,
+  joinGroupFromPublicGame,
 });

@@ -30,6 +30,7 @@ import { Skeleton } from "~/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs";
 import { toastGlobalFormError } from "~/lib/form-mutation-error";
 import { registerResultToast } from "~/lib/register-result-toast";
+import { publicListing } from "@repo/domain/game-audience";
 import { isPublicGame } from "@repo/domain/game-rating-scope";
 import {
   filterBySport,
@@ -74,6 +75,7 @@ function GamesHubTabPanel({
   onConfirmScore,
   sportFilter,
   pendingGameId,
+  publicTab = false,
 }: {
   isLoading: boolean;
   errorMessage?: string;
@@ -90,6 +92,8 @@ function GamesHubTabPanel({
   onJoinWaitlist: (game: HubGame) => void;
   onRegister: (gameId: string) => void;
   pendingGameId: string | null;
+  /** The Public tab says where each Game comes from and how a new player gets in. */
+  publicTab?: boolean;
 }) {
   const m = useMessages();
   const locale = useLocale();
@@ -171,6 +175,7 @@ function GamesHubTabPanel({
       <FootballGameCard
         key={game.id}
         game={game}
+        listing={publicTab ? publicListing(game, locale) : null}
         pending={pendingGameId === game.id}
         onJoinWaitlist={() => {
           onJoinWaitlist(game);
@@ -243,6 +248,7 @@ function GamesHubTabPanel({
               key={game.id}
               game={game}
               href={`/dashboard/games/${game.id}`}
+              listing={publicTab ? publicListing(game, locale) : null}
               actionPending={pendingGameId === game.id}
               onJoinSeat={(sideIndex, position) => {
                 onJoinSeat(game.id, sideIndex, position);
@@ -294,6 +300,7 @@ function GamesHubTabPanel({
             challenge={challenge}
             genderTag={game.genderTag}
             joinSettings={game}
+            listing={publicTab ? publicListing(game, locale) : null}
             onJoinSeat={(sideIndex, position) => {
               onJoinSeat(game.id, sideIndex, position);
             }}
@@ -679,6 +686,7 @@ export default function GamesHubPage({
             }
             sportFilter={sportFilter}
             pendingGameId={pendingGameId}
+            publicTab
           />
         </TabsContent>
         <TabsContent value="history">

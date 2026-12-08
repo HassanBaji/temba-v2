@@ -1,5 +1,5 @@
 /**
- * Sets Venue sports (ADR-0122) on every Venue from the Bahrain football pitch
+ * Sets Venue sports (ADR-0124) on every Venue from the Bahrain football pitch
  * list in ./football-pitches.ts: a Venue on the list becomes football only,
  * every other Venue padel only. A Venue is on the list when its name, city
  * and country match an entry, as db:seed:football-pitches created it.

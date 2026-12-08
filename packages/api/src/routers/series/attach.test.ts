@@ -472,9 +472,11 @@ describe("refusing a Series at create", () => {
             registrationMode: "individual",
             venueId: f.venue.id,
             seriesId,
+            levelMinTenths: 30,
+            levelMaxTenths: 45,
             ...on("2026-12-06"),
           },
-          { now: NOW },
+          { now: NOW, operator: true },
         ),
       );
       expect(error.message).toBe(errors.notInGroup);

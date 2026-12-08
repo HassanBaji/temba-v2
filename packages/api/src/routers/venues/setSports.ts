@@ -12,7 +12,7 @@ import { venueSportsSchema } from "@repo/validators/venue-sports";
 import { operatorProcedure } from "#src/trpc";
 
 /**
- * An Operator sets the sports a Venue is listed under (ADR-0122). A sport the
+ * An Operator sets the sports a Venue is listed under (ADR-0124). A sport the
  * Venue still has Courts for cannot be dropped, so no Court is left on a
  * Venue that no longer offers its sport.
  */

@@ -22,7 +22,11 @@ import {
   type VerifierStampRefusal,
 } from "#src/games/verifier-stamp";
 import { removeJob } from "#src/jobs/enqueue";
-import { confirmWindowJobKey, scoreStandsJobKey } from "#src/jobs/specs";
+import {
+  confirmWindowJobKey,
+  friendlyScoreStandsJobKey,
+  scoreStandsJobKey,
+} from "#src/jobs/specs";
 
 type DbClient = typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
 
@@ -128,6 +132,7 @@ export async function stampMatch(
     await runMatchCompletionEffect(tx, game, match.id);
     await removeJob(tx, confirmWindowJobKey(match.id));
     await removeJob(tx, scoreStandsJobKey(match.id));
+    await removeJob(tx, friendlyScoreStandsJobKey(match.id));
   });
 
   return { ok: true as const };

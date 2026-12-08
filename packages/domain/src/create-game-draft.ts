@@ -45,7 +45,10 @@ export type CreateGameDraft = {
   name: string;
   nameTouched: boolean;
   customName: string;
+  /** With no Group, a Public Game; with one, the Group's Game is also shown in Public (ADR-0122). */
   isPublic: boolean;
+  /** Shown in Public: a new player asks the Group first, or joins it straight away. */
+  newPlayersAsk: boolean;
   /** A Public Game has no Group to take its sport from, so the creator picks it. */
   publicSport: Sport;
   allowSoloRegister: boolean;
@@ -107,6 +110,7 @@ export function initialCreateGameDraft(
     nameTouched: false,
     customName: "",
     isPublic: false,
+    newPlayersAsk: true,
     publicSport: DEFAULT_SPORT,
     allowSoloRegister: true,
     organizerMakesTeams: false,
@@ -148,6 +152,7 @@ export function serializeCreateGameDraft(draft: CreateGameDraft) {
     nameTouched: draft.nameTouched,
     customName: draft.customName,
     isPublic: draft.isPublic,
+    newPlayersAsk: draft.newPlayersAsk,
     publicSport: draft.publicSport,
     allowSoloRegister: draft.allowSoloRegister,
     organizerMakesTeams: draft.organizerMakesTeams,
@@ -219,6 +224,8 @@ export function parseCreateGameDraft(
   const requiresApproval =
     record.requiresApproval === undefined ? false : record.requiresApproval;
   const isHidden = record.isHidden === undefined ? false : record.isHidden;
+  const newPlayersAsk =
+    record.newPlayersAsk === undefined ? true : record.newPlayersAsk;
   const strings = [
     "groupId",
     "venueId",
@@ -258,6 +265,7 @@ export function parseCreateGameDraft(
     !(genderTag === null || isGameGenderTag(genderTag)) ||
     typeof requiresApproval !== "boolean" ||
     typeof isHidden !== "boolean" ||
+    typeof newPlayersAsk !== "boolean" ||
     parseDateInputValue(record.day as string) === undefined
   ) {
     return null;
@@ -283,6 +291,7 @@ export function parseCreateGameDraft(
     nameTouched: record.nameTouched as boolean,
     customName,
     isPublic: record.isPublic as boolean,
+    newPlayersAsk,
     publicSport,
     allowSoloRegister: record.allowSoloRegister as boolean,
     organizerMakesTeams: record.organizerMakesTeams === true,

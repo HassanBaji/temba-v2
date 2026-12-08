@@ -1,5 +1,5 @@
 {
-  "id": "8d0d3ef2-438e-4fb4-afcb-df2ec426217e",
+  "id": "c757b7a2-75f5-4e49-b819-e221fa6ca800",
   "prevId": "db9af509-5d94-41cc-a692-ad7e1672f699",
   "version": "7",
   "dialect": "postgresql",
@@ -3157,13 +3157,6 @@
           "notNull": true,
           "default": "'{\"tiers\":[{\"hoursBefore\":24,\"refundPercent\":100}],\"lateRefundPercent\":0,\"customerCancelUntilMinutes\":0}'::jsonb"
         },
-        "sports": {
-          "name": "sports",
-          "type": "group_sport[]",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{\"padel\"}'"
-        },
         "archived_at": {
           "name": "archived_at",
           "type": "timestamp",
@@ -3278,10 +3271,6 @@
         "venues_booking_horizon_days_check": {
           "name": "venues_booking_horizon_days_check",
           "value": "\"venues\".\"booking_horizon_days\" between 1 and 90"
-        },
-        "venues_sports_check": {
-          "name": "venues_sports_check",
-          "value": "\"venues\".\"sports\" in ('{padel}', '{football}', '{padel,football}')"
         },
         "venues_min_lead_minutes_check": {
           "name": "venues_min_lead_minutes_check",
@@ -5151,6 +5140,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
+        },
+        "new_players_ask": {
+          "name": "new_players_ask",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
         },
         "requires_approval": {
           "name": "requires_approval",
@@ -14063,7 +14059,8 @@
       "schema": "public",
       "values": [
         "invite_link",
-        "group_page"
+        "group_page",
+        "public_game"
       ]
     },
     "public.group_join_request_status": {

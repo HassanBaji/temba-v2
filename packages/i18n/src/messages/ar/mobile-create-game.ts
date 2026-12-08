@@ -14,17 +14,6 @@ export const mobileCreateGame = {
   header: {
     whatTitle: "ماذا\nتنظّم؟",
     tournamentTitle: "سوشيال",
-    gameTitle: "مباراة",
-    startWithGroup: "ابدأ بالمجموعة. قواعد النادي تعتمد عليها.",
-    linkedVenue: "النادي المرتبط",
-    venueCount: (n: number) =>
-      plural("ar", n, {
-        one: "نادٍ واحد",
-        two: "ناديان",
-        few: "{n} أندية",
-        many: "{n} ناديًا",
-        other: "{n} نادٍ",
-      }),
     pickTime: "اختر وقتًا",
     toTime: (clock: string) => `إلى ${clock}`,
   },

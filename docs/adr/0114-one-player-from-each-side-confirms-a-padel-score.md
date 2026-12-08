@@ -1,6 +1,6 @@
 # One player from each side confirms a padel score
 
-**Status:** accepted. Amends [ADR-0011](./0011-match-result-confirmation.md), which asked every seated User with an account to confirm a padel Match.
+**Status:** accepted. Amends [ADR-0011](./0011-match-result-confirmation.md), which asked every seated User with an account to confirm a padel Match. Amended by [ADR-0123](./0123-a-friendly-games-unanswered-score-stands-after-two-hours.md): a Friendly game's unanswered score stands after two hours.
 
 ADR-0011 made a padel Match wait for all four players. In practice one player of a pair confirms for both, and a Match sat unrated while a partner who had nothing to add never opened the app. Football (ADR-0040), drawn tournaments (ADR-0062) and Public Games (ADR-0071) already settle on one player from each side.
 

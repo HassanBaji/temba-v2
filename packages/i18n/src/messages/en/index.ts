@@ -57,6 +57,7 @@ import { gamePayments } from "./game-payments";
 import { liveBoard } from "./live-board";
 import { aloneTeams } from "./alone-teams";
 import { series } from "./series";
+import { publicGames } from "./public-games";
 import { socialCreate } from "./social-create";
 
 export const en = {
@@ -120,4 +121,5 @@ export const en = {
   liveBoard,
   aloneTeams,
   series,
+  publicGames,
 };

@@ -353,7 +353,10 @@ export type PlayedPadelInput = PlayedPlace & {
   ratingScope?: GameRatingScope;
   publicGame?: boolean;
   ratingImpact: PlayedRatingImpact | null;
-  confirmation: { confirmedByOrganizer?: boolean } | null;
+  confirmation: {
+    confirmedByOrganizer?: boolean;
+    scoreStood?: boolean;
+  } | null;
 };
 
 export type PlayedPadelModel = {
@@ -506,9 +509,11 @@ export function playedPadelModel(
           ? messages.rating.verifier.stamp.stampedBy(
               input.match.stamp.verifierName,
             )
-          : input.confirmation?.confirmedByOrganizer
-            ? m.byTheOrganizer
-            : m.byBothPairs,
+          : input.confirmation?.scoreStood
+            ? m.scoreStood
+            : input.confirmation?.confirmedByOrganizer
+              ? m.byTheOrganizer
+              : m.byBothPairs,
     },
     {
       label: m.format,

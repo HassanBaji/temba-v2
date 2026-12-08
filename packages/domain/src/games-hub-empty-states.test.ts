@@ -39,10 +39,10 @@ describe("publicGamesEmptyLine", () => {
   it("names the filtered sport", () => {
     expect(publicGamesEmptyTitle("en")).toBe("No public games right now");
     expect(publicGamesEmptyLine("all", "en")).toBe(
-      "Public games at partner venues show here. Make one and anyone in its Level range can join.",
+      "Public games and the games verified groups show in Public appear here.",
     );
     expect(publicGamesEmptyLine("padel", "en")).toBe(
-      "Padel public games at partner venues show here. Make one and anyone in its Level range can join.",
+      "Padel public games and the games verified groups show in Public appear here.",
     );
   });
 });

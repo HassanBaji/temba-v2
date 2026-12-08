@@ -110,6 +110,8 @@ export type HubGameRow = {
   /** The Series the Game is an Edition of. Null or omitted when it is none. */
   series?: HubGameSeries | null;
   isPublic: boolean;
+  /** On a Group's Game shown in Public: a new player asks the Group first (ADR-0122). */
+  newPlayersAsk?: boolean;
   rated: boolean;
   ratingScope: GameRatingScope;
   groupId: string | null;

@@ -21,6 +21,7 @@ import {
   createTeamCountOfSize,
   dayChipValue,
   keepNamedCourts,
+  showGroupGameInPublic,
   validateFriendlyGameWhen,
   type CreateFlowStep,
   type CreateTournamentShape,
@@ -33,6 +34,7 @@ import {
   applyTeamCountChange,
   reclampQualifiersPerPool,
 } from "@repo/domain/create-game-submit";
+import { createDraftAudience } from "@repo/domain/game-audience";
 import { socialCourtCount, toggleNamedCourt } from "@repo/domain/social-courts";
 
 const GROUPS: CreateGroup[] = [
@@ -234,6 +236,23 @@ export function SocialCreatePreview() {
           groups={GROUPS}
           selectedGroupId={draft.groupId}
           onGroupId={(groupId) => update({ groupId })}
+          audience={createDraftAudience({
+            groupId: draft.groupId,
+            isPublic: draft.isPublic && group?.verified === true,
+          })}
+          fromGroup={false}
+          showInPublic={
+            group?.verified
+              ? {
+                  newPlayersAsk: draft.newPlayersAsk,
+                  onShown: (shown) =>
+                    setDraft((current) =>
+                      showGroupGameInPublic(current, shown),
+                    ),
+                  onNewPlayersAsk: (newPlayersAsk) => update({ newPlayersAsk }),
+                }
+              : undefined
+          }
           venueCopy={m.createGame.venue.pick(m.createGame.venue.courtsOptional)}
           venues={VENUES}
           venuesLocked={false}
@@ -310,8 +329,6 @@ export function SocialCreatePreview() {
           }
           isHidden={draft.isHidden}
           onIsHidden={(isHidden) => update({ isHidden })}
-          isPublic={draft.isPublic}
-          onIsPublic={(isPublic) => update({ isPublic })}
           allowSoloRegister={draft.allowSoloRegister}
           onAllowSoloRegister={(allowSoloRegister) =>
             update({ allowSoloRegister })

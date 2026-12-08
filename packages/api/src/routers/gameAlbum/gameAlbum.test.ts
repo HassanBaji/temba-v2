@@ -39,7 +39,7 @@ import { saveNote } from "#src/routers/gameAlbum/saveNote";
 import { createTournament } from "#src/routers/games/createTournament";
 import { drawPools } from "#src/routers/games/drawPools";
 import { postPoolDraw } from "#src/routers/games/postPoolDraw";
-import { registerSeat } from "#src/routers/games/registerSeat";
+import { registerSeat } from "#src/games/new-player-registers.test-support";
 import {
   listMyMatchHistoryRows,
   withAlbumSummaries,

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   requestsQueueHeading,
   seatHoldRemainingLabel,
+  seatHoldRequestDetail,
   seatHoldRequestRowMeta,
 } from "./seat-hold-request";
 
@@ -39,6 +40,29 @@ describe("Seat hold request rows", () => {
     ).toBe(
       "2.4 · Wants the seat and to join Gooz of Arad · Came through Yousif Kadhem's link · held 21h · Requested today",
     );
+  });
+
+  it("says a request came from Public instead of a link", () => {
+    const request = {
+      id: "r2",
+      createdAt: NOW,
+      seatHeldUntil: new Date("2026-11-10T07:30:00Z"),
+      user: { id: "u1", name: "Omar Tawfeeq", image: null },
+      invitedBy: null,
+      groupName: "Karbabad Friday Football",
+      levelTenths: null,
+      provisional: false,
+      source: "public_game",
+    };
+    expect(seatHoldRequestRowMeta(request, "en", NOW)).toContain(
+      "Wants the seat and to join Karbabad Friday Football · From Public · held 21h",
+    );
+    expect(seatHoldRequestDetail(request, "en")).toBe(
+      "Wants the seat and to join Karbabad Friday Football. From Public.",
+    );
+    expect(
+      seatHoldRequestDetail({ ...request, seatHeldUntil: null }, "en"),
+    ).toBe("Wants to join Karbabad Friday Football, no seat. From Public.");
   });
 
   it("heads the queue by what is waiting", () => {

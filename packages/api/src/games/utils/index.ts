@@ -110,6 +110,8 @@ export type HubListRow = {
   /** Null or omitted on a Game that is no Edition of a Series. */
   series?: HubGameSeries | null;
   isPublic: boolean;
+  /** On a Group's Game shown in Public: a new player asks the Group first (ADR-0122). */
+  newPlayersAsk?: boolean;
   rated: boolean;
   ratingScope: GameRatingScope;
   groupId: string | null;
@@ -177,7 +179,7 @@ export type GameCreateVenueOption = {
   archivedAt: Date | null;
   /** A partner Venue hosts Public Games (ADR-0071). */
   isPartner: boolean;
-  /** Venue sports: the sports the Venue is listed under (ADR-0122). */
+  /** Venue sports: the sports the Venue is listed under (ADR-0124). */
   sports: Sport[];
   courts: { id: string; name: string; sport: Sport }[];
 };
@@ -190,8 +192,10 @@ export type CreateFriendlyGameInput = {
   hasCustomName?: boolean;
   /** Null only for a Booking Game or a Public Game. */
   groupId: string | null;
-  /** True only for a Public Game (ADR-0071). Omitted = private. */
+  /** A Public Game (ADR-0071), or a Verified Group's Game shown in Public (ADR-0122). Omitted = private. */
   isPublic?: boolean;
+  /** Shown in Public: false lets a new player join the Group straight away. Omitted = they ask first. */
+  newPlayersAsk?: boolean;
   venueId: string;
   courtId?: string | null;
   windowStart: Date;
@@ -223,8 +227,10 @@ export type CreateFootballGameInput = {
   hasCustomName?: boolean;
   /** Null only for a Booking Game or a Public Game. */
   groupId: string | null;
-  /** True only for a Public Game (ADR-0071). Omitted = private. */
+  /** A Public Game (ADR-0071), or a Verified Group's Game shown in Public (ADR-0122). Omitted = private. */
   isPublic?: boolean;
+  /** Shown in Public: false lets a new player join the Group straight away. Omitted = they ask first. */
+  newPlayersAsk?: boolean;
   venueId: string;
   courtId?: string | null;
   windowStart: Date;
@@ -263,6 +269,8 @@ export type CreateGameInput = {
   /** Omitted only for a Public Game (ADR-0071). */
   groupId?: string;
   isPublic: boolean;
+  /** Shown in Public: false lets a new player join the Group straight away. Omitted = they ask first. */
+  newPlayersAsk?: boolean;
   /** A Public Game's sport. Omitted = padel. */
   sport?: Sport;
   /** False makes the Game Unrated (ADR-0053). Omitted = rated. */

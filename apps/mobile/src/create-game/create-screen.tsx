@@ -43,6 +43,8 @@ export function CreateGameScreen({
   const utils = api.useUtils();
   const locale = useLocale();
   const m = useMessages();
+  const { user } = useUser();
+  const operator = user?.publicMetadata.operator === true;
   const [now, setNow] = useState(() => new Date());
   const [state, rawDispatch] = useReducer(createReducer, undefined, () =>
     initialCreateState(
@@ -258,6 +260,8 @@ export function CreateGameScreen({
       picker={venuesWanted ? slotOf(picker) : null}
       series={{ options: seriesAttach.options, picked: pickedSeries }}
       pending={pending}
+      operator={operator}
+      fromGroupId={groupId}
       dispatch={dispatch}
       onBack={onBack}
       onContinue={onContinue}

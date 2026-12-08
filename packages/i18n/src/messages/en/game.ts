@@ -285,6 +285,15 @@ export const game = {
     confirmedByBothSidesOn: (date: string) =>
       `Confirmed by both sides on ${date}. Nothing else needed.`,
     confirmedByBothSides: "Confirmed by both sides. Nothing else needed.",
+    scoreStood:
+      "The other side didn't answer in two hours, so the score stands. Nothing else needed.",
+    standsWindow: {
+      yours: (left: string) =>
+        `${left} left to confirm or correct it. After that the score stands and counts.`,
+      theirs: (left: string) =>
+        `${left} left for the other side to confirm or correct it. After that the score stands and counts.`,
+      due: "Time is up. The score stands.",
+    },
     noScoreYet:
       "No score yet. Anyone who played can add it. One player from the other side confirms before it counts towards your level.",
     scoringOpens:
@@ -589,6 +598,7 @@ export const game = {
     confirmed: "Confirmed",
     byTheOrganizer: "By the organizer",
     byBothPairs: "By both pairs",
+    scoreStood: "Not answered in two hours",
     format: "Format",
     sets: (n: number) => plural("en", n, { one: "1 set", other: "{n} sets" }),
     countsForRatingLabel: "Counts for rating",
@@ -639,7 +649,6 @@ export const game = {
     pickFootballPitch: "Pick a football pitch",
     padelCourtRequired: "Court must be a padel Court",
     publicGameOnly: "A Game without a Group must be a public Friendly game",
-    publicGamePartnerVenue: "A public game must be at a partner Venue",
     publicGamePadelVenue: "A public game needs a Venue that offers padel",
     publicGameFootballVenue: "A public game needs a Venue that offers football",
     publicGameSportOnly: "Only a public game picks its sport",

@@ -306,6 +306,7 @@ export async function listWaitingRequests(
         game: await summaryOf(heldGame),
         seatHeldUntil: row.seatHeldUntil,
         group: { id: group.id, name: group.name },
+        fromPublic: row.source === "public_game",
       });
       continue;
     }

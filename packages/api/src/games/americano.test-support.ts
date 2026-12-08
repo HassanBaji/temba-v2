@@ -5,7 +5,7 @@ import type { TestDatabase } from "@repo/db/testing";
 
 import { type db } from "#src/db";
 import { createTournament } from "#src/routers/games/createTournament";
-import { register } from "#src/routers/games/register";
+import { register } from "#src/games/new-player-registers.test-support";
 
 export function asDb(database: TestDatabase): typeof db {
   return database as unknown as typeof db;

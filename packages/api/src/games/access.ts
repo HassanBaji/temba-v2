@@ -342,12 +342,35 @@ export async function userPassesJoinGate(
   return game.createdBy === userId;
 }
 
+/**
+ * A Group's Game shown in Public seats a new player through the Group
+ * (ADR-0122): they join it, or ask to, with `games.joinGroupFromPublicGame`.
+ * The Register doors are for its members. An Invite door still seats whoever
+ * it names.
+ */
+export async function newPlayerJoinsThroughGroup(
+  database: DbOrTx,
+  game: Pick<GameRow, "groupId" | "isPublic">,
+  userId: string,
+) {
+  if (!game.isPublic || !game.groupId) {
+    return false;
+  }
+  return !(await isGroupMember(database, game.groupId, userId));
+}
+
 export async function assertUserPassesJoinGate(
   database: DbOrTx,
   game: GameRow,
   userId: string,
   locale: Locale = DEFAULT_LOCALE,
 ) {
+  if (await newPlayerJoinsThroughGroup(database, game, userId)) {
+    throw new TRPCError({
+      code: "FORBIDDEN",
+      message: messagesFor(locale).publicGames.errors.joinGroupToPlay,
+    });
+  }
   if (await userPassesJoinGate(database, game, userId)) {
     return;
   }

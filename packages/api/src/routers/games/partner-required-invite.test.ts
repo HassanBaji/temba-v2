@@ -7,7 +7,7 @@ import { createInviteLink } from "#src/routers/games/createInviteLink";
 import { createTournament } from "#src/routers/games/createTournament";
 import { gameById } from "#src/routers/games/byId";
 import { previewInviteLink } from "#src/routers/games/previewInviteLink";
-import { registerWithPartner } from "#src/routers/games/registerWithPartner";
+import { registerWithPartner } from "#src/games/new-player-registers.test-support";
 import { mintLink } from "#src/invites/doors";
 import { createPgliteDb, type TestDatabase } from "@repo/db/testing";
 
@@ -205,7 +205,8 @@ describe("partner-required Invite link landing", () => {
         gameId: created.gameId,
         userId: outsider.id,
       });
-      expect(visitor.canRegister).toBe(true);
+      expect(visitor.canRegister).toBe(false);
+      expect(visitor.publicDoor).toMatchObject({ status: "open" });
       expect(visitor.canWaitlist).toBe(false);
       expect(visitor.canMove).toBe(false);
     } finally {

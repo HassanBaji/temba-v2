@@ -22,8 +22,8 @@ import {
 } from "#src/games/americano.test-support";
 import { leaveGame } from "#src/routers/games/leave";
 import { postAmericanoRounds } from "#src/routers/games/postAmericanoRounds";
-import { register } from "#src/routers/games/register";
-import { registerSeat } from "#src/routers/games/registerSeat";
+import { register } from "#src/games/new-player-registers.test-support";
+import { registerSeat } from "#src/games/new-player-registers.test-support";
 import { updateGameCaps } from "#src/routers/games/updateCaps";
 
 async function insertUser(database: TestDatabase, name: string) {

@@ -12,6 +12,7 @@ import {
 } from "@repo/db";
 
 import { protectedProcedure } from "#src/trpc";
+import { isOperatorPublicMetadata } from "#src/auth/require-operator";
 import { resolveAppUser } from "#src/auth/resolve-app-user";
 import { type db } from "#src/db";
 import {
@@ -71,7 +72,10 @@ export const createGameInputSchema = z
     customName: z.string().trim().max(GAME_CUSTOM_NAME_MAX_LENGTH).optional(),
     /** Omitted only for a Public Game (ADR-0071). */
     groupId: z.string().uuid({ message: PICK_GROUP }).optional(),
+    /** With no Group, a Public Game; with one, the Game is also shown in Public (ADR-0122). */
     isPublic: z.boolean(),
+    /** Shown in Public: false lets a new player join the Group straight away. Omitted = they ask first. */
+    newPlayersAsk: z.boolean().optional(),
     /** A Public Game's sport; a Group's Game takes its Group's. Omitted = padel. */
     sport: sportSchema.optional(),
     /** False makes the Game Unrated (ADR-0053). */
@@ -280,6 +284,8 @@ async function createFootballGameOnGroup(
       genderTag: input.genderTag,
       requiresApproval: input.requiresApproval,
       isHidden: input.isHidden,
+      isPublic: input.isPublic,
+      newPlayersAsk: input.newPlayersAsk,
       levelMinTenths: input.levelMinTenths ?? null,
       levelMaxTenths: input.levelMaxTenths ?? null,
       trackPayments: input.trackPayments,
@@ -312,7 +318,12 @@ const WINDOW_START_GRACE_MS = 15 * 60 * 1000;
 export async function createGame(
   database: DbClient,
   input: CreateGameInput,
-  options: { now?: Date; locale?: Locale } = {},
+  options: {
+    now?: Date;
+    locale?: Locale;
+    /** The caller is an Operator: only one creates a Public Game (ADR-0122). */
+    operator?: boolean;
+  } = {},
 ) {
   const locale = options.locale ?? DEFAULT_LOCALE;
   const now = options.now ?? new Date();
@@ -330,7 +341,12 @@ export async function createGame(
         { ...input, groupId: input.groupId },
         locale,
       )
-    : await createPublicGame(database, input, locale);
+    : await createPublicGame(
+        database,
+        input,
+        locale,
+        options.operator === true,
+      );
   await linkNewGameToSeason(database, {
     id: created.id,
     groupId: input.groupId ?? null,
@@ -346,15 +362,16 @@ export async function createGame(
 }
 
 /**
- * Only a partner Venue hosts a Public Game, read from the stored mark, never
- * inferred (ADR-0071), and it must offer the Game's sport.
+ * Any Venue that offers the Game's sport hosts a Public Game (ADR-0122).
+ * Whether it is a partner Venue, read from the stored mark and never inferred
+ * (ADR-0071), decides if the Game counts for Temba Level.
  */
-async function assertPublicGameVenue(
+async function publicGameVenue(
   database: DbClient,
   venueId: string,
   sport: Sport,
   locale: Locale,
-) {
+): Promise<{ partner: boolean }> {
   const errors = messagesFor(locale).game.errors;
   const venue = await database.query.venues.findFirst({
     where: eq(venues.id, venueId),
@@ -366,12 +383,6 @@ async function assertPublicGameVenue(
       message: messagesFor(locale).venue.errors.notFound,
     });
   }
-  if (venue.partnerAt === null) {
-    throw new TRPCError({
-      code: "FORBIDDEN",
-      message: errors.publicGamePartnerVenue,
-    });
-  }
   if (!venue.sports.includes(sport)) {
     throw new TRPCError({
       code: "BAD_REQUEST",
@@ -381,23 +392,40 @@ async function assertPublicGameVenue(
           : errors.publicGamePadelVenue,
     });
   }
+  return { partner: venue.partnerAt !== null };
 }
 
 /**
- * A Public Game: a groupless Friendly game at a partner Venue that anyone
- * inside its Level range may join (ADR-0071). It counts for Temba Level once
- * one player from each side confirms its score within 24 hours. A football
- * one keeps the usual side size and reads its Level range in OVR.
+ * A Public Game: a groupless Friendly game that anyone inside its Level range
+ * may join (ADR-0071). Only an Operator creates one, at any Venue that offers
+ * its sport, and it always has a Level range (ADR-0122). At a partner Venue
+ * it counts for Temba Level once one player from each side confirms its
+ * score within 24 hours; anywhere else it is Unrated. A football one keeps
+ * the usual side size and reads its Level range in OVR.
  */
 async function createPublicGame(
   database: DbClient,
   input: CreateGameInput,
   locale: Locale,
+  operator: boolean,
 ) {
+  const publicErrors = messagesFor(locale).publicGames.errors;
   if (!input.isPublic || input.format !== "friendly_game") {
     throw new TRPCError({
       code: "BAD_REQUEST",
       message: messagesFor(locale).game.errors.publicGameOnly,
+    });
+  }
+  if (!operator) {
+    throw new TRPCError({
+      code: "FORBIDDEN",
+      message: publicErrors.operatorOnly,
+    });
+  }
+  if (input.levelMinTenths == null || input.levelMaxTenths == null) {
+    throw new TRPCError({
+      code: "BAD_REQUEST",
+      message: publicErrors.needsRange,
     });
   }
   if (input.seriesId) {
@@ -409,13 +437,14 @@ async function createPublicGame(
     });
   }
   const sport = input.sport ?? DEFAULT_SPORT;
-  await assertPublicGameVenue(database, input.venueId, sport, locale);
+  const venue = await publicGameVenue(database, input.venueId, sport, locale);
   const flags = ratingFlagsAtCreate({
     hasGroup: false,
     groupVerified: false,
     sport,
     rated: true,
     isPublic: true,
+    partnerVenue: venue.partner,
   });
   if (sport === "football") {
     const sideSize = input.sideSize ?? DEFAULT_FOOTBALL_SIDE_SIZE;
@@ -480,6 +509,13 @@ async function createGameOnGroup(
 ) {
   const group = await requireGroup(database, input.groupId, locale);
   await assertMayCreateGameOnGroup(database, group, input.createdBy, locale);
+  const groupVerified = groupIsVerified(group);
+  if (input.isPublic && !groupVerified) {
+    throw new TRPCError({
+      code: "FORBIDDEN",
+      message: messagesFor(locale).publicGames.errors.verifiedGroupOnly,
+    });
+  }
   if (input.seriesId) {
     await resolveGameSeriesLink(database, {
       game: seriesCarrierAtCreate(input, input.groupId),
@@ -493,7 +529,7 @@ async function createGameOnGroup(
   const isTournament = input.format === "friendly_tournament";
   const { rated, groupRated } = ratingFlagsAtCreate({
     hasGroup: true,
-    groupVerified: groupIsVerified(group),
+    groupVerified,
     sport: sportOrDefault(group.sport),
     rated: input.rated ?? true,
   });
@@ -527,6 +563,8 @@ async function createGameOnGroup(
         genderTag: input.genderTag,
         requiresApproval: input.requiresApproval,
         isHidden: input.isHidden,
+        isPublic: input.isPublic,
+        newPlayersAsk: input.newPlayersAsk,
         trackPayments: input.trackPayments,
       },
       locale,
@@ -562,7 +600,8 @@ async function createGameOnGroup(
         registrationMode,
         groupId: input.groupId,
         venueId: input.venueId,
-        isPublic: false,
+        isPublic: input.isPublic,
+        newPlayersAsk: input.newPlayersAsk ?? true,
         windowStart,
         windowEnd,
         playersAllowed,
@@ -612,6 +651,9 @@ export const create = protectedProcedure
     return createGame(
       ctx.db,
       { ...input, createdBy: appUser.id },
-      { locale: ctx.locale },
+      {
+        locale: ctx.locale,
+        operator: isOperatorPublicMetadata(await ctx.getPublicMetadata()),
+      },
     );
   });

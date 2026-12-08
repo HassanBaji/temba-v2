@@ -271,6 +271,8 @@ export const createTournamentInputSchema = z
     name: z.string().trim().min(1).max(255),
     groupId: z.string().uuid({ message: "Pick a Group" }),
     isPublic: z.boolean(),
+    /** Shown in Public: false lets a new player join the Group straight away. Omitted = they ask first. */
+    newPlayersAsk: z.boolean().optional(),
     /** False makes the Game Unrated (ADR-0053). */
     rated: z.boolean().optional(),
     registrationMode: z.literal("individual").optional(),
@@ -434,6 +436,12 @@ export async function createTournament(
       message: messagesFor(locale).game.errors.verifiedGroupOpen,
     });
   }
+  if (input.isPublic && input.isHidden) {
+    throw new TRPCError({
+      code: "BAD_REQUEST",
+      message: messagesFor(locale).publicGames.errors.hiddenNotPublic,
+    });
+  }
   const series = input.seriesId
     ? await resolveGameSeriesLink(database, {
         game: {
@@ -484,6 +492,7 @@ export async function createTournament(
         groupId: input.groupId,
         venueId: input.venueId,
         isPublic: input.isPublic,
+        newPlayersAsk: input.newPlayersAsk ?? true,
         windowStart: input.windowStart,
         windowEnd: input.windowEnd,
         playersAllowed: sized.playerCount,

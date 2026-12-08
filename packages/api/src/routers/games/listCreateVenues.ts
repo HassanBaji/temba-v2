@@ -32,7 +32,7 @@ async function listVenuesForGameCreate(
   groupId: string | undefined,
   sport: Sport | null,
   locale: Locale = DEFAULT_LOCALE,
-  partnerOnly = false,
+  publicGame = false,
 ): Promise<{
   locked: boolean;
   groupKind: GameCreateGroupKind;
@@ -43,10 +43,14 @@ async function listVenuesForGameCreate(
     sport == null || court.sport === sport;
   const offersSport = (venue: { sports: Sport[] }) =>
     sport == null || venue.sports.includes(sport);
-  const hostsPublicGames = (venue: {
-    partnerAt: Date | null;
-    sports: Sport[];
-  }) => venue.partnerAt !== null && offersSport(venue);
+  // A partner Venue makes a Public Game count, so those lead the list.
+  const partnersFirst = <T extends { partnerAt: Date | null }>(list: T[]) =>
+    publicGame
+      ? [
+          ...list.filter((venue) => venue.partnerAt !== null),
+          ...list.filter((venue) => venue.partnerAt === null),
+        ]
+      : list;
 
   if (context.locked && context.linkedVenueId) {
     const venue = await database.query.venues.findFirst({
@@ -123,18 +127,16 @@ async function listVenuesForGameCreate(
   return {
     locked: false,
     groupKind: context.groupKind,
-    venues: rows
-      .filter(partnerOnly ? hostsPublicGames : offersSport)
-      .map((venue) => ({
-        id: venue.id,
-        name: venue.name,
-        city: venue.city,
-        country: venue.country,
-        archivedAt: venue.archivedAt,
-        isPartner: venue.partnerAt !== null,
-        sports: venue.sports,
-        courts: venue.courts.filter(ofSport),
-      })),
+    venues: partnersFirst(rows.filter(offersSport)).map((venue) => ({
+      id: venue.id,
+      name: venue.name,
+      city: venue.city,
+      country: venue.country,
+      archivedAt: venue.archivedAt,
+      isPartner: venue.partnerAt !== null,
+      sports: venue.sports,
+      courts: venue.courts.filter(ofSport),
+    })),
   };
 }
 
@@ -192,9 +194,9 @@ export async function listRecentCourtIds(
 }
 
 /**
- * The Venues a Game may be created at. With `publicGame` and no Group, only
- * partner Venues that offer the Public Game's sport, padel unless `sport`
- * says otherwise (ADR-0071).
+ * The Venues a Game may be created at. With `publicGame` and no Group, every
+ * Venue that offers the Public Game's sport, padel unless `sport` says
+ * otherwise, partner Venues first (ADR-0122).
  */
 export async function listCreateVenuesForUser(
   database: DbOrTx,

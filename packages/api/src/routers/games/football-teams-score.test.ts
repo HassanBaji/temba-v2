@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 
+import type { Db } from "@repo/db";
 import {
   courts,
   gamePlayers,
@@ -8,6 +9,7 @@ import {
   groupMembers,
   groups,
   matches,
+  notifications,
   ratingEvents,
   user,
   venues,
@@ -15,6 +17,10 @@ import {
 import { createPgliteDb, type TestDatabase } from "@repo/db/testing";
 
 import { listMyGamesHubRows } from "#src/games/list-my-games";
+import { FRIENDLY_SCORE_STANDS_AFTER_MS } from "#src/games/match-result-confirmations";
+import { handle as friendlyScoreStands } from "#src/jobs/handlers/match.friendly-score-stands";
+import { recordJobs } from "#src/jobs/job-sink.test-support";
+import { friendlyScoreStandsJobKey } from "#src/jobs/specs";
 import { confirmMatchResult } from "#src/routers/games/confirmMatchResult";
 import { createGame } from "#src/routers/games/create";
 import { footballBoard } from "#src/routers/games/footballBoard";
@@ -475,6 +481,66 @@ describe("football Score and goals", () => {
       });
       expect(changed.match?.confirmed).toEqual({ slot1: false, slot2: true });
       expect(changed.match?.status).not.toBe("completed");
+    });
+  });
+});
+
+describe("a football Score the other side leaves unanswered (ADR-0123)", () => {
+  const jobs = recordJobs();
+
+  it("stands two hours after the Game's finish time, and the other side is told", async () => {
+    await withFootballGame(async (f) => {
+      const [a, b, c, d] = await addPlayers(f, 4);
+      await publish(f, [a!, b!], [c!, d!]);
+      await saveFootballScore(
+        f.db,
+        {
+          gameId: f.gameId,
+          userId: a!.id,
+          slot1Goals: 2,
+          slot2Goals: 1,
+          scorers: [],
+        },
+        AFTER_KICKOFF(),
+      );
+      const match = await f.db.query.matches.findFirst({
+        where: eq(matches.gameId, f.gameId),
+      });
+      const standsAt = new Date(
+        f.windowEnd.getTime() + FRIENDLY_SCORE_STANDS_AFTER_MS,
+      );
+
+      expect(jobs.added).toContainEqual(
+        expect.objectContaining({
+          key: friendlyScoreStandsJobKey(match!.id),
+          runAt: standsAt,
+        }),
+      );
+      const asked = await f.db.query.notifications.findMany({
+        where: eq(notifications.gameId, f.gameId),
+      });
+      expect(
+        asked
+          .filter((row) => row.type === "match_score_to_confirm")
+          .map((row) => row.recipientUserId)
+          .sort(),
+      ).toEqual([c!.id, d!.id].sort());
+
+      await friendlyScoreStands(
+        f.db as unknown as Db,
+        { matchId: match!.id },
+        undefined,
+        standsAt,
+      );
+      const board = await footballBoard(f.db, {
+        gameId: f.gameId,
+        userId: c!.id,
+      });
+      expect(board.match).toMatchObject({
+        status: "completed",
+        scoreStood: true,
+        confirmed: { slot1: true, slot2: false },
+      });
     });
   });
 });

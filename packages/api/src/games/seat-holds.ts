@@ -91,6 +91,8 @@ export async function listGameSeatHolds(
         heldSeat: row.heldSeat,
         user: row.user,
         invitedBy: row.invitedBy,
+        /** `public_game` when the request came from the Game's Public listing (ADR-0122). */
+        source: row.source,
         groupName: group.name,
         levelTenths: await displayedLevelTenthsForUser(
           database,

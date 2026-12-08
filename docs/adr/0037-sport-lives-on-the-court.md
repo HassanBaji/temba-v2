@@ -1,6 +1,6 @@
 # Sport lives on the Court
 
-**Status:** accepted. Amended by [ADR-0122](./0122-venue-sports-decide-where-a-venue-is-listed.md): a Court keeps its one sport, but which Venues are listed for a sport is now decided by Venue sports, not by Courts.
+**Status:** accepted. Amended by [ADR-0124](./0124-venue-sports-decide-where-a-venue-is-listed.md): a Court keeps its one sport, but which Venues are listed for a sport is now decided by Venue sports, not by Courts.
 
 A Court has one sport, and a Venue offers the sports its Courts have. Bookings, Pricing rules and Closures already attach to a Court, so the sport sits beside them and discovery filters Courts, not Venues.
 

@@ -73,7 +73,7 @@ export const venues = pgTable(
       ),
     /**
      * Venue sports: which sports the Venue is listed under, set by an Operator
-     * and never inferred from its Courts (ADR-0122).
+     * and never inferred from its Courts (ADR-0124).
      */
     sports: groupSports("sports")
       .array()

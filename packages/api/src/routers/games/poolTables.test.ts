@@ -21,7 +21,7 @@ import { createTournament } from "#src/routers/games/createTournament";
 import { drawPools } from "#src/routers/games/drawPools";
 import { listPoolTables } from "#src/routers/games/poolTables";
 import { postPoolDraw } from "#src/routers/games/postPoolDraw";
-import { registerSeat } from "#src/routers/games/registerSeat";
+import { registerSeat } from "#src/games/new-player-registers.test-support";
 import { createPgliteDb, type TestDatabase } from "@repo/db/testing";
 
 // Fixture windows sit on fixed dates, so registration must still read as open.

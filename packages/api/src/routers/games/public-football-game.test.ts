@@ -44,6 +44,7 @@ import { saveFootballScore } from "#src/routers/games/saveFootballScore";
 
 const HOUR = 60 * 60 * 1000;
 const errors = messagesFor("en").game.errors;
+const OPERATOR = { operator: true };
 
 type ApiDb = Parameters<typeof createGame>[0];
 
@@ -106,6 +107,8 @@ function publicFootballInput(createdBy: string, venueId: string) {
     format: "friendly_game" as const,
     registrationMode: "individual" as const,
     venueId,
+    levelMinTenths: 35,
+    levelMaxTenths: 56,
     windowStart: kickoff,
     windowEnd: new Date(kickoff.getTime() + HOUR),
   };
@@ -116,10 +119,11 @@ async function playedPublicFootballGame(db: TestDatabase) {
   const creator = await insertUser(db, "creator");
   const venue = await insertVenue(db, { partner: true, sport: "football" });
   const input = publicFootballInput(creator.id, venue.id);
-  const created = await createGame(apiDb(db), {
-    ...input,
-    courtId: venue.pitchId,
-  });
+  const created = await createGame(
+    apiDb(db),
+    { ...input, courtId: venue.pitchId },
+    OPERATOR,
+  );
   const [b, c, d] = await Promise.all(
     ["b", "c", "d"].map((label) => insertUser(db, label)),
   );
@@ -156,14 +160,18 @@ describe("Football Public Game create (ADR-0071)", () => {
     await withDb(async (db) => {
       const creator = await insertUser(db, "creator");
       const venue = await insertVenue(db, { partner: true, sport: "football" });
-      const created = await createGame(apiDb(db), {
-        ...publicFootballInput(creator.id, venue.id),
-        courtId: venue.pitchId,
-        sideSize: 7,
-        playersAllowed: 16,
-        levelMinTenths: 35,
-        levelMaxTenths: 56,
-      });
+      const created = await createGame(
+        apiDb(db),
+        {
+          ...publicFootballInput(creator.id, venue.id),
+          courtId: venue.pitchId,
+          sideSize: 7,
+          playersAllowed: 16,
+          levelMinTenths: 35,
+          levelMaxTenths: 56,
+        },
+        OPERATOR,
+      );
 
       const row = await db.query.games.findFirst({
         where: eq(games.id, created.id),
@@ -190,6 +198,7 @@ describe("Football Public Game create (ADR-0071)", () => {
       const created = await createGame(
         apiDb(db),
         publicFootballInput(creator.id, venue.id),
+        OPERATOR,
       );
       const row = await db.query.games.findFirst({
         where: eq(games.id, created.id),
@@ -198,7 +207,7 @@ describe("Football Public Game create (ADR-0071)", () => {
     });
   });
 
-  it("refuses a partner Venue that does not offer football, and a Venue that is not a partner", async () => {
+  it("refuses a Venue that does not offer football, and is Unrated at a Venue that is not a partner", async () => {
     await withDb(async (db) => {
       const creator = await insertUser(db, "creator");
       const padel = await insertVenue(db, { partner: true, sport: "padel" });
@@ -207,18 +216,43 @@ describe("Football Public Game create (ADR-0071)", () => {
         sport: "football",
       });
       await expect(
-        createGame(apiDb(db), publicFootballInput(creator.id, padel.id)),
+        createGame(
+          apiDb(db),
+          publicFootballInput(creator.id, padel.id),
+          OPERATOR,
+        ),
       ).rejects.toMatchObject({
         code: "BAD_REQUEST",
         message: errors.publicGameFootballVenue,
       } satisfies Partial<TRPCError>);
+      expect(await db.query.games.findMany()).toHaveLength(0);
+
+      const created = await createGame(
+        apiDb(db),
+        publicFootballInput(creator.id, plain.id),
+        OPERATOR,
+      );
+      const row = await db.query.games.findFirst({
+        where: eq(games.id, created.id),
+      });
+      expect(row).toMatchObject({
+        sport: "football",
+        rated: false,
+        groupRated: false,
+      });
+    });
+  });
+
+  it("refuses a football Public Game from anyone but an Operator", async () => {
+    await withDb(async (db) => {
+      const creator = await insertUser(db, "creator");
+      const venue = await insertVenue(db, { partner: true, sport: "football" });
       await expect(
-        createGame(apiDb(db), publicFootballInput(creator.id, plain.id)),
+        createGame(apiDb(db), publicFootballInput(creator.id, venue.id)),
       ).rejects.toMatchObject({
         code: "FORBIDDEN",
-        message: errors.publicGamePartnerVenue,
+        message: messagesFor("en").publicGames.errors.operatorOnly,
       } satisfies Partial<TRPCError>);
-      expect(await db.query.games.findMany()).toHaveLength(0);
     });
   });
 
@@ -234,7 +268,7 @@ describe("Football Public Game create (ADR-0071)", () => {
     ).toEqual([errors.publicGameSportOnly]);
   });
 
-  it("lists only partner Venues that offer football for a football Public Game", async () => {
+  it("lists every Venue that offers football for a football Public Game, partner Venues first", async () => {
     await withDb(async (db) => {
       const creator = await insertUser(db, "creator");
       const football = await insertVenue(db, {
@@ -242,13 +276,19 @@ describe("Football Public Game create (ADR-0071)", () => {
         sport: "football",
       });
       await insertVenue(db, { partner: true, sport: "padel" });
-      await insertVenue(db, { partner: false, sport: "football" });
+      const plain = await insertVenue(db, {
+        partner: false,
+        sport: "football",
+      });
       const picker = await listCreateVenuesForUser(db, {
         userId: creator.id,
         publicGame: true,
         sport: "football",
       });
-      expect(picker.venues.map((venue) => venue.id)).toEqual([football.id]);
+      expect(picker.venues.map((venue) => venue.id)).toEqual([
+        football.id,
+        plain.id,
+      ]);
       expect(picker.venues[0]?.courts.map((court) => court.id)).toEqual([
         football.pitchId,
       ]);
@@ -265,11 +305,15 @@ describe("Football Public Game join", () => {
       await setRating(db, inside.id, "football", muFromOvr(75));
       await setRating(db, padelOnly.id, "padel", muFromLevel(4.5));
       const venue = await insertVenue(db, { partner: true, sport: "football" });
-      const created = await createGame(apiDb(db), {
-        ...publicFootballInput(creator.id, venue.id),
-        levelMinTenths: 35,
-        levelMaxTenths: 56,
-      });
+      const created = await createGame(
+        apiDb(db),
+        {
+          ...publicFootballInput(creator.id, venue.id),
+          levelMinTenths: 35,
+          levelMaxTenths: 56,
+        },
+        OPERATOR,
+      );
 
       const listed = (await listPublicHubRows(db, padelOnly.id)).find(
         (row) => row.id === created.id,

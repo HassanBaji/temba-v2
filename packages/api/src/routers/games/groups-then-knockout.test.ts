@@ -31,7 +31,7 @@ import { drawPools } from "#src/routers/games/drawPools";
 import { enterTournamentScore } from "#src/routers/games/enterTournamentScore";
 import { listPoolTables } from "#src/routers/games/poolTables";
 import { postPoolDraw } from "#src/routers/games/postPoolDraw";
-import { registerSeat } from "#src/routers/games/registerSeat";
+import { registerSeat } from "#src/games/new-player-registers.test-support";
 import { reportWrongScore } from "#src/routers/games/reportWrongScore";
 import { createPgliteDb, type TestDatabase } from "@repo/db/testing";
 

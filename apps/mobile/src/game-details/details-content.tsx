@@ -46,6 +46,7 @@ import {
 } from "./bottom-bar";
 import type { setsToSave } from "./details-model";
 import { JoinNoticeCard } from "./join-notice-card";
+import { PublicDoorBar, PublicDoorCard } from "./public-door";
 import { LevelRequestCard } from "./level-request-card";
 import { LineupCard, type OpenSeatAction } from "./lineup-card";
 import { GamePaymentsSection } from "../game-payments/game-payments-section";
@@ -180,6 +181,7 @@ export function GameDetailsContent({
           groupName={game.groupName}
           requests={organizer.plan.requests}
           decisions={organizer.handlers}
+          game={game}
         />
       ) : null}
       {game.booking ? (
@@ -199,7 +201,11 @@ export function GameDetailsContent({
           onRequest={handlers.onRequestLevel}
         />
       ) : null}
-      <JoinNoticeCard gameId={game.id} game={game} />
+      {game.publicDoor ? (
+        <PublicDoorCard door={game.publicDoor} game={game} />
+      ) : (
+        <JoinNoticeCard gameId={game.id} game={game} />
+      )}
       <LineupCard
         sides={game.sides}
         viewerUserId={game.viewerUserId}
@@ -270,6 +276,9 @@ export function GameDetailsBar({
   const m = useMessages();
   const locale = useLocale();
   const plan = friendlyGameDetailsPlan(game);
+  if (game.publicDoor) {
+    return <PublicDoorBar door={game.publicDoor} game={game} inset={inset} />;
+  }
   if (review?.bar) {
     return (
       <ScoreReviewBar

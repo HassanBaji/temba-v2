@@ -2,6 +2,10 @@
 
 import * as React from "react";
 
+import {
+  AudienceFacts,
+  ShowInPublicCard,
+} from "~/app/dashboard/games/new/_parts/audience-field";
 import { CourtCountCard } from "~/app/dashboard/games/new/_parts/court-count-card";
 import { DayField } from "~/app/dashboard/games/new/_parts/day-field";
 import { DisclosureRow } from "~/app/dashboard/games/new/_parts/disclosure-row";
@@ -70,6 +74,11 @@ import {
   gameGenderTagLabel,
   type GameGenderTag,
 } from "@repo/domain/game-gender-tag";
+import {
+  audienceReviewRows,
+  newPlayersLabel,
+  type GameAudience,
+} from "@repo/domain/game-audience";
 import { joinSettingsSummary } from "@repo/domain/game-join-settings";
 import {
   LEVEL_BAND_SELECT_NONE,
@@ -102,7 +111,6 @@ type EntryRowId =
   | "price"
   | "payments"
   | "gender"
-  | "seat"
   | "join"
   | "approval"
   | "rating"
@@ -115,6 +123,9 @@ export function FriendlyTournamentSteps({
   selectedGroupId,
   groupError,
   onGroupId,
+  audience,
+  fromGroup,
+  showInPublic,
   venueCopy,
   venues,
   venuesLocked,
@@ -171,8 +182,6 @@ export function FriendlyTournamentSteps({
   onRequiresApproval,
   isHidden,
   onIsHidden,
-  isPublic,
-  onIsPublic,
   allowSoloRegister,
   onAllowSoloRegister,
   organizerMakesTeams,
@@ -190,6 +199,16 @@ export function FriendlyTournamentSteps({
   selectedGroupId: string;
   groupError?: string;
   onGroupId: (groupId: string) => void;
+  /** Who the Social is for: its Group, or its Group and Public (ADR-0122). */
+  audience: GameAudience;
+  /** The flow was started inside the Group, so it is shown and not picked. */
+  fromGroup: boolean;
+  /** Offered once a Verified Group is picked. */
+  showInPublic?: {
+    newPlayersAsk: boolean;
+    onShown: (shown: boolean) => void;
+    onNewPlayersAsk: (asks: boolean) => void;
+  };
   venueCopy: string;
   venues: readonly CreateVenue[];
   venuesLocked: boolean;
@@ -251,8 +270,6 @@ export function FriendlyTournamentSteps({
   onRequiresApproval: (requiresApproval: boolean) => void;
   isHidden: boolean;
   onIsHidden: (isHidden: boolean) => void;
-  isPublic: boolean;
-  onIsPublic: (isPublic: boolean) => void;
   allowSoloRegister: boolean;
   onAllowSoloRegister: (allowSoloRegister: boolean) => void;
   organizerMakesTeams: boolean;
@@ -357,10 +374,12 @@ export function FriendlyTournamentSteps({
     : organizerMakesTeams
       ? m.aloneTeams.create.choice
       : sizingCopy.aloneOrWithPartner;
+  const shownInPublic = audience !== "members";
   const joinSettingsValue = joinSettingsSummary(
-    { requiresApproval, isHidden },
+    { requiresApproval, isHidden: isHidden && !shownInPublic },
     locale,
   );
+  const audienceReview = audienceReviewRows({ audience }, locale);
   const ratingOffered =
     !americanoShape &&
     createRatingChoiceShown({ sport: "padel", hasGroup: true, groupVerified });
@@ -401,8 +420,19 @@ export function FriendlyTournamentSteps({
             groups={groups}
             selectedGroupId={selectedGroupId}
             groupError={groupError}
+            fromGroup={fromGroup}
             onGroupId={onGroupId}
-          />
+          >
+            {showInPublic ? (
+              <ShowInPublicCard
+                shown={shownInPublic}
+                newPlayersAsk={showInPublic.newPlayersAsk}
+                onShown={showInPublic.onShown}
+                onNewPlayersAsk={showInPublic.onNewPlayersAsk}
+              />
+            ) : null}
+            <AudienceFacts audience={audience} />
+          </GroupField>
 
           <VenueField
             unlocked={Boolean(selectedGroupId)}
@@ -927,40 +957,6 @@ export function FriendlyTournamentSteps({
                 />
               </DisclosureRow>
 
-              <DisclosureRow
-                {...entryRow("seat")}
-                label={s.entry.whoCanTakeASeat}
-                value={
-                  isPublic && groupVerified ? s.entry.anyoneWithLink : groupName
-                }
-              >
-                <RovingRadioGroup
-                  aria-labelledby="tournament-entry-seat-label"
-                  className="flex flex-wrap gap-1.5"
-                >
-                  <ChoiceChip
-                    role="radio"
-                    selected={!isPublic}
-                    onClick={() => {
-                      onIsPublic(false);
-                    }}
-                  >
-                    {groupName}
-                  </ChoiceChip>
-                  {groupVerified ? (
-                    <ChoiceChip
-                      role="radio"
-                      selected={isPublic}
-                      onClick={() => {
-                        onIsPublic(true);
-                      }}
-                    >
-                      {sizingCopy.anyoneWithTheLink}
-                    </ChoiceChip>
-                  ) : null}
-                </RovingRadioGroup>
-              </DisclosureRow>
-
               {americanoShape ? null : (
                 <DisclosureRow
                   {...entryRow("join")}
@@ -1022,7 +1018,7 @@ export function FriendlyTournamentSteps({
                   onRequiresApproval={onRequiresApproval}
                   isHidden={isHidden}
                   onIsHidden={onIsHidden}
-                  canHide
+                  canHide={!shownInPublic}
                 />
               </DisclosureRow>
 
@@ -1072,6 +1068,20 @@ export function FriendlyTournamentSteps({
               className="border-rule rounded-card overflow-hidden border"
             >
               <ReviewRow label={s.review.group} value={groupName} />
+              <ReviewRow
+                label={audienceReview.openTo.label}
+                value={audienceReview.openTo.value}
+              />
+              <ReviewRow
+                label={audienceReview.shownIn.label}
+                value={audienceReview.shownIn.value}
+              />
+              {shownInPublic && showInPublic ? (
+                <ReviewRow
+                  label={m.publicGames.settings.newPlayers}
+                  value={newPlayersLabel(showInPublic.newPlayersAsk, locale)}
+                />
+              ) : null}
               <ReviewRow
                 label={s.review.venue}
                 value={selectedVenue?.name ?? m.webDashboard.venue.title}

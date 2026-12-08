@@ -1,3 +1,4 @@
+import type { PublicGameDoor } from "./game-audience";
 import {
   friendlyGameCanMintInvite,
   friendlyGameCtaFamily,
@@ -82,6 +83,7 @@ export type FriendlyGameDetailsConfirmation = {
   confirmedAt: Date | null;
   organizerSides?: { slot: 1 | 2; confirmed: boolean }[];
   confirmedByOrganizer?: boolean;
+  scoreStood?: boolean;
   viewerConfirmsAsOrganizer?: boolean;
 };
 
@@ -155,6 +157,10 @@ export type FriendlyGameDetails = {
   isHidden?: boolean;
   /** Joining sends a Game join request instead of taking the seat. */
   viewerNeedsApproval?: boolean;
+  /** The Group door of a Group's Game shown in Public, for a viewer who is not a member (ADR-0122). */
+  publicDoor?: PublicGameDoor | null;
+  /** On a Group's Game shown in Public: a new player asks the Group first (ADR-0122). */
+  newPlayersAsk?: boolean;
   /** The viewer's own Game join request, while it waits or after a decline. */
   joinRequest?: { id: string; status: string } | null;
   matches: FriendlyGameDetailsMatch[];
@@ -164,7 +170,11 @@ export type FriendlyGameDetails = {
   rated: boolean;
   ratingScope?: GameRatingScope;
   isPublic?: boolean;
-  confirmWindow?: { closesAt: Date; viewerMayConfirm: boolean } | null;
+  confirmWindow?: {
+    closesAt: Date;
+    viewerMayConfirm: boolean;
+    counts?: boolean;
+  } | null;
   booking?: FriendlyGameDetailsBooking | null;
   ratingImpact: FriendlyGameDetailsRatingImpact | null;
   /** The Match's Rating window and whether the viewer may rate on it (ADR-0095). */
