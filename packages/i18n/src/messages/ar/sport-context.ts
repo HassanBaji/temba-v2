@@ -96,5 +96,8 @@ export const sportContext = {
         other: "{n} لاعب",
       }),
   },
+  webHome: {
+    previewTitle: "سياق الرياضة",
+  },
   notificationSport: (sport: string) => `إشعار ${sport}`,
 } satisfies typeof source;

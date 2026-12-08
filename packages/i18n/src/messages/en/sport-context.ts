@@ -88,5 +88,8 @@ export const sportContext = {
     teamPlayers: (n: number) =>
       plural("en", n, { one: "1 player", other: "{n} players" }),
   },
+  webHome: {
+    previewTitle: "Sport context",
+  },
   notificationSport: (sport: string) => `${sport} notification`,
 };
