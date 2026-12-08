@@ -39,6 +39,7 @@ import { registerSeat } from "#src/games/new-player-registers.test-support";
 import { registerTeam } from "#src/games/new-player-registers.test-support";
 import { registerWithPartner } from "#src/games/new-player-registers.test-support";
 import { reportWrongScore } from "#src/routers/games/reportWrongScore";
+import { saveScore } from "#src/routers/games/saveScore";
 import { scoreSet } from "#src/routers/games/scoreSet";
 import { setOrganizer } from "#src/routers/groups/setOrganizer";
 import { createPgliteDb, type TestDatabase } from "@repo/db/testing";
@@ -401,7 +402,7 @@ describe("isGameFinishedByResults", () => {
 });
 
 describe("Finished Game Notifications on a Friendly game", () => {
-  it("tells admins and registered players once the other side's confirmation completes the Match, that confirmer included", async () => {
+  it("tells admins and registered players once one confirmation completes a Match entered Set by Set, that confirmer included", async () => {
     const { db, close } = await createPgliteDb();
     try {
       const club = await insertClub(db);
@@ -424,11 +425,6 @@ describe("Finished Game Notifications on a Friendly game", () => {
       const match = await onlyMatch(db, game.id);
 
       await scoreMatch(db, { gameId: game.id, matchId: match.id, userId: p1 });
-      await confirmMatchResult(db, {
-        gameId: game.id,
-        matchId: match.id,
-        userId: p2,
-      });
       expect(await finishedRows(db)).toEqual([]);
 
       await confirmMatchResult(db, {
@@ -456,6 +452,41 @@ describe("Finished Game Notifications on a Friendly game", () => {
           dedupeKey: `game_finished:${game.id}`,
         });
       }
+    } finally {
+      await close();
+    }
+  });
+
+  it("tells admins and registered players as soon as one player saves the whole score", async () => {
+    const { db, close } = await createPgliteDb();
+    try {
+      const club = await insertClub(db);
+      const [p1, p2, p3, p4] = await insertUsers(db, "saved", 4);
+      if (!p1 || !p2 || !p3 || !p4) {
+        throw new Error("Expected four players");
+      }
+      const game = await insertFriendlyGame(db, club);
+      await fillFriendlyGame(db, game, [p1, p2, p3, p4]);
+      const match = await onlyMatch(db, game.id);
+
+      const set = await addSet(db, {
+        gameId: game.id,
+        matchId: match.id,
+        userId: p4,
+      });
+      await saveScore(db, {
+        gameId: game.id,
+        matchId: match.id,
+        userId: p4,
+        sets: [{ setId: set.id, slot1GamesWon: 6, slot2GamesWon: 3 }],
+      });
+
+      expect((await onlyMatch(db, game.id)).status).toBe(
+        MatchStatusEnum.COMPLETED,
+      );
+      expect(await audiences(db)).toEqual(
+        expected(club.admins, [p1, p2, p3, p4]),
+      );
     } finally {
       await close();
     }

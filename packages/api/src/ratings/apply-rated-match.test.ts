@@ -21,7 +21,6 @@ import {
 } from "@repo/db/schema";
 
 import { createFriendlyGame } from "#src/games/create-friendly";
-import { PUBLIC_GAME_CONFIRM_WINDOW_MS } from "#src/games/match-result-confirmations";
 import { recordJobs } from "#src/jobs/job-sink.test-support";
 import { ratingWindowSettleJobKey } from "#src/jobs/specs";
 import { completeMatch } from "#src/routers/games/completeMatch";
@@ -648,16 +647,12 @@ describe("A padel Public Game's Rating window (ADR-0101)", () => {
     }
   });
 
-  it("opens none when the score stood without the other side's confirmation", async () => {
+  it("opens on a confirmation however long after the score was entered", async () => {
     await withDb(async (db) => {
       const g = await enteredPublicGame(db);
       await db
         .update(matchResultConfirmations)
-        .set({
-          confirmedAt: new Date(
-            Date.now() - PUBLIC_GAME_CONFIRM_WINDOW_MS - 60_000,
-          ),
-        })
+        .set({ confirmedAt: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000) })
         .where(eq(matchResultConfirmations.matchId, g.matchId));
       await confirmMatchResult(api(db), {
         gameId: g.gameId,
@@ -668,9 +663,14 @@ describe("A padel Public Game's Rating window (ADR-0101)", () => {
       const match = await db.query.matches.findFirst({
         where: eq(matches.id, g.matchId),
       });
-      expect(match?.stoodUnconfirmedAt).not.toBeNull();
-      expect(await windowOf(db, g.matchId)).toBeUndefined();
-      expect(await askedToRate(db, g.gameId)).toEqual([]);
+      expect(match?.stoodUnconfirmedAt).toBeNull();
+      expect(await windowOf(db, g.matchId)).toMatchObject({
+        mode: "everyone",
+        countsForLevel: true,
+      });
+      expect(await askedToRate(db, g.gameId)).toEqual(
+        [g.creator, g.b, g.c, g.d].sort(),
+      );
     });
   });
 

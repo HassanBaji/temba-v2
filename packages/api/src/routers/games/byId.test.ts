@@ -797,9 +797,7 @@ describe("gameById ratingImpact (TEM-177)", () => {
       expect(beforeFinal.phase).toBe("needs_results");
       expect(beforeFinal.ratingImpact).toBeNull();
 
-      await confirmMatchResult(db, { gameId: game.id, matchId, userId: b.id });
       await confirmMatchResult(db, { gameId: game.id, matchId, userId: c.id });
-      await confirmMatchResult(db, { gameId: game.id, matchId, userId: d.id });
 
       const afterFinal = await gameById(db, { gameId: game.id, userId: a.id });
       expect(afterFinal.phase).toBe("final");
