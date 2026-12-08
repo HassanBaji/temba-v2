@@ -1,3 +1,7 @@
+import {
+  homeGroupTierView,
+  type HomeGroupTierView,
+} from "@repo/domain/home-group-tier";
 import type { HomeLevelInput } from "@repo/domain/home-level";
 import type { HomeNoGamesCreateAction } from "@repo/domain/home-no-games";
 import {
@@ -7,7 +11,7 @@ import {
 } from "@repo/domain/home-recent-form";
 import type { HomeStandingRow } from "@repo/domain/home-standing";
 import type { ProfileChecklist } from "@repo/domain/profile-checklist";
-import type { SportSwitchLevel } from "@repo/domain/ratings-screen";
+import type { MyGroupTierData } from "@repo/domain/ratings-screen";
 import { sportOrDefault, type Sport } from "@repo/domain/sport";
 import type { Locale } from "@repo/i18n/locale";
 import { messagesFor } from "@repo/i18n/messages";
@@ -39,9 +43,15 @@ export type HomeLevel =
 /** The Profile checklist card: absent while loading or once every task is done. */
 export type HomeChecklist = { list: ProfileChecklist; skipped: boolean };
 
+/**
+ * Home's rating section: the Group tier card for a football player in a tier
+ * Group, else the Temba Level card (ADR-0124).
+ */
+export type HomeRating =
+  | { kind: "groupTier"; view: HomeGroupTierView }
+  | { kind: "level"; level: HomeLevel };
+
 export type HomeModel = {
-  name: string;
-  imageUri: string | null;
   pendingInviteCount: number;
   unreadNotificationCount: number;
   checklist: HomeChecklist | null;
@@ -50,10 +60,10 @@ export type HomeModel = {
   openGames: OpenWeekRow[];
   latest: Latest | null;
   dateLine: string;
-  sports: Sport[];
+  /** The sport the App is in: every section below shows only this one. */
   sport: Sport;
-  levels: Partial<Record<Sport, SportSwitchLevel | null>>;
-  level: Slot<HomeLevel>;
+  canSwitch: boolean;
+  rating: Slot<HomeRating>;
   recentForm: Slot<RecentFormView>;
   stats: Slot<HomeStats | null>;
   standing: Slot<HomeStandingRow[]>;
@@ -88,6 +98,30 @@ export function levelFromApi(data: ApiRating): HomeLevel {
   };
 }
 
+/**
+ * Football waits for the tier Groups before it draws, so the Level card never
+ * flashes ahead of the Group tier card. Padel has no tier (ADR-0066).
+ */
+export function homeRating(
+  sport: Sport,
+  level: Slot<HomeLevel>,
+  groupTiers: Slot<readonly MyGroupTierData[]>,
+  locale: Locale,
+): Slot<HomeRating> {
+  if (sport === "football") {
+    if (groupTiers.status !== "ready") {
+      return groupTiers;
+    }
+    const view = homeGroupTierView(groupTiers.value, locale);
+    if (view) {
+      return { status: "ready", value: { kind: "groupTier", view } };
+    }
+  }
+  return level.status === "ready"
+    ? { status: "ready", value: { kind: "level", level: level.value } }
+    : level;
+}
+
 export function noLevelCopy(sport: Sport, locale: Locale): string {
   return messagesFor(locale).mobileHome.level.noLevel[sport];
 }
@@ -114,21 +148,23 @@ export function homeChecklist(
 }
 
 /**
- * Home's Latest row: the newer of the newest Mark and Series win, each while
- * it is at most 14 days old, unless this device has opened it already.
+ * Home's Latest row: the newer of the active sport's newest Mark and the
+ * newest Series win, each while it is at most 14 days old, unless this device
+ * has opened it already. A Series win does not carry its sport, so it shows in
+ * both.
  */
 export function homeLatest(
   input: {
     cabinet: LatestCabinet | undefined;
     seriesWins: LatestSeriesWins | undefined;
-    sports: readonly Sport[];
+    sport: Sport;
     seen: string | null;
     now: Date;
   },
   locale: Locale,
 ): Latest | null {
   const newest = latestUpdate(
-    latestMark(input.cabinet, input.sports, input.now, locale),
+    latestMark(input.cabinet, [input.sport], input.now, locale),
     latestSeriesWin(input.seriesWins, input.now, locale),
   );
   return newest && newest.key !== input.seen ? newest : null;

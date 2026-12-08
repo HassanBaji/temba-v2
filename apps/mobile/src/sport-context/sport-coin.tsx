@@ -8,10 +8,12 @@ import {
 import type { Sport } from "@repo/domain/sport";
 import Svg, { Circle, Path } from "react-native-svg";
 
-import { useMessages } from "../i18n/locale-provider";
 import { useTonePalette } from "../primitives/surface-context";
 
-/** The flat coin that says which sport the App is in (ADR-0124). */
+/**
+ * The flat coin that says which sport the App is in (ADR-0124). The sport's
+ * name always sits beside it, so a screen reader skips the coin.
+ */
 export function SportCoin({
   sport,
   size = "header",
@@ -19,7 +21,6 @@ export function SportCoin({
   sport: Sport;
   size?: SportCoinSize;
 }) {
-  const m = useMessages();
   const palette = useTonePalette();
   const colours = sportCoinColours[sport];
   const side = sportCoinSizes[size];
@@ -29,8 +30,8 @@ export function SportCoin({
       width={side}
       height={side}
       viewBox={`0 0 ${sportCoinViewBox} ${sportCoinViewBox}`}
-      accessibilityRole="image"
-      accessibilityLabel={m.common[sport]}
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
     >
       <Circle cx={shade.cx} cy={shade.cy} r={shade.r} fill={colours.shade} />
       <Circle cx={disc.cx} cy={disc.cy} r={disc.r} fill={colours.disc} />
