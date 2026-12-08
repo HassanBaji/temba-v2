@@ -238,7 +238,7 @@ async function ratingEventCount(database: TestDatabase, matchId: string) {
 }
 
 describe("Knockout advance on completion", () => {
-  it("advances the winner on the confirmation path, so a Bye team meets a first-round winner", async () => {
+  it("advances the winner on a seated player's entry, so a Bye team meets a first-round winner", async () => {
     const { db, close } = await createPgliteDb();
     try {
       const seeded = await seedPostedKnockout(db, "advance-confirm");
@@ -299,7 +299,7 @@ describe("Knockout advance on completion", () => {
     }
   });
 
-  it("does not advance or rate twice on a duplicate confirmation", async () => {
+  it("does not advance or rate twice on confirmations after the entry", async () => {
     const { db, close } = await createPgliteDb();
     try {
       const seeded = await seedPostedKnockout(db, "advance-dup");
@@ -321,7 +321,7 @@ describe("Knockout advance on completion", () => {
         });
       }
 
-      // A partner's tap after their side confirmed adds nothing (ADR-0114).
+      // A tap after the entry completed the Match adds nothing (ADR-0123).
       await expect(
         confirmMatchResult(db, {
           gameId: seeded.gameId,
