@@ -170,9 +170,13 @@ describe("tournamentRoundsPlan", () => {
     teamsAllowed: 8,
     windowStart: null,
     windowEnd: null,
-    recordedCourts: [],
+    courtCount: 4,
     matchMinutes: 45,
   };
+  const window = (finish: string) => ({
+    windowStart: new Date("2026-10-10T10:00:00+03:00"),
+    windowEnd: new Date(`2026-10-10T${finish}:00+03:00`),
+  });
 
   it("suggests the pool pass length when nothing is stored", () => {
     const plan = tournamentRoundsPlan(base, null);
@@ -194,16 +198,61 @@ describe("tournamentRoundsPlan", () => {
     expect(tournamentRoundsPlan({ ...base, poolCount: null }, null)).toBeNull();
   });
 
-  it("flags a one-day window the Rounds overrun", () => {
-    const plan = tournamentRoundsPlan(
-      {
-        ...base,
-        windowStart: new Date("2026-10-10T10:00:00+03:00"),
-        windowEnd: new Date("2026-10-10T11:00:00+03:00"),
-        recordedCourts: [{ id: "c1" }],
-      },
-      null,
-    );
+  it("flags Rounds whose play at the Game length runs past the finish", () => {
+    const plan = tournamentRoundsPlan({ ...base, ...window("11:00") }, null);
+    expect(plan?.rounds.roundMatches).toEqual([4, 4, 4]);
     expect(plan?.overruns).toBe(true);
+  });
+
+  it("does not flag Rounds that end before or exactly at the finish", () => {
+    expect(
+      tournamentRoundsPlan({ ...base, ...window("12:15") }, null)?.overruns,
+    ).toBe(false);
+    expect(
+      tournamentRoundsPlan({ ...base, ...window("13:00") }, null)?.overruns,
+    ).toBe(false);
+    expect(
+      tournamentRoundsPlan({ ...base, ...window("12:10") }, null)?.overruns,
+    ).toBe(true);
+  });
+
+  it("counts a second turn of the Courts when a Round has more Matches than Courts", () => {
+    const fits = { ...base, ...window("14:30") };
+    expect(tournamentRoundsPlan(fits, null)?.overruns).toBe(false);
+    expect(
+      tournamentRoundsPlan({ ...fits, courtCount: 2 }, null)?.overruns,
+    ).toBe(false);
+    expect(
+      tournamentRoundsPlan({ ...fits, courtCount: 1 }, null)?.overruns,
+    ).toBe(true);
+    expect(
+      tournamentRoundsPlan({ ...base, ...window("14:25"), courtCount: 2 }, null)
+        ?.overruns,
+    ).toBe(true);
+  });
+
+  it("flags more Rounds than the window holds, and fewer that fit", () => {
+    const game = { ...base, ...window("12:15") };
+    expect(tournamentRoundsPlan(game, 4)?.overruns).toBe(true);
+    expect(tournamentRoundsPlan(game, 2)?.overruns).toBe(false);
+  });
+
+  it("never flags a Social with no Game length", () => {
+    expect(
+      tournamentRoundsPlan(
+        { ...base, ...window("10:30"), matchMinutes: null },
+        null,
+      )?.overruns,
+    ).toBe(false);
+  });
+
+  it("never flags a Social with no window", () => {
+    expect(tournamentRoundsPlan(base, null)?.overruns).toBe(false);
+    expect(
+      tournamentRoundsPlan(
+        { ...base, ...window("11:00"), windowEnd: null },
+        null,
+      )?.overruns,
+    ).toBe(false);
   });
 });

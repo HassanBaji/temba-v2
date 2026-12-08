@@ -1,8 +1,8 @@
 import type { Locale } from "@repo/i18n/locale";
 
 import {
-  DEFAULT_MATCH_MINUTES,
   DEFAULT_TOURNAMENT_SHAPE,
+  MATCH_MINUTES_NOT_SET,
   earliestCreateDay,
   friendlyTournamentDefaultName,
   parseCreateTournamentShape,
@@ -39,13 +39,16 @@ export type CreateGameDraft = {
   teamCount: number;
   tournamentShape: CreateTournamentShape;
   poolCount: number;
-  roundCount: number | null;
   qualifiersPerPool: number;
+  /** A Social's Game length as typed; empty is "Not set" (ADR-0117). */
   matchMinutes: string;
   name: string;
   nameTouched: boolean;
   customName: string;
+  /** With no Group, a Public Game; with one, the Group's Game is also shown in Public (ADR-0122). */
   isPublic: boolean;
+  /** Shown in Public: a new player asks the Group first, or joins it straight away. */
+  newPlayersAsk: boolean;
   /** A Public Game has no Group to take its sport from, so the creator picks it. */
   publicSport: Sport;
   allowSoloRegister: boolean;
@@ -61,6 +64,10 @@ export type CreateGameDraft = {
   keepersPlayFree: boolean;
   /** A label for who the Game is meant for; null leaves it untagged. */
   genderTag: GameGenderTag | null;
+  /** Organizers approve who joins (ADR-0121). */
+  requiresApproval: boolean;
+  /** A Hidden Game; read only where the Game has a Group (ADR-0121). */
+  isHidden: boolean;
 };
 
 type DraftStorage = {
@@ -69,7 +76,8 @@ type DraftStorage = {
   removeItem(key: string): void;
 };
 
-const DRAFT_VERSION = 1;
+// 2: a Social sets its day on step 2, and its Round count is no longer asked (ADR-0117).
+const DRAFT_VERSION = 2;
 
 const CREATE_GAME_TYPES: readonly CreateGameTypeId[] = [
   "friendly_game",
@@ -96,13 +104,13 @@ export function initialCreateGameDraft(
     teamCount: TOURNAMENT_DEFAULT_TEAM_COUNT,
     tournamentShape: DEFAULT_TOURNAMENT_SHAPE,
     poolCount: defaultPoolCount(TOURNAMENT_DEFAULT_TEAM_COUNT),
-    roundCount: null,
     qualifiersPerPool: DEFAULT_QUALIFIERS_PER_POOL,
-    matchMinutes: String(DEFAULT_MATCH_MINUTES),
+    matchMinutes: MATCH_MINUTES_NOT_SET,
     name: friendlyTournamentDefaultName(day, locale),
     nameTouched: false,
     customName: "",
     isPublic: false,
+    newPlayersAsk: true,
     publicSport: DEFAULT_SPORT,
     allowSoloRegister: true,
     organizerMakesTeams: false,
@@ -112,6 +120,8 @@ export function initialCreateGameDraft(
     trackPayments: false,
     keepersPlayFree: true,
     genderTag: null,
+    requiresApproval: false,
+    isHidden: false,
   };
 }
 
@@ -136,13 +146,13 @@ export function serializeCreateGameDraft(draft: CreateGameDraft) {
     teamCount: draft.teamCount,
     tournamentShape: draft.tournamentShape,
     poolCount: draft.poolCount,
-    roundCount: draft.roundCount,
     qualifiersPerPool: draft.qualifiersPerPool,
     matchMinutes: draft.matchMinutes,
     name: draft.name,
     nameTouched: draft.nameTouched,
     customName: draft.customName,
     isPublic: draft.isPublic,
+    newPlayersAsk: draft.newPlayersAsk,
     publicSport: draft.publicSport,
     allowSoloRegister: draft.allowSoloRegister,
     organizerMakesTeams: draft.organizerMakesTeams,
@@ -152,6 +162,8 @@ export function serializeCreateGameDraft(draft: CreateGameDraft) {
     trackPayments: draft.trackPayments,
     keepersPlayFree: draft.keepersPlayFree,
     genderTag: draft.genderTag,
+    requiresApproval: draft.requiresApproval,
+    isHidden: draft.isHidden,
   });
 }
 
@@ -209,6 +221,11 @@ export function parseCreateGameDraft(
   const publicSport =
     record.publicSport === undefined ? DEFAULT_SPORT : record.publicSport;
   const genderTag = record.genderTag === undefined ? null : record.genderTag;
+  const requiresApproval =
+    record.requiresApproval === undefined ? false : record.requiresApproval;
+  const isHidden = record.isHidden === undefined ? false : record.isHidden;
+  const newPlayersAsk =
+    record.newPlayersAsk === undefined ? true : record.newPlayersAsk;
   const strings = [
     "groupId",
     "venueId",
@@ -237,7 +254,6 @@ export function parseCreateGameDraft(
     !isCount(record.teamCount) ||
     tournamentShape == null ||
     !isCount(record.poolCount) ||
-    !(record.roundCount === null || isCount(record.roundCount)) ||
     !isCount(qualifiersPerPool) ||
     !isFootballSideSize(sideSize) ||
     !isCount(playersAllowed) ||
@@ -247,6 +263,9 @@ export function parseCreateGameDraft(
     typeof keepersPlayFree !== "boolean" ||
     !isSport(publicSport) ||
     !(genderTag === null || isGameGenderTag(genderTag)) ||
+    typeof requiresApproval !== "boolean" ||
+    typeof isHidden !== "boolean" ||
+    typeof newPlayersAsk !== "boolean" ||
     parseDateInputValue(record.day as string) === undefined
   ) {
     return null;
@@ -266,13 +285,13 @@ export function parseCreateGameDraft(
     teamCount: record.teamCount,
     tournamentShape,
     poolCount: record.poolCount,
-    roundCount: record.roundCount,
     qualifiersPerPool,
     matchMinutes: record.matchMinutes as string,
     name: record.name as string,
     nameTouched: record.nameTouched as boolean,
     customName,
     isPublic: record.isPublic as boolean,
+    newPlayersAsk,
     publicSport,
     allowSoloRegister: record.allowSoloRegister as boolean,
     organizerMakesTeams: record.organizerMakesTeams === true,
@@ -282,6 +301,8 @@ export function parseCreateGameDraft(
     trackPayments,
     keepersPlayFree,
     genderTag,
+    requiresApproval,
+    isHidden,
   };
 }
 

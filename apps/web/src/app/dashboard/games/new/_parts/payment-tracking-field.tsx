@@ -1,10 +1,10 @@
 "use client";
 
-import { Hand, Wallet, type LucideIcon } from "lucide-react";
+import { Hand, Wallet } from "lucide-react";
 
 import { SectionHeading } from "~/app/dashboard/games/new/_parts/section-heading";
 import { useLocale, useMessages } from "~/components/locale-provider";
-import { Switch } from "~/components/ui/switch";
+import { SwitchRow } from "~/components/temba/switch-row";
 import { createPaymentSummary } from "@repo/domain/game-payments";
 import {
   formatMajorUnitsFromFils,
@@ -18,57 +18,13 @@ function pricedFils(price: string, locale: Locale) {
   return parsed.ok ? (parsed.fils ?? 0) : 0;
 }
 
-function SwitchRow({
-  id,
-  icon: Icon,
-  title,
-  description,
-  checked,
-  onChange,
-}: {
-  id: string;
-  icon: LucideIcon;
-  title: string;
-  description: string;
-  checked: boolean;
-  onChange: (checked: boolean) => void;
-}) {
-  return (
-    <div className="border-rule flex items-center gap-3 border-t px-4 py-3.5 first:border-t-0">
-      <span
-        aria-hidden="true"
-        className="border-rule flex size-9 shrink-0 items-center justify-center rounded-md border"
-      >
-        <Icon className="size-4" />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span id={`${id}-title`} className="text-body block font-semibold">
-          {title}
-        </span>
-        <span
-          id={`${id}-description`}
-          className="text-eyebrow text-muted-foreground block"
-        >
-          {description}
-        </span>
-      </span>
-      <Switch
-        id={id}
-        checked={checked}
-        onCheckedChange={onChange}
-        aria-labelledby={`${id}-title`}
-        aria-describedby={`${id}-description`}
-      />
-    </div>
-  );
-}
-
 /**
  * Create step 4: Track payments, and on football whether keepers play free,
  * shown only once the Game has a price (design Payments 3a).
  */
 export function PaymentTrackingField({
   idPrefix,
+  labelledBy,
   price,
   football,
   playersAllowed,
@@ -78,6 +34,8 @@ export function PaymentTrackingField({
   onKeepersPlayFree,
 }: {
   idPrefix: string;
+  /** Set inside an entry row, whose own label names the field. */
+  labelledBy?: string;
   price: string;
   football: boolean;
   /** Seats that pay when the Game is full, before any keepers are left out. */
@@ -105,8 +63,13 @@ export function PaymentTrackingField({
   );
 
   return (
-    <section className="flex flex-col gap-3">
-      <SectionHeading id={`${idPrefix}-payments-label`} title={copy.whoPays} />
+    <section aria-labelledby={labelledBy} className="flex flex-col gap-3">
+      {labelledBy ? null : (
+        <SectionHeading
+          id={`${idPrefix}-payments-label`}
+          title={copy.whoPays}
+        />
+      )}
       <div className="border-rule bg-paper rounded-card overflow-hidden border">
         <SwitchRow
           id={`${idPrefix}-track-payments`}

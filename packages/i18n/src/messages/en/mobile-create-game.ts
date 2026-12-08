@@ -9,25 +9,11 @@ export const mobileCreateGame = {
     gameCreated: "Game created",
     tournamentCreated: "Social created",
   },
-  validation: {
-    pickGameType: "Pick a Game type",
-  },
   header: {
     whatTitle: "What are you\nsetting up?",
-    whatSubtitle:
-      "Both start with a Venue and a time. The rest of the form follows your pick.",
     tournamentTitle: "Social",
-    teamRange: (min: number, max: number) => `${min} to ${max} Game teams`,
-    gameTitle: "Game",
-    startWithGroup: "Start with the Group. Venue rules depend on it.",
-    linkedVenue: "Linked Venue",
-    venueCount: (n: number) =>
-      plural("en", n, { one: "1 Venue", other: "{n} Venues" }),
     pickTime: "Pick a time",
     toTime: (clock: string) => `to ${clock}`,
-    gameTeamsUnit: "Game teams",
-    matchCount: (n: number) =>
-      plural("en", n, { one: "1 Match", other: "{n} Matches" }),
   },
   footer: {
     stepOf: (step: number, total: number) => `Step ${step} of ${total}`,
@@ -75,21 +61,12 @@ export const mobileCreateGame = {
   court: {
     courtTitle: "Court",
     pitchTitle: "Pitch",
-    inUse: "Courts in use",
-    setsSchedule: "Sets the schedule",
     venueHasNoCourts: "This Venue has no Courts.",
     venueHasNoPitches: "This Venue has no pitches.",
     noCourt: "No Court",
     noPitch: "No pitch",
     settleCourtAtVenue: "Leave on None to settle the Court at the Venue.",
     settlePitchAtVenue: "Leave on None to settle the pitch at the Venue.",
-  },
-  teams: {
-    title: "Game teams",
-    note: "Pairs, two seats each",
-    unit: "Game teams",
-    fewer: "Fewer Game teams",
-    more: "More Game teams",
   },
   day: {
     sheetTitle: "Pick a day",
@@ -113,8 +90,8 @@ export const mobileCreateGame = {
   when: {
     startTime: "Start time",
     moreStartTimes: "More start times",
+    moreFinishTimes: "More finish times",
     duration: "Duration",
-    set: "Set",
     otherDuration: "Other",
     endsAt: (clock: string) => `Ends ${clock}`,
     setFinishTime: "Set a finish time",
@@ -125,28 +102,12 @@ export const mobileCreateGame = {
     groups: "Groups",
     fewerGroups: "Fewer groups",
     moreGroups: "More groups",
+    groupUnit: (n: number) =>
+      plural("en", n, { one: "group", other: "groups" }),
+    perGroupUnit: "from each group",
     intoKnockout: "Into knockout",
     fewerIntoKnockout: "Fewer teams into the knockout",
     moreIntoKnockout: "More teams into the knockout",
-    roundUnit: (n: number) =>
-      plural("en", n, { one: "Round", other: "Rounds" }),
-    fewerRounds: "Fewer Rounds",
-    moreRounds: "More Rounds",
-    roundsHelper: (perTeam: string, meets: string) => `${perTeam}. ${meets}.`,
-    gameLength: "Game length",
-    setCustomLength: "Set a custom Game length",
-    customMinutes: "Custom minutes",
-    customMinutesHint: "10 to 120 minutes, in steps of 5.",
-  },
-  schedule: {
-    pickCourts: "Pick Courts in use to see the schedule.",
-    title: (matches: string, start: string, finish: string) =>
-      `${matches}, ${start} to ${finish}`,
-    detail: (matches: string, courts: string, minutes: number, slots: number) =>
-      plural("en", slots, {
-        one: `${matches}. ${courts}, ${minutes} minutes a Match, 1 slot back to back.`,
-        other: `${matches}. ${courts}, ${minutes} minutes a Match, {n} slots back to back.`,
-      }),
   },
   levelRange: {
     title: "Level range",
@@ -176,6 +137,9 @@ export const mobileCreateGame = {
     teamFreeNote: (teamPrice: string) =>
       `${teamPrice}. Zero means free. Temba does not collect payment.`,
   },
+  entry: {
+    paymentsNeedPrice: "Set a price per player to track who has paid.",
+  },
   name: {
     title: "Name",
     gameLabel: "Game name",
@@ -203,8 +167,6 @@ export const mobileCreateGame = {
     size: "Size",
     seats: "Seats",
     rating: "Rating",
-    courts: "Courts",
-    gameLength: "Game length",
     whoCanJoin: "Who can join",
     groupMembersAndInvited: "Group members and people you invite",
     invitedOnly: "People you invite",

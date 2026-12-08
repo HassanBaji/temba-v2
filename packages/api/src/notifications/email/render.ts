@@ -25,7 +25,6 @@ export type NotificationEmailInput = Pick<
   | "levelSet"
   | "tier"
   | "ovrMove"
-  | "reliabilityMove"
   | "levelCheckMove"
   | "placeAward"
   | "dispute"
@@ -137,6 +136,9 @@ export function notificationEmailDestination(
       item.type === "game_level_range_requested" ||
       item.type === "game_level_range_approved" ||
       item.type === "game_level_range_declined" ||
+      item.type === "game_join_requested" ||
+      item.type === "game_join_approved" ||
+      item.type === "game_join_declined" ||
       item.type === "challenge_proposal_confirmed" ||
       item.type === "challenge_squad_due" ||
       item.type === "challenge_squad_named" ||

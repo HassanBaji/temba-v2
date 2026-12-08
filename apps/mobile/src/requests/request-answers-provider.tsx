@@ -72,6 +72,11 @@ async function sendAnswer(
     case "rejectLevelRange":
       await utils.client.games.rejectLevelRangeRequest.mutate(input);
       return null;
+    case "approveGameJoin":
+      return (await utils.client.games.approveJoinRequest.mutate(input)).seated;
+    case "rejectGameJoin":
+      await utils.client.games.rejectJoinRequest.mutate(input);
+      return null;
     case "approveJoin":
       return (await utils.client.groups.approveJoinRequest.mutate(input))
         .heldSeat;

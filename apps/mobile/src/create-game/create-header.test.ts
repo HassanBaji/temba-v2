@@ -1,18 +1,25 @@
+import { messagesFor } from "@repo/i18n/messages";
 import { describe, expect, it } from "vitest";
 
 import {
   friendlyGameTimeHeader,
   kickoffHero,
   nextStepTitle,
+  socialSizeHeader,
   stepHeader,
-  tournamentEntryHeader,
-  tournamentFormatHeader,
 } from "./create-header";
 
-const NO_GROUP = { groupName: null, venues: null };
-const WITH_GROUP = {
-  groupName: "Tuesday Crew",
-  venues: { locked: false, count: 3 },
+const GROUP_GAME = {
+  heading: {
+    title: "Group game",
+    subtitle: "For the members of one of your groups.",
+  },
+};
+const PUBLIC_GAME = {
+  heading: {
+    title: "Public game",
+    subtitle: "No group. Anyone on Temba can find it in Public.",
+  },
 };
 
 describe("stepHeader", () => {
@@ -22,98 +29,52 @@ describe("stepHeader", () => {
       "friendly_game",
       "friendly_tournament",
     ] as const) {
-      expect(stepHeader({ type, step: 1 }, NO_GROUP, "en")).toEqual({
+      expect(stepHeader({ type, step: 1 }, GROUP_GAME, "en")).toEqual({
         title: ["What are you", "setting up?"],
         subtitle:
-          "Both start with a Venue and a time. The rest of the form follows your pick.",
+          "Tap one and you are on step 2. Both count toward your Level.",
         context: null,
       });
     }
   });
 
-  it("starts a Game with the Group before one is picked", () => {
+  it("heads a Game's step 2 with who it is for", () => {
     expect(
-      stepHeader({ type: "friendly_game", step: 2 }, NO_GROUP, "en"),
+      stepHeader({ type: "friendly_game", step: 2 }, GROUP_GAME, "en"),
     ).toEqual({
-      title: ["Game"],
-      subtitle: "Start with the Group. Venue rules depend on it.",
+      title: ["Group game"],
+      subtitle: "For the members of one of your groups.",
+      context: null,
+    });
+    expect(
+      stepHeader({ type: "friendly_game", step: 2 }, PUBLIC_GAME, "en"),
+    ).toEqual({
+      title: ["Public game"],
+      subtitle: "No group. Anyone on Temba can find it in Public.",
       context: null,
     });
   });
 
-  it("names the Group and its Venue count once a Group is picked", () => {
-    expect(
-      stepHeader({ type: "friendly_game", step: 2 }, WITH_GROUP, "en"),
-    ).toEqual({
-      title: ["Game"],
-      subtitle: null,
-      context: { icon: "users", parts: ["Tuesday Crew", "3 Venues"] },
-    });
-  });
-
-  it("names the sport on a football Group", () => {
-    expect(
-      stepHeader(
-        { type: "friendly_game", step: 2, sport: "football" },
-        WITH_GROUP,
-        "en",
-      )?.context?.parts,
-    ).toEqual(["Tuesday Crew", "Football", "3 Venues"]);
-  });
-
-  it("uses the singular for one Venue", () => {
-    expect(
-      stepHeader(
-        { type: "friendly_game", step: 2 },
-        { groupName: "Tuesday Crew", venues: { locked: false, count: 1 } },
-        "en",
-      )?.context?.parts,
-    ).toEqual(["Tuesday Crew", "1 Venue"]);
-  });
-
-  it("names the linked Venue for a locked picker", () => {
-    expect(
-      stepHeader(
-        { type: "friendly_game", step: 2 },
-        { groupName: "Karbabad Club", venues: { locked: true, count: 1 } },
-        "en",
-      )?.context?.parts,
-    ).toEqual(["Karbabad Club", "Linked Venue"]);
-  });
-
-  it("shows only the Group while its Venues load", () => {
-    expect(
-      stepHeader(
-        { type: "friendly_game", step: 2 },
-        { groupName: "Tuesday Crew", venues: null },
-        "en",
-      )?.context?.parts,
-    ).toEqual(["Tuesday Crew"]);
-  });
-
-  it("states the rating and Game team range for a Friendly tournament", () => {
+  it("says a Social's step 2 is where and when, with or without a Group", () => {
     const expected = {
       title: ["Social"],
-      subtitle: null,
-      context: {
-        icon: "trophy",
-        parts: ["Counts for your rating", "4 to 32 Game teams"],
-      },
+      subtitle: "Where and when. Format and players come next.",
+      context: null,
     };
     expect(
-      stepHeader({ type: "friendly_tournament", step: 2 }, NO_GROUP, "en"),
+      stepHeader({ type: "friendly_tournament", step: 2 }, GROUP_GAME, "en"),
     ).toEqual(expected);
     expect(
-      stepHeader({ type: "friendly_tournament", step: 2 }, WITH_GROUP, "en"),
+      stepHeader({ type: "friendly_tournament", step: 2 }, GROUP_GAME, "en"),
     ).toEqual(expected);
   });
 
   it("leaves steps 3 and 4 to the step summary", () => {
     expect(
-      stepHeader({ type: "friendly_game", step: 3 }, WITH_GROUP, "en"),
+      stepHeader({ type: "friendly_game", step: 3 }, GROUP_GAME, "en"),
     ).toBe(null);
     expect(
-      stepHeader({ type: "friendly_tournament", step: 4 }, WITH_GROUP, "en"),
+      stepHeader({ type: "friendly_tournament", step: 4 }, GROUP_GAME, "en"),
     ).toBe(null);
   });
 });
@@ -135,10 +96,10 @@ describe("nextStepTitle", () => {
 
   it("follows the Friendly tournament steps", () => {
     expect(nextStepTitle("friendly_tournament", 1, "en")).toBe(
-      "Where and size",
+      "Where and when",
     );
     expect(nextStepTitle("friendly_tournament", 2, "en")).toBe(
-      "Format and day",
+      "Format and players",
     );
     expect(nextStepTitle("friendly_tournament", 3, "en")).toBe(
       "Entry and review",
@@ -155,12 +116,9 @@ describe("nextStepTitle", () => {
 
   it("reads Arabic", () => {
     expect(nextStepTitle("friendly_game", 1, "ar")).toBe("المكان");
-    expect(
-      stepHeader({ type: "friendly_game", step: 2 }, NO_GROUP, "ar")?.title,
-    ).toEqual(["مباراة"]);
-    expect(stepHeader({ type: null, step: 1 }, NO_GROUP, "ar")).toEqual({
+    expect(stepHeader({ type: null, step: 1 }, GROUP_GAME, "ar")).toEqual({
       title: ["ماذا", "تنظّم؟"],
-      subtitle: "نبدأ بالملعب والوقت، ثم نكمل حسب اختيارك.",
+      subtitle: messagesFor("ar").socialCreate.type.hint,
       context: null,
     });
   });
@@ -246,6 +204,13 @@ describe("friendlyGameTimeHeader", () => {
     expect(header.hero).toBeUndefined();
   });
 
+  it("says who the Game is for before the day", () => {
+    expect(
+      friendlyGameTimeHeader({ ...base, audienceTitle: "Public game" }).context
+        ?.parts,
+    ).toEqual(["Public game, Tue 6 Oct 2026", "Seef Padel Club, Court 1"]);
+  });
+
   it("falls back to the Group without a Venue and skips an empty Court", () => {
     expect(
       friendlyGameTimeHeader({ ...base, venueName: null, courtName: null })
@@ -254,63 +219,52 @@ describe("friendlyGameTimeHeader", () => {
   });
 });
 
-describe("tournamentFormatHeader", () => {
+describe("socialSizeHeader", () => {
   const base = {
+    tournamentShape: "groups_only" as const,
     teamCount: 12,
-    matchTotal: 23,
+    venueCourtCount: 8,
     day: "2026-10-06",
+    startTime: "15:30",
+    finishTime: "19:00",
     venueName: "Seef Padel Club",
-    courtCount: 3,
     locale: "en" as const,
   };
 
-  it("shows Game teams and Matches with day, Venue and Courts", () => {
-    expect(tournamentFormatHeader(base)).toEqual({
+  it("leads with the size and its Court count, then the day with start to finish, then the Venue", () => {
+    expect(socialSizeHeader(base)).toEqual({
       title: [],
-      hero: { value: "12", unit: "Game teams", trailing: "23 Matches" },
+      hero: { value: "12", unit: "", trailing: "teams, 6 courts" },
       subtitle: null,
-      context: { parts: ["Tue 6 Oct 2026", "Seef Padel Club", "3 Courts"] },
+      context: {
+        parts: ["Tue 6 Oct, 3:30 PM to 7:00 PM", "Seef Padel Club"],
+        stacked: true,
+      },
     });
   });
 
-  it("drops the Match total when nothing can be counted", () => {
+  it("caps the Court count at the Courts the Venue has on record", () => {
     expect(
-      tournamentFormatHeader({ ...base, matchTotal: 0 }).hero?.trailing,
+      socialSizeHeader({ ...base, teamCount: 18, venueCourtCount: 4 }).hero
+        ?.trailing,
+    ).toBe("teams, 4 courts");
+  });
+
+  it("does not cap a Venue with no Court on record", () => {
+    expect(
+      socialSizeHeader({ ...base, venueCourtCount: 0 }).hero?.trailing,
+    ).toBe("teams, 6 courts");
+  });
+
+  it("counts players for an Americano", () => {
+    expect(
+      socialSizeHeader({ ...base, tournamentShape: "americano" }).hero,
+    ).toEqual({ value: "24", unit: "", trailing: "players, 6 courts" });
+  });
+
+  it("skips the day line until both times are picked and the Venue when it is missing", () => {
+    expect(
+      socialSizeHeader({ ...base, finishTime: "", venueName: null }).context,
     ).toBeNull();
-  });
-
-  it("skips the Courts count and the Venue when they are missing", () => {
-    expect(
-      tournamentFormatHeader({ ...base, venueName: null, courtCount: 0 })
-        .context?.parts,
-    ).toEqual(["Tue 6 Oct 2026"]);
-  });
-});
-
-describe("tournamentEntryHeader", () => {
-  const base = {
-    teamCount: 12,
-    matchTotal: 23,
-    day: "2026-10-06",
-    startTime: "09:00",
-    finishTime: "15:00",
-    courtCount: 3,
-    locale: "en" as const,
-  };
-
-  it("shows Game teams and Matches with day, window and Courts", () => {
-    expect(tournamentEntryHeader(base)).toEqual({
-      title: [],
-      hero: { value: "12", unit: "Game teams", trailing: "23 Matches" },
-      subtitle: null,
-      context: { parts: ["Tue 6 Oct 2026", "9:00 AM to 3:00 PM", "3 Courts"] },
-    });
-  });
-
-  it("skips the window without a finish and the Courts count without Courts", () => {
-    expect(
-      tournamentEntryHeader({ ...base, finishTime: "", courtCount: 0 }).context
-        ?.parts,
-    ).toEqual(["Tue 6 Oct 2026"]);
   });
 });

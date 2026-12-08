@@ -1,20 +1,26 @@
 import { spacing } from "@repo/design-tokens";
 import { Pressable, View } from "react-native";
 
+import type { PublicListing } from "@repo/domain/game-audience";
+
 import { useMessages } from "../i18n/locale-provider";
 import { Hairline } from "../primitives/hairline";
 import { Surface } from "../primitives/surface";
 import { Text } from "../primitives/text";
+import { ListingOrigin, ListingStrip } from "./public-listing";
 
 export function CardShell({
   label,
   onPress,
   footer,
+  listing,
   children,
 }: {
   label: string;
   onPress: () => void;
   footer?: React.ReactNode;
+  /** On the Public tab: where the Game comes from and how a new player gets in. */
+  listing?: PublicListing | null;
   children: React.ReactNode;
 }) {
   return (
@@ -25,7 +31,11 @@ export function CardShell({
         onPress={onPress}
         style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1 })}
       >
-        <View style={{ padding: spacing.surface, gap: 14 }}>{children}</View>
+        <View style={{ padding: spacing.surface, gap: 14 }}>
+          {listing ? <ListingOrigin listing={listing} /> : null}
+          {children}
+        </View>
+        {listing ? <ListingStrip listing={listing} /> : null}
       </Pressable>
       {footer}
     </Surface>

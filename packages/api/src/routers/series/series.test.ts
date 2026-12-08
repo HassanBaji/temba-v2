@@ -6,6 +6,7 @@ import { ZodError } from "zod";
 import {
   GameFormatEnum,
   GroupMemberRoleEnum,
+  gamePlayers,
   games,
   groupMembers,
   groupSeries,
@@ -19,8 +20,10 @@ import { messagesFor } from "@repo/i18n/messages";
 import { SERIES_RUNNING_MAX } from "@repo/domain/series";
 
 import { groupById } from "#src/routers/groups/byId";
+import { seriesById } from "#src/routers/series/byId";
 import { createSeries } from "#src/routers/series/create";
 import { endSeries } from "#src/routers/series/end";
+import { listSeriesForGroup } from "#src/routers/series/listForGroup";
 import { requireSeries } from "#src/series/series-link";
 
 const NOW = new Date("2026-11-21T10:00:00Z");
@@ -486,6 +489,61 @@ describe("requireSeries", () => {
         requireSeries(db, "00000000-0000-4000-8000-000000000000", "en"),
       );
       expect(missing.code).toBe("NOT_FOUND");
+    } finally {
+      await close();
+    }
+  });
+});
+
+describe("a Hidden Game as a Series' next Edition", () => {
+  it("is announced only to the Group's Organizers and the players on it", async () => {
+    const { db, close } = await createPgliteDb();
+    try {
+      const { owner, organizer, member, venue, group } = await setUp(
+        db,
+        "operator",
+      );
+      const seated = await insertUser(db, "seated@example.com");
+      await db
+        .insert(groupMembers)
+        .values({ groupId: group.id, userId: seated.id });
+      const { id } = await createSeries(db, seriesArgs(group.id, owner.id));
+      const [hidden] = await db
+        .insert(games)
+        .values({
+          name: "Sunday Social",
+          format: GameFormatEnum.FRIENDLY_GAME,
+          venueId: venue.id,
+          groupId: group.id,
+          createdBy: owner.id,
+          seriesId: id,
+          isHidden: true,
+          windowStart: new Date(NOW.getTime() + 24 * 60 * 60 * 1000),
+          windowEnd: new Date(NOW.getTime() + 26 * 60 * 60 * 1000),
+        })
+        .returning({ id: games.id });
+      await db
+        .insert(gamePlayers)
+        .values({ gameId: hidden?.id ?? "", userId: seated.id });
+
+      const nextFor = async (userId: string) => {
+        const list = await listSeriesForGroup(db, {
+          groupId: group.id,
+          userId,
+          now: NOW,
+        });
+        const series = await seriesById(db, { id, userId, now: NOW });
+        return {
+          list: list.running[0]?.next?.gameId ?? null,
+          series: series.nextEdition?.gameId ?? null,
+        };
+      };
+
+      expect(await nextFor(member.id)).toEqual({ list: null, series: null });
+      const shown = { list: hidden?.id, series: hidden?.id };
+      expect(await nextFor(owner.id)).toEqual(shown);
+      expect(await nextFor(organizer.id)).toEqual(shown);
+      expect(await nextFor(seated.id)).toEqual(shown);
     } finally {
       await close();
     }

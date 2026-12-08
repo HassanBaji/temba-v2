@@ -43,6 +43,8 @@ export function CreateGameScreen({
   const utils = api.useUtils();
   const locale = useLocale();
   const m = useMessages();
+  const { user } = useUser();
+  const operator = user?.publicMetadata.operator === true;
   const [now, setNow] = useState(() => new Date());
   const [state, rawDispatch] = useReducer(createReducer, undefined, () =>
     initialCreateState(
@@ -137,7 +139,7 @@ export function CreateGameScreen({
 
   const onFailed = useCallback(
     (error: { message: string; data?: { zodError?: unknown } | null }) => {
-      const failure = serverFailure(error, state.step);
+      const failure = serverFailure(error, state.step, state.type);
       setServerErrors(failure.fieldErrors);
       setFormMessage(failure.globalMessage);
       toast.show(failure.globalMessage ?? error.message);
@@ -146,7 +148,7 @@ export function CreateGameScreen({
         void refetchSeries();
       }
     },
-    [state.step, state.seriesId, refetchSeries, toast],
+    [state.step, state.type, state.seriesId, refetchSeries, toast],
   );
 
   const createGame = api.games.create.useMutation({
@@ -258,6 +260,8 @@ export function CreateGameScreen({
       picker={venuesWanted ? slotOf(picker) : null}
       series={{ options: seriesAttach.options, picked: pickedSeries }}
       pending={pending}
+      operator={operator}
+      fromGroupId={groupId}
       dispatch={dispatch}
       onBack={onBack}
       onContinue={onContinue}

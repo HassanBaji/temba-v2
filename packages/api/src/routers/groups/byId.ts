@@ -56,6 +56,8 @@ import { mayCreateGameOnGroup } from "#src/games/access";
 import {
   americanoDayFinished,
   americanoMatchState,
+  americanoPostedRoundCount,
+  americanoStartedRounds,
   americanoResults,
   loadAmericanoFixedPairs,
   loadAmericanoMatches,
@@ -65,6 +67,7 @@ import {
   applyViewerLevelRangeToHubRows,
   hubListColumns,
   hubListWith,
+  hubRowListedForViewer,
   myTournamentFromRow,
   poolTablesFromRow,
   toHubListRow,
@@ -90,7 +93,6 @@ import {
   postedKnockoutRounds,
 } from "@repo/domain/tournament-knockout-view";
 import { hasKnockout, isDrawnTournament } from "@repo/domain/tournament-rounds";
-import { tournamentMatchMinutes } from "@repo/domain/tournament-sizing";
 import { matchOutcome } from "@repo/domain/match-outcome";
 import { isFootballBib, type FootballBib } from "@repo/domain/football-lineup";
 import {
@@ -124,6 +126,7 @@ import { isGroupApprover } from "#src/groups/helpers/is-group-approver";
 import { requireGroup } from "#src/groups/helpers/require-group";
 import {
   groupFormMarks,
+  formMatchTime,
   type GroupFormMatch,
 } from "@repo/domain/member-form-marks";
 import {
@@ -226,6 +229,7 @@ type GroupGameMatch = {
   startTime: Date | null;
   status: string | null;
   createdAt: Date;
+  roundNumber?: number | null;
   court?: { name: string } | null;
   slot1GameTeam: GroupSlotTeam;
   slot2GameTeam: GroupSlotTeam;
@@ -274,7 +278,11 @@ function playedMatchForViewer(
     if (left !== right) {
       return right - left;
     }
-    return b.createdAt.getTime() - a.createdAt.getTime();
+    // A Social's Matches share one moment: the later Round is the later Match.
+    return (
+      (b.roundNumber ?? 0) - (a.roundNumber ?? 0) ||
+      b.createdAt.getTime() - a.createdAt.getTime()
+    );
   });
   for (const match of sorted) {
     const viewerSlot = seatedUserSlotOnMatch(
@@ -409,6 +417,7 @@ async function americanoPlayedSocial(
     return null;
   }
   const finished = americanoDayFinished(matchRows);
+  const startedOf = americanoStartedRounds(matchRows, game, now);
   const table = americanoTable(
     players.map((player) => player.gamePlayerId),
     americanoResults(matchRows),
@@ -437,8 +446,7 @@ async function americanoPlayedSocial(
           matches: matchRows.map((row) => ({
             roundNumber: row.roundNumber,
             courtName: row.court?.name ?? null,
-            startTime: row.startTime,
-            state: americanoMatchState(row, now),
+            state: americanoMatchState(row, startedOf(row)),
             slot1PlayerIds: row.slot1,
             slot2PlayerIds: row.slot2,
             slot1GamesWon: row.sets[0]?.slot1GamesWon ?? null,
@@ -446,8 +454,8 @@ async function americanoPlayedSocial(
           })),
           table,
           viewerGamePlayerId: viewer.gamePlayerId,
-          roundCount: game.roundCount ?? 0,
-          matchMinutes: tournamentMatchMinutes(game.matchMinutes),
+          roundCount: americanoPostedRoundCount(matchRows),
+          matchMinutes: game.matchMinutes,
           finished,
         })
       : null,
@@ -1073,6 +1081,7 @@ export async function groupById(
           id: true,
           gameId: true,
           startTime: true,
+          completedAt: true,
           status: true,
           createdAt: true,
           slot1GameTeamId: true,
@@ -1156,7 +1165,11 @@ export async function groupById(
   );
   const upcomingRows = await withSeriesEditions(
     database,
-    filterAndSortHomeUpcomingGames(groupGameRows, new Set([group.id]), now),
+    filterAndSortHomeUpcomingGames(
+      groupGameRows.filter((row) => hubRowListedForViewer(row, viewer)),
+      new Set([group.id]),
+      now,
+    ),
   );
   const upcomingGames = await applyViewerLevelRangeToHubRows(
     database,
@@ -1226,7 +1239,7 @@ export async function groupById(
       formMatches.push({
         ...occupants,
         status: match.status,
-        startTime: match.startTime,
+        startTime: formMatchTime(match, game),
         createdAt: match.createdAt,
         sets: match.sets,
       });

@@ -140,6 +140,7 @@ export const mobileGameDetails = {
       price: "Price",
       level: "Level range",
       genderTag: "Who it’s for",
+      joinSettings: "Joining",
       rounds: "Rounds",
       season: "Season",
       series: "Series",
@@ -147,7 +148,7 @@ export const mobileGameDetails = {
       teams: "Teams",
       courts: "Courts",
       players: "Players",
-      matchLength: "Match length",
+      matchLength: "Game length",
     },
     movedToWaitlist: (n: number) =>
       plural("en", n, {

@@ -571,6 +571,10 @@ describe("hub row poolMatch field", { timeout: 30_000 }, () => {
         (row) => row.id === seeded.gameId && row.matchId != null,
       );
       expect(matchRows).toHaveLength(3);
+      // The Social names no Court, so each Match reads its Court number.
+      for (const row of matchRows) {
+        expect(row.courtName).toMatch(/^Court [12]$/);
+      }
       for (const row of matchRows) {
         expect(row.poolMatch).toEqual({
           poolLabel: "A",

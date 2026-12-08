@@ -195,7 +195,8 @@ export type GameInviteLinkOutcome =
   | "registered"
   | "waitlisted"
   | "already"
-  | "waiting_for_partner";
+  | "waiting_for_partner"
+  | "requested";
 
 export function inviteLinkJoinLabel(
   name: string,
@@ -218,6 +219,9 @@ export function inviteLinkAcceptToast(
   }
   if (outcome === "waiting_for_partner") {
     return m.link.waitingForPartnerToast;
+  }
+  if (outcome === "requested") {
+    return messagesFor(locale).game.joinApproval.sentToast;
   }
   if (outcome === "waitlisted") {
     return joinedGroup

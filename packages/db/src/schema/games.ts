@@ -24,6 +24,7 @@ import { gameWaitlist } from "./game-waitlist";
 import { gameMemberInvites } from "./game-member-invites";
 import { gameInviteLinks } from "./game-invite-links";
 import { gameLevelRangeRequests } from "./game-level-range-requests";
+import { gameJoinRequests } from "./game-join-requests";
 import { gameMvpVotes } from "./marks";
 import { gamePayments } from "./game-payments";
 import { challenges } from "./challenges";
@@ -66,6 +67,12 @@ export const games = pgTable(
       .notNull()
       .references(() => venues.id, { onDelete: "restrict" }),
     isPublic: boolean("is_public").notNull().default(false),
+    /** On a Group's Game shown in Public: a new player asks the Group first, or joins it straight away (ADR-0122). */
+    newPlayersAsk: boolean("new_players_ask").notNull().default(true),
+    /** Organizers approve who joins: Register and the Invite link send a Game join request (ADR-0121). */
+    requiresApproval: boolean("requires_approval").notNull().default(false),
+    /** A Hidden Game: left off the Game lists, and joined only through an Invite door or an Organizer's add (ADR-0121). */
+    isHidden: boolean("is_hidden").notNull().default(false),
     rated: boolean("rated").notNull().default(true),
     /** Moves the Group Level (ADR-0053). `rated` alone says whether it moves the Temba Level. */
     groupRated: boolean("group_rated").notNull().default(false),
@@ -76,7 +83,10 @@ export const games = pgTable(
     poolCount: integer("pool_count"),
     tournamentShape: tournamentShapes("tournament_shape"),
     qualifiersPerPool: integer("qualifiers_per_pool"),
+    /** A Social's Game length. Optional: it only runs the Live board's Round clock (ADR-0117). */
     matchMinutes: integer("match_minutes"),
+    /** A Social's Court count, worked out from its size at create (ADR-0117). */
+    courtCount: integer("court_count"),
     roundCount: integer("round_count"),
     drawPostedAt: timestamp("draw_posted_at"),
     /** King of the court: when the Organizer first posted the final order. */
@@ -169,6 +179,7 @@ export const gameRelations = relations(games, ({ one, many }) => ({
   memberInvites: many(gameMemberInvites),
   inviteLinks: many(gameInviteLinks),
   levelRangeRequests: many(gameLevelRangeRequests),
+  joinRequests: many(gameJoinRequests),
   mvpVotes: many(gameMvpVotes),
   payments: many(gamePayments),
 }));

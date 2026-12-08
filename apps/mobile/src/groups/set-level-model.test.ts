@@ -46,6 +46,17 @@ describe("setLevelView", () => {
     );
   });
 
+  it("starts a member above B- at the Level ceiling, and says where they are", () => {
+    const view = setLevelView(
+      entry({ level: "5.3", levelBand: "B2", levelProvisional: false }),
+      "en",
+    );
+    expect(view.currentTenths).toBe(53);
+    expect(view.startTenths).toBe(48);
+    expect(view.wasLabel).toBe("was B 5.3");
+    expect(setLevelUnchanged(view, view.startTenths)).toBe(false);
+  });
+
   it("starts a member with no Rating at Level 3.0", () => {
     const view = setLevelView(
       entry({ level: null, levelBand: null, levelProvisional: true }),

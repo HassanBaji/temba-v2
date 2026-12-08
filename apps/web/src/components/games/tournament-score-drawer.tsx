@@ -189,7 +189,8 @@ export function TournamentScoreDrawer({
   teams: ReadonlyMap<string, RoundsTeam>;
   viewerUserId: string;
   isOrganizer: boolean;
-  matchMinutes: number;
+  /** Null when the Social has no Game length. */
+  matchMinutes: number | null;
   rated: boolean;
   actions: TournamentRoundsActions;
   onClose: () => void;

@@ -18,10 +18,12 @@ import { confirmMatchResult } from "#src/routers/games/confirmMatchResult";
 import { createTournament } from "#src/routers/games/createTournament";
 import { drawPools } from "#src/routers/games/drawPools";
 import { enterTournamentScore } from "#src/routers/games/enterTournamentScore";
+import { listCourts } from "#src/routers/games/listCourts";
 import { listMyMatchHistoryRows } from "#src/routers/games/listMyMatchHistory";
 import { postPoolDraw } from "#src/routers/games/postPoolDraw";
 import { registerSeat } from "#src/routers/games/registerSeat";
 import { tournamentRounds } from "#src/routers/games/tournamentRounds";
+import { updateGameCourts } from "#src/routers/games/updateCourts";
 import { updateMatch } from "#src/routers/games/updateMatch";
 import { createPgliteDb, type TestDatabase } from "@repo/db/testing";
 
@@ -151,7 +153,6 @@ async function seedPostedTournament(database: TestDatabase, prefix: string) {
     userId: owner.id,
   });
   const windowStart = new Date("2026-09-20T18:00:00.000Z");
-  const windowEnd = new Date("2026-10-04T18:45:00.000Z");
   const created = await createTournament(database, {
     createdBy: owner.id,
     name: "Autumn Friendly",
@@ -164,13 +165,8 @@ async function seedPostedTournament(database: TestDatabase, prefix: string) {
     courtIds: [courtA.id, courtB.id],
     matchMinutes: 45,
     windowStart,
-    windowEnd: new Date(windowStart.getTime() + 24 * 60 * 60 * 1000),
+    windowEnd: new Date(windowStart.getTime() + 4 * 60 * 60 * 1000),
   });
-  // Legacy multi-week rows still schedule. Create refuses this window.
-  await database
-    .update(games)
-    .set({ windowEnd })
-    .where(eq(games.id, created.id));
   const players = await insertNamedUsers(database, prefix, 8);
   for (const player of players) {
     await database.insert(groupMembers).values({
@@ -190,6 +186,7 @@ async function seedPostedTournament(database: TestDatabase, prefix: string) {
   });
   return {
     owner,
+    venue,
     courtA,
     courtB,
     gameId: created.id,
@@ -413,26 +410,26 @@ describe("Pool Match play", () => {
     }
   });
 
-  it("lets an Organizer change one Pool Match time or Court without redrawing", async () => {
+  it("lets an Organizer move one Pool Match to another Court without redrawing, and gives it no clock time", async () => {
     const { db, close } = await createPgliteDb();
     try {
       const seeded = await seedPostedTournament(db, "reschedule");
       const before = await db.query.matches.findMany({
         where: eq(matches.gameId, seeded.gameId),
       });
-      const target = before.find((row) => row.roundNumber === 2);
+      const target = before.find(
+        (row) => row.roundNumber === 2 && row.courtId === seeded.courtA.id,
+      );
       if (!target) {
-        throw new Error("Expected a Round 2 Match");
+        throw new Error("Expected a Round 2 Match on Court 1");
       }
-      const newStart = new Date("2026-09-28T19:30:00.000Z");
-      const newEnd = new Date("2026-09-28T20:15:00.000Z");
 
       await updateMatch(db, {
         gameId: seeded.gameId,
         userId: seeded.owner.id,
         matchId: target.id,
-        startTime: newStart,
-        endTime: newEnd,
+        startTime: new Date("2026-09-20T19:30:00.000Z"),
+        endTime: new Date("2026-09-20T20:15:00.000Z"),
         durationInMinutes: 45,
         courtId: seeded.courtB.id,
         slot1GameTeamId: target.slot1GameTeamId,
@@ -445,8 +442,9 @@ describe("Pool Match play", () => {
       expect(after).toHaveLength(before.length);
       const updated = after.find((row) => row.id === target.id);
       expect(updated).toMatchObject({
-        startTime: newStart,
-        endTime: newEnd,
+        startTime: null,
+        endTime: null,
+        durationInMinutes: null,
         courtId: seeded.courtB.id,
         slot1GameTeamId: target.slot1GameTeamId,
         slot2GameTeamId: target.slot2GameTeamId,
@@ -455,7 +453,7 @@ describe("Pool Match play", () => {
       const untouched = after.filter((row) => row.id !== target.id);
       for (const row of untouched) {
         const original = before.find((item) => item.id === row.id);
-        expect(row.startTime).toEqual(original?.startTime);
+        expect(row.courtNumber).toEqual(original?.courtNumber);
         expect(row.courtId).toEqual(original?.courtId);
         expect(row.roundNumber).toEqual(original?.roundNumber);
       }
@@ -496,6 +494,64 @@ describe("Pool Match play", () => {
         slot1GameTeamId: target.slot1GameTeamId,
         slot2GameTeamId: target.slot2GameTeamId,
       });
+    } finally {
+      await close();
+    }
+  });
+
+  it("holds a Match to the named Courts while every Court is named, and to any Court of the Venue once fewer are", async () => {
+    const { db, close } = await createPgliteDb();
+    try {
+      const seeded = await seedPostedTournament(db, "any-court");
+      const courtC = await insertCourt(db, seeded.venue.id, "Court 3");
+      const elsewhere = await insertVenue(db);
+      const foreign = await insertCourt(db, elsewhere.id, "Court 1");
+      const target = (
+        await db.query.matches.findMany({
+          where: eq(matches.gameId, seeded.gameId),
+        })
+      ).find((row) => row.roundNumber === 1)!;
+      const moveTo = (courtId: string) =>
+        updateMatch(db, {
+          gameId: seeded.gameId,
+          userId: seeded.owner.id,
+          matchId: target.id,
+          courtId,
+        });
+      const offered = async () =>
+        (
+          await listCourts(db, {
+            gameId: seeded.gameId,
+            userId: seeded.owner.id,
+          })
+        ).map((court) => court.name);
+
+      expect(await offered()).toEqual(["Court 1", "Court 2"]);
+      await expect(moveTo(courtC.id)).rejects.toThrow(
+        "Court must be one of the Courts recorded on this Game",
+      );
+
+      await updateGameCourts(db, {
+        gameId: seeded.gameId,
+        userId: seeded.owner.id,
+        courtIds: [seeded.courtA.id],
+      });
+      expect(await offered()).toEqual(["Court 1", "Court 2", "Court 3"]);
+      await expect(moveTo(courtC.id)).resolves.toEqual({ ok: true });
+      const moved = await db.query.matches.findFirst({
+        where: eq(matches.id, target.id),
+      });
+      expect(moved?.courtId).toBe(courtC.id);
+      await expect(moveTo(foreign.id)).rejects.toThrow(
+        "Court must belong to this Game's Venue",
+      );
+
+      await updateGameCourts(db, {
+        gameId: seeded.gameId,
+        userId: seeded.owner.id,
+        courtIds: [],
+      });
+      await expect(moveTo(seeded.courtB.id)).resolves.toEqual({ ok: true });
     } finally {
       await close();
     }

@@ -27,8 +27,8 @@ function given<T>(requested: T | undefined, current: T): T {
 }
 
 // A Knockout Match keeps the sides the tree gave it, and a Match with a score
-// keeps the teams that played it; only its Court and time are the
-// organizer's to change.
+// keeps the teams that played it; only its Court is the organizer's to
+// change.
 function matchSides(
   match: MatchRow,
   input: MatchUpdateInput,
@@ -64,18 +64,13 @@ function matchSides(
   return sides;
 }
 
-// Only the fields the organizer sent change. A new start or end without a
-// duration takes its duration from the two times.
-function patchedTimes(match: MatchRow, input: MatchUpdateInput) {
-  const timesChange =
-    input.startTime !== undefined || input.endTime !== undefined;
+// A Social's Match has no clock time (ADR-0117), so only its Court is the
+// organizer's to move. Times stored on an older Social are kept as they are.
+function patchedPlace(match: MatchRow, input: MatchUpdateInput) {
   return {
-    startTime: given(input.startTime, match.startTime),
-    endTime: given(input.endTime, match.endTime),
-    durationInMinutes: given(
-      input.durationInMinutes,
-      timesChange ? null : match.durationInMinutes,
-    ),
+    startTime: match.startTime,
+    endTime: match.endTime,
+    durationInMinutes: match.durationInMinutes,
     courtId: given(input.courtId, match.courtId),
   };
 }
@@ -121,7 +116,7 @@ export async function updateTournamentMatch(
     columns: { id: true },
   });
   const input: TournamentMatchInput = {
-    ...patchedTimes(match, update),
+    ...patchedPlace(match, update),
     ...matchSides(match, update, set != null, locale),
   };
   await applyMatchSides(database, game.id, input, locale);

@@ -10,6 +10,7 @@ import {
   matchGoals,
   performanceRatingResults,
   ratingEvents,
+  ratings,
 } from "@repo/db";
 import {
   levelCheckVerdictBand,
@@ -20,6 +21,8 @@ import {
   type RatingHistoryItemData,
   type RatingHistoryLadder,
 } from "@repo/domain/rating-history";
+import { lowerBandOutcome } from "@repo/domain/game-rating-impact";
+import { heldAtBand } from "@repo/domain/level-ceiling";
 import type { Sport } from "@repo/domain/sport";
 import { sportSchema } from "@repo/validators/sport";
 
@@ -330,7 +333,7 @@ export async function ratingHistory(
     disputes,
     kingGameById,
     tierEntries,
-    ratingByMatch,
+    ratedMatchIds,
     goalsByMatch,
   ] = await Promise.all([
     ratingHistoryMatches(database, [
@@ -354,12 +357,9 @@ export async function ratingHistory(
       ),
     ),
     footballMatchIds.length === 0
-      ? new Map<string, number>()
+      ? new Set<string>()
       : database
-          .select({
-            matchId: performanceRatingResults.matchId,
-            ratingHundredths: performanceRatingResults.ratingHundredths,
-          })
+          .select({ matchId: performanceRatingResults.matchId })
           .from(performanceRatingResults)
           .where(
             and(
@@ -367,10 +367,7 @@ export async function ratingHistory(
               inArray(performanceRatingResults.matchId, footballMatchIds),
             ),
           )
-          .then(
-            (rows) =>
-              new Map(rows.map((row) => [row.matchId, row.ratingHundredths])),
-          ),
+          .then((rows) => new Set(rows.map((row) => row.matchId))),
     footballMatchIds.length === 0
       ? new Map<string, number>()
       : database
@@ -385,6 +382,19 @@ export async function ratingHistory(
           .then((rows) => new Map(rows.map((row) => [row.matchId, row.goals]))),
   ]);
   const tierEntryById = new Map(tierEntries.map((entry) => [entry.id, entry]));
+  const ceilingBand = page.some(
+    (entry) =>
+      (entry.source === "event" && entry.row.event.ceilingPart !== null) ||
+      (entry.source === "award" && entry.row.award.ceilingPart !== null) ||
+      (entry.source === "check" && entry.row.check.ceilingPart !== null),
+  )
+    ? ((
+        await database.query.ratings.findFirst({
+          where: and(eq(ratings.userId, userId), eq(ratings.sport, "padel")),
+          columns: { ceilingBand: true },
+        })
+      )?.ceilingBand ?? null)
+    : null;
 
   const entries = page.flatMap((entry): RatingHistoryItemData[] => {
     if (entry.source === "confirmed") {
@@ -415,13 +425,17 @@ export async function ratingHistory(
           muAfter: event.muAfter,
           venueName: game?.venue?.name ?? null,
           sets: match ? setsFromSideOf(match, userId) : null,
+          lowerBand: lowerBandOutcome(event.lowerBandPart, event.outcomeScore),
+          heldAt:
+            event.ceilingPart === null
+              ? null
+              : heldAtBand({ muAfter: event.muAfter, ceilingBand }),
           football:
             event.sport === "football"
               ? {
-                  ratingHundredths:
-                    event.performancePart == null
-                      ? null
-                      : (ratingByMatch.get(event.matchId) ?? null),
+                  rated:
+                    event.performancePart != null &&
+                    ratedMatchIds.has(event.matchId),
                   goals:
                     event.goalsPart == null
                       ? 0
@@ -461,6 +475,10 @@ export async function ratingHistory(
           venueName: game?.venueName ?? null,
           finalPlace: award.finalPlace,
           teamCount: game?.teamCount ?? 0,
+          heldAt:
+            award.ceilingPart === null
+              ? null
+              : heldAtBand({ muAfter: award.muAfter, ceilingBand }),
         },
       ];
     }
@@ -479,6 +497,10 @@ export async function ratingHistory(
             levelCheckVerdictLevel(check.verdictLevelHundredths),
           ),
           agreed: check.agreed,
+          heldAt:
+            check.ceilingPart === null
+              ? null
+              : heldAtBand({ muAfter: check.muAfter, ceilingBand }),
         },
       ];
     }

@@ -7,6 +7,10 @@ import {
   formatHomeCountdown,
   formatHomeKickoff,
 } from "@repo/domain/home-countdown";
+import {
+  joinActionLabel,
+  joinRequestIsPending,
+} from "@repo/domain/game-join-settings";
 import { gameCardRatingTag } from "@repo/domain/game-rating-impact";
 import type { HubGameRow } from "@repo/domain/hub-game-row";
 import { formatLevelRangeLabel } from "@repo/domain/level-range";
@@ -47,8 +51,14 @@ import { Hatch } from "../primitives/hatch";
 import { Text } from "../primitives/text";
 import { SeriesHeadingLine } from "../series/series-hero-line";
 import { CardBand, CardFooter, CardShell } from "./card-parts";
+import { usePublicListing } from "./public-listing";
 import type { GameCardActions } from "./game-card";
 import { GenderTag } from "./gender-tag";
+import {
+  hasJoinSettingsTags,
+  JoinSettingsTags,
+  RequestedMark,
+} from "./join-settings-tags";
 import { useNow } from "./use-now";
 
 type Occupant = HubGameRow["sides"][number]["left"];
@@ -253,11 +263,13 @@ export function TournamentCard({
   const openFlag = showsTournamentOpenFlag(game);
   const amount = formatPricePerPlayerFils(game.pricePerPlayerFils, locale);
   const bandLabel = messages.tournament.card.bandLabel;
+  const listing = usePublicListing(game);
 
   return (
     <CardShell
       label={[title, bandLabel, dateLine].filter(Boolean).join(", ")}
       onPress={() => actions.onOpen(game.id)}
+      listing={listing}
       footer={
         <CardFooter>
           <View style={{ flex: 1, minWidth: 0, flexDirection: "row", gap: 6 }}>
@@ -269,29 +281,43 @@ export function TournamentCard({
               </Text>
             ) : null}
           </View>
-          <Button
-            label={tournamentCardActionLabel(action, locale)}
-            size="sm"
-            variant={
-              interactive || action === "invite_partner" ? "default" : "outline"
-            }
-            pending={pending}
-            onPress={() => {
-              // An Americano seat has no side to ask for (ADR-0094).
-              if (
-                action === "join" &&
-                isAmericano(game.format, game.tournamentShape)
-              ) {
-                actions.onRegister(game.id);
-              } else if (action === "join") {
-                onPickSeat(game);
-              } else if (action === "join_waitlist") {
-                actions.onJoinWaitlist(game);
-              } else {
-                actions.onOpen(game.id);
+          {joinRequestIsPending(game) ? (
+            <RequestedMark />
+          ) : (
+            <Button
+              label={
+                interactive
+                  ? joinActionLabel(
+                      game,
+                      tournamentCardActionLabel(action, locale),
+                      locale,
+                    )
+                  : tournamentCardActionLabel(action, locale)
               }
-            }}
-          />
+              size="sm"
+              variant={
+                interactive || action === "invite_partner"
+                  ? "default"
+                  : "outline"
+              }
+              pending={pending}
+              onPress={() => {
+                // An Americano seat has no side to ask for (ADR-0094).
+                if (
+                  action === "join" &&
+                  isAmericano(game.format, game.tournamentShape)
+                ) {
+                  actions.onRegister(game.id);
+                } else if (action === "join") {
+                  onPickSeat(game);
+                } else if (action === "join_waitlist") {
+                  actions.onJoinWaitlist(game);
+                } else {
+                  actions.onOpen(game.id);
+                }
+              }}
+            />
+          )}
         </CardFooter>
       }
     >
@@ -333,7 +359,7 @@ export function TournamentCard({
         <Text size="h2" width="expanded" weight="bold" numberOfLines={2}>
           {title}
         </Text>
-        {dateLine || game.genderTag ? (
+        {dateLine || game.genderTag || hasJoinSettingsTags(game) ? (
           <View
             style={{
               flexDirection: "row",
@@ -345,7 +371,17 @@ export function TournamentCard({
             }}
           >
             {dateLine ? <Text>{dateLine}</Text> : null}
-            <GenderTag genderTag={game.genderTag} />
+            <View
+              style={{
+                flexDirection: "row",
+                flexWrap: "wrap",
+                alignItems: "center",
+                gap: 6,
+              }}
+            >
+              <GenderTag genderTag={game.genderTag} />
+              <JoinSettingsTags game={game} />
+            </View>
           </View>
         ) : null}
         {subLine ? (

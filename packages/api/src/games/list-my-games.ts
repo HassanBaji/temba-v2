@@ -9,6 +9,7 @@ import { isKingOfTheCourt } from "@repo/domain/tournament-king";
 import { DEFAULT_LOCALE, type Locale } from "@repo/i18n/locale";
 
 import {
+  hubRowListedForViewer,
   participantGameIdsForViewer,
   queryHubGames,
   toHubListRow,
@@ -109,6 +110,7 @@ export async function listMyGamesHubRows(
     ),
   );
   const candidates = (rows as HubQueryRow[])
+    .filter((row) => hubRowListedForViewer(row, viewer))
     // A King of the court Game moves to Played once its final order is
     // posted, and an Americano once its day is finished.
     .filter((row) => row.finalOrderPostedAt == null)

@@ -198,7 +198,7 @@ export const tournament = {
   },
   sizing: {
     oneDayOverrun:
-      "هذا يتجاوز وقت الانتهاء. أضف ملعبًا أو قلّل الجولات أو استقبل فرقًا أقل.",
+      "بهذه المدة للمباراة تتجاوز الجولات وقت الانتهاء. قلّل الجولات أو قصّر مدة المباراة أو استقبل فرقًا أقل.",
     createHeadingLead: "سوشيال جديد،",
     createHeadingTrail: "عدة جولات",
     createHeading: "سوشيال جديد، عدة جولات",
@@ -221,7 +221,6 @@ export const tournament = {
     howPeopleJoin: "كيف ينضم اللاعبون",
     aloneOrWithPartner: "وحدك أو مع شريك",
     withPartnerOnly: "مع شريك فقط",
-    lastMatchFinish: (clock: string) => `ستنتهي آخر مباراة في ${clock}.`,
     poolSizeClause: (count: number, size: number) =>
       plural("ar", count, {
         one: `مجموعة واحدة من ${size}`,
@@ -669,7 +668,6 @@ export const tournament = {
     roundNotMade: (round: number) => `لم تُنشأ الجولة ${round} بعد`,
     postRoundFirst: (round: number) => `انشر الجولة ${round} أولًا`,
     roundNotComplete: (round: number) => `الجولة ${round} غير مكتملة`,
-    roundRecordCourts: "سجّل الملاعب قبل نشر جولة",
     roundAlreadyPosted: "نُشرت هذه الجولة بالفعل",
     pickPairedTeam: "اختر فريقًا يلعب ضد فريق آخر في هذه الجولة",
     samePool: "اجمع فريقين من المجموعة نفسها",
@@ -711,11 +709,9 @@ export const tournament = {
     notHalfTeams: "يجب أن يكون الفريقان نصفي فريق",
     postDrawCancelled: "لا يمكن نشر قرعة المجموعات في سوشيال ملغى",
     postDrawFriendly: "نشر قرعة المجموعات متاح في السوشيال",
-    postDrawWindow: "حدّد موعد السوشيال قبل نشر قرعة المجموعات",
     postHalfTeams: (names: string) =>
       `لا يمكن نشر قرعة المجموعات مع وجود أنصاف فرق: ${names}`,
     postBelowMinimum: "يحتاج نشر قرعة المجموعات إلى 4 فرق مكتملة على الأقل",
-    postRecordCourts: "سجّل الملاعب قبل نشر قرعة المجموعات",
     drawNoMatches: "لم تُنتج قرعة المجموعات أي مباراة",
     drawKnockoutFirst: "أجرِ قرعة خروج المغلوب قبل النشر",
     drawGroupsFirst: "أجرِ قرعة المجموعات قبل النشر",

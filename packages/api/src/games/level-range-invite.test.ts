@@ -195,7 +195,11 @@ describe("Game Level range Lookup, Invite link, and promote", () => {
         sideIndex: 1,
         position: "right",
       });
-      expect(otherSeat).toEqual({ ok: true, waitlisted: false });
+      expect(otherSeat).toEqual({
+        ok: true,
+        waitlisted: false,
+        requested: false,
+      });
     } finally {
       await close();
     }
@@ -367,7 +371,11 @@ describe("Game Level range Lookup, Invite link, and promote", () => {
         gameId: game.id,
         userId: waiting.id,
       });
-      expect(waitlisted).toEqual({ ok: true, waitlisted: true });
+      expect(waitlisted).toEqual({
+        ok: true,
+        waitlisted: true,
+        requested: false,
+      });
 
       await updateGameLevelRange(db, {
         gameId: game.id,

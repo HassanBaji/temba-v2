@@ -50,6 +50,7 @@ import {
   type OpenSeatAction,
 } from "~/components/games/game-lineup-section";
 import { GameOverviewPanel } from "~/components/games/game-overview-panel";
+import { socialCourtCountOf } from "~/components/games/social-estimate-line";
 import { GamePlayersPanel } from "~/components/games/game-players-panel";
 import {
   GameRatingImpactBlock,
@@ -85,9 +86,10 @@ import { SeriesFactRows } from "~/components/series/series-fact-rows";
 import { SeriesGameCard } from "~/components/series/series-game-card";
 import { isPublicGame } from "@repo/domain/game-rating-scope";
 import { gameEditSectionsFor } from "@repo/domain/game-edit-form";
+import { joinActionLabel } from "@repo/domain/game-join-settings";
 import {
   cancelGameConsequence,
-  gameJoinToast,
+  gameJoinResultToast,
   gameToast,
   leaveGameOrganizerConsequence,
   teamRegisterToast,
@@ -166,6 +168,10 @@ import {
 } from "@repo/domain/tournament-join";
 import { isTournamentFinished } from "@repo/domain/tournament-finished";
 import { tournamentRoundsPlan } from "@repo/domain/tournament-organizer";
+import {
+  socialEstimate,
+  socialEstimateLine,
+} from "@repo/domain/social-estimate";
 import { isKingOfTheCourt } from "@repo/domain/tournament-king";
 import { isAmericano } from "@repo/domain/tournament-americano";
 import { awaitsOrganizerTeams } from "@repo/domain/alone-teams";
@@ -299,7 +305,7 @@ export default function GameHomePage({
 
   const registerSeat = api.games.registerSeat.useMutation({
     onSuccess: async (result) => {
-      toast.success(gameJoinToast(result.waitlisted, locale));
+      toast.success(gameJoinResultToast(result, locale));
       await utils.games.byId.invalidate({ id });
       await utils.games.listMyGames.invalidate();
       await utils.users.home.invalidate();
@@ -346,7 +352,7 @@ export default function GameHomePage({
 
   const registerWithPartner = api.games.registerWithPartner.useMutation({
     onSuccess: async (result) => {
-      toast.success(gameJoinToast(result.waitlisted, locale));
+      toast.success(gameJoinResultToast(result, locale));
       setPartnerQuery("");
       setSelectedPartner([]);
       setPartnerSide("");
@@ -912,10 +918,33 @@ export default function GameHomePage({
     ? friendlyGameHomeTitle(data.groupId, data.groupName, locale)
     : g.title;
   const isOrganizerActive = data.isOrganizer && !data.cancelledAt;
+  const courtCount = socialCourtCountOf(data);
   const roundsPlan = tournamentRoundsPlan(
-    { ...data, teamsAllowed: edit.draft.teamCount ?? data.teamsAllowed },
+    {
+      ...data,
+      teamsAllowed: edit.draft.teamCount ?? data.teamsAllowed,
+      courtCount,
+    },
     edit.draft.roundCount,
   );
+  const roundsEstimate =
+    roundsPlan?.overruns && data.windowStart && data.windowEnd
+      ? socialEstimate({
+          roundMatches: roundsPlan.rounds.roundMatches,
+          courtCount,
+          matchMinutes: data.matchMinutes,
+          windowStart: data.windowStart,
+          windowEnd: data.windowEnd,
+        })
+      : null;
+  const roundsOverrunLine =
+    roundsEstimate && data.matchMinutes != null && data.windowEnd
+      ? socialEstimateLine(
+          roundsEstimate,
+          { matchMinutes: data.matchMinutes, windowEnd: data.windowEnd },
+          locale,
+        )
+      : null;
   const showMenu = isOrganizerActive;
   const primaryLeave = data.isRegistered && data.canLeave && !data.isWaitlisted;
   const primaryLeaveWaitlist = data.isWaitlisted;
@@ -954,7 +983,7 @@ export default function GameHomePage({
             disabled={registerSeat.isPending}
             onClick={() => openJoinPicker()}
           >
-            {m.game.cta.join}
+            {joinActionLabel(data, m.game.cta.join, locale)}
           </Button>
         ) : null}
         {headerJoinWaitlist ? (
@@ -964,7 +993,7 @@ export default function GameHomePage({
             disabled={registerSeat.isPending}
             onClick={() => registerSeat.mutate({ gameId: id })}
           >
-            {m.game.cta.joinWaitlist}
+            {joinActionLabel(data, m.game.cta.joinWaitlist, locale)}
           </Button>
         ) : null}
       </>
@@ -1420,6 +1449,7 @@ export default function GameHomePage({
                     figures={heroFigures}
                     series={data.series}
                     genderTag={data.genderTag}
+                    joinSettings={data}
                     actions={heroActions}
                   />
                   {data.series ? (
@@ -1465,6 +1495,11 @@ export default function GameHomePage({
               <FriendlyGameCtaBar
                 family={ctaFamily}
                 lines={ctaLines}
+                joinLabel={
+                  data.viewerNeedsApproval
+                    ? m.game.joinApproval.requestToJoin
+                    : undefined
+                }
                 joinPending={registerSeat.isPending}
                 waitlistPending={leaveWaitlist.isPending}
                 onJoin={() => setJoinPickerOpen(true)}
@@ -1772,10 +1807,19 @@ export default function GameHomePage({
               rounds: roundsPlan
                 ? {
                     poolSizes: roundsPlan.poolSizes,
-                    overruns: roundsPlan.overruns,
+                    overrunLine: roundsOverrunLine,
                     chosen: roundsPlan.chosen,
                   }
                 : null,
+              social:
+                data.format === "friendly_tournament"
+                  ? {
+                      tournamentShape: data.tournamentShape,
+                      courtCount,
+                      courtCountStored: data.courtCountStored,
+                      americano: isAmericano(data.format, data.tournamentShape),
+                    }
+                  : null,
             }}
           />
         ) : null}
@@ -1809,9 +1853,9 @@ export default function GameHomePage({
             teamsAllowed={data.teamsAllowed}
             storedRoundCount={data.roundCount}
             windowEnd={data.windowEnd}
-            matchMinutes={data.matchMinutes}
             allowSoloRegister={data.allowSoloRegister}
             organizerMakesTeams={data.organizerMakesTeams}
+            viewerNeedsApproval={data.viewerNeedsApproval}
             onPickSeat={(sideIndex, position) =>
               registerSeat.mutateAsync({ gameId: id, sideIndex, position })
             }

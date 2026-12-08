@@ -109,6 +109,9 @@ function CompleteProfileCard({
     },
     locale,
   );
+  if (completion.done === completion.total) {
+    return null;
+  }
   const first = completion.missing[0];
   const body = (
     <>

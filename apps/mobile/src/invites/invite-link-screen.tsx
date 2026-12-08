@@ -204,6 +204,18 @@ function InviteLink({ link }: { link: InviteLinkPath }) {
     },
     onError: (e) => toast.show(e.message),
   });
+  // A Game join request leaves the viewer on the link, where it can be taken back.
+  async function showJoinRequest() {
+    setSheet((current) => ({ ...current, open: false }));
+    await Promise.all([
+      game.refetch(),
+      utils.games.byId.invalidate(),
+      utils.games.listMyGames.invalidate(),
+      utils.games.listPublicPickup.invalidate(),
+      utils.groups.byId.invalidate(),
+      utils.users.home.invalidate(),
+    ]);
+  }
   const acceptGame = api.games.acceptInviteLink.useMutation({
     onSuccess: async (result) => {
       toast.show(
@@ -216,6 +228,10 @@ function InviteLink({ link }: { link: InviteLinkPath }) {
       );
       if (result.outcome === "waiting_for_partner") {
         setWaitingForPartner(true);
+        return;
+      }
+      if (result.outcome === "requested") {
+        await showJoinRequest();
         return;
       }
       await Promise.all([
@@ -383,10 +399,20 @@ function InviteLink({ link }: { link: InviteLinkPath }) {
       onOpenSheet={openSheet}
       onCloseSheet={closeSheet}
       onSubmitJoin={submitJoin}
+      gameJoinApproval={
+        game.data?.status === "ready"
+          ? {
+              requiresApproval: game.data.requiresApproval,
+              viewerNeedsApproval: game.data.viewerNeedsApproval,
+              joinRequest: game.data.joinRequest,
+            }
+          : null
+      }
       socialJoinSheet={
         token && readyGame && gameInviteUsesGameJoinSheet(readyGame, true) ? (
           <InviteSocialJoinSheet
             gameId={readyGame.gameId}
+            inviteToken={token}
             visible={sheet.open}
             initialSeat={
               sheet.picked && sheet.picked.position !== "either"
@@ -400,7 +426,9 @@ function InviteLink({ link }: { link: InviteLinkPath }) {
             seatError={acceptGame.error?.message ?? null}
             onClose={closeSheet}
             onJoinSeat={(seat) => acceptGame.mutate({ token, ...seat })}
-            onJoined={() => land(readyGame.gameId)}
+            onJoined={({ requested }) =>
+              requested ? void showJoinRequest() : land(readyGame.gameId)
+            }
           />
         ) : null
       }

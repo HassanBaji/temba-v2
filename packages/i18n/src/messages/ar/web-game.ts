@@ -194,6 +194,9 @@ export const webGame = {
       `${line}، ${word}. الأشواط ${sets}`,
     viewProfile: "عرض الملف الشخصي",
   },
+  joinSettings: {
+    open: "مفتوح",
+  },
   roundCount: {
     fewer: "جولات أقل",
     more: "جولات أكثر",
@@ -207,6 +210,7 @@ export const webGame = {
       price: "السعر",
       level: "نطاق المستوى",
       genderTag: "الفئة",
+      joinSettings: "الانضمام",
       rounds: "الجولات",
       season: "الموسم",
       series: "السلسلة",

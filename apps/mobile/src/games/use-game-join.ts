@@ -1,5 +1,5 @@
 import { hubRegisterToast } from "@repo/domain/game-card";
-import { gameJoinToast } from "@repo/domain/game-copy";
+import { gameJoinResultToast } from "@repo/domain/game-copy";
 import { useCallback } from "react";
 
 import { useLocale } from "../i18n/locale-provider";
@@ -27,14 +27,18 @@ export function useGameJoin() {
 
   const registerSeat = api.games.registerSeat.useMutation({
     onSuccess: (result) => {
-      toast.show(gameJoinToast(result.waitlisted, locale));
+      toast.show(gameJoinResultToast(result, locale));
     },
     onError: (error) => toast.show(error.message),
     onSettled: refreshLists,
   });
   const register = api.games.register.useMutation({
     onSuccess: (result) => {
-      toast.show(hubRegisterToast(result.waitlisted, locale));
+      toast.show(
+        result.requested
+          ? gameJoinResultToast(result, locale)
+          : hubRegisterToast(result.waitlisted, locale),
+      );
     },
     onError: (error) => toast.show(error.message),
     onSettled: refreshLists,

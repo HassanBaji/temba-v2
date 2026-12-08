@@ -38,6 +38,10 @@ const points = (count: number) =>
   });
 
 const pointsLong = points;
+const gamesWonIn = (minutes: number | null) =>
+  minutes == null
+    ? "الأشواط المكسوبة."
+    : `الأشواط المكسوبة في ${minutes} دقيقة.`;
 const gamesWon = (count: number) =>
   plural("ar", count, {
     zero: "لا أشواط",
@@ -131,8 +135,7 @@ export const tournamentRounds = {
     prompt: "كيف تريد أن تصنع الجولات؟",
     generateAllTitle: (count: number) =>
       count === 1 ? "اصنع الجولة" : `اصنع كل الجولات (${count})`,
-    generateAllBody:
-      "دوري كامل دفعة واحدة. بدّل أي مواجهة أو ملعب أو وقت قبل النشر.",
+    generateAllBody: "دوري كامل دفعة واحدة. بدّل أي مواجهة قبل النشر.",
     generateAllNext: "مسودات أولًا، لم يُنشر شيء بعد",
     oneAtATimeTitle: "جولة بجولة",
     oneAtATimeBody:
@@ -145,9 +148,6 @@ export const tournamentRounds = {
     courts: "الملاعب",
     courtsValue: (count: number) =>
       count === 1 ? "ملعب واحد" : `من 1 إلى ${count}، كلها معًا`,
-    slot: "الفترة",
-    slotValue: (minutes: number, time: string) =>
-      `${minutes} دقيقة، من ${time}`,
     points: "النقاط",
     pointsValue: "الفوز 3، التعادل 1، الخسارة 0",
     afterGroup: (poolCount: number): string =>
@@ -230,7 +230,7 @@ export const tournamentRounds = {
   },
   notMade: {
     title: (round: number) => `الجولة ${round}، لم تُصنع بعد`,
-    meta: (time: string) => `${time}. الأفضل صنعها بعد اكتمال الجولة السابقة`,
+    meta: "الأفضل صنعها بعد اكتمال الجولة السابقة",
     generate: (round: number) => `اصنع الجولة ${round}`,
     generating: "جارٍ الصنع…",
     pairMyself: "سأرتّبها بنفسي",
@@ -286,10 +286,10 @@ export const tournamentRounds = {
   },
   score: {
     title: (round: number, court: string) => `الجولة ${round}، ${court}`,
-    lead: (minutes: number, opponents: string) =>
-      `الأشواط المكسوبة في ${minutes} دقيقة. يؤكّد ${opponents} بضغطة؛ وإن لم يفعلوا خلال 10 دقائق تُعتمد.`,
-    leadOrganizer: (minutes: number) =>
-      `الأشواط المكسوبة في ${minutes} دقيقة. بصفتك المنظّم، نتيجتك نهائية.`,
+    lead: (minutes: number | null, opponents: string) =>
+      `${gamesWonIn(minutes)} يؤكّد ${opponents} بضغطة؛ وإن لم يفعلوا خلال 10 دقائق تُعتمد.`,
+    leadOrganizer: (minutes: number | null) =>
+      `${gamesWonIn(minutes)} بصفتك المنظّم، نتيجتك نهائية.`,
     games: "أشواط",
     you: "(أنت)",
     fewer: (team: string) => `شوط أقل لـ ${team}`,
@@ -344,7 +344,7 @@ export const tournamentRounds = {
       `الجولة ${round}، في الملعب الآن، ${court}`,
     waiting: (round: number) => `الجولة ${round}، بانتظار التأكيد`,
     notFinished: (round: number) => `الجولة ${round}، لم تكتمل`,
-    at: (round: number, time: string) => `الجولة ${round}، ${time}`,
+    scheduled: (round: number) => `الجولة ${round}`,
     later: (from: number, to: number) =>
       from === to
         ? `الجولة ${from} بعد أن ينشرها المنظّم`

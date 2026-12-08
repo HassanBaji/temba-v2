@@ -1,6 +1,7 @@
 import { spacing } from "@repo/design-tokens";
 import { friendlyGameCtaCopy } from "@repo/domain/friendly-game-actions";
 import type { FriendlyGameCtaFamily } from "@repo/domain/friendly-game-cta";
+import { joinActionLabel } from "@repo/domain/game-join-settings";
 import type {
   ScoreReviewActionKind,
   ScoreReviewBar as ScoreReviewBarModel,
@@ -28,12 +29,15 @@ export function BottomBar({
   family,
   handlers,
   lines = null,
+  needsApproval = false,
   inset = true,
 }: {
   family: FriendlyGameCtaFamily;
   handlers: BottomBarHandlers;
   /** Replaces the family's own title and subline. */
   lines?: BottomBarLines | null;
+  /** Joining sends a Game join request, so the join action says so. */
+  needsApproval?: boolean;
   inset?: boolean;
 }) {
   const insets = useSafeAreaInsets();
@@ -66,6 +70,15 @@ export function BottomBar({
     }
   })();
   const fullWidth = copy.title == null;
+  const joins = family.kind === "join" || family.kind === "join_waitlist";
+  const actionLabel =
+    copy.actionLabel && joins
+      ? joinActionLabel(
+          { viewerNeedsApproval: needsApproval },
+          copy.actionLabel,
+          locale,
+        )
+      : copy.actionLabel;
 
   return (
     <View>
@@ -92,10 +105,10 @@ export function BottomBar({
             ) : null}
           </View>
         ) : null}
-        {copy.actionLabel && action ? (
+        {actionLabel && action ? (
           <View style={fullWidth ? { flex: 1 } : undefined}>
             <Button
-              label={copy.actionLabel}
+              label={actionLabel}
               variant={family.kind === "waitlisted" ? "outline" : "default"}
               pending={action.pending}
               onPress={action.onPress}

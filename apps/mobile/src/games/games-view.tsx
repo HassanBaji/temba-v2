@@ -30,6 +30,7 @@ import { PlayedEmpty, PublicEmpty, UpcomingEmpty } from "./games-empty";
 import { HistoryCard } from "./history-card";
 import { KingPlayedCard } from "./king-played-card";
 import { SeatPickerSheet } from "./seat-picker-sheet";
+import { PublicTab } from "./public-listing";
 import { TournamentCard, TournamentMatchCard } from "./tournament-cards";
 import {
   TournamentGamesCard,
@@ -318,17 +319,19 @@ export function GamesView(props: GamesViewProps) {
           }
         />
       ) : tab === "public" ? (
-        <HubGamesList
-          {...props}
-          games={publicGames}
-          actions={actions}
-          empty={
-            <PublicEmpty
-              sportFilter={props.sportFilter}
-              onCreate={props.onCreate}
-            />
-          }
-        />
+        <PublicTab>
+          <HubGamesList
+            {...props}
+            games={publicGames}
+            actions={actions}
+            empty={
+              <PublicEmpty
+                sportFilter={props.sportFilter}
+                onCreate={props.onCreate}
+              />
+            }
+          />
+        </PublicTab>
       ) : (
         <HistoryList {...props} />
       )}

@@ -5,7 +5,7 @@ import type { TestDatabase } from "@repo/db/testing";
 
 import { type db } from "#src/db";
 import { createTournament } from "#src/routers/games/createTournament";
-import { registerSeat } from "#src/routers/games/registerSeat";
+import { registerSeat } from "#src/games/new-player-registers.test-support";
 
 function asDb(database: TestDatabase): typeof db {
   return database as unknown as typeof db;
@@ -56,7 +56,6 @@ export async function insertKingTournament(
     tournamentShape: "king_of_the_court",
     teamCount: args.courts * 2,
     venueId: venue.id,
-    matchMinutes: 45,
     windowStart: args.windowStart,
     windowEnd: args.windowEnd,
   });

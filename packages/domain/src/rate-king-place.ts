@@ -8,6 +8,7 @@ import {
   type RatingGlickoState,
 } from "./level";
 import {
+  lowerBandCovers,
   rateDoublesMatch,
   type DoublesPlayerInput,
 } from "./rate-doubles-match";
@@ -61,6 +62,10 @@ export type KingPlaceResult = {
   before: RatingGlickoState;
   after: ClassicGlicko;
   levelBand: LevelBand;
+  /** What the Lower-band rule took from the award, over every step (ADR-0120); 0 or below. */
+  lowerBandPart: number;
+  /** What the Level ceiling kept out of the award, over every step (ADR-0118); 0 or below. */
+  ceilingPart: number;
 };
 
 type Pair<T> = [T, T];
@@ -69,6 +74,10 @@ type Pair<T> = [T, T];
  * Rates a placed pair as `wins` wins against the field, pair against pair as
  * a Rated Match is (ADR-0070). Each whole win is one full step, taken one
  * after the other, and a part of a win is one step blended by that part.
+ * Each player keeps their own ceiling on every step. Whether the Lower-band
+ * rule covers them is read once, from the band they show before the award
+ * against the field's mean as the other pair, and holds for every step, so a
+ * step that lifts them a band does not change it (ADR-0120, ADR-0118).
  */
 export function rateKingPlace(input: {
   pair: Pair<DoublesPlayerInput>;
@@ -78,15 +87,27 @@ export function rateKingPlace(input: {
 }): Pair<KingPlaceResult> {
   const { now } = input;
   const opponent = kingFieldPlayer(input.field);
-  const next = (step: {
-    after: ClassicGlicko;
-    levelBand: LevelBand;
-  }): DoublesPlayerInput => ({
+  const next = (
+    player: DoublesPlayerInput,
+    step: { after: ClassicGlicko; levelBand: LevelBand },
+  ): DoublesPlayerInput => ({
+    ...player,
     state: { ...step.after, levelBand: step.levelBand },
     lastRatedAt: now,
   });
-  let pair = input.pair;
+  const coveredOnce = (player: DoublesPlayerInput): DoublesPlayerInput => ({
+    ...player,
+    lowerBand:
+      (player.lowerBand ?? false) &&
+      lowerBandCovers(player.state, input.field.mu),
+  });
+  let pair: Pair<DoublesPlayerInput> = [
+    coveredOnce(input.pair[0]),
+    coveredOnce(input.pair[1]),
+  ];
   let before: Pair<RatingGlickoState> = [pair[0].state, pair[1].state];
+  const lowerBandParts: Pair<number> = [0, 0];
+  const ceilingParts: Pair<number> = [0, 0];
   let stepped = false;
   let remaining = input.wins;
 
@@ -104,12 +125,22 @@ export function rateKingPlace(input: {
       before = [first.before, second.before];
       stepped = true;
     }
-    pair = [next(first), next(second)];
+    lowerBandParts[0] += first.lowerBandPart;
+    lowerBandParts[1] += second.lowerBandPart;
+    ceilingParts[0] += first.ceilingPart;
+    ceilingParts[1] += second.ceilingPart;
+    pair = [next(pair[0], first), next(pair[1], second)];
   }
 
   const result = (index: 0 | 1): KingPlaceResult => {
     const { levelBand, ...after } = pair[index].state;
-    return { before: before[index], after, levelBand };
+    return {
+      before: before[index],
+      after,
+      levelBand,
+      lowerBandPart: lowerBandParts[index],
+      ceilingPart: ceilingParts[index],
+    };
   };
   return [result(0), result(1)];
 }

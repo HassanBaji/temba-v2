@@ -10,6 +10,8 @@ const pointsLong = (count: number) =>
   plural("en", count, { one: "1 point", other: "{n} points" });
 const teamsWord = (count: number) =>
   plural("en", count, { one: "1 team", other: "{n} teams" });
+const gamesWonIn = (minutes: number | null) =>
+  minutes == null ? "Games won." : `Games won in the ${minutes} minutes.`;
 type TeamRecord = {
   won: number;
   drawn: number;
@@ -75,7 +77,7 @@ export const tournamentRounds = {
         other: "Generate all {n} Rounds",
       }),
     generateAllBody:
-      "A full round-robin in one go. Swap any pairing, court or time before you post.",
+      "A full round-robin in one go. Swap any pairing before you post.",
     generateAllNext: "Drafts first, nothing posted yet",
     oneAtATimeTitle: "One Round at a time",
     oneAtATimeBody:
@@ -91,9 +93,6 @@ export const tournamentRounds = {
         one: "1 Court",
         other: "1 to {n}, all {n} at once",
       }),
-    slot: "Slot",
-    slotValue: (minutes: number, time: string) =>
-      `${minutes} minutes, from ${time}`,
     points: "Points",
     pointsValue: "Win 3, draw 1, loss 0",
     afterGroup: (poolCount: number): string =>
@@ -177,7 +176,7 @@ export const tournamentRounds = {
   },
   notMade: {
     title: (round: number) => `Round ${round}, not made yet`,
-    meta: (time: string) => `${time}. Best made once the Round before is in`,
+    meta: "Best made once the Round before is in",
     generate: (round: number) => `Generate Round ${round}`,
     generating: "Generating…",
     pairMyself: "Pair myself",
@@ -232,10 +231,10 @@ export const tournamentRounds = {
   },
   score: {
     title: (round: number, court: string) => `Round ${round}, ${court}`,
-    lead: (minutes: number, opponents: string) =>
-      `Games won in the ${minutes} minutes. ${opponents} get a tap to confirm; if they don't within 10 minutes, it stands.`,
-    leadOrganizer: (minutes: number) =>
-      `Games won in the ${minutes} minutes. As the organizer, your score is final.`,
+    lead: (minutes: number | null, opponents: string) =>
+      `${gamesWonIn(minutes)} ${opponents} get a tap to confirm; if they don't within 10 minutes, it stands.`,
+    leadOrganizer: (minutes: number | null) =>
+      `${gamesWonIn(minutes)} As the organizer, your score is final.`,
     games: "games",
     you: "(you)",
     fewer: (team: string) => `One game fewer for ${team}`,
@@ -291,7 +290,7 @@ export const tournamentRounds = {
       `Round ${round}, on court now, ${court}`,
     waiting: (round: number) => `Round ${round}, waiting for confirm`,
     notFinished: (round: number) => `Round ${round}, didn't finish`,
-    at: (round: number, time: string) => `Round ${round}, ${time}`,
+    scheduled: (round: number) => `Round ${round}`,
     later: (from: number, to: number) =>
       from === to
         ? `Round ${from} once the organizer posts it`

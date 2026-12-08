@@ -122,7 +122,7 @@ describe("groups.tierHistory (screen 2e)", () => {
         score: { own: 5, opponent: 3 },
         resultDelta: first!.delta,
         performanceDelta: 0,
-        ratingHundredths: null,
+        rated: false,
       });
       expect(first!.delta).toBeGreaterThan(0);
       expect(adjustment).toEqual({

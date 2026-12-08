@@ -1,13 +1,19 @@
 import type { DbClient } from "@repo/db";
 import { type Locale } from "@repo/i18n/locale";
-import { asc, eq, inArray, or, type SQL } from "drizzle-orm";
+import { messagesFor } from "@repo/i18n/messages";
+import { and, asc, eq, inArray, isNull, or, type SQL } from "drizzle-orm";
 
 import { awaitsOrganizerTeams } from "@repo/domain/alone-teams";
 import { isAmericano } from "@repo/domain/tournament-americano";
 import {
+  gameJoinRequests,
+  gameLevelRangeRequests,
+  GameLevelRangeRequestStatusEnum,
+  gameMemberInvites,
   gamePlayers,
   gameWaitlist,
   groupMembers,
+  groups,
   matchResultConfirmations,
   matchSets,
   teamMembers,
@@ -34,11 +40,14 @@ import {
   postedRoundCount,
 } from "@repo/domain/tournament-rounds";
 import { matchOutcome } from "@repo/domain/match-outcome";
+import { roundOnCourt } from "@repo/domain/tournament-round-state";
+import { isOneDayTournamentWindow } from "@repo/domain/tournament-schedule";
 import {
   computePoolTables,
   type ViewerRoundResult,
 } from "@repo/domain/pool-table";
 import { registrationStatusFromState } from "#src/games/access";
+import { appointedOrganizerGroupIds } from "#src/groups/helpers/appointed-organizers";
 import { gameListTime } from "#src/home/upcoming-games";
 import type {
   HubListFootball,
@@ -64,6 +73,7 @@ export const hubListColumns = {
   name: true,
   hasCustomName: true,
   isPublic: true,
+  newPlayersAsk: true,
   rated: true,
   groupRated: true,
   groupId: true,
@@ -95,6 +105,9 @@ export const hubListColumns = {
   finalOrderPostedAt: true,
   sideSize: true,
   challengeId: true,
+  courtCount: true,
+  requiresApproval: true,
+  isHidden: true,
 } as const;
 
 export const hubListWith = {
@@ -119,10 +132,16 @@ export const hubListWith = {
       city: true,
     },
   },
+  gameCourts: {
+    columns: {
+      courtId: true,
+    },
+  },
   matches: {
     columns: {
       id: true,
       gameId: true,
+      courtNumber: true,
       startTime: true,
       status: true,
       notFinishedAt: true,
@@ -209,6 +228,31 @@ export const hubListWith = {
   },
 } as const;
 
+/**
+ * The Court a Match reads on the Games hub: its Court's own name, or "Court 3"
+ * for a Social that names no Court (ADR-0117). The hub puts the Court in a
+ * sentence, so a Match waiting for a Court, or on one still to be set, reads
+ * none here.
+ */
+function hubMatchCourtName(
+  row: HubQueryRow,
+  match: HubQueryRow["matches"][number] | undefined,
+  locale: Locale,
+) {
+  const courtName = match?.court?.name ?? null;
+  if (
+    courtName ||
+    match?.courtNumber == null ||
+    row.format !== "friendly_tournament" ||
+    (row.gameCourts?.length ?? 0) > 0
+  ) {
+    return courtName;
+  }
+  return messagesFor(locale).socialCreate.matchCourt.numbered(
+    match.courtNumber,
+  );
+}
+
 export type HubQueryRow = {
   id: string;
   name: string | null;
@@ -247,6 +291,13 @@ export type HubQueryRow = {
   finalOrderPostedAt: Date | null;
   sideSize: number | null;
   challengeId: string | null;
+  requiresApproval?: boolean;
+  isHidden?: boolean;
+  newPlayersAsk?: boolean;
+  /** A Social's Court count; absent or null on a row from before it was stored (ADR-0117). */
+  courtCount?: number | null;
+  /** The Courts a Social names. */
+  gameCourts?: readonly { courtId: string }[];
   group: {
     id: string;
     /** Nullable on `groups`; hub rows carry `groupName: null` for an unnamed Group. */
@@ -256,6 +307,7 @@ export type HubQueryRow = {
   matches: {
     id: string;
     gameId: string;
+    courtNumber?: number | null;
     startTime: Date | null;
     status: string | null;
     notFinishedAt?: Date | null;
@@ -302,7 +354,62 @@ export type HubViewer = {
   memberGroupIds: ReadonlySet<string>;
   myTeamIds: ReadonlySet<string>;
   locale: Locale;
+  /** Groups whose Games the viewer organizes: created, or organized by appointment. */
+  organizedGroupIds?: ReadonlySet<string>;
+  /** Games an Organizer already chose the viewer for (ADR-0121). */
+  chosenGameIds?: ReadonlySet<string>;
+  /** Games whose join request by the viewer still waits. */
+  pendingJoinRequestGameIds?: ReadonlySet<string>;
 };
+
+/** What the two join settings need to know about the viewer, across every Game at once (ADR-0121). */
+async function viewerJoinSettingsContext(database: HubListDb, userId: string) {
+  const [created, appointed, joinRequests, waivers, invites] =
+    await Promise.all([
+      database.query.groups.findMany({
+        where: eq(groups.createdBy, userId),
+        columns: { id: true },
+      }),
+      appointedOrganizerGroupIds(database, userId),
+      database.query.gameJoinRequests.findMany({
+        where: eq(gameJoinRequests.userId, userId),
+        columns: { gameId: true, status: true },
+      }),
+      database.query.gameLevelRangeRequests.findMany({
+        where: and(
+          eq(gameLevelRangeRequests.userId, userId),
+          eq(
+            gameLevelRangeRequests.status,
+            GameLevelRangeRequestStatusEnum.APPROVED,
+          ),
+        ),
+        columns: { gameId: true },
+      }),
+      database.query.gameMemberInvites.findMany({
+        where: and(
+          eq(gameMemberInvites.userId, userId),
+          isNull(gameMemberInvites.acceptedAt),
+          isNull(gameMemberInvites.revokedAt),
+        ),
+        columns: { gameId: true },
+      }),
+    ]);
+  return {
+    organizedGroupIds: new Set([...created.map((row) => row.id), ...appointed]),
+    chosenGameIds: new Set([
+      ...joinRequests
+        .filter((row) => row.status === "approved")
+        .map((row) => row.gameId),
+      ...waivers.map((row) => row.gameId),
+      ...invites.map((row) => row.gameId),
+    ]),
+    pendingJoinRequestGameIds: new Set(
+      joinRequests
+        .filter((row) => row.status === "pending")
+        .map((row) => row.gameId),
+    ),
+  };
+}
 
 export async function viewerHubContext(
   database: HubListDb,
@@ -322,7 +429,42 @@ export async function viewerHubContext(
     memberGroupIds: new Set(memberships.map((row) => row.groupId)),
     myTeamIds: new Set(teams.map((row) => row.teamId)),
     locale,
+    ...(await viewerJoinSettingsContext(database, userId)),
   };
+}
+
+type JoinSettingsRow = Pick<
+  HubQueryRow,
+  "id" | "groupId" | "createdBy" | "challengeId"
+>;
+
+function viewerOrganizesRow(row: JoinSettingsRow, viewer: HubViewer) {
+  if (row.challengeId) {
+    return false;
+  }
+  return row.groupId
+    ? (viewer.organizedGroupIds?.has(row.groupId) ?? false)
+    : row.createdBy === viewer.userId;
+}
+
+/** The viewer organizes the Game, or one of its Organizers already chose them. */
+function viewerClearedOnRow(row: JoinSettingsRow, viewer: HubViewer) {
+  return (
+    viewerOrganizesRow(row, viewer) ||
+    (viewer.chosenGameIds?.has(row.id) ?? false)
+  );
+}
+
+/**
+ * A Hidden Game is listed only for its Organizers and for whoever holds a
+ * seat or a Waitlist place on it (ADR-0121).
+ */
+export function hubRowListedForViewer(row: HubQueryRow, viewer: HubViewer) {
+  return (
+    !row.isHidden ||
+    viewerOrganizesRow(row, viewer) ||
+    viewerIsParticipantOnRow(row, viewer)
+  );
 }
 
 function occupantFromLink(
@@ -593,7 +735,7 @@ function knockoutRoundsFromRow(
       knockoutRound: match.knockoutRound,
       knockoutPosition: match.knockoutPosition,
       startTime: match.startTime,
-      courtName: match.court?.name ?? null,
+      courtName: hubMatchCourtName(row, match, locale),
       slot1GameTeamId: match.slot1GameTeamId,
       slot2GameTeamId: match.slot2GameTeamId,
       status: match.status,
@@ -634,11 +776,13 @@ function userPassesHubJoinGate(
   userId: string,
   memberGroupIds: ReadonlySet<string>,
 ) {
-  if (row.isPublic) {
-    return true;
-  }
+  // A Group's Game shown in Public seats a new player through the Group
+  // (ADR-0122), so the Register doors are its members'.
   if (row.groupId) {
     return memberGroupIds.has(row.groupId);
+  }
+  if (row.isPublic) {
+    return true;
   }
   return row.createdBy === userId;
 }
@@ -727,6 +871,11 @@ export function toHubListRow(
     viewer.userId,
     viewer.memberGroupIds,
   );
+  const cleared = viewerClearedOnRow(row, viewer);
+  const joinRequestPending =
+    (row.requiresApproval ?? false) &&
+    (viewer.pendingJoinRequestGameIds?.has(row.id) ?? false);
+  const mayAskForSeat = (!row.isHidden || cleared) && !joinRequestPending;
   const candidate = {
     id: row.id,
     groupId: row.groupId,
@@ -751,6 +900,7 @@ export function toHubListRow(
         ? { ...row.series, edition: row.seriesEdition }
         : null,
     isPublic: row.isPublic,
+    newPlayersAsk: row.newPlayersAsk ?? true,
     rated: row.rated,
     ratingScope: gameRatingScope(row),
     groupId: row.groupId,
@@ -779,12 +929,14 @@ export function toHubListRow(
     canRegister:
       registrationStatus === "open" &&
       passesGate &&
+      mayAskForSeat &&
       !isRegistered &&
       !isWaitlisted,
     canWaitlist:
       !isPartnerRequiredGame(row) &&
       registrationStatus === "full" &&
       passesGate &&
+      mayAskForSeat &&
       !isRegistered &&
       !isWaitlisted,
     sides: sidesFromRow(row, viewer.userId),
@@ -800,6 +952,11 @@ export function toHubListRow(
     myTournament: myTournamentFromRow(row, viewer.userId, viewer.locale),
     football: footballFromRow(row, viewer.userId),
     challenge: row.challengeId != null,
+    requiresApproval: row.requiresApproval ?? false,
+    isHidden: row.isHidden ?? false,
+    viewerNeedsApproval:
+      (row.requiresApproval ?? false) && !cleared && !isRegistered,
+    joinRequestPending,
   };
 }
 
@@ -927,11 +1084,11 @@ export function myTournamentFromRow(
     viewerPosition: viewerRow?.played != null ? viewerRow.position : null,
     poolFinished: pool.finished,
     winner,
+    roundOnCourt: roundOnCourt(row.matches),
     rounds: pool.viewerRounds.map((round) => ({
       matchId: round.matchId,
       roundNumber: round.roundNumber,
-      startTime: round.startTime,
-      courtName: matchesById.get(round.matchId)?.court?.name ?? null,
+      courtName: hubMatchCourtName(row, matchesById.get(round.matchId), locale),
       completed: round.status === "completed",
       cancelled: round.cancelled,
       outcome: round.viewerOutcome,
@@ -1026,15 +1183,19 @@ export function expandDrawnTournamentHubRows(
     ? viewerPoolMatch(row, viewerUserId, viewer.locale)
     : null;
   const knockoutRounds = knockoutRoundCount(row);
+  // Only a Social from before one-day windows dates its Matches one by one.
+  const spreadOverWeeks =
+    row.windowStart != null &&
+    row.windowEnd != null &&
+    !isOneDayTournamentWindow(row.windowStart, row.windowEnd);
+  // A Social's Matches have no clock time (ADR-0117): they follow their Round.
   return [...mine]
-    .sort((left, right) => {
-      const leftTime = left.startTime?.getTime() ?? 0;
-      const rightTime = right.startTime?.getTime() ?? 0;
-      if (leftTime !== rightTime) {
-        return leftTime - rightTime;
-      }
-      return left.id.localeCompare(right.id);
-    })
+    .sort(
+      (left, right) =>
+        (left.roundNumber ?? Number.MAX_SAFE_INTEGER) -
+          (right.roundNumber ?? Number.MAX_SAFE_INTEGER) ||
+        left.id.localeCompare(right.id),
+    )
     .map((match) => {
       const sides = sidesFromMatch(row, match, viewerUserId);
       const registeredUserCount = sides.reduce(
@@ -1047,11 +1208,13 @@ export function expandDrawnTournamentHubRows(
           : null;
       return {
         ...hubRow,
-        startTime: match.startTime ?? hubRow.startTime,
+        startTime: spreadOverWeeks
+          ? (match.startTime ?? hubRow.startTime)
+          : hubRow.startTime,
         matchId: match.id,
         roundNumber: knockoutMatch ? null : match.roundNumber,
         roundCount: knockoutMatch ? null : roundCount,
-        courtName: match.court?.name ?? null,
+        courtName: hubMatchCourtName(row, match, viewer.locale),
         sides,
         registeredUserCount,
         playersAllowed: 4,
@@ -1063,11 +1226,25 @@ export function expandDrawnTournamentHubRows(
     });
 }
 
+const KNOCKOUT_AFTER_POOL_ROUNDS = 1000;
+
+function expandedRoundOrder(row: HubListRow) {
+  if (row.knockoutMatch) {
+    return KNOCKOUT_AFTER_POOL_ROUNDS + row.knockoutMatch.round;
+  }
+  return row.roundNumber ?? 0;
+}
+
 export function sortExpandedHubListRows(rows: HubListRow[]) {
   return [...rows].sort((left, right) => {
     const byTime = left.startTime.getTime() - right.startTime.getTime();
     if (byTime !== 0) {
       return byTime;
+    }
+    // One Social's rows share its start: Pool Rounds in order, then the Knockout.
+    const byRound = expandedRoundOrder(left) - expandedRoundOrder(right);
+    if (byRound !== 0) {
+      return byRound;
     }
     return (left.matchId ?? left.id).localeCompare(right.matchId ?? right.id);
   });

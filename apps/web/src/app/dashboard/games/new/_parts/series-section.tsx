@@ -15,22 +15,27 @@ export type CreateSeriesChoice = {
 /** Create step 4: the optional Series, shown only when the Group runs one. */
 export function SeriesSection({
   idPrefix,
+  labelledBy,
   choice,
 }: {
   idPrefix: string;
+  /** Set inside an entry row, whose own label names the field. */
+  labelledBy?: string;
   choice: CreateSeriesChoice;
 }) {
   const m = useMessages();
   return (
     <section className="flex flex-col gap-3">
-      <SectionHeading
-        id={`${idPrefix}-series-label`}
-        title={m.series.attach.title}
-        meta={m.common.optional}
-      />
+      {labelledBy ? null : (
+        <SectionHeading
+          id={`${idPrefix}-series-label`}
+          title={m.series.attach.title}
+          meta={m.common.optional}
+        />
+      )}
       <SeriesField
         id={`${idPrefix}-series`}
-        labelledBy={`${idPrefix}-series-label`}
+        labelledBy={labelledBy ?? `${idPrefix}-series-label`}
         {...choice}
       />
     </section>

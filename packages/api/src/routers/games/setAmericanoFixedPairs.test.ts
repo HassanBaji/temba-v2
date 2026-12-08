@@ -47,14 +47,15 @@ async function expectRefused(run: () => Promise<unknown>, message: RegExp) {
   expect((error as TRPCError).message).toMatch(message);
 }
 
-async function fullAmericano(players = 16, rounds = 7) {
+/** `rounds` is the Round count the Organizer picked; null when they picked none. */
+async function fullAmericano(players = 16, rounds: number | null = 7) {
   const { db: database, close } = await createPgliteDb();
   onTestFinished(close);
   const organizer = await insertAmericanoUser(database, "Hassan Haji");
   const gameId = await insertAmericano(database, {
     createdBy: organizer.id,
     players,
-    rounds,
+    rounds: rounds ?? undefined,
     windowStart: START,
     windowEnd: END,
   });
@@ -148,6 +149,20 @@ describe("setAmericanoFixedPairs", () => {
         }),
       /leaves 6 players to rotate/,
     );
+  });
+
+  it("takes the pair when nobody picked the Round count, which gives way to it", async () => {
+    const { database, organizer, gameId, gamePlayerIds, board } =
+      await fullAmericano(8, null);
+    await setAmericanoFixedPairs(asDb(database), {
+      gameId,
+      organizerUserId: organizer.id,
+      pairs: [pair(gamePlayerIds, 0, 1)],
+    });
+    expect(await board()).toMatchObject({
+      roundCountPicked: false,
+      fixedPairs: [[gamePlayerIds[0], gamePlayerIds[1]]],
+    });
   });
 
   it("refuses anyone but an Organizer, and closes once the Rounds are made", async () => {

@@ -4,6 +4,7 @@ import { PencilIcon, ShareIcon, ShuffleIcon, UsersIcon } from "lucide-react";
 import Link from "next/link";
 import * as React from "react";
 
+import { joinActionLabel } from "@repo/domain/game-join-settings";
 import type { SideChoice } from "@repo/domain/padel-sides";
 
 import {
@@ -13,7 +14,7 @@ import {
   ResponsiveDialogHeader,
   ResponsiveDialogTitle,
 } from "~/components/common/responsive-dialog";
-import { useMessages } from "~/components/locale-provider";
+import { useLocale, useMessages } from "~/components/locale-provider";
 import { Button } from "~/components/ui/button";
 import { FormErrorSummary } from "~/components/ui/form-error-summary";
 import { Surface } from "~/components/ui/surface";
@@ -203,14 +204,18 @@ export function AloneJoinSheet({
   onOpenChange,
   pending,
   error,
+  viewerNeedsApproval = false,
   onSubmit,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   pending: boolean;
   error: { message: string; data?: { zodError?: unknown } | null } | null;
+  /** Taking a seat sends a Game join request (ADR-0121). */
+  viewerNeedsApproval?: boolean;
   onSubmit: (side: "left" | "right" | undefined) => void;
 }) {
+  const locale = useLocale();
   const m = useMessages().aloneTeams.join;
   const [side, setSide] = React.useState<SideChoice>("either");
 
@@ -263,7 +268,11 @@ export function AloneJoinSheet({
             className="w-full font-semibold"
             pending={pending}
           >
-            {sideLabel ? m.submitWithSide(sideLabel) : m.submit}
+            {joinActionLabel(
+              { viewerNeedsApproval },
+              sideLabel ? m.submitWithSide(sideLabel) : m.submit,
+              locale,
+            )}
           </Button>
         </form>
       </ResponsiveDialogContent>
@@ -276,13 +285,16 @@ export function AloneJoinBar({
   seatsLeft,
   canRegister,
   pending,
+  viewerNeedsApproval = false,
   onJoin,
 }: {
   seatsLeft: number;
   canRegister: boolean;
   pending: boolean;
+  viewerNeedsApproval?: boolean;
   onJoin: () => void;
 }) {
+  const locale = useLocale();
   const messages = useMessages();
   const m = messages.aloneTeams.join;
   return (
@@ -299,7 +311,11 @@ export function AloneJoinBar({
           aria-busy={pending}
           onClick={onJoin}
         >
-          {canRegister ? m.submit : messages.game.cta.joinWaitlist}
+          {joinActionLabel(
+            { viewerNeedsApproval },
+            canRegister ? m.submit : messages.game.cta.joinWaitlist,
+            locale,
+          )}
         </Button>
       </div>
     </div>

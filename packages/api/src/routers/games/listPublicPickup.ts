@@ -29,6 +29,7 @@ export async function listPublicHubRows(
     database,
     and(
       eq(games.isPublic, true),
+      eq(games.isHidden, false),
       isNull(games.cancelledAt),
       hubGameMayBeLive(database, now),
     ),
@@ -52,9 +53,10 @@ export async function listPublicHubRows(
 }
 
 /**
- * The Games hub Public tab (parent events). Live `isPublic` Games only, the
- * groupless Public Games at partner Venues included. Games already listed on
- * My Games are excluded (My Games preferred).
+ * The Games hub Public tab (parent events). Live `isPublic` Games only: the
+ * groupless Public Games, and Verified Groups' Games shown in Public
+ * (ADR-0122). Games already listed on My Games are excluded (My Games
+ * preferred).
  */
 export const listPublicPickup = protectedProcedure.query(async ({ ctx }) => {
   const appUser = await resolveAppUser(ctx.userId);

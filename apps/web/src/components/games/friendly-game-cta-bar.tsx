@@ -83,6 +83,7 @@ export function FriendlyGameCtaBar({
   onInvite,
   onShareResult,
   lines = null,
+  joinLabel,
 }: {
   family: FriendlyGameCtaFamily;
   joinPending: boolean;
@@ -95,6 +96,8 @@ export function FriendlyGameCtaBar({
   onShareResult?: () => void;
   /** Replaces the family's own title and subline. */
   lines?: { title: string; subline: string | null } | null;
+  /** Replaces Join and Join waitlist where joining sends a Game join request. */
+  joinLabel?: string;
 }) {
   const locale = useLocale();
   const familyCopy = friendlyGameCtaCopy(family, locale);
@@ -124,7 +127,7 @@ export function FriendlyGameCtaBar({
           disabled={joinPending}
           onClick={onJoinWaitlist}
         >
-          {joinPending ? copy.pendingLabel : copy.actionLabel}
+          {joinPending ? copy.pendingLabel : (joinLabel ?? copy.actionLabel)}
         </Button>
       ) : null}
 
@@ -164,7 +167,7 @@ export function FriendlyGameCtaBar({
             pendingLabel={copy.pendingLabel ?? undefined}
             onClick={onJoin}
           >
-            {copy.actionLabel}
+            {joinLabel ?? copy.actionLabel}
           </Button>
         </div>
       ) : null}

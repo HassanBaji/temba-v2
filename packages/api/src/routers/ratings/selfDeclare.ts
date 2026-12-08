@@ -17,6 +17,11 @@ import {
   type SelfDeclareChoice,
   type YouRatingView,
 } from "@repo/domain/level";
+import { displayLabelFromStoredBand } from "@repo/domain/level-bands";
+import {
+  PADEL_LEVEL_CEILING_BAND,
+  padelDeclarationAllowed,
+} from "@repo/domain/level-ceiling";
 import { messagesFor } from "@repo/i18n/messages";
 import { DEFAULT_LOCALE, type Locale } from "@repo/i18n/locale";
 
@@ -31,6 +36,15 @@ export async function selfDeclareRating(
   choice: SelfDeclareChoice,
   locale: Locale = DEFAULT_LOCALE,
 ): Promise<YouRatingView> {
+  if (sport === "padel" && !padelDeclarationAllowed(choice)) {
+    throw new TRPCError({
+      code: "BAD_REQUEST",
+      message: messagesFor(locale).level.errors.declareAboveCeiling(
+        displayLabelFromStoredBand(PADEL_LEVEL_CEILING_BAND),
+      ),
+    });
+  }
+
   if (await userHasRatedMatch(database, userId, sport)) {
     throw new TRPCError({
       code: "FORBIDDEN",

@@ -185,7 +185,11 @@ describe("Game Level range partner and team gate", () => {
         sideIndex: 1,
         position: "left",
       });
-      expect(seated).toEqual({ ok: true, waitlisted: false });
+      expect(seated).toEqual({
+        ok: true,
+        waitlisted: false,
+        requested: false,
+      });
       const players = await db.query.gamePlayers.findMany({
         where: eq(gamePlayers.gameId, game.id),
       });
@@ -220,7 +224,11 @@ describe("Game Level range partner and team gate", () => {
         sideIndex: 1,
         position: "left",
       });
-      expect(result).toEqual({ ok: true, waitlisted: false });
+      expect(result).toEqual({
+        ok: true,
+        waitlisted: false,
+        requested: false,
+      });
     } finally {
       await close();
     }
@@ -345,7 +353,11 @@ describe("Game Level range partner and team gate", () => {
         sideIndex: 1,
         position: "left",
       });
-      expect(seated).toEqual({ ok: true, waitlisted: false });
+      expect(seated).toEqual({
+        ok: true,
+        waitlisted: false,
+        requested: false,
+      });
     } finally {
       await close();
     }

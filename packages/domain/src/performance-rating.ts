@@ -21,12 +21,6 @@ import {
   type LevelCheckResultView,
   type LevelCheckSheet,
 } from "./level-check";
-import {
-  FULL_RELIABILITY,
-  formatReliability,
-  formatReliabilityDelta,
-  reliabilityLossExtraPercent,
-} from "./level-reliability";
 import { productDaysBetween } from "./product-timezone";
 import { formatTierDelta } from "./tier-adjust";
 import type { TierBand } from "./tier-bands";
@@ -954,8 +948,9 @@ export type NoPerformanceReason =
 
 /**
  * What `games.performanceRatingResult` returns: the closing time, and once
- * the window has settled the caller's own rating and what it did to their
- * Tier points. `result` is null before the window settles, for a
+ * the window has settled what the caller's ratings did to their Tier points.
+ * The rating itself and Reliability stay on the server: players never see
+ * what others rated them. `result` is null before the window settles, for a
  * viewer who did not play, and for a Match that moved nobody's points.
  */
 export type PerformanceRatingResultData = {
@@ -966,18 +961,8 @@ export type PerformanceRatingResultData = {
   sport?: "padel" | "football";
   /** The window moves OVR, shown on the Game as "What moved your OVR", not here. */
   countsForLevel?: boolean;
-  /**
-   * On a Match that counts for Temba Level, once the window has settled: the
-   * caller's rating and their Reliability either side of it (ADR-0095).
-   * `before` equals `after` when too few rated them.
-   */
-  reliability?: {
-    ratingHundredths: number | null;
-    ballotsReceived: number;
-    ballotsNeeded: number;
-    before: number;
-    after: number;
-  } | null;
+  /** A padel Match that asks the Level check: its result comes once it settles. */
+  levelCheckAsked?: boolean;
   /**
    * On a padel Match that asks the Level check, once the window has settled:
    * the caller's verdict and the move, or why none settled.
@@ -990,16 +975,8 @@ export type PerformanceRatingResultData = {
     bibs: { slot1: FootballBib; slot2: FootballBib };
     viewerSide: 1 | 2;
     weightPercent: number;
-    rating: {
-      hundredths: number;
-      usualHundredths: number | null;
-      /** Every ballot the player received, before the highest and lowest went. */
-      ballotsReceived: number;
-      trimmed: boolean;
-      organizerCountedDouble: boolean;
-      gameAverageHundredths: number;
-    } | null;
-    noRating: { reason: NoPerformanceReason; ballotsReceived: number } | null;
+    /** Why the player's ratings moved nothing; null when they counted. */
+    noRating: NoPerformanceReason | null;
     resultDelta: number;
     performanceDelta: number;
     delta: number;
@@ -1026,7 +1003,6 @@ export type PerformanceRatingResultData = {
       isViewer: boolean;
       decidedBy: "vote" | "organizer" | "tie_break";
       votes: { for: number; cast: number } | null;
-      ratingHundredths: number | null;
     } | null;
   } | null;
 };
@@ -1041,40 +1017,15 @@ export type PerformanceResultRow = {
 export type PerformanceResultView =
   | { kind: "pending"; title: string; description: string }
   | {
-      /** A Match that counts for Temba Level: the rating and Reliability (ADR-0095). */
-      kind: "reliability";
-      title: string;
-      rating: {
-        value: string;
-        ofTen: string;
-        spoken: string;
-        note: string;
-      } | null;
-      /** Why there is no rating, when too few rated the player. */
-      noRating: string | null;
-      reliability: {
-        title: string;
-        value: string;
-        /** Null when it did not move. */
-        delta: string | null;
-        spoken: string;
-        line: string;
-      };
-      /** The Level check on a padel Match that asked one. */
-      levelCheck: LevelCheckResultView | null;
-      footnote: string;
+      /** A padel Match that asked the Level check: the verdict and the move. */
+      kind: "levelCheck";
+      levelCheck: LevelCheckResultView;
     }
   | {
       kind: "settled";
       groupName: string | null;
       gameLine: string;
       scoreLine: string | null;
-      rating: {
-        value: string;
-        ofTen: string;
-        spoken: string;
-        note: string;
-      } | null;
       points: {
         title: string;
         aside: string | null;
@@ -1131,47 +1082,24 @@ function resultDetail(
   return copy.againstEven(outcome);
 }
 
-function ratingNote(
-  rating: NonNullable<
-    NonNullable<PerformanceRatingResultData["result"]>["rating"]
-  >,
+function performanceDetail(
+  noRating: NoPerformanceReason | null,
+  mode: RatingWindowMode,
   locale: Locale,
 ) {
-  const copy = messagesFor(locale).rating.performance.result.rating;
-  const how =
-    rating.trimmed && rating.organizerCountedDouble
-      ? copy.trimmedAndDouble
-      : rating.trimmed
-        ? copy.trimmed
-        : rating.organizerCountedDouble
-          ? copy.double
-          : null;
-  return [
-    copy.from(rating.ballotsReceived),
-    how,
-    copy.average(formatPerformanceRating(rating.gameAverageHundredths)),
-  ]
-    .filter((part): part is string => Boolean(part))
-    .join(" ");
-}
-
-function noRatingDetail(
-  noRating: NonNullable<PerformanceRatingResultData["result"]>["noRating"],
-  locale: Locale,
-) {
-  const copy = messagesFor(locale).rating.performance.result.noRating;
-  if (!noRating) {
-    return copy.organizerDidNotRate;
+  const copy = messagesFor(locale).rating.performance.result;
+  if (noRating === "organizer_rated") {
+    return copy.noRating.organizerRated;
   }
-  if (noRating.reason === "organizer_rated") {
-    return copy.organizerRated;
+  if (noRating === "organizer_did_not_rate") {
+    return copy.noRating.organizerDidNotRate;
   }
-  if (noRating.reason === "organizer_did_not_rate") {
-    return copy.organizerDidNotRate;
+  if (noRating === "too_few_ballots") {
+    return copy.noRating.tooFew;
   }
-  return noRating.ballotsReceived === 0
-    ? copy.nobody(MIN_BALLOTS)
-    : copy.tooFew(noRating.ballotsReceived, MIN_BALLOTS);
+  return mode === "organizer"
+    ? copy.points.ratedByOrganizer
+    : copy.points.ratedByPlayers;
 }
 
 /** Lowest first, as the fish track reads from Safi to the Shark. */
@@ -1258,58 +1186,9 @@ function mvpView(
       : mvp.decidedBy === "tie_break"
         ? copy.tieBreak
         : copy.picked;
-  const rating =
-    mvp.ratingHundredths == null
-      ? null
-      : formatPerformanceRating(mvp.ratingHundredths);
   return {
     title: copy.title(mvp.isViewer ? copy.you : mvp.name),
-    detail: rating ? copy.rated(how, rating) : how,
-  };
-}
-
-function reliabilityView(
-  data: NonNullable<PerformanceRatingResultData["reliability"]>,
-  levelCheck: LevelCheckResultData | null | undefined,
-  locale: Locale,
-): PerformanceResultView {
-  const m = messagesFor(locale).rating.performance.result;
-  const copy = m.reliability;
-  const value = formatReliability(data.after);
-  const moved = Math.round(data.after) - Math.round(data.before);
-  const delta = moved === 0 ? null : formatReliabilityDelta(moved);
-  const rating =
-    data.ratingHundredths == null
-      ? null
-      : formatPerformanceRating(data.ratingHundredths);
-  return {
-    kind: "reliability",
-    title: copy.cardTitle,
-    rating: rating
-      ? {
-          value: rating,
-          ofTen: m.rating.ofTen,
-          spoken: m.rating.spoken(rating),
-          note: m.rating.from(data.ballotsReceived),
-        }
-      : null,
-    noRating: rating
-      ? null
-      : data.ballotsReceived === 0
-        ? copy.nobody(data.ballotsNeeded)
-        : copy.tooFew(data.ballotsReceived, data.ballotsNeeded),
-    reliability: {
-      title: copy.title,
-      value,
-      delta,
-      spoken: delta ? copy.spokenMoved(value, delta) : copy.spoken(value),
-      line:
-        Math.round(data.after) >= FULL_RELIABILITY
-          ? copy.full
-          : copy.low(reliabilityLossExtraPercent(data.after)),
-    },
-    levelCheck: levelCheck ? levelCheckResultView(levelCheck, locale) : null,
-    footnote: copy.footnote,
+    detail: how,
   };
 }
 
@@ -1335,6 +1214,13 @@ export function performanceResultView(
     if (options.viewerMayRate) {
       return null;
     }
+    if (
+      data.sport === "padel" &&
+      data.mode !== "organizer" &&
+      !data.levelCheckAsked
+    ) {
+      return null;
+    }
     const pending = m.result.pending;
     return {
       kind: "pending",
@@ -1343,9 +1229,7 @@ export function performanceResultView(
         data.mode === "organizer"
           ? pending.organizer(formatRatingWindowClose(data.closesAt, locale))
           : data.sport === "padel"
-            ? pending.everyoneReliability(
-                closesLine(data.closesAt, now, locale),
-              )
+            ? pending.everyoneLevelCheck(closesLine(data.closesAt, now, locale))
             : data.countsForLevel
               ? pending.everyoneOvr(closesLine(data.closesAt, now, locale))
               : pending.everyone(closesLine(data.closesAt, now, locale)),
@@ -1353,8 +1237,11 @@ export function performanceResultView(
   }
   const result = data.result;
   if (!result) {
-    return data.reliability
-      ? reliabilityView(data.reliability, data.levelCheck, locale)
+    return data.levelCheck
+      ? {
+          kind: "levelCheck",
+          levelCheck: levelCheckResultView(data.levelCheck, locale),
+        }
       : null;
   }
   const copy = m.result;
@@ -1374,14 +1261,7 @@ export function performanceResultView(
   };
   const performanceRow: PerformanceResultRow = {
     title: copy.points.performance,
-    detail: result.rating
-      ? result.rating.usualHundredths == null
-        ? copy.points.rated(formatPerformanceRating(result.rating.hundredths))
-        : copy.points.againstUsual(
-            formatPerformanceRating(result.rating.hundredths),
-            formatPerformanceRating(result.rating.usualHundredths),
-          )
-      : noRatingDetail(result.noRating, locale),
+    detail: performanceDetail(result.noRating, data.mode, locale),
     delta: formatTierDelta(result.performanceDelta),
     spoken: copy.points.spoken(
       copy.points.performance,
@@ -1407,16 +1287,6 @@ export function performanceResultView(
           m.hero.score(result.score.slot1, result.score.slot2),
           names.slot2,
         )
-      : null,
-    rating: result.rating
-      ? {
-          value: formatPerformanceRating(result.rating.hundredths),
-          ofTen: copy.rating.ofTen,
-          spoken: copy.rating.spoken(
-            formatPerformanceRating(result.rating.hundredths),
-          ),
-          note: ratingNote(result.rating, locale),
-        }
       : null,
     points: {
       title: copy.points.title,

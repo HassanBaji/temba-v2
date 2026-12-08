@@ -4,7 +4,9 @@ import { View } from "react-native";
 
 import { useLightStatusBar } from "../create-game/step-shell";
 import type { footballHeroLines } from "@repo/domain/football-board";
+import type { GameJoinSettings } from "@repo/domain/game-join-settings";
 import { GenderTag } from "../games/gender-tag";
+import { JoinSettingsTags } from "../games/join-settings-tags";
 import { useMessages } from "../i18n/locale-provider";
 import { hairline } from "../primitives/hairline-width";
 import { Hatch } from "../primitives/hatch";
@@ -71,6 +73,7 @@ export function FootballHero({
   tag,
   series,
   genderTag,
+  joinSettings,
   actions,
   children,
 }: {
@@ -80,6 +83,7 @@ export function FootballHero({
   /** "Challenge" on a Challenge Game: beside share, its format moved to the sub line. */
   tag?: string;
   genderTag?: string | null;
+  joinSettings?: GameJoinSettings;
   actions?: React.ReactNode;
   children?: React.ReactNode;
 }) {
@@ -116,14 +120,27 @@ export function FootballHero({
             <HeroTopLine
               left={lines.status}
               right={
-                <>
+                <View
+                  style={{
+                    flexShrink: 1,
+                    flexDirection: "row",
+                    flexWrap: "wrap",
+                    alignItems: "center",
+                    justifyContent: "flex-end",
+                    columnGap: 8,
+                    rowGap: 6,
+                  }}
+                >
                   <GenderTag genderTag={genderTag} />
+                  {joinSettings ? (
+                    <JoinSettingsTags game={joinSettings} />
+                  ) : null}
                   {!tag && lines.sizeTag ? (
                     <Text size="eyebrow" tone="muted" mono>
                       {lines.sizeTag}
                     </Text>
                   ) : null}
-                </>
+                </View>
               }
             />
             {lines.time ? (

@@ -84,6 +84,7 @@ export async function createFootballGame(
         groupId: input.groupId,
         venueId: input.venueId,
         isPublic: input.isPublic ?? false,
+        newPlayersAsk: input.newPlayersAsk ?? true,
         windowStart: input.windowStart,
         windowEnd: input.windowEnd,
         playersAllowed: input.playersAllowed,
@@ -100,6 +101,8 @@ export async function createFootballGame(
         groupRated: input.groupRated ?? false,
         mvpMode: input.mvpMode ?? "vote",
         genderTag: input.genderTag ?? null,
+        requiresApproval: input.requiresApproval ?? false,
+        isHidden: input.isHidden ?? false,
         createdBy: input.createdBy,
       })
       .returning();
@@ -189,6 +192,7 @@ export async function createFriendlyGame(
         groupId: input.groupId,
         venueId: input.venueId,
         isPublic: input.isPublic ?? false,
+        newPlayersAsk: input.newPlayersAsk ?? true,
         windowStart: input.windowStart,
         windowEnd: input.windowEnd,
         playersAllowed: FRIENDLY_PLAYERS_ALLOWED,
@@ -202,6 +206,8 @@ export async function createFriendlyGame(
         groupRated: input.groupRated ?? false,
         mvpMode: input.mvpMode ?? "vote",
         genderTag: input.genderTag ?? null,
+        requiresApproval: input.requiresApproval ?? false,
+        isHidden: input.isHidden ?? false,
         createdBy: input.createdBy,
       })
       .returning();

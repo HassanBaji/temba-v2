@@ -3,13 +3,18 @@ import {
   createVenueCopy,
   venueCardMeta,
   venueMatchesQuery,
+  VISIBLE_GROUP_CHIP_COUNT,
   visibleCreateGroups,
   type CreateVenuePicker,
 } from "@repo/domain/create-game-flow";
+import {
+  publicGameVenueMeta,
+  publicGameVenueNote,
+} from "@repo/domain/game-audience";
 import type { Sport } from "@repo/domain/sport";
-import { Lock, Search } from "lucide-react-native";
+import { Lock, MapPin, Search } from "lucide-react-native";
 import { Fragment, useState } from "react";
-import { Pressable, View } from "react-native";
+import { View } from "react-native";
 
 import type { Slot } from "../home/home-model";
 import { useLocale, useMessages } from "../i18n/locale-provider";
@@ -20,12 +25,12 @@ import { Hatch } from "../primitives/hatch";
 import { Skeleton } from "../primitives/skeleton";
 import { useTonePalette } from "../primitives/surface-context";
 import { Text } from "../primitives/text";
-import { FieldError } from "./chips";
+import { ChoiceChip, FieldError } from "./chips";
+import { LockedRow } from "./locked-row";
 import { SearchSheet } from "./search-sheet";
 import { StepSection } from "./step-section";
 import { venueSheetLabel } from "./venue-sheet";
 
-const SEARCH_FIELD_HEIGHT = 46;
 const SKELETON_ROWS = 2;
 const LIST_ROW_PADDING = { paddingVertical: 16, paddingHorizontal: 18 };
 
@@ -41,7 +46,7 @@ export function VenueField({
   onSelect,
 }: {
   unlocked: boolean;
-  /** A Public Game: the picker holds partner Venues only. */
+  /** A Public Game: any Venue of its sport, and each row says whether a Game there counts. */
   publicGame?: boolean;
   picker: Slot<CreateVenuePicker> | null;
   venueId: string;
@@ -56,12 +61,23 @@ export function VenueField({
   const [sheetOpen, setSheetOpen] = useState(initialSheetQuery !== undefined);
   const ready = picker?.status === "ready" ? picker.value : null;
   const listed = ready !== null && !ready.locked && ready.venues.length > 0;
+  const sportLabel = m.common[sport].toLocaleLowerCase(locale);
+  const venueMeta = (venue: CreateVenuePicker["venues"][number]) =>
+    publicGame
+      ? publicGameVenueMeta(venue, locale)
+      : venueCardMeta(venue.courts.length, venue.city, locale, sport);
 
   return (
     <StepSection
       title={m.mobileCreateGame.venue.title}
       locked={!unlocked}
-      note={listed ? m.common.required : undefined}
+      note={
+        listed
+          ? m.common.required
+          : unlocked && ready?.locked
+            ? m.publicGames.venue.setByGroup
+            : undefined
+      }
     >
       {!unlocked ? (
         <LockedPanel />
@@ -80,17 +96,16 @@ export function VenueField({
       ) : picker.value.venues.length === 0 ? (
         <Text size="meta" weight="medium">
           {publicGame
-            ? m.rating.publicGame.noPartnerVenues
+            ? m.publicGames.venue.noneForSport(sportLabel)
             : m.mobileCreateGame.venue.noneYet}
         </Text>
       ) : (
         <>
-          <SearchFieldButton onPress={() => setSheetOpen(true)} />
           <VenueSheet
             visible={sheetOpen}
             venues={picker.value.venues}
             venueId={venueId}
-            sport={sport}
+            meta={venueMeta}
             initialQuery={initialSheetQuery}
             onSelect={onSelect}
             onClose={() => setSheetOpen(false)}
@@ -98,15 +113,23 @@ export function VenueField({
           <VenueList
             venues={visibleCreateGroups(picker.value.venues, venueId)}
             venueId={venueId}
-            sport={sport}
+            meta={venueMeta}
             onSelect={onSelect}
           />
+          {picker.value.venues.length > VISIBLE_GROUP_CHIP_COUNT ? (
+            <ChoiceChip
+              dashed
+              fill
+              icon={Search}
+              label={m.publicGames.venue.allCount(picker.value.venues.length)}
+              accessibilityLabel={m.mobileCreateGame.venue.searchAll}
+              onPress={() => setSheetOpen(true)}
+            />
+          ) : null}
           <Text size="meta" tone="muted">
-            {createVenueCopy(picker.value, locale, {
-              manyCourts,
-              sport,
-              publicGame,
-            })}
+            {publicGame
+              ? publicGameVenueNote(picker.value.venues, sportLabel, locale)
+              : createVenueCopy(picker.value, locale, { manyCourts, sport })}
           </Text>
         </>
       )}
@@ -176,6 +199,7 @@ function LoadingRows() {
   );
 }
 
+/** A Club Group's Venue: its Games are played there, so it is shown and not picked. */
 function LinkedVenue({
   picker,
   manyCourts,
@@ -185,86 +209,50 @@ function LinkedVenue({
   manyCourts: boolean;
   sport: Sport;
 }) {
-  const palette = useTonePalette();
   const locale = useLocale();
-  const copy = useMessages().mobileCreateGame.venue;
+  const m = useMessages();
+  const copy = m.publicGames.venue;
   const venue = picker.venues[0];
   const meta = venue
-    ? venueCardMeta(venue.courts.length, venue.city, locale, sport)
+    ? venue.isPartner
+      ? copy.verifiedLocked(venue.city)
+      : venue.city
     : null;
   return (
     <>
       {venue ? (
-        <ListFrame
-          accessible
-          accessibilityLabel={copy.linkedA11y(venue.name, meta ?? "")}
-          accessibilityState={{ selected: true, disabled: true }}
-        >
-          <View
-            style={{
-              ...LIST_ROW_PADDING,
-              flexDirection: "row",
-              alignItems: "center",
-              gap: 12,
-            }}
-          >
-            <View style={{ flex: 1, gap: 2 }}>
-              <Text weight="semibold" numberOfLines={1}>
-                {venue.name}
-              </Text>
-              <Text size="meta" tone="muted">
-                {meta}
-              </Text>
-            </View>
-            <Lock size={sizes.iconRow} color={palette.muted} />
-          </View>
-        </ListFrame>
+        <LockedRow
+          icon={MapPin}
+          title={venue.name}
+          meta={meta}
+          accessibilityLabel={m.mobileCreateGame.venue.linkedA11y(
+            venue.name,
+            meta ?? "",
+          )}
+        />
       ) : null}
       <Text size="meta" tone="muted">
-        {createVenueCopy(picker, locale, { manyCourts, sport })}
+        {venue?.archivedAt
+          ? createVenueCopy(picker, locale, { manyCourts, sport })
+          : copy.belongsToVenue}
       </Text>
     </>
   );
 }
 
-function SearchFieldButton({ onPress }: { onPress: () => void }) {
-  const palette = useTonePalette();
-  const copy = useMessages().mobileCreateGame.venue;
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={copy.searchAll}
-      onPress={onPress}
-      style={({ pressed }) => ({
-        height: SEARCH_FIELD_HEIGHT,
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 10,
-        paddingHorizontal: 14,
-        borderRadius: radii.lg,
-        borderWidth: hairline,
-        borderColor: pressed ? palette.foreground : palette.rule,
-        backgroundColor: palette.wash,
-      })}
-    >
-      <Search size={sizes.iconRow} color={palette.muted} />
-      <Text tone="muted">{copy.searchAll}</Text>
-    </Pressable>
-  );
-}
+type VenueMeta = (venue: CreateVenuePicker["venues"][number]) => string;
 
 function VenueList({
   venues,
   venueId,
-  sport,
+  meta,
   onSelect,
 }: {
   venues: CreateVenuePicker["venues"];
   venueId: string;
-  sport: Sport;
+  meta: VenueMeta;
   onSelect: (venueId: string) => void;
 }) {
-  const locale = useLocale();
   const copy = useMessages().mobileCreateGame.venue;
   return (
     <ListFrame accessibilityRole="radiogroup" accessibilityLabel={copy.title}>
@@ -277,12 +265,7 @@ function VenueList({
             trailing="check"
             selected={venue.id === venueId}
             title={venue.name}
-            description={venueCardMeta(
-              venue.courts.length,
-              venue.city,
-              locale,
-              sport,
-            )}
+            description={meta(venue)}
             onPress={() => onSelect(venue.id)}
           />
         </Fragment>
@@ -295,7 +278,7 @@ function VenueSheet({
   visible,
   venues,
   venueId,
-  sport,
+  meta,
   initialQuery,
   onSelect,
   onClose,
@@ -303,7 +286,7 @@ function VenueSheet({
   visible: boolean;
   venues: CreateVenuePicker["venues"];
   venueId: string;
-  sport: Sport;
+  meta: VenueMeta;
   initialQuery?: string;
   onSelect: (venueId: string) => void;
   onClose: () => void;
@@ -324,12 +307,7 @@ function VenueSheet({
           .map((venue) => ({
             id: venue.id,
             title: venue.name,
-            description: venueCardMeta(
-              venue.courts.length,
-              venue.city,
-              locale,
-              sport,
-            ),
+            description: meta(venue),
           }))
       }
       resultLabel={(query, count) => venueSheetLabel(query, count, locale)}

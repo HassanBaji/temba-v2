@@ -1,6 +1,6 @@
 # Padel Levels were recalculated once under the declared-band rules
 
-**Status:** accepted. Spec: `.scratch/padel-declared-band-trust/spec.md`, section 9. Amends [ADR-0070](./0070-a-padel-level-weighs-the-partner-and-reads-from-one.md) ("New Matches only"): this is the one replay. Amends [ADR-0054](./0054-a-notification-email-is-a-job-on-the-notification-row.md): its Notification is written already emailed, with no email Job.
+**Status:** accepted. Spec: `.scratch/padel-declared-band-trust/spec.md`, section 9. Amends [ADR-0070](./0070-a-padel-level-weighs-the-partner-and-reads-from-one.md) ("New Matches only"): this is the one replay. Amends [ADR-0054](./0054-a-notification-email-is-a-job-on-the-notification-row.md): its Notification is written already emailed, with no email Job. Amended by [ADR-0119](./0119-padel-levels-were-recalculated-a-second-time-under-the-lower-band-rule-and-the-level-ceiling.md): the recalculation ran a second time, under the Lower-band rule and the Level ceiling, and lowered the Level of every override above the ceiling that is not a Placement.
 
 ADR-0098 made a padel declaration set the starting φ, and ADR-0099 made a declared C or above lose more at its own level until confirmed. Both apply only from their deploy, so every existing player would keep a Level built under the old rules beside new players built under the new ones. The owner chose to bring existing players in line with a full replay of history.
 

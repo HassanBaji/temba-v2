@@ -57,6 +57,8 @@ import { gamePayments } from "./game-payments";
 import { liveBoard } from "./live-board";
 import { aloneTeams } from "./alone-teams";
 import { series } from "./series";
+import { publicGames } from "./public-games";
+import { socialCreate } from "./social-create";
 
 import type { en } from "../en/index";
 
@@ -88,6 +90,7 @@ export const ar: Messages = {
   tournamentRounds,
   tournamentKing,
   tournamentAmericano,
+  socialCreate,
   webDashboard,
   webGroup,
   webUi,
@@ -122,4 +125,5 @@ export const ar: Messages = {
   liveBoard,
   aloneTeams,
   series,
+  publicGames,
 };

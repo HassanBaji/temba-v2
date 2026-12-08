@@ -11,11 +11,8 @@ import {
   kingCourtsFromOrder,
   kingCourtTag,
   kingFinalOrderOf,
-  kingFinishSlot,
-  kingSlotPlayMinutes,
   kingFirstNames,
   kingPairName,
-  kingPlayMinutesLabel,
   kingTeamCount,
   postedStartingOrder,
   shuffledOrder,
@@ -167,20 +164,5 @@ describe("names", () => {
   it("puts the viewer first as You", () => {
     assert.equal(kingPairName(members, "u1", "en"), "You & Khalid J");
     assert.equal(kingPairName(members, "x", "en"), "Hassan H & Khalid J");
-  });
-
-  it("labels play time in hours and minutes", () => {
-    assert.equal(kingPlayMinutesLabel(90, "en"), "1 h 30");
-    assert.equal(kingPlayMinutesLabel(120, "en"), "2 h");
-  });
-});
-
-describe("play time", () => {
-  it("turns a start slot and a play time into a finish slot", () => {
-    assert.equal(kingFinishSlot("09:00", 120), "11:00");
-    assert.equal(kingFinishSlot("09:30", 90), "11:00");
-    assert.equal(kingFinishSlot("bad", 90), null);
-    assert.equal(kingSlotPlayMinutes("09:00", "11:00"), 120);
-    assert.equal(kingSlotPlayMinutes("11:00", "09:00"), null);
   });
 });

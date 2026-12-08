@@ -123,6 +123,7 @@ export function CalibrateLevelAction({
                 key={`${userId}:${sport}`}
                 member={member}
                 face={levelFaceFor(sport)}
+                door="verifier"
                 pending={calibrate.isPending}
                 error={calibrate.error}
                 onSubmit={({ value, reason, note }) =>

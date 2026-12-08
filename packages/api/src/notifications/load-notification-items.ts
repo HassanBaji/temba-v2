@@ -4,7 +4,6 @@ import { and, eq, inArray, type SQL } from "drizzle-orm";
 import {
   kingPlaceAwards,
   levelCheckResults,
-  performanceRatingResults,
   ratingEvents,
   type LevelDisputeStatus,
   type MatchDisputeStatus,
@@ -70,8 +69,6 @@ export type NotificationItem = {
     pointsBefore: number;
     pointsAfter: number;
     delta: number;
-    /** The settled Performance rating, in hundredths; null without one. */
-    ratingHundredths: number | null;
     reason: LevelOverrideReason | null;
     note: string | null;
   } | null;
@@ -82,18 +79,6 @@ export type NotificationItem = {
   ovrMove: {
     before: number;
     after: number;
-    /** The settled Performance rating, in hundredths; null without one. */
-    ratingHundredths: number | null;
-  } | null;
-  /**
-   * The settled rating and the Reliability either side of it that a
-   * ratings-closed Notification is about on a padel Match (ADR-0095); null on
-   * football, and once it is reversed.
-   */
-  reliabilityMove: {
-    before: number;
-    after: number;
-    ratingHundredths: number;
   } | null;
   /**
    * The Level check a ratings-closed Notification is about on a padel Match:
@@ -153,7 +138,7 @@ function openMarksClosesAt(
 }
 
 /**
- * The OVR move and settled rating of each User on each Match, read from the
+ * The OVR move of each User on each Match, read from the
  * Match's rating events: what a ratings-closed Notification says on a Match
  * that counts for Temba Level. A reversed Match has none.
  */
@@ -166,97 +151,25 @@ async function levelRatingsClosedMoves(
   if (pairs.length > 0) {
     const userIds = [...new Set(pairs.map((pair) => pair.userId))];
     const matchIds = [...new Set(pairs.map((pair) => pair.matchId))];
-    const [events, results] = await Promise.all([
-      database
-        .select({
-          userId: ratingEvents.userId,
-          matchId: ratingEvents.matchId,
-          muBefore: ratingEvents.muBefore,
-          muAfter: ratingEvents.muAfter,
-        })
-        .from(ratingEvents)
-        .where(
-          and(
-            eq(ratingEvents.sport, "football"),
-            inArray(ratingEvents.userId, userIds),
-            inArray(ratingEvents.matchId, matchIds),
-          ),
+    const events = await database
+      .select({
+        userId: ratingEvents.userId,
+        matchId: ratingEvents.matchId,
+        muBefore: ratingEvents.muBefore,
+        muAfter: ratingEvents.muAfter,
+      })
+      .from(ratingEvents)
+      .where(
+        and(
+          eq(ratingEvents.sport, "football"),
+          inArray(ratingEvents.userId, userIds),
+          inArray(ratingEvents.matchId, matchIds),
         ),
-      database
-        .select({
-          userId: performanceRatingResults.userId,
-          matchId: performanceRatingResults.matchId,
-          ratingHundredths: performanceRatingResults.ratingHundredths,
-        })
-        .from(performanceRatingResults)
-        .where(
-          and(
-            inArray(performanceRatingResults.userId, userIds),
-            inArray(performanceRatingResults.matchId, matchIds),
-          ),
-        ),
-    ]);
-    const ratingOf = new Map(
-      results.map((row) => [
-        key(row.userId, row.matchId),
-        row.ratingHundredths,
-      ]),
-    );
+      );
     for (const event of events) {
       moves.set(key(event.userId, event.matchId), {
         before: ovrFromMu(event.muBefore),
         after: ovrFromMu(event.muAfter),
-        ratingHundredths:
-          ratingOf.get(key(event.userId, event.matchId)) ?? null,
-      });
-    }
-  }
-  return (userId: string, matchId: string) =>
-    moves.get(key(userId, matchId)) ?? null;
-}
-
-/**
- * Each User's settled rating and Reliability step on each Match, read from
- * the Match's results: what a ratings-closed Notification says on a padel
- * Match. A reversed Match has none.
- */
-async function reliabilityRatingsClosedMoves(
-  database: DbClient,
-  pairs: readonly { userId: string; matchId: string }[],
-) {
-  const moves = new Map<
-    string,
-    NonNullable<NotificationItem["reliabilityMove"]>
-  >();
-  const key = (userId: string, matchId: string) => `${userId}:${matchId}`;
-  if (pairs.length > 0) {
-    const results = await database
-      .select({
-        userId: performanceRatingResults.userId,
-        matchId: performanceRatingResults.matchId,
-        ratingHundredths: performanceRatingResults.ratingHundredths,
-        reliabilityBefore: performanceRatingResults.reliabilityBefore,
-        reliabilityAfter: performanceRatingResults.reliabilityAfter,
-      })
-      .from(performanceRatingResults)
-      .where(
-        and(
-          inArray(performanceRatingResults.userId, [
-            ...new Set(pairs.map((pair) => pair.userId)),
-          ]),
-          inArray(performanceRatingResults.matchId, [
-            ...new Set(pairs.map((pair) => pair.matchId)),
-          ]),
-        ),
-      );
-    for (const row of results) {
-      if (row.reliabilityBefore == null || row.reliabilityAfter == null) {
-        continue;
-      }
-      moves.set(key(row.userId, row.matchId), {
-        before: row.reliabilityBefore,
-        after: row.reliabilityAfter,
-        ratingHundredths: row.ratingHundredths,
       });
     }
   }
@@ -400,7 +313,6 @@ export async function loadNotificationItems(
           pointsBefore: true,
           pointsAfter: true,
           delta: true,
-          ratingHundredths: true,
           reason: true,
           note: true,
         },
@@ -431,10 +343,6 @@ export async function loadNotificationItems(
           matchId: match.id,
         }))
       : [],
-  );
-  const reliabilityMoveOf = await reliabilityRatingsClosedMoves(
-    database,
-    padelClosedPairs,
   );
   const levelCheckMoveOf = await levelCheckMovesOf(database, padelClosedPairs);
 
@@ -489,13 +397,6 @@ export async function loadNotificationItems(
           item.type === "performance_ratings_closed" && game && !groupTierEvent
             ? (game.matches.flatMap((match) => {
                 const move = ovrMoveOf(recipientUserId, match.id);
-                return move ? [move] : [];
-              })[0] ?? null)
-            : null,
-        reliabilityMove:
-          item.type === "performance_ratings_closed" && game?.sport === "padel"
-            ? (game.matches.flatMap((match) => {
-                const move = reliabilityMoveOf(recipientUserId, match.id);
                 return move ? [move] : [];
               })[0] ?? null)
             : null,

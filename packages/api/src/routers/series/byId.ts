@@ -16,6 +16,7 @@ import { assertCanViewGroup } from "#src/groups/helpers/assert-can-view-group";
 import { isGroupApprover } from "#src/groups/helpers/is-group-approver";
 import {
   loadSeriesEditions,
+  seriesEditionAnnouncedTo,
   seriesEditionWindowEnded,
   type SeriesEdition,
 } from "#src/series/load-series-editions";
@@ -216,7 +217,18 @@ export async function seriesById(
     differentWinners: winners.length,
     mostWins: winners,
     holders: holdersOf(editions, args.userId),
-    nextEdition: series.endedAt === null ? nextEditionOf(editions, now) : null,
+    nextEdition:
+      series.endedAt === null
+        ? nextEditionOf(
+            editions.filter((edition) =>
+              seriesEditionAnnouncedTo(edition, {
+                userId: args.userId,
+                organizer: approver,
+              }),
+            ),
+            now,
+          )
+        : null,
     viewer: {
       name: viewer?.name ?? "",
       image: viewer?.image ?? null,

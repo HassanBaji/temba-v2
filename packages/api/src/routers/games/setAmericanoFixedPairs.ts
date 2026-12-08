@@ -6,6 +6,7 @@ import { americanoFixedPairs } from "@repo/db";
 
 import {
   AMERICANO_FIXED_PAIR_MAX,
+  AMERICANO_ROUND_MIN,
   americanoFixedPairsFit,
   americanoRotatingPlayers,
   clampAmericanoRounds,
@@ -73,7 +74,12 @@ export async function setAmericanoFixedPairs(
       throw new TRPCError({ code: "BAD_REQUEST", message: m.wrongPlayers });
     }
     const seats = Math.max(locked.playersAllowed ?? 0, players.length);
-    const rounds = clampAmericanoRounds(locked.roundCount, seats);
+    // A Round count nobody picked gives way to the pairs when the Rounds are
+    // made (ADR-0117), so only a picked one can refuse them here.
+    const rounds =
+      locked.roundCount == null
+        ? AMERICANO_ROUND_MIN
+        : clampAmericanoRounds(locked.roundCount, seats);
     if (
       !americanoFixedPairsFit({
         players: seats,

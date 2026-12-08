@@ -45,7 +45,6 @@ export type MyTournamentPair = {
 export type MyTournamentRound = {
   matchId: string;
   roundNumber: number | null;
-  startTime: Date | null;
   courtName: string | null;
   completed: boolean;
   cancelled: boolean;
@@ -69,6 +68,8 @@ export type MyTournament = {
   poolFinished: boolean;
   /** The Pool winner, once the Pool is finished. */
   winner: MyTournamentPair | null;
+  /** The Round on court across the whole Social; null once every posted Match is settled (ADR-0117). */
+  roundOnCourt: number | null;
   rounds: MyTournamentRound[];
 };
 
@@ -109,6 +110,8 @@ export type HubGameRow = {
   /** The Series the Game is an Edition of. Null or omitted when it is none. */
   series?: HubGameSeries | null;
   isPublic: boolean;
+  /** On a Group's Game shown in Public: a new player asks the Group first (ADR-0122). */
+  newPlayersAsk?: boolean;
   rated: boolean;
   ratingScope: GameRatingScope;
   groupId: string | null;
@@ -130,6 +133,14 @@ export type HubGameRow = {
   isWaitlisted: boolean;
   canRegister: boolean;
   canWaitlist: boolean;
+  /** Organizers approve who joins (ADR-0121). */
+  requiresApproval?: boolean;
+  /** A Hidden Game: listed only for its Organizers and the players on it. */
+  isHidden?: boolean;
+  /** Joining sends a Game join request instead of taking the seat. */
+  viewerNeedsApproval?: boolean;
+  /** The viewer's Game join request still waits on the Organizers. */
+  joinRequestPending?: boolean;
   sides: HubGameSide[];
   poolCount: number | null;
   tournamentShape: string | null;

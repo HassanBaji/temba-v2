@@ -649,7 +649,7 @@ describe("A padel Public Game's Rating window (ADR-0101)", () => {
         userId: g.c,
       });
       expect(result).toMatchObject({ state: "settled", countsForLevel: true });
-      expect(result.reliability).not.toBeNull();
+      expect(result).not.toHaveProperty("reliability");
       expect(result.levelCheck).toMatchObject({
         kind: "checked",
         agreed: false,

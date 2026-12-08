@@ -47,7 +47,7 @@ function CalibrateLevelForm({
   const copy = m.rating.verifier.calibrate;
   const setLevelCopy = m.mobileGroup.setLevel;
   const view = calibrateLevelView({ name, sport, rating }, locale);
-  const [value, setValue] = useState(view.currentValue);
+  const [value, setValue] = useState(view.startValue);
   const [reason, setReason] = useState<LevelOverrideReason | null>(null);
   const [note, setNote] = useState("");
   const unchanged = calibrateLevelUnchanged(view, value);
@@ -107,6 +107,7 @@ function CalibrateLevelForm({
         value={value}
         onValue={setValue}
         currentValue={view.currentValue}
+        door="verifier"
         wasLabel={view.wasLabel}
         disabled={calibrate.isPending}
       />

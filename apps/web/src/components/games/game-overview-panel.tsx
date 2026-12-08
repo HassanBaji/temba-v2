@@ -2,6 +2,11 @@ import { GameDetailTiles } from "~/components/games/game-detail-tiles";
 import { GameLevelRangePanel } from "~/components/games/game-level-range-panel";
 import { GameOccupancyCard } from "~/components/games/game-occupancy-card";
 import { GameVenueCard } from "~/components/games/game-venue-card";
+import {
+  plannedSocialRoundMatches,
+  SocialEstimateLine,
+  socialCourtCountOf,
+} from "~/components/games/social-estimate-line";
 import { useLocale, useMessages } from "~/components/locale-provider";
 import { SeriesFactRows } from "~/components/series/series-fact-rows";
 import { Card } from "~/components/ui/card";
@@ -35,7 +40,6 @@ export function GameOverviewPanel({ game }: { game: GameDetail }) {
     roundCount: tournamentRoundCount(game),
     windowStart: game.windowStart,
     windowEnd: game.windowEnd,
-    matchMinutes: game.matchMinutes,
     locale,
   });
 
@@ -77,6 +81,14 @@ export function GameOverviewPanel({ game }: { game: GameDetail }) {
               ))}
             </ul>
           ) : null}
+          <SocialEstimateLine
+            roundMatches={plannedSocialRoundMatches(game)}
+            courtCount={socialCourtCountOf(game)}
+            matchMinutes={game.matchMinutes}
+            windowStart={game.windowStart}
+            windowEnd={game.windowEnd}
+            className="text-muted-foreground"
+          />
         </Card>
       ) : null}
 

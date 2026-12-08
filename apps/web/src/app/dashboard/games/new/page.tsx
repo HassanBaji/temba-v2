@@ -1,5 +1,6 @@
 "use client";
 
+import { useUser } from "@clerk/nextjs";
 import { Users } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -12,6 +13,8 @@ import {
 } from "~/app/dashboard/games/new/create-flow-shell";
 import { FriendlyGameSteps } from "~/app/dashboard/games/new/friendly-game-steps";
 import { FriendlyTournamentSteps } from "~/app/dashboard/games/new/friendly-tournament-steps";
+import { SocialCreateHeader } from "~/app/dashboard/games/new/_parts/social-create-header";
+import { socialWhenValue } from "~/app/dashboard/games/new/_parts/social-when";
 import { TypeStep } from "~/app/dashboard/games/new/type-step";
 import { ConfirmDialog } from "~/components/common/confirm-dialog";
 import { EmptyState } from "~/components/common/empty-state";
@@ -25,8 +28,8 @@ import { Button } from "~/components/ui/button";
 import { FormErrorSummary } from "~/components/ui/form-error-summary";
 import {
   CREATE_FLOW_FIELD_IDS,
-  DEFAULT_MATCH_MINUTES,
   DEFAULT_TOURNAMENT_SHAPE,
+  MATCH_MINUTES_NOT_SET,
   changeFootballPlayersAllowed,
   changeFootballSideSize,
   createFlowFirstStep,
@@ -37,9 +40,6 @@ import {
   friendlyGameKickoff,
   friendlyGamePreviewLines,
   friendlyTournamentDefaultName,
-  friendlyTournamentMatchCountLabel,
-  friendlyTournamentPreviewDetail,
-  knockoutMatchCountLabel,
   openLevelRange,
   resetCreateBranch,
   changeCreateGroup,
@@ -47,11 +47,15 @@ import {
   choosePublicGame,
   choosePublicGameSport,
   createDraftSport,
+  isGroupGameShownInPublic,
   isPublicGameDraft,
   publicGameOffered,
-  toggleCreateCourt,
+  showGroupGameInPublic,
   changeCreateDay,
   createLevelRangeShown,
+  createSizeValue,
+  createTeamCountOfSize,
+  keepNamedCourts,
   parseCreateMatchMinutes,
   validateFriendlyGameWhen,
   validateFriendlyGameWhere,
@@ -63,15 +67,21 @@ import {
   type CreateTournamentShape,
   type FriendlyGameDraft,
 } from "@repo/domain/create-game-flow";
-import { kingCourtCount } from "@repo/domain/tournament-king";
+import {
+  createAudienceHeading,
+  createDraftAudience,
+  publicGameVenueNote,
+} from "@repo/domain/game-audience";
+import { formatDayLabel } from "@repo/domain/game-window";
+import { socialCourtCount, toggleNamedCourt } from "@repo/domain/social-courts";
 import {
   applyTeamCountChange,
-  friendlyTournamentPlan,
   reclampQualifiersPerPool,
   validateFootballGameSubmit,
   validateFriendlyGameSubmit,
   validateFriendlyTournamentSubmit,
   validateTournamentStepThree,
+  validateTournamentStepTwo,
   type CreateSubmitIssue,
 } from "@repo/domain/create-game-submit";
 import { browserSessionStorage } from "~/lib/browser-session-storage";
@@ -119,6 +129,8 @@ function NewGameForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const requestedGroupId = searchParams.get("groupId") ?? undefined;
+  const { isLoaded: userLoaded, user } = useUser();
+  const operator = user?.publicMetadata.operator === true;
   const typeParam = parseCreateFlowType(searchParams.get("type"));
   const stepParam = parseCreateFlowStep(searchParams.get("step"));
 
@@ -154,12 +166,11 @@ function NewGameForm() {
   const [poolCount, setPoolCount] = React.useState(() =>
     defaultPoolCount(TOURNAMENT_DEFAULT_TEAM_COUNT),
   );
-  const [roundCount, setRoundCount] = React.useState<number | null>(null);
   const [qualifiersPerPool, setQualifiersPerPool] = React.useState(
     DEFAULT_QUALIFIERS_PER_POOL,
   );
   const [matchMinutesInput, setMatchMinutesInput] = React.useState(
-    String(DEFAULT_MATCH_MINUTES),
+    MATCH_MINUTES_NOT_SET,
   );
   const [nameTouched, setNameTouched] = React.useState(false);
   const [name, setName] = React.useState(() =>
@@ -168,6 +179,7 @@ function NewGameForm() {
   const [customName, setCustomName] = React.useState("");
   const [preferLevelRange, setPreferLevelRange] = React.useState(false);
   const [isPublic, setIsPublic] = React.useState(false);
+  const [newPlayersAsk, setNewPlayersAsk] = React.useState(true);
   const [publicSport, setPublicSport] = React.useState<Sport>(DEFAULT_SPORT);
   const [allowSoloRegister, setAllowSoloRegister] = React.useState(true);
   const [organizerMakesTeams, setOrganizerMakesTeams] = React.useState(false);
@@ -183,11 +195,14 @@ function NewGameForm() {
   const [mvpMode, setMvpMode] = React.useState<MvpMode>("vote");
   const [seriesId, setSeriesId] = React.useState<string | null>(null);
   const [genderTag, setGenderTag] = React.useState<GameGenderTag | null>(null);
+  const [requiresApproval, setRequiresApproval] = React.useState(false);
+  const [isHidden, setIsHidden] = React.useState(false);
   const [errors, setErrors] = React.useState<
     Record<string, string | undefined>
   >({});
   const [draftRestored, setDraftRestored] = React.useState(false);
   const [discardOpen, setDiscardOpen] = React.useState(false);
+  const [focusRequest, setFocusRequest] = React.useState(0);
   const draftClosed = React.useRef(false);
 
   function applyDraft(next: CreateGameDraft) {
@@ -205,13 +220,13 @@ function NewGameForm() {
     setTeamCount(next.teamCount);
     setTournamentShape(next.tournamentShape);
     setPoolCount(next.poolCount);
-    setRoundCount(next.roundCount);
     setQualifiersPerPool(next.qualifiersPerPool);
     setMatchMinutesInput(next.matchMinutes);
     setName(next.name);
     setNameTouched(next.nameTouched);
     setCustomName(next.customName);
     setIsPublic(next.isPublic);
+    setNewPlayersAsk(next.newPlayersAsk);
     setPublicSport(next.publicSport);
     setAllowSoloRegister(next.allowSoloRegister);
     setOrganizerMakesTeams(next.organizerMakesTeams);
@@ -221,6 +236,8 @@ function NewGameForm() {
     setTrackPayments(next.trackPayments);
     setKeepersPlayFree(next.keepersPlayFree);
     setGenderTag(next.genderTag);
+    setRequiresApproval(next.requiresApproval);
+    setIsHidden(next.isHidden);
   }
 
   React.useEffect(() => {
@@ -238,6 +255,7 @@ function NewGameForm() {
 
   const publicGame =
     typeParam === "friendly_game" &&
+    operator &&
     isPublicGameDraft({ groupId: selectedGroupId, isPublic });
   const draft: FriendlyGameDraft & { matchMinutes: string } = {
     groupId: selectedGroupId,
@@ -267,6 +285,13 @@ function NewGameForm() {
   });
   const displayedStep = Math.max(resolvedStep, firstStep) as CreateFlowStep;
   const groupVerified = selectedGroup?.verified ?? false;
+  const groupShown =
+    groupVerified &&
+    isGroupGameShownInPublic({ groupId: selectedGroupId, isPublic });
+  const audience = createDraftAudience({
+    groupId: selectedGroupId,
+    isPublic: publicGame || groupShown,
+  });
   const seriesWhen = validateFriendlyGameWhen(
     day,
     startTime,
@@ -295,6 +320,7 @@ function NewGameForm() {
   const selectedVenue = picker.data?.venues.find(
     (venue) => venue.id === venueId,
   );
+  const venueCourtCount = selectedVenue?.courts.length ?? 0;
   const emptyCatalog =
     picker.data !== undefined &&
     !picker.data.locked &&
@@ -302,20 +328,6 @@ function NewGameForm() {
   const linkedVenueId = picker.data?.locked
     ? picker.data.venues[0]?.id
     : undefined;
-
-  React.useEffect(() => {
-    if (!createGroups.data || !requestedGroupId) {
-      return;
-    }
-    const match = createGroups.data.some(
-      (group) => group.id === requestedGroupId,
-    );
-    if (match) {
-      setSelectedGroupId((current) => current || requestedGroupId);
-      return;
-    }
-    setGroupFieldError(c.cannotCreateInGroup);
-  }, [c.cannotCreateInGroup, createGroups.data, requestedGroupId]);
 
   React.useEffect(() => {
     if (!linkedVenueId) {
@@ -339,13 +351,13 @@ function NewGameForm() {
     teamCount,
     tournamentShape,
     poolCount,
-    roundCount,
     qualifiersPerPool,
     matchMinutes: matchMinutesInput,
     name,
     nameTouched,
     customName,
     isPublic,
+    newPlayersAsk,
     publicSport,
     allowSoloRegister,
     organizerMakesTeams,
@@ -355,12 +367,29 @@ function NewGameForm() {
     trackPayments,
     keepersPlayFree,
     genderTag,
+    requiresApproval,
+    isHidden,
   };
   const initialGroupId =
     requestedGroupId &&
     createGroups.data?.some((group) => group.id === requestedGroupId)
       ? requestedGroupId
       : "";
+  const fromGroup = initialGroupId !== "";
+  const startedOutsideGroup =
+    draftRestored && fromGroup && selectedGroupId !== initialGroupId;
+
+  // A Game started inside a Group is that Group's, whatever a restored draft held.
+  if (startedOutsideGroup) {
+    applyDraft(changeCreateGroup(createDraft, initialGroupId));
+    setSeriesId(null);
+  }
+
+  React.useEffect(() => {
+    if (createGroups.data && requestedGroupId && !fromGroup) {
+      setGroupFieldError(c.cannotCreateInGroup);
+    }
+  }, [c.cannotCreateInGroup, createGroups.data, fromGroup, requestedGroupId]);
   const draftDirty = isCreateGameDraftDirty(createDraft, {
     ...initialCreateGameDraft(session.now, locale),
     groupId: initialGroupId,
@@ -381,8 +410,9 @@ function NewGameForm() {
   React.useEffect(() => {
     if (
       !draftRestored ||
+      !userLoaded ||
       !createGroups.data ||
-      createGroups.data.length === 0
+      (createGroups.data.length === 0 && !publicGame)
     ) {
       return;
     }
@@ -399,10 +429,12 @@ function NewGameForm() {
     createGroups.data,
     displayedStep,
     draftRestored,
+    publicGame,
     requestedGroupId,
     router,
     stepParam,
     flowType,
+    userLoaded,
   ]);
 
   const utils = api.useUtils();
@@ -445,9 +477,14 @@ function NewGameForm() {
     },
   });
 
+  const pendingError = createGame.error ?? createTournament.error;
   React.useEffect(() => {
     const pending = pendingFocus.current;
     if (pending?.step !== displayedStep) {
+      return;
+    }
+    // A field inside a closed row only exists once the error has opened it.
+    if (pending.error && pending.error !== pendingError) {
       return;
     }
     pendingFocus.current = null;
@@ -462,7 +499,7 @@ function NewGameForm() {
     if (pending.elementId) {
       focusElement(pending.elementId);
     }
-  }, [displayedStep]);
+  }, [displayedStep, focusRequest, pendingError]);
 
   function leaveCreateFlow() {
     draftClosed.current = true;
@@ -498,9 +535,9 @@ function NewGameForm() {
       summaryRef.current?.focus();
       return;
     }
-    const target = createFlowStepForField(firstField);
+    const target = createFlowStepForField(firstField, flowType);
+    pendingFocus.current = { step: target, error };
     if (target !== displayedStep) {
-      pendingFocus.current = { step: target, error };
       router.push(
         createGameFlowHref({
           groupId: requestedGroupId,
@@ -508,9 +545,7 @@ function NewGameForm() {
           step: target,
         }),
       );
-      return;
     }
-    focusFormFailure(error, CREATE_FLOW_FIELD_IDS, summaryRef.current);
   }
 
   function hrefForStep(step: CreateFlowStep) {
@@ -530,7 +565,6 @@ function NewGameForm() {
             teamCount: undefined,
             courtIds: undefined,
             poolCount: undefined,
-            roundCount: undefined,
             qualifiersPerPool: undefined,
             matchMinutes: undefined,
             name: undefined,
@@ -544,14 +578,11 @@ function NewGameForm() {
     if (type !== typeParam) {
       resetBranch(type);
     }
-    if (typeParam === type && displayedStep === 1) {
-      return;
-    }
     router.push(
       createGameFlowHref({
         groupId: requestedGroupId,
         type,
-        step: 1,
+        step: 2,
       }),
     );
   }
@@ -564,64 +595,83 @@ function NewGameForm() {
     clearField("windowEnd");
   }
 
-  function onTeamCountChange(nextCount: number) {
+  function changeTournamentSize(shape: CreateTournamentShape, size: number) {
     const next = applyTeamCountChange(
       { poolCount, qualifiersPerPool },
-      nextCount,
+      createTeamCountOfSize(shape, size),
     );
+    const courtCount = socialCourtCount({
+      tournamentShape: shape,
+      teamCount: next.teamCount,
+      venueCourtCount,
+    });
+    setTournamentShape(shape);
     setTeamCount(next.teamCount);
     setPoolCount(next.poolCount);
     setQualifiersPerPool(next.qualifiersPerPool);
-    clearField("qualifiersPerPool");
-    setRoundCount(null);
-    clearField("teamCount");
-    clearField("roundCount");
+    setCourtIds(
+      (current) => keepNamedCourts({ courtIds: current }, courtCount).courtIds,
+    );
+    setErrors((current) => ({
+      ...current,
+      tournamentShape: undefined,
+      teamCount: undefined,
+      poolCount: undefined,
+      qualifiersPerPool: undefined,
+      courtIds: undefined,
+    }));
   }
 
-  function continueTournamentStepThree() {
-    const issue = validateTournamentStepThree(
-      {
-        day,
-        startTime,
-        finishTime,
-        matchMinutes: matchMinutesInput,
-        tournamentShape,
-        teamCount,
-        poolCount,
-      },
-      session.now,
-      locale,
-    );
-    if (issue) {
-      setErrors((current) => ({ ...current, [issue.field]: issue.message }));
-      focusElement(issue.elementId);
+  function reportStepIssue(issue: CreateSubmitIssue | null) {
+    if (!issue) {
       return false;
     }
+    setErrors((current) => ({ ...current, [issue.field]: issue.message }));
+    pendingFocus.current = { step: issue.step, elementId: issue.elementId };
+    setFocusRequest((count) => count + 1);
     return true;
   }
 
+  function continueTournamentStepTwo() {
+    const issue = validateTournamentStepTwo(
+      { groupId: selectedGroupId, venueId, day, startTime, finishTime },
+      session.now,
+      locale,
+    );
+    return !reportStepIssue(
+      issue?.field === "groupId" && groupFieldError
+        ? { ...issue, message: groupFieldError }
+        : issue,
+    );
+  }
+
+  function continueTournamentStepThree() {
+    return !reportStepIssue(
+      validateTournamentStepThree(
+        {
+          matchMinutes: matchMinutesInput,
+          tournamentShape,
+          teamCount,
+          poolCount,
+        },
+        locale,
+      ),
+    );
+  }
+
   function onContinue() {
-    if (displayedStep === 1) {
-      if (
-        typeParam !== "friendly_game" &&
-        typeParam !== "friendly_tournament"
-      ) {
-        setErrors((current) => ({
-          ...current,
-          type: c.pickGameType,
-        }));
-        focusElement("game-type");
-        return;
-      }
-      router.push(hrefForStep(2));
-      return;
-    }
     if (displayedStep === 2) {
       if (picker.isLoading) {
         return;
       }
       if (emptyCatalog) {
         focusElement("game-venue");
+        return;
+      }
+      if (flowType === "friendly_tournament") {
+        if (continueTournamentStepTwo()) {
+          router.push(hrefForStep(3));
+        }
         return;
       }
       const where = validateFriendlyGameWhere(
@@ -667,14 +717,10 @@ function NewGameForm() {
   }
 
   function reportSubmitIssue(issue: CreateSubmitIssue) {
-    if (issue.step !== 4) {
-      pendingFocus.current = { step: issue.step, elementId: issue.elementId };
+    reportStepIssue(issue);
+    if (issue.step !== displayedStep) {
       router.push(hrefForStep(issue.step));
-      setErrors((current) => ({ ...current, [issue.field]: issue.message }));
-      return;
     }
-    setErrors((current) => ({ ...current, [issue.field]: issue.message }));
-    focusElement(issue.elementId);
   }
 
   function onCreateTournament() {
@@ -695,16 +741,18 @@ function NewGameForm() {
         teamCount,
         tournamentShape,
         poolCount,
-        roundCount,
         qualifiersPerPool,
         matchMinutes: matchMinutesInput,
         name,
-        isPublic,
+        isPublic: groupShown,
+        newPlayersAsk,
         allowSoloRegister,
         organizerMakesTeams,
         rated,
         trackPayments,
         genderTag,
+        requiresApproval,
+        isHidden,
       },
       session.now,
       groupVerified,
@@ -742,9 +790,12 @@ function NewGameForm() {
           trackPayments,
           keepersPlayFree,
           genderTag,
+          requiresApproval,
+          isHidden,
           levelMin,
           levelMax,
-          isPublic: publicGame,
+          isPublic: publicGame || groupShown,
+          newPlayersAsk,
         },
         session.now,
         locale,
@@ -756,6 +807,7 @@ function NewGameForm() {
             rated,
             isPublic: publicGame,
           }),
+          groupVerified,
         },
       );
       if (!footballResult.ok) {
@@ -780,10 +832,14 @@ function NewGameForm() {
         rated,
         trackPayments,
         genderTag,
-        isPublic: publicGame,
+        requiresApproval,
+        isHidden,
+        isPublic: publicGame || groupShown,
+        newPlayersAsk,
       },
       session.now,
       locale,
+      { groupVerified },
     );
     if (!result.ok) {
       reportSubmitIssue(result);
@@ -801,36 +857,69 @@ function NewGameForm() {
   const formError = tournamentBranch
     ? createTournament.error
     : createGame.error;
+  const sportNoun = m.requests.sportNoun[sport];
+  const lockedLiveVenue =
+    picker.data?.locked === true && !picker.data.venues[0]?.archivedAt;
   const venueCopy = !venuesWanted
     ? c.pickGroupFirst
-    : picker.data
-      ? createVenueCopy(picker.data, locale, {
-          manyCourts: tournamentBranch,
-          sport,
-          publicGame,
-        })
-      : m.createGame.venue.pick(
-          tournamentBranch
-            ? m.createGame.venue.courtsOptional
-            : football
-              ? m.createGame.venue.pitchOptional
-              : m.createGame.venue.courtOptional,
-        );
+    : picker.data && publicGame
+      ? publicGameVenueNote(picker.data.venues, sportNoun, locale)
+      : picker.data && lockedLiveVenue
+        ? m.publicGames.venue.belongsToVenue
+        : picker.data
+          ? createVenueCopy(picker.data, locale, {
+              manyCourts: tournamentBranch,
+              sport,
+            })
+          : m.createGame.venue.pick(
+              tournamentBranch
+                ? m.createGame.venue.courtsOptional
+                : football
+                  ? m.createGame.venue.pitchOptional
+                  : m.createGame.venue.courtOptional,
+            );
   const kickoff = friendlyGameKickoff(day, startTime, finishTime, locale);
-  const previewLines = friendlyGamePreviewLines({
-    day: startTime ? day : "",
-    groupName:
-      selectedGroup?.name ??
-      selectedGroup?.venueName ??
-      (publicGame ? m.rating.publicGame.label : null),
-    venueName: selectedVenue?.name ?? null,
-    courtName:
-      courtId !== "none"
-        ? (selectedVenue?.courts.find((court) => court.id === courtId)?.name ??
-          null)
-        : null,
+  const heading = createAudienceHeading(
+    {
+      audience,
+      fromGroup:
+        fromGroup && selectedGroup
+          ? {
+              name: selectedGroup.name ?? m.group.untitled,
+              venueName: selectedGroup.venueName,
+            }
+          : null,
+    },
     locale,
-  });
+  );
+  const previewLines = [
+    [heading.title, startTime ? formatDayLabel(day, locale) : null]
+      .filter(Boolean)
+      .join(m.createGame.edit.listSeparator),
+    ...friendlyGamePreviewLines({
+      day: "",
+      groupName: selectedGroup?.name ?? selectedGroup?.venueName ?? null,
+      venueName: selectedVenue?.name ?? null,
+      courtName:
+        courtId !== "none"
+          ? (selectedVenue?.courts.find((court) => court.id === courtId)
+              ?.name ?? null)
+          : null,
+      locale,
+    }),
+  ];
+  const venueEmptyMessage = publicGame
+    ? m.publicGames.venue.noneForSport(sportNoun)
+    : undefined;
+  const showInPublic = groupVerified
+    ? {
+        newPlayersAsk,
+        onShown: (shown: boolean) => {
+          applyDraft(showGroupGameInPublic(createDraft, shown));
+        },
+        onNewPlayersAsk: setNewPlayersAsk,
+      }
+    : undefined;
   const groupError =
     errors.groupId ??
     groupFieldError ??
@@ -854,24 +943,9 @@ function NewGameForm() {
           ? c.createTournament
           : c.createGameAction
       : m.common.continue;
-  const tournamentPlan = friendlyTournamentPlan({
-    teamCount,
-    poolCount,
-    roundCount,
-    qualifiersPerPool,
-    tournamentShape,
-  });
-  const tournamentKnockout = tournamentPlan.knockoutTree;
-  const tournamentRounds = tournamentPlan.rounds;
-  const tournamentPreviewDetail = friendlyTournamentPreviewDetail({
-    day,
-    venueName: selectedVenue?.name ?? null,
-    courtNames:
-      selectedVenue?.courts
-        .filter((court) => courtIds.includes(court.id))
-        .map((court) => court.name) ?? [],
-    locale,
-  });
+  const socialWindow = seriesWhen.ok
+    ? { windowStart: seriesWhen.windowStart, windowEnd: seriesWhen.windowEnd }
+    : null;
   const showLevelRange =
     preferLevelRange ||
     levelMin !== LEVEL_BAND_SELECT_NONE ||
@@ -894,7 +968,12 @@ function NewGameForm() {
     ? m.series.attach.review(pickedSeries.name, pickedSeries.edition)
     : null;
 
-  if (createGroups.isLoading || !draftRestored) {
+  if (
+    createGroups.isLoading ||
+    !draftRestored ||
+    !userLoaded ||
+    startedOutsideGroup
+  ) {
     return (
       <DashboardShell
         title={m.webDashboard.games.createAction}
@@ -933,18 +1012,20 @@ function NewGameForm() {
               <Button asChild>
                 <Link href="/dashboard/groups/new">{c.noGroups.action}</Link>
               </Button>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => {
-                  applyDraft(choosePublicGame(createDraft));
-                  router.push(
-                    createGameFlowHref({ type: "friendly_game", step: 2 }),
-                  );
-                }}
-              >
-                {m.rating.publicGame.createAction}
-              </Button>
+              {operator ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    applyDraft(choosePublicGame(createDraft));
+                    router.push(
+                      createGameFlowHref({ type: "friendly_game", step: 2 }),
+                    );
+                  }}
+                >
+                  {m.rating.publicGame.createAction}
+                </Button>
+              ) : null}
             </div>
           }
         />
@@ -953,47 +1034,16 @@ function NewGameForm() {
   }
 
   const preview =
-    tournamentBranch && displayedStep > 1 ? (
-      <>
-        <h1 className="flex flex-wrap items-baseline gap-x-2">
-          <span className="font-expanded text-[44px] tabular-nums leading-none">
-            {tournamentPlan.americano?.players ?? teamCount}
-          </span>
-          <span className="text-dim text-[18px] leading-none">
-            {tournamentPlan.americano
-              ? m.tournamentAmericano.create.headerPlayers(
-                  tournamentPlan.americano.players,
-                )
-              : c.gameTeams}
-          </span>
-          {tournamentPlan.americano ? (
-            <span className="text-dim text-body leading-none">
-              {m.tournamentAmericano.create.headerGames(
-                tournamentPlan.americano.matchCount,
-              )}
-            </span>
-          ) : tournamentPlan.kingOfTheCourt ? (
-            <span className="text-dim text-body leading-none">
-              {m.tournamentKing.create.courtsLabel(kingCourtCount(teamCount))}
-            </span>
-          ) : tournamentKnockout ? (
-            <span className="text-dim text-body leading-none">
-              {knockoutMatchCountLabel(tournamentKnockout.matchCount, locale)}
-            </span>
-          ) : tournamentRounds ? (
-            <span className="text-dim text-body leading-none">
-              {friendlyTournamentMatchCountLabel(
-                tournamentRounds.poolMatches,
-                locale,
-              )}
-            </span>
-          ) : null}
-        </h1>
-        {tournamentPreviewDetail ? (
-          <p className="text-dim text-meta mt-2">{tournamentPreviewDetail}</p>
-        ) : null}
-      </>
-    ) : kickoff && displayedStep > 1 ? (
+    tournamentBranch && displayedStep > 2 ? (
+      <SocialCreateHeader
+        tournamentShape={tournamentShape}
+        teamCount={teamCount}
+        venueCourtCount={venueCourtCount}
+        day={day}
+        socialWindow={socialWindow}
+        venueName={selectedVenue?.name ?? null}
+      />
+    ) : kickoff && displayedStep > 2 && !tournamentBranch ? (
       <>
         <h1 className="flex flex-wrap items-baseline gap-x-2">
           <span className="font-expanded text-[44px] tabular-nums leading-none">
@@ -1020,17 +1070,19 @@ function NewGameForm() {
               <br />
               {c.hero.titleTrail}
             </>
+          ) : tournamentBranch ? (
+            m.createGame.typeCards.friendlyTournament.title
           ) : (
-            m.createGame.typeCards.friendlyGame.title
+            heading.title
           )}
         </PageTitle>
         <div className="text-dim text-meta mt-2.5 leading-normal">
           {displayedStep === 1 ? (
-            <p>{c.hero.typeSubline}</p>
-          ) : previewLines.length > 0 ? (
-            previewLines.map((line) => <p key={line}>{line}</p>)
+            <p>{m.socialCreate.type.hint}</p>
+          ) : tournamentBranch ? (
+            <p>{m.socialCreate.where.subtitle}</p>
           ) : (
-            <p>{c.hero.groupSubline}</p>
+            <p>{heading.subtitle}</p>
           )}
         </div>
       </>
@@ -1065,33 +1117,35 @@ function NewGameForm() {
           }}
           preview={preview}
           footer={
-            <div className="flex items-center gap-2.5">
-              {displayedStep > 1 && displayedStep < 4 ? (
-                <div className="min-w-0 flex-1">
-                  <p className="text-muted-foreground text-meta">
-                    {m.common.next}
-                  </p>
-                  <p className="text-body font-semibold">{nextTitle}</p>
-                </div>
-              ) : null}
-              <Button
-                type="submit"
-                size="lg"
-                className={
-                  displayedStep === 2 || displayedStep === 3
-                    ? "shrink-0"
-                    : "flex-1"
-                }
-                disabled={submitting || (displayedStep === 2 && emptyCatalog)}
-              >
-                {primaryLabel}
-              </Button>
-              <Button variant="outline" size="lg" asChild>
-                <Link href={cancelHref} onClick={onCancel}>
-                  {m.common.cancel}
-                </Link>
-              </Button>
-            </div>
+            displayedStep === 1 ? null : (
+              <div className="flex items-center gap-2.5">
+                {displayedStep < 4 ? (
+                  <div className="min-w-0 flex-1">
+                    <p className="text-muted-foreground text-meta">
+                      {m.common.next}
+                    </p>
+                    <p className="text-body font-semibold">{nextTitle}</p>
+                  </div>
+                ) : null}
+                <Button
+                  type="submit"
+                  size="lg"
+                  className={
+                    displayedStep === 2 || displayedStep === 3
+                      ? "shrink-0"
+                      : "flex-1"
+                  }
+                  disabled={submitting || (displayedStep === 2 && emptyCatalog)}
+                >
+                  {primaryLabel}
+                </Button>
+                <Button variant="outline" size="lg" asChild>
+                  <Link href={cancelHref} onClick={onCancel}>
+                    {m.common.cancel}
+                  </Link>
+                </Button>
+              </div>
+            )
           }
         >
           <FormErrorSummary
@@ -1099,21 +1153,13 @@ function NewGameForm() {
             message={
               globalFormErrorMessage(formError) ??
               (displayedStep === 2 && emptyCatalog
-                ? publicGame
-                  ? football
-                    ? m.rating.publicGame.noPartnerPitches
-                    : m.rating.publicGame.noPartnerVenues
-                  : c.noLiveVenues
+                ? (venueEmptyMessage ?? c.noLiveVenues)
                 : null) ??
               (picker.error ? picker.error.message : null)
             }
           />
           {displayedStep === 1 ? (
-            <TypeStep
-              selectedType={typeParam}
-              error={errors.type}
-              onSelect={onSelectType}
-            />
+            <TypeStep selectedType={typeParam} onSelect={onSelectType} />
           ) : tournamentBranch ? (
             <FriendlyTournamentSteps
               step={displayedStep}
@@ -1127,6 +1173,9 @@ function NewGameForm() {
                 setGroupFieldError(undefined);
                 clearField("groupId");
               }}
+              audience={audience}
+              fromGroup={fromGroup}
+              showInPublic={showInPublic}
               venueCopy={venueCopy}
               venues={picker.data?.venues ?? []}
               venuesLocked={picker.data?.locked === true}
@@ -1142,7 +1191,15 @@ function NewGameForm() {
               courtError={courtError}
               onToggleCourt={(courtIdToToggle) => {
                 setCourtIds((current) =>
-                  toggleCreateCourt(current, courtIdToToggle),
+                  toggleNamedCourt(
+                    current,
+                    courtIdToToggle,
+                    socialCourtCount({
+                      tournamentShape,
+                      teamCount,
+                      venueCourtCount,
+                    }),
+                  ),
                 );
                 clearField("courtIds");
               }}
@@ -1150,15 +1207,12 @@ function NewGameForm() {
               teamCountError={
                 errors.teamCount ?? fieldErrorMessage(formError, "teamCount")
               }
-              onTeamCount={onTeamCountChange}
+              onSize={(size) => {
+                changeTournamentSize(tournamentShape, size);
+              }}
               tournamentShape={tournamentShape}
               onTournamentShape={(next) => {
-                setTournamentShape(next);
-                setRoundCount(null);
-                clearField("tournamentShape");
-                clearField("poolCount");
-                clearField("roundCount");
-                clearField("qualifiersPerPool");
+                changeTournamentSize(next, createSizeValue(next, teamCount));
               }}
               poolCount={poolCount}
               poolCountError={
@@ -1170,17 +1224,7 @@ function NewGameForm() {
                   reclampQualifiersPerPool(teamCount, next, current),
                 );
                 clearField("qualifiersPerPool");
-                setRoundCount(null);
                 clearField("poolCount");
-                clearField("roundCount");
-              }}
-              roundCount={roundCount}
-              roundCountError={
-                errors.roundCount ?? fieldErrorMessage(formError, "roundCount")
-              }
-              onRoundCount={(next) => {
-                setRoundCount(next);
-                clearField("roundCount");
               }}
               qualifiersPerPool={qualifiersPerPool}
               qualifiersPerPoolError={
@@ -1217,6 +1261,7 @@ function NewGameForm() {
                 setFinishTime(next);
                 clearField("windowEnd");
               }}
+              socialWindow={socialWindow}
               matchMinutes={matchMinutesInput}
               matchMinutesError={
                 errors.matchMinutes ??
@@ -1278,8 +1323,10 @@ function NewGameForm() {
               onTrackPayments={setTrackPayments}
               genderTag={genderTag}
               onGenderTag={setGenderTag}
-              isPublic={isPublic}
-              onIsPublic={setIsPublic}
+              requiresApproval={requiresApproval}
+              onRequiresApproval={setRequiresApproval}
+              isHidden={isHidden}
+              onIsHidden={setIsHidden}
               allowSoloRegister={allowSoloRegister}
               onAllowSoloRegister={setAllowSoloRegister}
               organizerMakesTeams={organizerMakesTeams}
@@ -1334,22 +1381,26 @@ function NewGameForm() {
                 setGroupFieldError(undefined);
                 clearField("groupId");
               }}
-              publicChoice={
-                publicGameOffered(flowType)
+              audience={audience}
+              audienceChoice={
+                publicGameOffered(flowType, { operator, fromGroup })
                   ? {
-                      label: m.rating.publicGame.label,
-                      note: m.rating.publicGame.createNote,
-                      selected: publicGame,
-                      sport,
-                      onSport: (next) => {
-                        applyDraft(choosePublicGameSport(createDraft, next));
+                      onGroup: () => {
+                        if (!publicGame) {
+                          return;
+                        }
+                        applyDraft(changeCreateGroup(createDraft, ""));
                         clearField("venueId");
                       },
-                      onSelect: () => {
+                      onPublic: () => {
+                        if (publicGame) {
+                          return;
+                        }
                         applyDraft(choosePublicGame(createDraft));
                         setSeriesId(null);
                         setGroupFieldError(undefined);
                         clearField("groupId");
+                        clearField("venueId");
                         if (typeParam !== "friendly_game") {
                           router.push(
                             createGameFlowHref({
@@ -1362,6 +1413,16 @@ function NewGameForm() {
                     }
                   : undefined
               }
+              onPublicSport={(next) => {
+                applyDraft(choosePublicGameSport(createDraft, next));
+                clearField("venueId");
+              }}
+              fromGroup={fromGroup}
+              showInPublic={showInPublic}
+              partnerVenue={
+                publicGame ? (selectedVenue?.isPartner ?? null) : null
+              }
+              venueEmptyMessage={venueEmptyMessage}
               venueCopy={venueCopy}
               venues={picker.data?.venues ?? []}
               venuesLocked={picker.data?.locked === true}
@@ -1454,15 +1515,26 @@ function NewGameForm() {
               seriesReview={seriesReview}
               genderTag={genderTag}
               onGenderTag={setGenderTag}
+              requiresApproval={requiresApproval}
+              onRequiresApproval={setRequiresApproval}
+              isHidden={isHidden}
+              onIsHidden={setIsHidden}
+              reviewWhen={
+                socialWindow
+                  ? socialWhenValue({ day, ...socialWindow }, m, locale)
+                  : null
+              }
               reviewVenue={
                 selectedVenue
-                  ? courtId === "none"
-                    ? selectedVenue.name
-                    : `${selectedVenue.name}, ${
-                        selectedVenue.courts.find(
-                          (court) => court.id === courtId,
-                        )?.name ?? m.webDashboard.venue.courtFallback
-                      }`
+                  ? publicGame && selectedVenue.isPartner
+                    ? m.publicGames.review.venueVerified(selectedVenue.name)
+                    : courtId === "none"
+                      ? selectedVenue.name
+                      : `${selectedVenue.name}, ${
+                          selectedVenue.courts.find(
+                            (court) => court.id === courtId,
+                          )?.name ?? m.webDashboard.venue.courtFallback
+                        }`
                   : m.webDashboard.venue.title
               }
             />

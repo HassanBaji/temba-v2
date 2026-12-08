@@ -75,6 +75,8 @@ export function levelFromApi(data: ApiRating): HomeLevel {
         levelBand: data.rating.levelBand,
         provisional: data.rating.provisional,
         ratedMatchesRemaining: data.rating.ratedMatchesRemaining,
+        ceilingBand: data.rating.ceilingBand,
+        atCeiling: data.rating.atCeiling,
       },
       ratedMatchCount: data.ratedMatchCount,
       changeOverLast: data.changeOverLast,

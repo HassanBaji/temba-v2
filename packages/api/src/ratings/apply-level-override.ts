@@ -17,6 +17,12 @@ import {
   levelFromMu,
   muFromLevel,
 } from "@repo/domain/level";
+import {
+  ceilingLevelOfBand,
+  PADEL_LEVEL_CEILING_BAND,
+  padelCeilingBand,
+} from "@repo/domain/level-ceiling";
+import { LEVEL_BANDS, type LevelBand } from "@repo/domain/level-bands";
 import { FULL_RELIABILITY } from "@repo/domain/level-reliability";
 import {
   formatOvr,
@@ -25,7 +31,11 @@ import {
   OVR_MIN,
   ovrFromMu,
 } from "@repo/domain/football-ovr";
-import { LEVEL_TENTHS_MAX, LEVEL_TENTHS_MIN } from "@repo/domain/level-range";
+import {
+  LEVEL_TENTHS_MAX,
+  LEVEL_TENTHS_MIN,
+  tenthsToLevelBand,
+} from "@repo/domain/level-range";
 import {
   LEVEL_OVERRIDE_NOTE_MAX,
   LEVEL_OVERRIDE_REASONS,
@@ -129,6 +139,66 @@ function assertLevel(level: number, locale: Locale) {
   }
 }
 
+function aboveLevel(level: number, bound: number) {
+  return Math.round(level * 100) > Math.round(bound * 100);
+}
+
+/**
+ * A padel override's Level and the ceiling it leaves (ADR-0118). A Level
+ * setter and a Verifier stop at the default ceiling and never change one. An
+ * Operator who may place sets the ceiling every time: the band set above B-,
+ * the default at or under it. The band is read as a Game Level range reads
+ * the Level, in tenths, so 4.85 places in B while 4.84 still reads B-. An Operator who may not (an upheld Level
+ * dispute) is held at the Rating's ceiling and leaves it.
+ */
+function padelOverrideCeiling(
+  args: {
+    setByRole: LevelOverrideSetByRole;
+    mayPlace: boolean;
+    level: number;
+    ceilingBand: LevelBand | null;
+  },
+  locale: Locale,
+): { level: number; ceilingBand: LevelBand | null; setsCeiling: boolean } {
+  const defaultCeiling = ceilingLevelOfBand(PADEL_LEVEL_CEILING_BAND);
+  if (args.setByRole !== "operator") {
+    if (aboveLevel(args.level, defaultCeiling)) {
+      throw new TRPCError({
+        code: "BAD_REQUEST",
+        message: messagesFor(locale).level.errors.aboveCeiling(
+          formatLevel(defaultCeiling),
+        ),
+      });
+    }
+    return {
+      level: args.level,
+      ceilingBand: args.ceilingBand,
+      setsCeiling: false,
+    };
+  }
+  if (!args.mayPlace) {
+    return {
+      level: Math.min(
+        args.level,
+        ceilingLevelOfBand(padelCeilingBand(args.ceilingBand)),
+      ),
+      ceilingBand: args.ceilingBand,
+      setsCeiling: false,
+    };
+  }
+  const band = tenthsToLevelBand(
+    Math.round(Number(formatLevel(args.level)) * 10),
+  );
+  return {
+    level: args.level,
+    ceilingBand:
+      LEVEL_BANDS.indexOf(band) > LEVEL_BANDS.indexOf(PADEL_LEVEL_CEILING_BAND)
+        ? band
+        : null,
+    setsCeiling: true,
+  };
+}
+
 /**
  * Writes a Level override. The set Level is a new baseline: μ from the chosen
  * Level, φ lowered to at most the override ceiling so the Rating is
@@ -137,7 +207,9 @@ function assertLevel(level: number, locale: Locale) {
  * `level_overrides` row with who set it, by which door, and why; nothing
  * reads its before-values back. `groupId` is the Group a Level setter set it
  * from, null when an Operator or a Verifier set it; `venueId` is the Venue a
- * Verifier calibrated from.
+ * Verifier calibrated from. On padel the Level ceiling applies
+ * (`padelOverrideCeiling`): an Operator's override may place a player unless
+ * `mayPlace` is false, as for an upheld Level dispute's restore.
  */
 export async function applyLevelOverride(
   database: DbClient,
@@ -151,13 +223,13 @@ export async function applyLevelOverride(
     level: number;
     reason: LevelOverrideReason;
     note?: string | null;
+    mayPlace?: boolean;
     locale?: Locale;
   },
 ) {
   const locale = args.locale ?? DEFAULT_LOCALE;
   assertLevel(args.level, locale);
   assertLevelOverrideReason(args.reason, locale);
-  const level = args.level;
   const sport =
     args.sport === "football" ? GroupSportEnum.FOOTBALL : GroupSportEnum.PADEL;
 
@@ -171,6 +243,19 @@ export async function applyLevelOverride(
       .for("update");
 
     const before = existing ?? initialRatingFromChoice("unknown", args.sport);
+    const ceiling =
+      sport === GroupSportEnum.PADEL
+        ? padelOverrideCeiling(
+            {
+              setByRole: args.setByRole,
+              mayPlace: args.mayPlace ?? true,
+              level: args.level,
+              ceilingBand: existing?.ceilingBand ?? null,
+            },
+            locale,
+          )
+        : null;
+    const level = ceiling?.level ?? args.level;
     const after = {
       mu: muFromLevel(level),
       phi: confirmedPhiForOverride(existing?.phi ?? null),
@@ -178,6 +263,7 @@ export async function applyLevelOverride(
       levelBand: bandFromLevel(level),
       // Whoever set it vouches for it, so Reliability starts over (ADR-0095).
       reliability: FULL_RELIABILITY,
+      ...(ceiling?.setsCeiling ? { ceilingBand: ceiling.ceilingBand } : {}),
     };
     const now = new Date();
 
@@ -214,6 +300,8 @@ export async function applyLevelOverride(
         phiAfter: after.phi,
         sigmaAfter: after.sigma,
         levelBandAfter: after.levelBand,
+        ceilingBand:
+          args.setByRole === "operator" ? (ceiling?.ceilingBand ?? null) : null,
         createdAt: now,
       })
       .returning({ id: levelOverrides.id });
@@ -232,6 +320,7 @@ export async function applyLevelOverride(
         levelBand: after.levelBand,
         provisional: false as const,
       },
+      ceilingBand: ceiling?.ceilingBand ?? null,
     };
   });
 }

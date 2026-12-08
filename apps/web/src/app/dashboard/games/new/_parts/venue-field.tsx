@@ -1,8 +1,9 @@
 "use client";
 
-import { Lock, Search } from "lucide-react";
+import { Lock, MapPin, Search } from "lucide-react";
 import * as React from "react";
 
+import { LockedRow } from "~/app/dashboard/games/new/_parts/locked-row";
 import { SectionHeading } from "~/app/dashboard/games/new/_parts/section-heading";
 import { useLocale, useMessages } from "~/components/locale-provider";
 import { ChoiceChip } from "~/components/temba/choice-chip";
@@ -23,6 +24,7 @@ import {
   visibleCreateGroups,
   VISIBLE_GROUP_CHIP_COUNT,
 } from "@repo/domain/create-game-flow";
+import { publicGameVenueMeta } from "@repo/domain/game-audience";
 import { DEFAULT_SPORT, type Sport } from "@repo/domain/sport";
 
 export type CreateCourt = { id: string; name: string };
@@ -31,6 +33,8 @@ export type CreateVenue = {
   id: string;
   name: string;
   city: string;
+  /** A partner Venue: a Public Game played here counts (ADR-0122). */
+  isPartner?: boolean;
   courts: CreateCourt[];
 };
 
@@ -38,6 +42,7 @@ function VenueCards({
   venues,
   venueId,
   sport,
+  publicGame,
   labelledBy,
   invalid = false,
   describedBy,
@@ -46,6 +51,7 @@ function VenueCards({
   venues: readonly CreateVenue[];
   venueId: string;
   sport: Sport;
+  publicGame: boolean;
   labelledBy?: string;
   invalid?: boolean;
   describedBy?: string;
@@ -70,12 +76,11 @@ function VenueCards({
           layout="row"
           selected={venue.id === venueId}
           title={venue.name}
-          description={venueCardMeta(
-            venue.courts.length,
-            venue.city,
-            locale,
-            sport,
-          )}
+          description={
+            publicGame
+              ? publicGameVenueMeta(venue, locale)
+              : venueCardMeta(venue.courts.length, venue.city, locale, sport)
+          }
           trailing="check"
           onClick={() => {
             onSelect(venue.id);
@@ -98,6 +103,7 @@ export function VenueField({
   emptyCatalog,
   emptyCatalogMessage,
   sport = DEFAULT_SPORT,
+  publicGame = false,
 }: {
   unlocked: boolean;
   venueCopy: string;
@@ -111,6 +117,8 @@ export function VenueField({
   /** Replaces the no live Venues line, as on a Public Game. */
   emptyCatalogMessage?: string;
   sport?: Sport;
+  /** A Public Game's rows say whether a Game played there counts. */
+  publicGame?: boolean;
 }) {
   const m = useMessages();
   const locale = useLocale();
@@ -121,13 +129,31 @@ export function VenueField({
   const filteredVenues = venues.filter((venue) =>
     venueMatchesQuery(venue, venueQuery),
   );
+  const copy = m.publicGames.venue;
+  const lockedVenue = venuesLocked ? venues[0] : undefined;
+  const lockedMeta = !lockedVenue
+    ? null
+    : lockedVenue.isPartner
+      ? copy.verifiedLocked(lockedVenue.city)
+      : venueCardMeta(
+          lockedVenue.courts.length,
+          lockedVenue.city,
+          locale,
+          sport,
+        );
 
   return (
     <section className="flex flex-col gap-3">
       <SectionHeading
         id="game-venue-label"
         title={m.webDashboard.venue.title}
-        meta={unlocked ? m.common.required : undefined}
+        meta={
+          !unlocked
+            ? undefined
+            : venuesLocked && !venuesPending
+              ? copy.setByGroup
+              : m.common.required
+        }
       />
       {!unlocked ? (
         <div className="border-rule hatch rounded-card flex min-h-11 items-center gap-3 px-[18px] py-4">
@@ -156,26 +182,19 @@ export function VenueField({
           ))}
         </div>
       ) : null}
-      {unlocked && !venuesPending && venuesLocked ? (
-        <div
+      {unlocked && !venuesPending && lockedVenue ? (
+        <LockedRow
           id="game-venue"
-          tabIndex={-1}
-          className="border-rule rounded-card border px-[18px] py-4 outline-none"
-        >
-          <p className="font-semibold">
-            {venues[0]?.name ?? m.webDashboard.venue.title}
-          </p>
-          {venues[0] ? (
-            <p className="text-muted-foreground text-meta mt-0.5">
-              {venueCardMeta(
-                venues[0].courts.length,
-                venues[0].city,
-                locale,
-                sport,
-              )}
-            </p>
-          ) : null}
-        </div>
+          icon={MapPin}
+          title={lockedVenue.name}
+          meta={lockedMeta}
+          label={[lockedVenue.name, lockedMeta, copy.setByGroup].join(
+            m.createGame.edit.listSeparator,
+          )}
+        />
+      ) : null}
+      {unlocked && !venuesPending && venuesLocked && !lockedVenue ? (
+        <div id="game-venue" tabIndex={-1} className="outline-none" />
       ) : null}
       {unlocked && !venuesPending && emptyCatalog ? (
         <div id="game-venue" tabIndex={-1} className="outline-none" />
@@ -184,6 +203,7 @@ export function VenueField({
         <>
           <VenueCards
             sport={sport}
+            publicGame={publicGame}
             venues={visibleVenues}
             venueId={venueId}
             labelledBy="game-venue-label"
@@ -227,6 +247,7 @@ export function VenueField({
                 ) : (
                   <VenueCards
                     sport={sport}
+                    publicGame={publicGame}
                     venues={filteredVenues}
                     venueId={venueId}
                     onSelect={(nextVenueId) => {

@@ -5,7 +5,7 @@ import type { TestDatabase } from "@repo/db/testing";
 
 import { type db } from "#src/db";
 import { createTournament } from "#src/routers/games/createTournament";
-import { register } from "#src/routers/games/register";
+import { register } from "#src/games/new-player-registers.test-support";
 
 export function asDb(database: TestDatabase): typeof db {
   return database as unknown as typeof db;
@@ -36,16 +36,23 @@ export async function insertAmericanoPlayers(
   return rows;
 }
 
-/** An open Americano on a fresh Verified Group, with `courtCount` Courts recorded. */
+/**
+ * An open Americano on a fresh Verified Group. Its Venue has `courtCount`
+ * Courts on record, one for every four players by default, and the Social
+ * names `namedCourts` of them, all of them by default. `rounds` is the Round
+ * count the Organizer picked, when they picked one.
+ */
 export async function insertAmericano(
   database: TestDatabase,
   args: {
     createdBy: string;
     players: number;
-    rounds: number;
+    rounds?: number;
     windowStart: Date;
     windowEnd: Date;
     courtCount?: number;
+    namedCourts?: number;
+    matchMinutes?: number | null;
   },
 ) {
   const [group] = await database
@@ -63,18 +70,19 @@ export async function insertAmericano(
   if (!group || !venue) {
     throw new Error("Failed to insert Group or Venue");
   }
-  const courtRows = await database
-    .insert(courts)
-    .values(
-      Array.from(
-        { length: args.courtCount ?? args.players / 4 },
-        (_, index) => ({
-          venueId: venue.id,
-          name: `Court ${index + 1}`,
-        }),
-      ),
-    )
-    .returning({ id: courts.id });
+  const courtCount = args.courtCount ?? args.players / 4;
+  const courtRows =
+    courtCount < 1
+      ? []
+      : await database
+          .insert(courts)
+          .values(
+            Array.from({ length: courtCount }, (_, index) => ({
+              venueId: venue.id,
+              name: `Court ${index + 1}`,
+            })),
+          )
+          .returning({ id: courts.id });
   const created = await createTournament(asDb(database), {
     createdBy: args.createdBy,
     name: "Sunday Social",
@@ -85,8 +93,10 @@ export async function insertAmericano(
     teamCount: args.players / 2,
     roundCount: args.rounds,
     venueId: venue.id,
-    courtIds: courtRows.map((court) => court.id),
-    matchMinutes: 30,
+    courtIds: courtRows
+      .slice(0, args.namedCourts ?? courtRows.length)
+      .map((court) => court.id),
+    matchMinutes: args.matchMinutes === undefined ? 30 : args.matchMinutes,
     windowStart: args.windowStart,
     windowEnd: args.windowEnd,
   });

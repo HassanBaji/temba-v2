@@ -38,6 +38,7 @@ import {
   progressToNextBand,
   type LevelBand,
 } from "@repo/domain/level";
+import { ratingCeiling } from "@repo/domain/level-ceiling";
 import { matchOutcome } from "@repo/domain/match-outcome";
 import { outcomeForSlot } from "@repo/domain/match-slots";
 import type { MatchOutcome } from "@repo/domain/result-mark";
@@ -449,6 +450,13 @@ export async function loadMyProfile(
             ),
       history,
       lastOverrideAt: lastOverride?.createdAt ?? null,
+      ...(scope.kind === "general" && "ceilingBand" in row
+        ? ratingCeiling({
+            sport: scope.sport,
+            mu: row.mu,
+            ceilingBand: row.ceilingBand,
+          })
+        : { ceilingBand: null, atCeiling: false }),
     };
   }
 

@@ -988,6 +988,55 @@
       "when": 1795696044920,
       "tag": "0140_score_change",
       "breakpoints": true
+    },
+    {
+      "idx": 141,
+      "version": "7",
+      "when": 1795959938717,
+      "tag": "0141_social_court_count",
+      "breakpoints": true
+    },
+    {
+      "idx": 142,
+      "version": "7",
+      "when": 1796032832450,
+      "tag": "0142_lower_band_part",
+      "breakpoints": true
+    },
+    {
+      "idx": 143,
+      "version": "7",
+      "when": 1796041442072,
+      "tag": "0143_ceiling_band",
+      "breakpoints": true
+    },
+    {
+      "idx": 144,
+      "version": "7",
+      "when": 1796055214934,
+      "tag": "0144_place_award_and_level_check_parts",
+      "breakpoints": true
+    },
+    {
+      "idx": 145,
+      "version": "7",
+      "when": 1796068323535,
+      "tag": "0145_level_override_ceiling_band",
+      "breakpoints": true
+    },
+    {
+      "idx": 146,
+      "version": "7",
+      "when": 1796125472132,
+      "tag": "0146_game_join_approval_and_hidden",
+      "breakpoints": true
+    },
+    {
+      "idx": 147,
+      "version": "7",
+      "when": 1796213973656,
+      "tag": "0147_group_games_shown_in_public",
+      "breakpoints": true
     }
   ]
 }

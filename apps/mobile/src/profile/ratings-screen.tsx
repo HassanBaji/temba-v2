@@ -182,6 +182,21 @@ function LevelSection({ view }: { view: RatingsLevelView }) {
             </Text>
           ) : null}
         </View>
+        {view.ceilingNext ? (
+          <>
+            <Hairline />
+            <Text
+              size="meta"
+              tone="muted"
+              style={{
+                paddingHorizontal: spacing.surface,
+                paddingVertical: 12,
+              }}
+            >
+              {view.ceilingNext}
+            </Text>
+          </>
+        ) : null}
       </Surface>
       <SectionNote>{view.note}</SectionNote>
     </View>

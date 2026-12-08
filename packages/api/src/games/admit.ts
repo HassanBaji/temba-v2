@@ -21,6 +21,7 @@ import {
   occupySeat,
   remainingCapacity,
 } from "#src/games/seats";
+import { settleGameJoinRequests } from "#src/games/helpers/settle-game-join-requests";
 import { notify } from "#src/notifications/notify";
 import { type db } from "#src/db";
 import {
@@ -136,6 +137,23 @@ export async function admit(
     }
   }
 
+  const result = await admitParty(database, game, args, locale);
+  if (result.ok) {
+    await settleGameJoinRequests(
+      database,
+      game.id,
+      (await partyUserIdsForAdmit(database, args.party)) ?? [],
+    );
+  }
+  return result;
+}
+
+function admitParty(
+  database: AdmitDb,
+  game: GameRow,
+  args: { door: AdmitDoor; party: AdmitParty; addedByUserId?: string },
+  locale: Locale,
+): Promise<AdmitResult> {
   if (args.party.kind === "user") {
     return admitUser(
       database,

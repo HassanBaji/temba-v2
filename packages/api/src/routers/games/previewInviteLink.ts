@@ -19,6 +19,7 @@ import { footballSides } from "#src/games/football-lineup";
 import { userAlreadyOnGame } from "#src/games/helpers/user-already-on-game";
 import { gameInviteLinkGroup } from "#src/games/invite-link-group";
 import { gameInviteLinkHero } from "#src/games/invite-link-hero";
+import { viewerJoinApprovalFields } from "#src/games/join-requests";
 import { viewerLevelRangeFields } from "#src/games/level-range-requests";
 import {
   isIndividualSeatGame,
@@ -99,7 +100,16 @@ export async function previewInviteLink(
     ? await isGameOrganizer(database, gameRow, args.userId)
     : false;
   const levelFields = args.userId
-    ? await viewerLevelRangeFields(database, gameRow, args.userId, organizer)
+    ? await viewerLevelRangeFields(
+        database,
+        gameRow,
+        args.userId,
+        organizer,
+        true,
+      )
+    : null;
+  const joinApproval = args.userId
+    ? await viewerJoinApprovalFields(database, gameRow, args.userId)
     : null;
   const blockedByLevelRange =
     args.userId != null &&
@@ -163,6 +173,9 @@ export async function previewInviteLink(
     viewerPassesLevelRange: levelFields?.viewerPassesLevelRange ?? null,
     levelRangeRequest: levelFields?.levelRangeRequest ?? null,
     canRequestLevelRange: levelFields?.canRequestLevelRange ?? false,
+    requiresApproval: gameRow.requiresApproval,
+    viewerNeedsApproval: joinApproval?.viewerNeedsApproval ?? false,
+    joinRequest: joinApproval?.joinRequest ?? null,
     football,
     group,
     hero,

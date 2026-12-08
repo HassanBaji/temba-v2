@@ -2,7 +2,7 @@ import { TRPCError } from "@trpc/server";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 
-import { gameCourts, gameTeams, gameWaitlist, games, matches } from "@repo/db";
+import { gameTeams, gameWaitlist, games, matches } from "@repo/db";
 
 import {
   buildKnockoutTree,
@@ -13,10 +13,7 @@ import {
   isDrawnTournament,
   isKnockoutOnly,
 } from "@repo/domain/tournament-rounds";
-import {
-  poolRounds,
-  scheduleRoundSlots,
-} from "@repo/domain/tournament-schedule";
+import { poolRounds } from "@repo/domain/tournament-schedule";
 import {
   resolveQualifiersPerPool,
   resolveRoundCount,
@@ -33,8 +30,12 @@ import { type db } from "#src/db";
 import { assertPoolDrawNotPosted } from "#src/games/assert-pool-draw-not-posted";
 import { assertGameOrganizer, requireGame } from "#src/games/access";
 import { assertTeamsPosted } from "#src/games/assert-teams-posted";
-import { matchTimes } from "#src/games/helpers/match-times";
 import { lockGame } from "#src/games/lock-rows";
+import {
+  loadSocialCourts,
+  roundCourtPlaces,
+  type SocialCourts,
+} from "#src/games/social-courts";
 
 type DbClient = typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
 
@@ -51,10 +52,34 @@ type DrawnSlots = {
 
 type DrawnMatch = DrawnSlots & {
   roundNumber: number;
-  startTime: Date;
-  endTime: Date;
-  courtId: string;
+  courtNumber: number | null;
+  courtId: string | null;
 };
+
+/**
+ * Gives every Match of every Round its Court: one Match a Court from Court 1,
+ * and the Matches past the Court count wait for one (ADR-0117).
+ */
+function onCourts<T extends DrawnSlots>(
+  rounds: readonly { roundNumber: number; items: readonly T[] }[],
+  courts: SocialCourts,
+): (T & {
+  roundNumber: number;
+  courtNumber: number | null;
+  courtId: string | null;
+})[] {
+  return [...rounds]
+    .sort((left, right) => left.roundNumber - right.roundNumber)
+    .flatMap((round) => {
+      const places = roundCourtPlaces(courts, round.items.length);
+      return round.items.map((item, position) => ({
+        ...item,
+        roundNumber: round.roundNumber,
+        courtNumber: places[position]?.courtNumber ?? null,
+        courtId: places[position]?.courtId ?? null,
+      }));
+    });
+}
 
 const NO_SOURCES = {
   slot1SourcePoolIndex: null,
@@ -145,10 +170,7 @@ function poolDrawMatches(args: {
   storedRoundCount: number | null;
   withKnockout: boolean;
   storedQualifiersPerPool: number | null;
-  courtIds: readonly string[];
-  windowStart: Date;
-  windowEnd: Date;
-  matchMinutes: number | null;
+  courts: SocialCourts;
 }): DrawnMatch[] {
   const byPool = new Map<number, (typeof args.teams)[number][]>();
   for (const team of args.teams) {
@@ -195,27 +217,12 @@ function poolDrawMatches(args: {
       }),
     );
   }
-  return scheduleRoundSlots({
-    rounds,
-    courtIds: args.courtIds,
-    windowStart: args.windowStart,
-    windowEnd: args.windowEnd,
-    matchMinutes: args.matchMinutes,
-  }).map((scheduled) => ({
-    ...scheduled.item,
-    roundNumber: scheduled.roundNumber,
-    startTime: scheduled.startTime,
-    endTime: scheduled.endTime,
-    courtId: scheduled.courtId,
-  }));
+  return onCourts(rounds, args.courts);
 }
 
 function knockoutDrawMatches(args: {
   teams: readonly { id: string; knockoutSeed: number | null }[];
-  courtIds: readonly string[];
-  windowStart: Date;
-  windowEnd: Date;
-  matchMinutes: number | null;
+  courts: SocialCourts;
 }): DrawnMatch[] {
   const drawnOrder = [...args.teams].sort(
     (left, right) =>
@@ -237,29 +244,18 @@ function knockoutDrawMatches(args: {
   }
   const rounds = Array.from({ length: tree.roundCount }, (_, index) => ({
     roundNumber: index + 1,
-    items: tree.matches.filter((match) => match.round === index + 1),
+    items: tree.matches
+      .filter((match) => match.round === index + 1)
+      .map(({ round, position }) => ({
+        knockoutRound: round,
+        knockoutPosition: position,
+        slot1GameTeamId: slots.get(`${round}:${position}:1`) ?? null,
+        slot2GameTeamId: slots.get(`${round}:${position}:2`) ?? null,
+        ...NO_SOURCES,
+      })),
   }));
 
-  return scheduleRoundSlots({
-    rounds,
-    courtIds: args.courtIds,
-    windowStart: args.windowStart,
-    windowEnd: args.windowEnd,
-    matchMinutes: args.matchMinutes,
-  }).map((scheduled) => {
-    const { round, position } = scheduled.item;
-    return {
-      roundNumber: scheduled.roundNumber,
-      knockoutRound: round,
-      knockoutPosition: position,
-      startTime: scheduled.startTime,
-      endTime: scheduled.endTime,
-      courtId: scheduled.courtId,
-      slot1GameTeamId: slots.get(`${round}:${position}:1`) ?? null,
-      slot2GameTeamId: slots.get(`${round}:${position}:2`) ?? null,
-      ...NO_SOURCES,
-    };
-  });
+  return onCourts(rounds, args.courts);
 }
 
 /**
@@ -298,12 +294,6 @@ export async function postPoolDraw(
   const knockoutOnly = isKnockoutOnly(game.format, game.tournamentShape);
   assertPoolDrawNotPosted(game, locale);
   assertTeamsPosted(game, locale);
-  if (!game.windowStart || !game.windowEnd) {
-    throw new TRPCError({
-      code: "BAD_REQUEST",
-      message: messagesFor(locale).tournament.errors.postDrawWindow,
-    });
-  }
 
   const teamRows = await database.query.gameTeams.findMany({
     where: eq(gameTeams.gameId, game.id),
@@ -366,46 +356,15 @@ export async function postPoolDraw(
     });
   }
 
-  const recordedCourts = await database.query.gameCourts.findMany({
-    where: eq(gameCourts.gameId, game.id),
-    with: { court: { columns: { id: true, name: true } } },
-  });
-  const courtIds = recordedCourts
-    .flatMap((row) =>
-      row.court ? [{ id: row.court.id, name: row.court.name }] : [],
-    )
-    .sort((left, right) => {
-      const byName = left.name.localeCompare(right.name);
-      if (byName !== 0) {
-        return byName;
-      }
-      return left.id.localeCompare(right.id);
-    })
-    .map((court) => court.id);
-  if (courtIds.length < 1) {
-    throw new TRPCError({
-      code: "BAD_REQUEST",
-      message: messagesFor(locale).tournament.errors.postRecordCourts,
-    });
-  }
-
+  const courts = await loadSocialCourts(database, game);
   const scheduled = knockoutOnly
-    ? knockoutDrawMatches({
-        teams: complete,
-        courtIds,
-        windowStart: game.windowStart,
-        windowEnd: game.windowEnd,
-        matchMinutes: game.matchMinutes,
-      })
+    ? knockoutDrawMatches({ teams: complete, courts })
     : poolDrawMatches({
         teams: complete,
         storedRoundCount: game.roundCount,
         withKnockout: hasKnockout(game.format, game.tournamentShape),
         storedQualifiersPerPool: game.qualifiersPerPool,
-        courtIds,
-        windowStart: game.windowStart,
-        windowEnd: game.windowEnd,
-        matchMinutes: game.matchMinutes,
+        courts,
       });
   const toInsert =
     roundsLater && !knockoutOnly
@@ -429,24 +388,19 @@ export async function postPoolDraw(
       });
     }
     for (const match of toInsert) {
-      const values = matchTimes({
-        startTime: match.startTime,
-        endTime: match.endTime,
-        durationInMinutes: null,
-        courtId: match.courtId,
-        slot1GameTeamId: match.slot1GameTeamId,
-        slot2GameTeamId: match.slot2GameTeamId,
-      });
       await tx.insert(matches).values({
         gameId: game.id,
         roundNumber: match.roundNumber,
+        courtNumber: match.courtNumber,
+        courtId: match.courtId,
         knockoutRound: match.knockoutRound,
         knockoutPosition: match.knockoutPosition,
+        slot1GameTeamId: match.slot1GameTeamId,
+        slot2GameTeamId: match.slot2GameTeamId,
         slot1SourcePoolIndex: match.slot1SourcePoolIndex,
         slot1SourcePoolPosition: match.slot1SourcePoolPosition,
         slot2SourcePoolIndex: match.slot2SourcePoolIndex,
         slot2SourcePoolPosition: match.slot2SourcePoolPosition,
-        ...values,
       });
     }
     await tx

@@ -1,5 +1,6 @@
 import { radii } from "@repo/design-tokens";
 import type { AloneSide } from "@repo/domain/alone-teams";
+import { joinActionLabel } from "@repo/domain/game-join-settings";
 import { formatPricePerPlayerFils } from "@repo/domain/price-per-player";
 import { useEffect, useState } from "react";
 import { View } from "react-native";
@@ -26,6 +27,7 @@ export function AloneJoinSheet({
   visible,
   preferredPosition,
   pricePerPlayerFils,
+  needsApproval = false,
   pending,
   error,
   onClose,
@@ -35,6 +37,8 @@ export function AloneJoinSheet({
   /** The side from the player's profile, to start the choice on. */
   preferredPosition: string | null;
   pricePerPlayerFils: number | null;
+  /** Signing up sends a Game join request, so the action says so. */
+  needsApproval?: boolean;
   pending: boolean;
   error: string | null;
   onClose: () => void;
@@ -148,9 +152,13 @@ export function AloneJoinSheet({
           ))}
         </View>
         <Button
-          label={
-            choice === "either" ? m.submit : m.submitWithSide(sideLabel[choice])
-          }
+          label={joinActionLabel(
+            { viewerNeedsApproval: needsApproval },
+            choice === "either"
+              ? m.submit
+              : m.submitWithSide(sideLabel[choice]),
+            locale,
+          )}
           size="lg"
           pending={pending}
           onPress={() => onSubmit(sideFromChoice(choice))}

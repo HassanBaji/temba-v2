@@ -1,0 +1,1 @@
+ALTER TABLE "rating_events" ADD COLUMN "lower_band_part" double precision;

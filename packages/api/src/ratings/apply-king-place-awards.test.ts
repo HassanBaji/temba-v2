@@ -20,6 +20,9 @@ import {
   user,
 } from "@repo/db/schema";
 import { createPgliteDb, type TestDatabase } from "@repo/db/testing";
+import { levelFromMu, muFromLevel, type LevelBand } from "@repo/domain/level";
+import { padelCeilingMu } from "@repo/domain/level-ceiling";
+import { rateKingPlace } from "@repo/domain/rate-king-place";
 import { wrongScoreReversalEligibility } from "#src/games/wrong-score-reversal";
 import {
   insertKingPlayers,
@@ -32,6 +35,12 @@ import { gameById } from "#src/routers/games/byId";
 import { listMyMatchHistoryRows } from "#src/routers/games/listMyMatchHistory";
 import { postKingCourts } from "#src/routers/games/postKingCourts";
 import { postKingFinalOrder } from "#src/routers/games/postKingFinalOrder";
+import { applyLevelOverride } from "#src/ratings/apply-level-override";
+import {
+  padelReplayDifferences,
+  replayPadelLedger,
+} from "#src/ratings/padel-replay";
+import { readLedger } from "#src/ratings/padel-replay-history.test-support";
 import { ratingHistory } from "#src/routers/ratings/history";
 import { loadRatingsMe } from "#src/routers/ratings/me";
 
@@ -346,6 +355,173 @@ describe("applyKingPlaceAwards", () => {
     expect(await toldOf(drawn)).toEqual(
       idsOf([...players.slice(0, 4), ...players.slice(14)]),
     );
+  });
+});
+
+describe("a Place award under the Lower-band rule and the Level ceiling", () => {
+  recordJobs();
+  const ceilingMu = padelCeilingMu(null);
+
+  async function rate(
+    database: TestDatabase,
+    userIds: readonly string[],
+    level: number,
+    levelBand: LevelBand,
+  ) {
+    await database.insert(ratings).values(
+      userIds.map((userId) => ({
+        userId,
+        sport: "padel" as const,
+        mu: muFromLevel(level),
+        phi: 100,
+        sigma: 0.06,
+        levelBand,
+      })),
+    );
+  }
+
+  /** The first place's move as the step rates it, with or without the rules. */
+  function firstPlaceMove(
+    award: Awaited<ReturnType<typeof awardsOf>>[number],
+    levelBand: LevelBand,
+    rules: { lowerBand?: boolean; ceilingMu?: number | null },
+  ) {
+    const placed = {
+      state: {
+        mu: award.muBefore,
+        phi: award.phiBefore,
+        sigma: award.sigmaBefore,
+        levelBand,
+      },
+      lastRatedAt: null,
+      ...rules,
+    };
+    const [first] = rateKingPlace({
+      pair: [placed, placed],
+      field: { mu: award.fieldMu, phi: award.fieldPhi },
+      wins: award.wins,
+      now: POSTED,
+    });
+    return first;
+  }
+
+  it("gives a B- pair placed first in a field that reads C+ a quarter of each win", async () => {
+    const drawn = await drawnTournament();
+    const { database, players, teamIds } = drawn;
+    await rate(database, idsOf(players.slice(0, 2)), 4.55, "B3");
+    await rate(database, idsOf(players.slice(2)), 3.85, "C1");
+    await postOrder(drawn, teamIds.slice(0, 4));
+
+    const award = (await awardsOf(drawn)).find(
+      (row) => row.userId === players[0]!.id,
+    )!;
+    expect(award.finalPlace).toBe(1);
+    expect(levelFromMu(award.fieldMu)).toBeLessThan(4.2);
+    const today = firstPlaceMove(award, "B3", {});
+    const ruled = firstPlaceMove(award, "B3", { lowerBand: true, ceilingMu });
+    const todayGain = today.after.mu - today.before.mu;
+    const gain = award.muAfter - award.muBefore;
+    expect(award.muAfter).toBe(ruled.after.mu);
+    expect(gain).toBeGreaterThan(0.24 * todayGain);
+    expect(gain).toBeLessThan(0.26 * todayGain);
+    expect(award.lowerBandPart).toBe(ruled.lowerBandPart);
+    expect(award.lowerBandPart).toBeLessThan(0);
+    expect(award.ceilingPart).toBeNull();
+    // The C+ pair placed second is in its own band's field, so moves as today.
+    const second = (await awardsOf(drawn)).find(
+      (row) => row.userId === players[2]!.id,
+    );
+    expect(second?.lowerBandPart).toBeNull();
+  });
+
+  it("moves the same pair in a B- field as today, and holds it at 4.80", async () => {
+    const level = await drawnTournament();
+    await rate(level.database, idsOf(level.players), 4.55, "B3");
+    await postOrder(level, level.teamIds.slice(0, 4));
+    const asToday = (await awardsOf(level)).find(
+      (row) => row.userId === level.players[0]!.id,
+    )!;
+    expect(asToday.muAfter).toBe(firstPlaceMove(asToday, "B3", {}).after.mu);
+    expect(asToday.lowerBandPart).toBeNull();
+    expect(asToday.ceilingPart).toBeNull();
+
+    const near = await drawnTournament();
+    await rate(near.database, idsOf(near.players.slice(0, 2)), 4.78, "B3");
+    await rate(near.database, idsOf(near.players.slice(2)), 4.55, "B3");
+    await postOrder(near, near.teamIds.slice(0, 4));
+    const held = (await awardsOf(near)).find(
+      (row) => row.userId === near.players[0]!.id,
+    )!;
+    expect(firstPlaceMove(held, "B3", {}).after.mu).toBeGreaterThan(ceilingMu);
+    expect(held.muAfter).toBe(ceilingMu);
+    expect(held.ceilingPart).toBeLessThan(0);
+    expect((await ratingOf(near, near.players[0]!.id))?.mu).toBe(ceilingMu);
+
+    const history = await ratingHistory(asDb(near.database) as never, {
+      userId: near.players[0]!.id,
+      ladder: "all",
+    });
+    expect(history.entries[0]).toMatchObject({
+      kind: "king_place",
+      heldAt: "B3",
+    });
+  });
+
+  it("is reproduced exactly by the existing Level recalculation rule sets, its parts included", async () => {
+    for (const [placed, field] of [
+      [4.55, 3.85],
+      [4.78, 4.55],
+    ] as const) {
+      const drawn = await drawnTournament();
+      const { database, organizer, players, teamIds } = drawn;
+      for (const [index, player] of players.entries()) {
+        await applyLevelOverride(asDb(database) as never, {
+          sport: "padel",
+          setterUserId: organizer.id,
+          setByRole: "operator",
+          targetUserId: player.id,
+          groupId: null,
+          level: index < 2 ? placed : field,
+          reason: "new_to_group",
+        });
+      }
+      await postOrder(drawn, teamIds.slice(0, 4));
+      const award = (await awardsOf(drawn)).find(
+        (row) => row.userId === players[0]!.id,
+      )!;
+      expect(
+        placed === 4.55 ? award.lowerBandPart : award.ceilingPart,
+      ).toBeLessThan(0);
+
+      const ledger = await readLedger(database);
+      for (const rules of ["baseline", "declared-band"] as const) {
+        const replay = replayPadelLedger(ledger, rules);
+        expect(padelReplayDifferences(ledger, replay)).toEqual([]);
+        expect(replay.awards.get(award.id)).toMatchObject({
+          muAfter: award.muAfter,
+          lowerBandPart: award.lowerBandPart,
+          ceilingPart: award.ceilingPart,
+        });
+      }
+    }
+  });
+
+  it("takes a held award back exactly when the Final order is corrected", async () => {
+    const drawn = await drawnTournament();
+    const { database, players, teamIds } = drawn;
+    await rate(database, idsOf(players.slice(0, 2)), 4.78, "B3");
+    await rate(database, idsOf(players.slice(2)), 4.55, "B3");
+    await postOrder(drawn, teamIds.slice(0, 4));
+    expect((await ratingOf(drawn, players[0]!.id))?.mu).toBe(ceilingMu);
+
+    await postOrder(drawn, teamIds.slice(1, 4), CORRECTED);
+    expect(await ratingOf(drawn, players[0]!.id)).toMatchObject({
+      mu: muFromLevel(4.78),
+      phi: 100,
+      sigma: 0.06,
+      levelBand: "B3",
+      lastRatedAt: null,
+    });
   });
 });
 

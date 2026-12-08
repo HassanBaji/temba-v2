@@ -47,11 +47,19 @@ export const level = {
   overrideByYou: "you",
   noReasonGiven: "No reason given",
   overrideWhyWithNote: (reason: string, note: string) => `${reason}: “${note}”`,
+  slider: {
+    placement: (band: string, top: string) =>
+      `Places this player in ${band}. They can rise to ${top} and no further.`,
+  },
   errors: {
     pickFootball: "Pick a football Level",
     pickPadel: "Pick a padel Level",
     declareAfterRated: "You cannot declare a Level after a Rated Match",
     alreadyDeclared: "You have already declared a Level",
+    declareAboveCeiling: (band: string) =>
+      `Pick ${band} or below. Higher levels come with official tournaments.`,
+    aboveCeiling: (level: string) =>
+      `Set a level of ${level} or below. Only Temba can place a player higher.`,
     groupOrganizerSets: "Only an Organizer of this Group can set a Group Level",
     ownGroupLevel: "You cannot set your own Group Level",
     groupLevelRetired:

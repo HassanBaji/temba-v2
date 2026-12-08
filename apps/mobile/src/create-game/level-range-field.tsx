@@ -167,23 +167,28 @@ export function LevelRangeHelper() {
   return <HelperNote>{copy.helper}</HelperNote>;
 }
 
-/** `encouraged` on a Public Game, which strangers join (ADR-0071). */
+/** `required` on a Public Game: anyone can take a seat, so it needs both ends (ADR-0122). */
 export function LevelRangeField({
   sport,
-  encouraged = false,
+  required = false,
   ...props
-}: StepProps & { sport?: Sport; encouraged?: boolean }) {
+}: StepProps & { sport?: Sport; required?: boolean }) {
   const m = useMessages();
+  const copy = m.publicGames.range;
   return (
     <StepSection
-      title={m.mobileCreateGame.levelRange.title}
-      note={encouraged ? m.rating.publicGame.levelRangeNote : m.common.optional}
+      title={required ? copy.title : m.mobileCreateGame.levelRange.title}
+      note={required ? m.common.required : m.common.optional}
     >
-      <LevelRangeRows {...props} sport={sport} />
-      {encouraged ? (
-        <HelperNote>{m.rating.publicGame.levelRangeHint}</HelperNote>
-      ) : null}
-      <LevelRangeHelper />
+      <LevelRangeRows {...props} sport={sport} openLink={!required} />
+      {required ? (
+        <>
+          <HelperNote>{copy.helper}</HelperNote>
+          <HelperNote>{copy.needed}</HelperNote>
+        </>
+      ) : (
+        <LevelRangeHelper />
+      )}
     </StepSection>
   );
 }

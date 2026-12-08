@@ -101,6 +101,8 @@ export const requests = {
       `المستوى ${isolate(level)} صار داخل نطاق هذه المباراة ${isolate(range)}.`,
     noLevel: (range: string) =>
       `لا مستوى بعد. نطاق هذه المباراة ${isolate(range)}.`,
+    asksToJoin: "طلب الانضمام إلى هذه المباراة.",
+    withPartner: (name: string) => `طلب اللعب مع ${name}.`,
     outsideNoRange: "طلب اللعب خارج مستوى هذه المباراة.",
     notInGroupYourLink: (group: string) =>
       `ليس في ${group} بعد، جاء عبر رابطك.`,

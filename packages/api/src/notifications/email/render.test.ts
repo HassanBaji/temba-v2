@@ -37,7 +37,6 @@ function item(
     levelSet: null,
     tier: null,
     ovrMove: null,
-    reliabilityMove: null,
     levelCheckMove: null,
     placeAward: null,
     dispute: null,
@@ -174,7 +173,6 @@ describe("renderNotificationEmail", () => {
           pointsBefore: 1201,
           pointsAfter: 1219,
           delta: 18,
-          ratingHundredths: 740,
           reason: null,
           note: null,
         },
@@ -191,11 +189,12 @@ describe("renderNotificationEmail", () => {
         audience: "player",
         actor: null,
         game: GAME,
-        ovrMove: { before: 74.2, after: 75, ratingHundredths: 780 },
+        ovrMove: { before: 74.2, after: 75 },
       }),
     );
     expect(email.subject).toBe("Ratings are in for Thursday Padel");
-    expect(email.text).toContain("You were rated 7.8. OVR +0.8, now 75.");
+    expect(email.text).toContain("OVR +0.8, now 75.");
+    expect(email.text).not.toContain("rated");
     expect(email.html).toContain(`href="${ORIGIN}/dashboard/games/${GAME.id}"`);
   });
 

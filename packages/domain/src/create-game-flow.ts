@@ -34,10 +34,24 @@ import {
   DEFAULT_QUALIFIERS_PER_POOL,
   defaultPoolCount,
   formatPoolSizeLine,
-  oneDayFit,
   TOURNAMENT_DEFAULT_TEAM_COUNT,
+  TOURNAMENT_TEAM_MAX,
+  TOURNAMENT_TEAM_MIN,
+  TOURNAMENT_TEAM_STEP,
   type TournamentSizing,
 } from "./tournament-sizing";
+import {
+  AMERICANO_PLAYER_MAX,
+  AMERICANO_PLAYER_MIN,
+  americanoTeamCountOfPlayers,
+} from "./tournament-americano";
+import {
+  KING_COURT_MAX,
+  KING_COURT_MIN,
+  KING_TEAMS_PER_COURT,
+} from "./tournament-king";
+import { isMatchMinutes, matchMinutesStep } from "./match-minutes";
+import { SOCIAL_TEAMS_PER_COURT, trimNamedCourts } from "./social-courts";
 import type { CreateGameDraft } from "./create-game-draft";
 import { courtCountLabel } from "./court-sport-copy";
 import { footballSizeLabel } from "./football-size-copy";
@@ -95,8 +109,8 @@ export function createFlowLaterSteps(
   }
   if (type === "friendly_tournament") {
     return [
-      { step: 2, title: m.whereAndSize },
-      { step: 3, title: m.formatAndDay },
+      { step: 2, title: m.whereAndWhen },
+      { step: 3, title: m.formatAndPlayers },
       { step: 4, title: m.entryAndReview },
     ];
   }
@@ -174,7 +188,8 @@ export function createRatingChoiceShown(args: {
 /**
  * Whether the create flow offers a Level range: always on padel, and on
  * football only for a Game that counts for Temba Level (ADR-0069), since the
- * range gates joining on that Level.
+ * range gates joining on that Level. A Public Game always has one: anyone may
+ * take a seat on it (ADR-0122). `isPublic` is read only with no Group.
  */
 export function createLevelRangeShown(args: {
   sport: Sport;
@@ -184,6 +199,9 @@ export function createLevelRangeShown(args: {
   isPublic?: boolean;
 }) {
   if (args.sport !== "football") {
+    return true;
+  }
+  if (args.isPublic && !args.hasGroup) {
     return true;
   }
   return ratingFlagsAtCreate(args).rated;
@@ -239,7 +257,11 @@ export const CREATE_FLOW_DURATIONS = [60, 90, 120] as const;
 
 export const CREATE_FLOW_MATCH_MINUTE_CHIPS = [20, 30, 45] as const;
 
-export const DEFAULT_MATCH_MINUTES = 45;
+/** Where the Game length field starts when the minus or plus is pressed on "Not set". */
+export const CREATE_FLOW_MATCH_MINUTES_START = 30;
+
+/** A Social's Game length is optional (ADR-0117): the empty string is "Not set". */
+export const MATCH_MINUTES_NOT_SET = "";
 
 export type CreateTournamentShape =
   | "groups_only"
@@ -322,29 +344,34 @@ export const CREATE_FLOW_FIELD_IDS: Record<string, string> = {
   playersAllowed: "game-players-allowed",
 };
 
-const STEP_TWO_FIELDS = new Set([
-  "groupId",
-  "venueId",
-  "courtId",
-  "courtIds",
-  "teamCount",
-]);
+const WHERE_FIELDS = new Set(["groupId", "venueId", "courtId"]);
 
-const STEP_THREE_FIELDS = new Set([
-  "windowStart",
-  "windowEnd",
+const SOCIAL_SHAPE_FIELDS = new Set([
   "tournamentShape",
+  "teamCount",
+  "courtIds",
   "poolCount",
   "roundCount",
   "qualifiersPerPool",
   "matchMinutes",
 ]);
 
-export function createFlowStepForField(field: string): CreateFlowStep {
-  if (STEP_TWO_FIELDS.has(field)) {
+/**
+ * The step a server field belongs to. A Social sets its day and times with
+ * the place on step 2 and its size and Courts with the format on step 3; a
+ * Friendly game keeps its times on step 3.
+ */
+export function createFlowStepForField(
+  field: string,
+  type: CreateGameTypeId | null = "friendly_game",
+): CreateFlowStep {
+  if (WHERE_FIELDS.has(field)) {
     return 2;
   }
-  if (STEP_THREE_FIELDS.has(field) || field.startsWith("window")) {
+  if (field.startsWith("window")) {
+    return type === "friendly_tournament" ? 2 : 3;
+  }
+  if (SOCIAL_SHAPE_FIELDS.has(field)) {
     return 3;
   }
   return 4;
@@ -361,11 +388,15 @@ export type FriendlyGameDraft = {
 };
 
 /**
- * A Public Game is a groupless Friendly game at a partner Venue (ADR-0071),
- * so the create flow offers it only on the Friendly game type.
+ * A Public Game is a groupless Friendly game (ADR-0071) that only an Operator
+ * creates (ADR-0122), so the create flow offers it to an Operator, on the
+ * Friendly game type, and never from inside a Group.
  */
-export function publicGameOffered(type: CreateGameTypeId | null) {
-  return type === "friendly_game";
+export function publicGameOffered(
+  type: CreateGameTypeId | null,
+  viewer: { operator: boolean; fromGroup?: boolean } = { operator: true },
+) {
+  return type === "friendly_game" && viewer.operator && !viewer.fromGroup;
 }
 
 export function isPublicGameDraft(draft: {
@@ -461,20 +492,90 @@ export function validateFriendlyGameWhen(
   return { ok: true, ...parsed };
 }
 
+/** A Social's Game length as typed. Empty is "Not set", which is allowed. */
 export function parseCreateMatchMinutes(
   value: string,
   locale: Locale,
-): { ok: true; minutes: number } | { ok: false; message: string } {
+): { ok: true; minutes: number | null } | { ok: false; message: string } {
   const message = messagesFor(locale).createGame.matchMinutes;
   const trimmed = value.trim();
-  if (!/^\d+$/.test(trimmed)) {
+  if (trimmed === MATCH_MINUTES_NOT_SET) {
+    return { ok: true, minutes: null };
+  }
+  if (!/^\d+$/.test(trimmed) || !isMatchMinutes(Number(trimmed))) {
     return { ok: false, message };
   }
-  const minutes = Number(trimmed);
-  if (minutes < 10 || minutes > 120 || minutes % 5 !== 0) {
-    return { ok: false, message };
+  return { ok: true, minutes: Number(trimmed) };
+}
+
+/** The minus and plus beside the Game length: five minutes at a time, starting from "Not set". */
+export function nudgeCreateMatchMinutes(value: string, direction: 1 | -1) {
+  const trimmed = value.trim();
+  const minutes = /^\d+$/.test(trimmed) ? Number(trimmed) : null;
+  if (minutes == null || !isMatchMinutes(minutes)) {
+    return String(CREATE_FLOW_MATCH_MINUTES_START);
   }
-  return { ok: true, minutes };
+  return String(matchMinutesStep(minutes, direction) ?? minutes);
+}
+
+export type CreateSizeBounds = {
+  /** An Americano counts players; every other shape counts Game teams. */
+  unit: "teams" | "players";
+  min: number;
+  max: number;
+  step: number;
+};
+
+/**
+ * How big a Social of a shape may be, in the unit its stepper counts. King of
+ * the court seats two Game teams a Court on two to six Courts; an Americano
+ * plays in fours.
+ */
+export function createSizeBounds(
+  shape: CreateTournamentShape,
+): CreateSizeBounds {
+  if (shape === "americano") {
+    return {
+      unit: "players",
+      min: AMERICANO_PLAYER_MIN,
+      max: AMERICANO_PLAYER_MAX,
+      step: 4,
+    };
+  }
+  if (shape === "king_of_the_court") {
+    return {
+      unit: "teams",
+      min: KING_COURT_MIN * KING_TEAMS_PER_COURT,
+      max: KING_COURT_MAX * KING_TEAMS_PER_COURT,
+      step: KING_TEAMS_PER_COURT,
+    };
+  }
+  return {
+    unit: "teams",
+    min: TOURNAMENT_TEAM_MIN,
+    max: TOURNAMENT_TEAM_MAX,
+    step: TOURNAMENT_TEAM_STEP,
+  };
+}
+
+/** The number on the size stepper: players for an Americano, Game teams otherwise. */
+export function createSizeValue(
+  shape: CreateTournamentShape,
+  teamCount: number,
+) {
+  return shape === "americano" ? teamCount * SOCIAL_TEAMS_PER_COURT : teamCount;
+}
+
+/** The Game team count a size on the stepper stands for, kept inside the shape's bounds. */
+export function createTeamCountOfSize(
+  shape: CreateTournamentShape,
+  size: number,
+) {
+  const bounds = createSizeBounds(shape);
+  const stepped =
+    bounds.min + Math.round((size - bounds.min) / bounds.step) * bounds.step;
+  const clamped = Math.min(bounds.max, Math.max(bounds.min, stepped));
+  return shape === "americano" ? americanoTeamCountOfPlayers(clamped) : clamped;
 }
 
 export function validateTournamentName(
@@ -510,7 +611,7 @@ export function firstIncompleteFriendlyTournamentStep(
       now,
     ).ok
   ) {
-    return 3;
+    return 2;
   }
   if (!parseCreateMatchMinutes(draft.matchMinutes, DEFAULT_LOCALE).ok) {
     return 3;
@@ -559,8 +660,7 @@ export function resolveCreateFlowStep(input: {
       ? firstIncompleteFriendlyTournamentStep(
           {
             ...input.draft,
-            matchMinutes:
-              input.draft.matchMinutes ?? String(DEFAULT_MATCH_MINUTES),
+            matchMinutes: input.draft.matchMinutes ?? MATCH_MINUTES_NOT_SET,
           },
           input.now,
         )
@@ -615,7 +715,7 @@ export function createVenueCopy(
     venues: { archivedAt: Date | string | null }[];
   },
   locale: Locale,
-  options?: { manyCourts?: boolean; sport?: Sport; publicGame?: boolean },
+  options?: { manyCourts?: boolean; sport?: Sport },
 ) {
   const m = messagesFor(locale).createGame.venue;
   const football = options?.sport === "football";
@@ -635,7 +735,7 @@ export function createVenueCopy(
     }
     return m.lockedLinked(optional);
   }
-  return options?.publicGame ? m.pickPartner(optional) : m.pick(optional);
+  return m.pick(optional);
 }
 
 export function venueCardMeta(
@@ -898,75 +998,6 @@ export function friendlyTournamentMatchCountLabel(
   return messagesFor(locale).createGame.tournament.groupMatches(poolMatches);
 }
 
-export function friendlyTournamentScheduleLine(
-  poolMatches: number,
-  clock: string,
-  locale: Locale,
-) {
-  return messagesFor(locale).createGame.tournament.scheduleLine(
-    friendlyTournamentMatchCountLabel(poolMatches, locale),
-    clock,
-  );
-}
-
-export function groupsThenKnockoutScheduleLine(
-  poolMatches: number,
-  knockoutMatches: number,
-  clock: string,
-  locale: Locale,
-) {
-  return messagesFor(locale).createGame.tournament.scheduleLineBoth(
-    friendlyTournamentMatchCountLabel(poolMatches, locale),
-    knockoutMatchCountLabel(knockoutMatches, locale),
-    clock,
-  );
-}
-
-export function friendlyTournamentSchedule(input: {
-  start: Date;
-  finish: Date;
-  roundMatches: readonly number[];
-  courtCount: number;
-  matchMinutes: number;
-  clock: (date: Date) => string;
-  locale: Locale;
-  knockoutOnly?: boolean;
-  /** Groups then knockout: the Knockout rounds after the Pool Rounds. */
-  knockoutRoundMatches?: readonly number[];
-}): { line: string | null; overruns: boolean } {
-  const knockoutRoundMatches = input.knockoutRoundMatches ?? [];
-  const fit = oneDayFit({
-    start: input.start,
-    finish: input.finish,
-    roundMatches: [...input.roundMatches, ...knockoutRoundMatches],
-    courtCount: input.courtCount,
-    matchMinutes: input.matchMinutes,
-  });
-  const sum = (counts: readonly number[]) =>
-    counts.reduce((total, matches) => total + matches, 0);
-  const matchCount = sum(input.roundMatches);
-  const clock = fit.lastFinish ? input.clock(fit.lastFinish) : null;
-  let line: string | null = null;
-  if (clock != null) {
-    if (input.knockoutOnly) {
-      line = messagesFor(input.locale).createGame.tournament.scheduleLine(
-        knockoutMatchCountLabel(matchCount, input.locale),
-        clock,
-      );
-    } else if (knockoutRoundMatches.length > 0) {
-      line = groupsThenKnockoutScheduleLine(
-        matchCount,
-        sum(knockoutRoundMatches),
-        clock,
-        input.locale,
-      );
-    } else {
-      line = friendlyTournamentScheduleLine(matchCount, clock, input.locale);
-    }
-  }
-  return { line, overruns: fit.overruns };
-}
-
 export function friendlyTournamentPreviewDetail(input: {
   day: string;
   venueName: string | null;
@@ -1082,9 +1113,8 @@ export function resetCreateBranch(
       teamCount: TOURNAMENT_DEFAULT_TEAM_COUNT,
       tournamentShape: DEFAULT_TOURNAMENT_SHAPE,
       poolCount: defaultPoolCount(TOURNAMENT_DEFAULT_TEAM_COUNT),
-      roundCount: null,
       qualifiersPerPool: DEFAULT_QUALIFIERS_PER_POOL,
-      matchMinutes: String(DEFAULT_MATCH_MINUTES),
+      matchMinutes: MATCH_MINUTES_NOT_SET,
       nameTouched: false,
       name: friendlyTournamentDefaultName(draft.day, locale),
       isPublic: false,
@@ -1123,7 +1153,35 @@ export function changeCreateGroup(
     courtId: "none",
     courtIds: [],
     isPublic: false,
+    newPlayersAsk: true,
   };
+}
+
+/**
+ * Show it in Public too: a Verified Group's Game listed in Public, where a
+ * new player joins the Group to take a seat (ADR-0122). Such a Game cannot
+ * be a Hidden Game, so turning it on drops that setting.
+ */
+export function showGroupGameInPublic(
+  draft: CreateGameDraft,
+  shown: boolean,
+): CreateGameDraft {
+  if (!draft.groupId) {
+    return draft;
+  }
+  return {
+    ...draft,
+    isPublic: shown,
+    isHidden: shown ? false : draft.isHidden,
+  };
+}
+
+/** Whether the draft is a Group's Game that is also shown in Public. */
+export function isGroupGameShownInPublic(draft: {
+  groupId: string;
+  isPublic?: boolean;
+}) {
+  return Boolean(draft.groupId) && draft.isPublic === true;
 }
 
 /** Picking Public game drops the Group and its Venue: a Public Game has none. */
@@ -1181,13 +1239,14 @@ export function changeCreateVenue(
   return { ...draft, venueId, courtId: "none", courtIds: [] };
 }
 
-export function toggleCreateCourt(
-  courtIds: readonly string[],
-  courtId: string,
-): string[] {
-  return courtIds.includes(courtId)
-    ? courtIds.filter((id) => id !== courtId)
-    : [...courtIds, courtId];
+/** A new Court count keeps the Courts already named, up to the count. */
+export function keepNamedCourts<T extends { courtIds: readonly string[] }>(
+  draft: T,
+  courtCount: number,
+): T {
+  return draft.courtIds.length <= courtCount
+    ? draft
+    : { ...draft, courtIds: trimNamedCourts(draft.courtIds, courtCount) };
 }
 
 export function createDayChipLabel(
@@ -1206,6 +1265,7 @@ export type CreateGroupOption = {
   venueName: string | null;
   sport?: string | null;
   verified: boolean;
+  memberCount?: number;
 };
 
 export type CreateVenuePicker = {
@@ -1216,6 +1276,8 @@ export type CreateVenuePicker = {
     name: string;
     city: string;
     archivedAt: Date | string | null;
+    /** A partner Venue: a Public Game played here counts (ADR-0122). */
+    isPartner?: boolean;
     courts: { id: string; name: string }[];
   }[];
   recentCourtIds: readonly string[];

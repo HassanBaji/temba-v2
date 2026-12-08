@@ -12,6 +12,10 @@ import {
 } from "@repo/domain/game-card";
 import { gameCustomName } from "@repo/domain/game-custom-name";
 import { gameCardFormatLabel } from "@repo/domain/game-format-label";
+import {
+  joinActionLabel,
+  joinRequestIsPending,
+} from "@repo/domain/game-join-settings";
 import { gameCardRatingTag } from "@repo/domain/game-rating-impact";
 import { spotsOpenLabel } from "@repo/domain/game-occupancy";
 import {
@@ -36,7 +40,9 @@ import { Button } from "../primitives/button";
 import { Text } from "../primitives/text";
 import { CardFooter, CardShell, ChallengeMarker, MetaCell } from "./card-parts";
 import { GenderTag } from "./gender-tag";
+import { JoinSettingsTags, RequestedMark } from "./join-settings-tags";
 import type { HubItem } from "./games-model";
+import { usePublicListing } from "./public-listing";
 import { FriendlyRoster } from "./seat-chips";
 import { useNow } from "./use-now";
 
@@ -111,17 +117,23 @@ export function GameCard({
   const countdown = formatHomeCountdown(game.startTime, now, locale);
   const cancelled = game.registrationStatus === "cancelled";
   const viewerStatus = gameViewerStatus(game);
-  const footerAction = showsGameCardFooterAction(primaryAction, showRoster)
+  const requested = joinRequestIsPending(game);
+  const interactive =
+    primaryAction === "join_waitlist" || primaryAction === "register";
+  const cardAction = showsGameCardFooterAction(primaryAction, showRoster)
     ? gameCardActionLabel(primaryAction, locale, {
         viewerIn: viewerStatus === "in",
         openSpots,
       })
     : null;
-  const interactive =
-    primaryAction === "join_waitlist" || primaryAction === "register";
+  const footerAction =
+    cardAction && (interactive || primaryAction === "join")
+      ? joinActionLabel(game, cardAction, locale)
+      : cardAction;
   const solid =
     footerAction != null &&
     gameCardActionSolid(footerAction, primaryAction, locale);
+  const listing = usePublicListing(game);
 
   return (
     <CardShell
@@ -131,37 +143,44 @@ export function GameCard({
         `${kickoff.time} ${kickoff.meridiem}`,
       )}
       onPress={() => actions.onOpen(game.id)}
+      listing={listing}
       footer={
-        <CardFooter>
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <Text size="meta" numberOfLines={1}>
-              {game.groupName ? messages.game.played.group : formatMeta}
-            </Text>
-            {game.groupName ? (
-              <Text size="eyebrow" tone="muted" numberOfLines={1}>
-                {game.groupName}
+        listing && !requested && !footerAction ? null : (
+          <CardFooter>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text size="meta" numberOfLines={1}>
+                {game.groupName && !listing
+                  ? messages.game.played.group
+                  : formatMeta}
               </Text>
+              {game.groupName && !listing ? (
+                <Text size="eyebrow" tone="muted" numberOfLines={1}>
+                  {game.groupName}
+                </Text>
+              ) : null}
+            </View>
+            {requested ? (
+              <RequestedMark />
+            ) : footerAction ? (
+              <Button
+                label={footerAction}
+                size="sm"
+                variant={solid ? "default" : "outline"}
+                pending={pending && interactive}
+                disabled={pending}
+                onPress={() => {
+                  if (primaryAction === "join_waitlist") {
+                    actions.onJoinWaitlist(game);
+                  } else if (primaryAction === "register") {
+                    actions.onRegister(game.id);
+                  } else {
+                    actions.onOpen(game.id);
+                  }
+                }}
+              />
             ) : null}
-          </View>
-          {footerAction ? (
-            <Button
-              label={footerAction}
-              size="sm"
-              variant={solid ? "default" : "outline"}
-              pending={pending && interactive}
-              disabled={pending}
-              onPress={() => {
-                if (primaryAction === "join_waitlist") {
-                  actions.onJoinWaitlist(game);
-                } else if (primaryAction === "register") {
-                  actions.onRegister(game.id);
-                } else {
-                  actions.onOpen(game.id);
-                }
-              }}
-            />
-          ) : null}
-        </CardFooter>
+          </CardFooter>
+        )
       }
     >
       <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
@@ -170,7 +189,7 @@ export function GameCard({
         </Text>
         <View style={{ flexDirection: "row", columnGap: 12 }}>
           {plan.challenge ? <ChallengeMarker /> : null}
-          {ratingTag ? (
+          {ratingTag && !listing ? (
             <Text size="meta" weight="semibold" numberOfLines={1}>
               {ratingTag}
             </Text>
@@ -237,7 +256,18 @@ export function GameCard({
           >
             {title}
           </Text>
-          <GenderTag genderTag={game.genderTag} />
+          <View
+            style={{
+              flexShrink: 1,
+              flexDirection: "row",
+              flexWrap: "wrap",
+              justifyContent: "flex-end",
+              gap: 6,
+            }}
+          >
+            <GenderTag genderTag={game.genderTag} />
+            <JoinSettingsTags game={game} />
+          </View>
         </View>
         {subtitle ? (
           <Text size="meta" tone="muted" numberOfLines={1}>

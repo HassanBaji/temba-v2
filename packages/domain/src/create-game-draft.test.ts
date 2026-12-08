@@ -32,7 +32,6 @@ function filledDraft(): CreateGameDraft {
     preferLevelRange: true,
     teamCount: 12,
     poolCount: 3,
-    roundCount: 2,
     matchMinutes: "30",
     name: "Halloween cup",
     nameTouched: true,
@@ -76,7 +75,16 @@ describe("create game draft", () => {
       friendlyTournamentDefaultName("2026-09-29", "en"),
     );
     assert.equal(initial.courtId, "none");
-    assert.equal(initial.roundCount, null);
+  });
+
+  it("starts a Social with no Game length and no Round count", () => {
+    const initial = initialCreateGameDraft(now, "en");
+    assert.equal(initial.matchMinutes, "");
+    assert.equal("roundCount" in initial, false);
+    assert.equal(
+      parseCreateGameDraft(serializeCreateGameDraft(initial))?.matchMinutes,
+      "",
+    );
   });
 
   it("names the default tournament in Arabic", () => {
@@ -85,7 +93,7 @@ describe("create game draft", () => {
       initial.name,
       friendlyTournamentDefaultName("2026-09-29", "ar"),
     );
-    assert.ok(initial.name.startsWith("سوشيال · "));
+    assert.ok(initial.name.startsWith("سوشيال، "));
   });
 
   it("round-trips every field", () => {
@@ -130,6 +138,30 @@ describe("create game draft", () => {
     assert.equal(parseCreateGameDraft(JSON.stringify(stored))?.genderTag, null);
     assert.equal(
       parseCreateGameDraft(JSON.stringify({ ...stored, genderTag: "anyone" })),
+      null,
+    );
+  });
+
+  it("starts with both join settings off, round-trips them and reads an older draft as off", () => {
+    const initial = initialCreateGameDraft(now, "en");
+    assert.equal(initial.requiresApproval, false);
+    assert.equal(initial.isHidden, false);
+    const draft = { ...filledDraft(), requiresApproval: true, isHidden: true };
+    assert.deepEqual(
+      parseCreateGameDraft(serializeCreateGameDraft(draft)),
+      draft,
+    );
+    const stored = JSON.parse(serializeCreateGameDraft(draft)) as Record<
+      string,
+      unknown
+    >;
+    delete stored.requiresApproval;
+    delete stored.isHidden;
+    const older = parseCreateGameDraft(JSON.stringify(stored));
+    assert.equal(older?.requiresApproval, false);
+    assert.equal(older?.isHidden, false);
+    assert.equal(
+      parseCreateGameDraft(JSON.stringify({ ...stored, isHidden: "yes" })),
       null,
     );
   });
@@ -273,12 +305,32 @@ describe("create game draft", () => {
       { ...stored, day: 20261031 },
       { ...stored, levelMin: "Z9" },
       { ...stored, teamCount: "12" },
-      { ...stored, roundCount: 0 },
       { ...stored, courtIds: [1] },
       { ...stored, isPublic: "yes" },
     ]) {
       assert.equal(parseCreateGameDraft(JSON.stringify(broken)), null);
     }
+  });
+
+  it("rejects a version 1 draft, whose day and Round count sat on other steps", () => {
+    const stored = JSON.parse(
+      serializeCreateGameDraft(filledDraft()),
+    ) as Record<string, unknown>;
+    assert.equal(stored.version, 2);
+    assert.equal("roundCount" in stored, false);
+    assert.equal(
+      parseCreateGameDraft(
+        JSON.stringify({ ...stored, version: 1, roundCount: 2 }),
+      ),
+      null,
+    );
+    const storage = memoryStorage();
+    writeCreateGameDraft(
+      storage,
+      "friendly_tournament",
+      JSON.stringify({ ...stored, version: 1 }),
+    );
+    assert.equal(readCreateGameDraft(storage, "friendly_tournament"), null);
   });
 
   it("is dirty only when a field differs from the initial draft", () => {

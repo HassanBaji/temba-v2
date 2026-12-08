@@ -4,6 +4,7 @@ import {
   type LevelFace,
 } from "@repo/domain/football-ovr";
 import {
+  clampLevelTenthsForDoor,
   levelSliderLabel,
   levelSliderStartTenths,
   ovrSliderStart,
@@ -25,6 +26,8 @@ export type CalibrateRating = {
 export type CalibrateLevelView = {
   face: LevelFace;
   currentValue: number;
+  /** Where the slider starts: on padel at most the Level ceiling. */
+  startValue: number;
   wasLabel: string;
   alreadyConfirmed: boolean;
   note: string;
@@ -47,6 +50,10 @@ export function calibrateLevelView(
   return {
     face,
     currentValue,
+    startValue:
+      face === "ovr"
+        ? currentValue
+        : clampLevelTenthsForDoor(currentValue, "verifier"),
     wasLabel: rating
       ? m.was(calibrateLevelLabel(face, currentValue, locale))
       : m.noLevelYet,

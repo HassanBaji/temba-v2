@@ -50,11 +50,19 @@ export const level = {
   overrideByYou: "أنت",
   noReasonGiven: "دون ذكر سبب",
   overrideWhyWithNote: (reason: string, note: string) => `${reason}: «${note}»`,
+  slider: {
+    placement: (band: string, top: string) =>
+      `يضع هذا اللاعب في ${isolate(band)}. يمكنه أن يرتفع حتى ${isolate(top)} ولا أعلى.`,
+  },
   errors: {
     pickFootball: "اختر مستوى كرة القدم",
     pickPadel: "اختر مستوى البادل",
     declareAfterRated: "لا يمكنك تحديد مستواك بعد مباراة مصنّفة",
     alreadyDeclared: "حدّدت مستواك من قبل",
+    declareAboveCeiling: (band: string) =>
+      `اختر ${isolate(band)} أو أقل. المستويات الأعلى تأتي مع البطولات الرسمية.`,
+    aboveCeiling: (level: string) =>
+      `حدّد مستوى ${isolate(level)} أو أقل. وحده Temba يستطيع وضع لاعب في مستوى أعلى.`,
     groupOrganizerSets: "لا يحدد مستوى المجموعة إلا أحد منظّميها",
     ownGroupLevel: "لا يمكنك تحديد مستواك في المجموعة",
     groupLevelRetired:

@@ -116,7 +116,7 @@ import {
   cancelGameConsequence,
   closeRegistrationAction,
   editGameAction,
-  gameJoinToast,
+  gameJoinResultToast,
   gameToast,
   kickAction,
   kickedToast,
@@ -275,7 +275,7 @@ export function FootballGameDetails({
     meta: OWN_ERROR_UI,
     onSuccess: async (result) => {
       setJoinMode(null);
-      toast.success(gameJoinToast(result.waitlisted, locale));
+      toast.success(gameJoinResultToast(result, locale));
       await refreshGame();
     },
   });
@@ -984,6 +984,7 @@ export function FootballGameDetails({
             lines={lines}
             series={game.series}
             genderTag={game.genderTag}
+            joinSettings={game}
             tag={
               ratingScopeOf(game) === "temba"
                 ? (ratingScopeTag(game, locale) ?? undefined)
@@ -1024,6 +1025,11 @@ export function FootballGameDetails({
                           : null,
                     }
                   : null
+              }
+              joinLabel={
+                game.viewerNeedsApproval
+                  ? m.game.joinApproval.requestToJoin
+                  : undefined
               }
               joinPending={register.isPending && joinMode == null}
               waitlistPending={register.isPending && joinMode == null}
@@ -1276,6 +1282,7 @@ export function FootballGameDetails({
         price={price}
         teamsLine={teams ? t.teamsSet : t.teamsMadeByOrganizer}
         pending={register.isPending || setRole.isPending}
+        viewerNeedsApproval={game.viewerNeedsApproval}
         error={
           (joinMode === "edit" ? setRole.error : register.error)?.message ??
           null

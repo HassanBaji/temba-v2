@@ -13,7 +13,6 @@ import {
 import { createPgliteDb, type TestDatabase } from "@repo/db/testing";
 
 import { muFromOvr } from "@repo/domain/football-ovr";
-import { notificationCopy } from "@repo/domain/notification-copy";
 import { performanceResultView } from "@repo/domain/performance-rating";
 
 import { recordJobs } from "#src/jobs/job-sink.test-support";
@@ -435,30 +434,27 @@ describe("Reliability (ADR-0095)", () => {
     });
   });
 
-  it("tells the rated player their rating and Reliability, and shows both on the Game", async () => {
+  it("moves Reliability without telling the player their rating or Reliability (ADR-0116)", async () => {
     await withDb(async (db) => {
       const match = await playedPadel(db);
       await rate(db, match, match.a, [[match.c, 3]]);
       await rate(db, match, match.b, [[match.c, 3]]);
       await closeRatingWindow(db, match.matchId);
 
-      const told = (
-        await listNotifications(api(db), { userId: match.c.id })
-      ).items.find((item) => item.type === "performance_ratings_closed");
-      expect(told?.reliabilityMove).toEqual({
-        before: 100,
-        after: 80,
-        ratingHundredths: 300,
+      const stored = await db.query.ratings.findFirst({
+        where: and(eq(ratings.userId, match.c.id), eq(ratings.sport, "padel")),
+        columns: { reliability: true },
       });
-      expect(notificationCopy(told!, "en").subline).toBe(
-        "You were rated 3.0. Reliability −20, now 80%.",
-      );
-      // d was rated by nobody, so there is nothing to tell.
-      expect(
-        (await listNotifications(api(db), { userId: match.d.id })).items.some(
-          (item) => item.type === "performance_ratings_closed",
-        ),
-      ).toBe(false);
+      expect(stored?.reliability).toBe(80);
+
+      // Without a Level check there is nothing a padel player is told.
+      for (const player of [match.c, match.d]) {
+        expect(
+          (await listNotifications(api(db), { userId: player.id })).items.some(
+            (item) => item.type === "performance_ratings_closed",
+          ),
+        ).toBe(false);
+      }
 
       const result = await performanceRatingResult(api(db), {
         gameId: match.gameId,
@@ -468,31 +464,11 @@ describe("Reliability (ADR-0095)", () => {
         state: "settled",
         sport: "padel",
         countsForLevel: true,
-        reliability: {
-          ratingHundredths: 300,
-          ballotsReceived: 2,
-          ballotsNeeded: 2,
-          before: 100,
-          after: 80,
-        },
       });
+      expect(result).not.toHaveProperty("reliability");
       const view = performanceResultView(result, "en");
-      expect(view).toMatchObject({
-        kind: "reliability",
-        rating: { value: "3.0" },
-        reliability: { value: "80%", delta: "−20" },
-      });
-
-      const unrated = await performanceRatingResult(api(db), {
-        gameId: match.gameId,
-        userId: match.d.id,
-      });
-      expect(unrated.reliability).toMatchObject({
-        ratingHundredths: null,
-        ballotsReceived: 0,
-        before: 100,
-        after: 100,
-      });
+      expect(view === null || view.kind === "levelCheck").toBe(true);
+      expect(JSON.stringify(view)).not.toMatch(/Reliability|3\.0/);
     });
   });
 });

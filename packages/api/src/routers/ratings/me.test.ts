@@ -629,3 +629,82 @@ describe("loadRatingsMe lastMatch", () => {
     }
   });
 });
+
+describe("loadRatingsMe Level ceiling", () => {
+  async function insertRating(
+    database: TestDatabase,
+    userId: string,
+    values: {
+      sport?: GroupSportEnum;
+      level: number;
+      levelBand: (typeof ratings.$inferInsert)["levelBand"];
+      ceilingBand?: (typeof ratings.$inferInsert)["ceilingBand"];
+    },
+  ) {
+    await database.insert(ratings).values({
+      userId,
+      sport: values.sport ?? GroupSportEnum.PADEL,
+      mu: muFromLevel(values.level),
+      phi: 80,
+      sigma: INITIAL_SIGMA,
+      levelBand: values.levelBand,
+      ceilingBand: values.ceilingBand ?? null,
+    });
+  }
+
+  it("sends the default B- ceiling, and whether the Level has reached it", async () => {
+    const { db, close } = await createPgliteDb();
+    try {
+      const under = await insertUser(db, "ratings-me-under@example.com");
+      await insertRating(db, under.id, { level: 4.5, levelBand: "B3" });
+      const at = await insertUser(db, "ratings-me-at@example.com");
+      await insertRating(db, at.id, { level: 4.8, levelBand: "B3" });
+
+      expect(
+        (await loadRatingsMe(db, { userId: under.id })).rating,
+      ).toMatchObject({ ceilingBand: "B3", atCeiling: false });
+      expect((await loadRatingsMe(db, { userId: at.id })).rating).toMatchObject(
+        { ceilingBand: "B3", atCeiling: true },
+      );
+    } finally {
+      await close();
+    }
+  });
+
+  it("sends a placed Rating's own ceiling", async () => {
+    const { db, close } = await createPgliteDb();
+    try {
+      const placed = await insertUser(db, "ratings-me-placed@example.com");
+      await insertRating(db, placed.id, {
+        level: 4.8,
+        levelBand: "B3",
+        ceilingBand: "B2",
+      });
+
+      expect(
+        (await loadRatingsMe(db, { userId: placed.id })).rating,
+      ).toMatchObject({ ceilingBand: "B2", atCeiling: false });
+    } finally {
+      await close();
+    }
+  });
+
+  it("sends no ceiling on football", async () => {
+    const { db, close } = await createPgliteDb();
+    try {
+      const viewer = await insertUser(db, "ratings-me-ceiling-fb@example.com");
+      await insertRating(db, viewer.id, {
+        sport: GroupSportEnum.FOOTBALL,
+        level: 5.2,
+        levelBand: "B2",
+      });
+
+      expect(
+        (await loadRatingsMe(db, { userId: viewer.id, sport: "football" }))
+          .rating,
+      ).toMatchObject({ ceilingBand: null, atCeiling: false });
+    } finally {
+      await close();
+    }
+  });
+});

@@ -12,10 +12,15 @@ import {
   type FootballBib,
 } from "@repo/domain/football-lineup";
 import { gameCustomName } from "@repo/domain/game-custom-name";
+import {
+  joinActionLabel,
+  joinRequestIsPending,
+} from "@repo/domain/game-join-settings";
 import { gameCardRatingTag } from "@repo/domain/game-rating-impact";
 import { isPublicGame } from "@repo/domain/game-rating-scope";
 import { sideSizeLabel } from "@repo/domain/game-shape";
 import { formatHomeKickoff } from "@repo/domain/home-countdown";
+import type { PublicListing } from "@repo/domain/game-audience";
 import type {
   HubGameFootballSide,
   HubGameRow,
@@ -30,8 +35,10 @@ import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 
 import { BibChip, bibStyle } from "./football-bibs";
+import { JoinSettingsBadges } from "./join-settings-tags";
 import { GenderTagBadge } from "./gender-tag";
 import { SeatBar } from "./football-pool-grid";
+import { PublicListingLines, PublicOriginLine } from "./public-listing";
 import {
   SUMMARY_CARD_ACTION_CLASS,
   SummaryCardBody,
@@ -198,19 +205,42 @@ function ResultBody({ game }: { game: HubGameRow }) {
   );
 }
 
-/** A Public Game says it counts for Temba Level; any Game says who it is for and who may join. */
-function ScopeLine({ game }: { game: HubGameRow }) {
+/**
+ * A Public Game says it counts for Temba Level; any Game says who it is for
+ * and who may join. On the Public tab the listing lines say what it counts
+ * toward and its range, so the line gives the price instead.
+ */
+function ScopeLine({
+  game,
+  listing,
+}: {
+  game: HubGameRow;
+  listing: PublicListing | null;
+}) {
+  const m = useMessages();
   const locale = useLocale();
-  const tag = isPublicGame(game)
-    ? gameCardRatingTag({ ...game, publicGame: true }, locale)
-    : null;
-  const range = formatLevelRangeLabel(
-    game.levelMinTenths,
-    game.levelMaxTenths,
-    locale,
-    game.sport,
-  );
-  if (!tag && !range && !game.genderTag) {
+  const tag =
+    !listing && isPublicGame(game)
+      ? gameCardRatingTag({ ...game, publicGame: true }, locale)
+      : null;
+  const price = formatPricePerPlayerFils(game.pricePerPlayerFils, locale);
+  const range = listing
+    ? price && price !== m.createGame.price.free
+      ? m.game.partner.priceEach(price)
+      : price
+    : formatLevelRangeLabel(
+        game.levelMinTenths,
+        game.levelMaxTenths,
+        locale,
+        game.sport,
+      );
+  if (
+    !tag &&
+    !range &&
+    !game.genderTag &&
+    !game.requiresApproval &&
+    !game.isHidden
+  ) {
     return null;
   }
   return (
@@ -222,6 +252,7 @@ function ScopeLine({ game }: { game: HubGameRow }) {
           </Badge>
         ) : null}
         <GenderTagBadge genderTag={game.genderTag} />
+        <JoinSettingsBadges game={game} />
       </span>
       {range ? (
         <span className="text-muted-foreground tabular-nums">{range}</span>
@@ -299,11 +330,14 @@ function TeamsBody({ game }: { game: HubGameRow }) {
 
 export function FootballGameCard({
   game,
+  listing = null,
   pending,
   onJoinWaitlist,
   onConfirm,
 }: {
   game: HubGameRow;
+  /** On the Public tab: where the Game comes from and how a new player gets in. */
+  listing?: PublicListing | null;
   pending: boolean;
   onJoinWaitlist: () => void;
   onConfirm: (matchId: string) => void;
@@ -374,25 +408,31 @@ export function FootballGameCard({
   } else {
     footer = (
       <SummaryCardFooter>
-        <span className="text-muted-foreground text-meta">
-          {price ? (
-            <>
-              <span className="text-ink font-semibold">{price}</span>
-              {price === m.createGame.price.free
-                ? ""
-                : ` ${m.webTournament.footballCard.each}`}
-            </>
-          ) : (
-            game.groupName
-          )}
-        </span>
+        {listing ? (
+          <PublicListingLines listing={listing} />
+        ) : (
+          <span className="text-muted-foreground text-meta">
+            {price ? (
+              <>
+                <span className="text-ink font-semibold">{price}</span>
+                {price === m.createGame.price.free
+                  ? ""
+                  : ` ${m.webTournament.footballCard.each}`}
+              </>
+            ) : (
+              game.groupName
+            )}
+          </span>
+        )}
         {game.canRegister ? (
           <Button
             size="sm"
             className={`${SUMMARY_CARD_ACTION_CLASS} pointer-events-auto`}
             asChild
           >
-            <Link href={`${href}?intent=join`}>{m.game.cta.join}</Link>
+            <Link href={`${href}?intent=join`}>
+              {joinActionLabel(game, m.game.cta.join, locale)}
+            </Link>
           </Button>
         ) : game.canWaitlist ? (
           <Button
@@ -403,8 +443,12 @@ export function FootballGameCard({
             pending={pending}
             onClick={onJoinWaitlist}
           >
-            {m.game.cta.joinWaitlist}
+            {joinActionLabel(game, m.game.cta.joinWaitlist, locale)}
           </Button>
+        ) : joinRequestIsPending(game) ? (
+          <span className={`${SUMMARY_CARD_ACTION_CLASS} text-meta`}>
+            {m.game.joinApproval.requested}
+          </span>
         ) : game.isRegistered ? (
           <span className={`${SUMMARY_CARD_ACTION_CLASS} text-meta`}>
             {m.game.cta.youreIn}
@@ -422,6 +466,7 @@ export function FootballGameCard({
     <li>
       <SummaryCardShell href={href} linkLabel={label}>
         <SummaryCardBody className="space-y-4">
+          {listing ? <PublicOriginLine origin={listing.origin} /> : null}
           {section === "result" ? (
             <ResultBody game={game} />
           ) : section === "teams" ? (
@@ -429,7 +474,9 @@ export function FootballGameCard({
           ) : (
             <OpenBody game={game} />
           )}
-          {section === "result" ? null : <ScopeLine game={game} />}
+          {section === "result" ? null : (
+            <ScopeLine game={game} listing={listing} />
+          )}
         </SummaryCardBody>
         {footer}
       </SummaryCardShell>

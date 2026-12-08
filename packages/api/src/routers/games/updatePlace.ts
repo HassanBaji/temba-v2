@@ -25,6 +25,7 @@ import {
   type GameRow,
 } from "#src/games/access";
 import { assertCourtAssignable } from "#src/games/assert-court-assignable";
+import { restoreSocialCourtCount } from "#src/games/social-courts";
 import { assertGameCreateVenueAndCourt } from "#src/games/assert-game-create-venue-and-court";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -95,9 +96,9 @@ async function updateFriendlyGamePlace(
 }
 
 /**
- * A Social's Venue and the Courts its Rounds are scheduled on, which must
- * belong to the new Venue. Until the draw is posted: after that Matches hold
- * Courts at the old Venue.
+ * A Social's Venue and the Courts it names there, none included (ADR-0117).
+ * The new Venue caps the Court count again. Until the draw is posted: after
+ * that Matches hold Courts at the old Venue.
  */
 async function updateSocialPlace(
   database: Tx,
@@ -112,9 +113,6 @@ async function updateSocialPlace(
     throw new TRPCError({ code: "BAD_REQUEST", message: m.venueAfterDraw });
   }
   const courtIds = [...new Set(place.courtIds)];
-  if (courtIds.length === 0) {
-    throw new TRPCError({ code: "BAD_REQUEST", message: m.courtsAtLeastOne });
-  }
   await assertGameCreateVenueAndCourt(database, {
     groupId: game.groupId ?? undefined,
     venueId: place.venueId,
@@ -128,9 +126,21 @@ async function updateSocialPlace(
     .set({ venueId: place.venueId, updatedAt: now })
     .where(eq(games.id, game.id));
   await database.delete(gameCourts).where(eq(gameCourts.gameId, game.id));
-  await database
-    .insert(gameCourts)
-    .values(courtIds.map((courtId) => ({ gameId: game.id, courtId })));
+  const courtCount = await restoreSocialCourtCount(database, game, {
+    teamCount: game.teamsAllowed ?? 0,
+    venueId: place.venueId,
+  });
+  if (courtIds.length > courtCount) {
+    throw new TRPCError({
+      code: "BAD_REQUEST",
+      message: messagesFor(locale).socialCreate.courts.tooMany(courtCount),
+    });
+  }
+  if (courtIds.length > 0) {
+    await database
+      .insert(gameCourts)
+      .values(courtIds.map((courtId) => ({ gameId: game.id, courtId })));
+  }
 }
 
 export async function updateGamePlace(

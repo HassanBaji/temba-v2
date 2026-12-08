@@ -122,7 +122,6 @@ export async function connectedTvs(
 
 export function boardRoundClockOf(board: LiveBoardRow): LiveBoardRoundClock {
   return {
-    byHand: board.roundClockByHand,
     roundNumber: board.roundClockRound,
     startedAt: board.roundClockStartedAt,
     runningSince: board.roundClockRunningSince,

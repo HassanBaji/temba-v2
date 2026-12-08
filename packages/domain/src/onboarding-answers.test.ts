@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { PADEL_DECLARABLE_BANDS } from "./level-ceiling";
 import {
   PADEL_NOT_SURE_LEVEL,
   initialOnboardingAnswers,
@@ -89,6 +90,16 @@ describe("onboardingSummary", () => {
     });
     expect(padelLevelChoices("ar")[0]?.name).toBe("جديد في البادل");
     expect(padelNotSureLabel("ar")).toContain("D+");
+  });
+});
+
+describe("padelLevelChoices", () => {
+  it("offers D to B-, the Level ceiling's band, in both locales", () => {
+    for (const locale of ["en", "ar"] as const) {
+      expect(padelLevelChoices(locale).map((choice) => choice.value)).toEqual([
+        ...PADEL_DECLARABLE_BANDS,
+      ]);
+    }
   });
 });
 

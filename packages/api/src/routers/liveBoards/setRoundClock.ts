@@ -22,9 +22,8 @@ import { protectedProcedure } from "#src/trpc";
 
 /**
  * The Organizer runs a Social board's Round clock: starts the Round on
- * court, pauses and resumes it, or hands the clock back to the schedule
- * (`changeRoundClock` says what each does). It moves the board only: Match
- * times and scores are not touched. `roundNumber` is the Round the control
+ * court, pauses and resumes it (`changeRoundClock` says what each does). It
+ * moves the board only: no score is touched. `roundNumber` is the Round the control
  * was showing, so a tap that arrives after the board moved on starts nothing.
  */
 export async function setLiveBoardRoundClock(
@@ -71,7 +70,6 @@ export async function setLiveBoardRoundClock(
       .update(liveBoards)
       .set({
         updatedAt: now,
-        roundClockByHand: clock.byHand,
         roundClockRound: clock.roundNumber,
         roundClockStartedAt: clock.startedAt,
         roundClockRunningSince: clock.runningSince,

@@ -338,6 +338,57 @@ describe("setLevelAsVerifier", () => {
     }
   });
 
+  for (const ceilingBand of [null, "B2"] as const) {
+    it(`refuses 4.9 and accepts 4.8 on a ${ceilingBand ? "placed" : "default"} padel Rating, leaving its ceiling`, async () => {
+      const { db, close } = await createPgliteDb();
+      try {
+        const { verifier, player, venueA } = await setUp(db);
+        await playAt(db, { venueId: venueA.id, playerIds: [player.id] });
+        await db.insert(ratings).values({
+          userId: player.id,
+          sport: GroupSportEnum.PADEL,
+          mu: muFromLevel(4),
+          phi: 150,
+          sigma: 0.06,
+          levelBand: "B3",
+          ceilingBand,
+        });
+        const args = {
+          verifierUserId: verifier.id,
+          targetUserId: player.id,
+          sport: "padel" as const,
+          reason: "plays_above_results" as const,
+        };
+
+        await expect(
+          setLevelAsVerifier(db, { ...args, levelTenths: 49 }),
+        ).rejects.toMatchObject({
+          code: "BAD_REQUEST",
+          message:
+            "Set a level of 4.8 or below. Only Temba can place a player higher.",
+        });
+
+        await setLevelAsVerifier(db, { ...args, levelTenths: 48 });
+        const rating = await db.query.ratings.findFirst({
+          where: and(
+            eq(ratings.userId, player.id),
+            eq(ratings.sport, GroupSportEnum.PADEL),
+          ),
+        });
+        expect(rating?.mu).toBeCloseTo(muFromLevel(4.8), 9);
+        expect(rating?.ceilingBand).toBe(ceilingBand);
+        const overrides = await db
+          .select()
+          .from(levelOverrides)
+          .where(eq(levelOverrides.userId, player.id));
+        expect(overrides).toHaveLength(1);
+        expect(overrides[0]?.ceilingBand).toBeNull();
+      } finally {
+        await close();
+      }
+    });
+  }
+
   it("calibrates football in OVR for a member of one of the Venue's Club Groups", async () => {
     const { db, close } = await createPgliteDb();
     try {

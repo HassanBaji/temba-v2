@@ -22,7 +22,6 @@ import {
   matchVerifierStamps,
   matches,
   performanceRatingResults,
-  performanceRatings,
   ratingEvents,
   ratings,
   teamMembers,
@@ -54,6 +53,8 @@ import {
   registeredGameTeamCount,
   registeredUserCount,
   requireGame,
+  userMayRegisterOnHiddenGame,
+  newPlayerJoinsThroughGroup,
   userPassesJoinGate,
 } from "#src/games/access";
 import { scoredWithOwnDoor } from "#src/games/assert-may-write-sets";
@@ -65,6 +66,10 @@ import {
   type HomeCarouselPhase,
 } from "#src/home/carousel-games";
 import { userAlreadyOnGame } from "#src/games/helpers/user-already-on-game";
+import {
+  listGameJoinRequests,
+  viewerJoinApprovalFields,
+} from "#src/games/join-requests";
 import { viewerLevelRangeFields } from "#src/games/level-range-requests";
 import {
   matchResultConfirmationCompletedAt,
@@ -78,6 +83,7 @@ import {
   type MatchSlot,
 } from "#src/games/match-result-confirmations";
 import { listGameSeatHolds } from "#src/games/seat-holds";
+import { socialCourtNamer, socialCourtsOf } from "#src/games/social-courts";
 import {
   gameReach,
   isVerifierOfVenue,
@@ -124,7 +130,10 @@ import { sideUserIds } from "#src/ratings/apply-tier-match";
 import { padelConfirmations } from "#src/ratings/level-confirmed";
 import { mayCalibrateAll } from "#src/ratings/verifier-calibration";
 import { ovrFromMu } from "@repo/domain/football-ovr";
+import { heldAtBand } from "@repo/domain/level-ceiling";
 import {
+  lowerBandImpact,
+  type LowerBandImpact,
   type OvrImpact,
   type ProveItImpact,
 } from "@repo/domain/game-rating-impact";
@@ -142,6 +151,7 @@ import { maskPhone } from "#src/unclaimed-players/mask-phone";
 import { mayRenameUnclaimedPlayer } from "#src/unclaimed-players/may-rename-unclaimed-player";
 
 import { listLevelRangeRequests } from "./listLevelRangeRequests";
+import { publicGameDoor } from "#src/games/public-door";
 import { gameRatingScope, isPublicGame } from "@repo/domain/game-rating-scope";
 import {
   ratingWindowState,
@@ -427,9 +437,9 @@ async function proveItImpact(
 
 /**
  * What a counting football Match did to the viewer's OVR: the
- * move and its four parts, the other side's mean OVR before the Match, the
- * viewer's settled rating and how many ratings they received, their goals
- * and their side's goals conceded, and whether they were voted MVP.
+ * move and its four parts, the other side's mean OVR before the Match,
+ * whether enough players rated the viewer (never the rating itself), their
+ * goals and their side's goals conceded, and whether they were voted MVP.
  */
 async function footballOvrImpact(
   database: DbClient,
@@ -454,7 +464,7 @@ async function footballOvrImpact(
     };
   },
 ): Promise<OvrImpact> {
-  const [events, slot1, slot2, own, received, goals, game] = await Promise.all([
+  const [events, slot1, own, goals, game] = await Promise.all([
     database.query.ratingEvents.findMany({
       where: eq(ratingEvents.matchId, args.match.id),
       columns: { userId: true, muBefore: true },
@@ -462,25 +472,13 @@ async function footballOvrImpact(
     args.match.slot1GameTeamId
       ? sideUserIds(database, args.match.slot1GameTeamId)
       : Promise.resolve([]),
-    args.match.slot2GameTeamId
-      ? sideUserIds(database, args.match.slot2GameTeamId)
-      : Promise.resolve([]),
     database.query.performanceRatingResults.findFirst({
       where: and(
         eq(performanceRatingResults.matchId, args.match.id),
         eq(performanceRatingResults.userId, args.userId),
       ),
-      columns: { ratingHundredths: true },
+      columns: { userId: true },
     }),
-    database
-      .select({ raterUserId: performanceRatings.raterUserId })
-      .from(performanceRatings)
-      .where(
-        and(
-          eq(performanceRatings.matchId, args.match.id),
-          eq(performanceRatings.rateeUserId, args.userId),
-        ),
-      ),
     database.query.matchGoals.findFirst({
       where: and(
         eq(matchGoals.matchId, args.match.id),
@@ -502,10 +500,12 @@ async function footballOvrImpact(
       ? ovrFromMu(args.event.muBefore)
       : opponents.reduce((sum, event) => sum + ovrFromMu(event.muBefore), 0) /
         opponents.length;
-  const seated = new Set([...slot1, ...slot2]);
   const score = footballScoreOf(args.match.sets[0] ?? null);
   const votedMvp = votedMvpUserId(game);
-  const resultPart = args.event.resultPart ?? 0;
+  // Reliability is internal, so what it added to a loss is told as part of
+  // the result.
+  const resultPart =
+    (args.event.resultPart ?? 0) + (args.event.reliabilityPart ?? 0);
   return {
     before: ovrFromMu(args.event.muBefore),
     after: ovrFromMu(args.event.muAfter),
@@ -522,15 +522,8 @@ async function footballOvrImpact(
       performance: args.event.performancePart,
       goals: args.event.goalsPart,
       mvp: args.event.mvpPart,
-      reliability: args.event.reliabilityPart,
     },
-    rating: own
-      ? {
-          hundredths: own.ratingHundredths,
-          ballots: received.filter((ballot) => seated.has(ballot.raterUserId))
-            .length,
-        }
-      : null,
+    rated: own != null,
     goals: score
       ? {
           scored: goals?.goals ?? 0,
@@ -572,7 +565,15 @@ export async function gameById(
   const organizer = await isGameOrganizer(database, game, args.userId);
   const viewerConfirmsAsOrganizer =
     organizer && (await confirmsAsOrganizer(database, game, args.userId));
-  const passesGate = await userPassesJoinGate(database, game, args.userId);
+  const publicDoor = viewsToStampOnly
+    ? null
+    : await publicGameDoor(database, game, args.userId, now);
+  // A new player on a Group's Game shown in Public takes a seat through the
+  // Group, so the Register doors are not theirs (ADR-0122).
+  const passesGate =
+    publicDoor === null &&
+    !(await newPlayerJoinsThroughGroup(database, game, args.userId)) &&
+    (await userPassesJoinGate(database, game, args.userId));
   const alreadyOnGame = await userAlreadyOnGame(database, game.id, args.userId);
   const userCount = await registeredUserCount(database, game.id);
   const teamCount = await registeredGameTeamCount(database, game.id);
@@ -683,6 +684,27 @@ export async function gameById(
       court: { columns: { id: true, name: true } },
     },
   });
+  // A Social's Matches have a Court number and no clock time (ADR-0117).
+  const socialCourts =
+    game.format === "friendly_tournament"
+      ? socialCourtsOf(
+          game,
+          recordedCourtRows.flatMap((row) => (row.court ? [row.court] : [])),
+        )
+      : null;
+  const socialCourtName = socialCourts
+    ? socialCourtNamer(socialCourts, locale)
+    : null;
+  const matchCourtName = (match: {
+    court?: { name: string } | null;
+    courtNumber: number | null;
+  }) =>
+    socialCourtName
+      ? socialCourtName({
+          courtName: match.court?.name ?? null,
+          courtNumber: match.courtNumber,
+        })
+      : (match.court?.name ?? null);
 
   const teamRows = await database.query.gameTeams.findMany({
     where: eq(gameTeams.gameId, game.id),
@@ -986,6 +1008,19 @@ export async function gameById(
   const pendingSeatHolds = organizer
     ? await listGameSeatHolds(database, game, args.userId, now)
     : [];
+  const joinApproval = await viewerJoinApprovalFields(
+    database,
+    game,
+    args.userId,
+  );
+  const pendingJoinRequests = organizer
+    ? await listGameJoinRequests(database, game)
+    : [];
+  // A Hidden Game shows no join action to a viewer no Invite door brought,
+  // and a request still waiting is answered before another seat is asked for.
+  const mayAskForSeat =
+    (await userMayRegisterOnHiddenGame(database, game, args.userId)) &&
+    joinApproval.joinRequest?.status !== "pending";
 
   // `sides[].left/right` per-seat Level band (TEM-177): joined from the
   // existing `ratings` table for every seated User across every side, `null`
@@ -1102,6 +1137,17 @@ export async function gameById(
      * the band the viewer declared (ADR-0099). Null when it added nothing.
      */
     proveIt: ProveItImpact | null;
+    /**
+     * What the Lower-band rule took from the viewer's padel Match, in μ
+     * points, and the band they showed before it (ADR-0120). Null when it
+     * changed nothing.
+     */
+    lowerBand: LowerBandImpact | null;
+    /**
+     * The band whose top the Level ceiling held the viewer's padel Match at
+     * (ADR-0118). Null when it held nothing.
+     */
+    heldAt: LevelBand | null;
     /** A football Match's move in OVR, by part (ADR-0069). */
     ovr: OvrImpact | null;
   } | null = null;
@@ -1190,6 +1236,9 @@ export async function gameById(
               mvpPart: true,
               reliabilityPart: true,
               proveItPart: true,
+              lowerBandPart: true,
+              ceilingPart: true,
+              levelBandBefore: true,
             },
           })
         : undefined;
@@ -1219,6 +1268,16 @@ export async function gameById(
                   })
                 )(args.userId),
               );
+        const viewerCeiling =
+          viewerRatingEvent.ceilingPart === null
+            ? null
+            : await database.query.ratings.findFirst({
+                where: and(
+                  eq(ratings.userId, args.userId),
+                  eq(ratings.sport, viewerRatingEvent.sport),
+                ),
+                columns: { ceilingBand: true },
+              });
         ratingImpact = {
           levelChange,
           newLevel,
@@ -1231,6 +1290,19 @@ export async function gameById(
             userId: args.userId,
             part: viewerRatingEvent.proveItPart,
           }),
+          lowerBand: lowerBandImpact({
+            part: viewerRatingEvent.lowerBandPart,
+            outcomeScore: viewerRatingEvent.outcomeScore,
+            band:
+              viewerRatingEvent.levelBandBefore ?? bandFromLevel(beforeLevel),
+          }),
+          heldAt:
+            viewerCeiling === null
+              ? null
+              : heldAtBand({
+                  muAfter: viewerRatingEvent.muAfter,
+                  ceilingBand: viewerCeiling?.ceilingBand,
+                }),
           ovr:
             viewerRatingEvent.sport === "football"
               ? await footballOvrImpact(database, {
@@ -1336,6 +1408,7 @@ export async function gameById(
   const canRegister =
     registrationStatus === "open" &&
     passesGate &&
+    mayAskForSeat &&
     levelRange.viewerPassesLevelRange &&
     !alreadyOnGame &&
     !isWaitlisted;
@@ -1343,6 +1416,7 @@ export async function gameById(
     !partnerRequired &&
     registrationStatus === "full" &&
     passesGate &&
+    mayAskForSeat &&
     levelRange.viewerPassesLevelRange &&
     !alreadyOnGame &&
     !isWaitlisted;
@@ -1371,6 +1445,10 @@ export async function gameById(
     registrationMode: game.registrationMode,
     allowSoloRegister: game.allowSoloRegister,
     isPublic: game.isPublic,
+    /** On a Group's Game shown in Public: a new player asks the Group first (ADR-0122). */
+    newPlayersAsk: game.newPlayersAsk,
+    /** The Group door of a Group's Game shown in Public; null for a member and on any other Game. */
+    publicDoor,
     rated: game.rated,
     ratingScope: gameRatingScope(game),
     groupId: game.groupId,
@@ -1417,7 +1495,12 @@ export async function gameById(
     tournamentShape: game.tournamentShape,
     qualifiersPerPool: game.qualifiersPerPool,
     roundCount: game.roundCount,
+    /** A Social's Game length, or null when not set (ADR-0117). */
     matchMinutes: game.matchMinutes,
+    /** A Social's Court count, named or not; null on any other Game. */
+    courtCount: socialCourts?.courtCount ?? null,
+    /** False on a Social from before the count was stored: the Courts it records are its count. */
+    courtCountStored: socialCourts?.numbersCourts ?? false,
     drawPostedAt: game.drawPostedAt,
     finalOrderPostedAt: game.finalOrderPostedAt,
     /** The viewer's Place award on a King of the court Game; null without one. */
@@ -1480,9 +1563,9 @@ export async function gameById(
         const outcome = matchOutcome(match.sets);
         return {
           id: match.id,
-          startTime: match.startTime,
-          endTime: match.endTime,
-          durationInMinutes: match.durationInMinutes,
+          startTime: socialCourts ? null : match.startTime,
+          endTime: socialCourts ? null : match.endTime,
+          durationInMinutes: socialCourts ? null : match.durationInMinutes,
           roundNumber: match.roundNumber,
           knockoutRound: match.knockoutRound,
           knockoutPosition: match.knockoutPosition,
@@ -1493,7 +1576,8 @@ export async function gameById(
           openDispute: openDisputeOf(match.id),
           canDispute: await viewerMayDispute(match),
           courtId: match.courtId,
-          courtName: match.court?.name ?? null,
+          courtName: matchCourtName(match),
+          courtNumber: match.courtNumber,
           slot1GameTeamId: match.slot1GameTeamId,
           slot2GameTeamId: match.slot2GameTeamId,
           walkoverGameTeamId: match.walkoverGameTeamId,
@@ -1583,6 +1667,10 @@ export async function gameById(
     canRequestLevelRange: levelRange.canRequestLevelRange && !viewsToStampOnly,
     pendingLevelRangeRequests,
     pendingSeatHolds,
+    isHidden: game.isHidden,
+    ...joinApproval,
+    viewerNeedsApproval: joinApproval.viewerNeedsApproval && !alreadyOnGame,
+    pendingJoinRequests,
     poolTables: computePoolTables({
       format: game.format,
       poolCount: game.poolCount,
@@ -1640,8 +1728,8 @@ export async function gameById(
         id: match.id,
         knockoutRound: match.knockoutRound,
         knockoutPosition: match.knockoutPosition,
-        startTime: match.startTime,
-        courtName: match.court?.name ?? null,
+        startTime: null,
+        courtName: matchCourtName(match),
         slot1GameTeamId: match.slot1GameTeamId,
         slot2GameTeamId: match.slot2GameTeamId,
         status: match.status,

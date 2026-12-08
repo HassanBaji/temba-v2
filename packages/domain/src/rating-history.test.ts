@@ -31,7 +31,7 @@ function game(
     delta: 19,
     resultDelta: 10,
     performanceDelta: 9,
-    ratingHundredths: 810,
+    rated: true,
     pointsBefore: 1229,
     pointsAfter: 1248,
     score: { own: 5, opponent: 3 },
@@ -52,9 +52,9 @@ const ADJUSTMENT: RatingHistoryEntryData = {
 };
 
 describe("ratingHistoryRow", () => {
-  it("reads a won Game with its rating and both parts", () => {
+  it("reads a won Game with both parts, never the rating", () => {
     expect(ratingHistoryRow(game({}), "viewer", "en")).toMatchObject({
-      title: "Won 5–3, rated 8.1",
+      title: "Won 5–3",
       detail: "Thu 12 Nov. Result +10, performance +9",
       byline: null,
       delta: "+19",
@@ -69,13 +69,13 @@ describe("ratingHistoryRow", () => {
         delta: -11,
         resultDelta: -11,
         performanceDelta: 0,
-        ratingHundredths: 600,
+        rated: true,
         score: { own: 2, opponent: 4 },
       }),
       "viewer",
       "en",
     );
-    expect(row.title).toBe("Lost 2–4, rated 6.0");
+    expect(row.title).toBe("Lost 2–4");
     expect(row.detail).toBe("Thu 5 Nov. Result −11, performance 0");
     expect(row.delta).toBe("−11");
   });
@@ -86,7 +86,7 @@ describe("ratingHistoryRow", () => {
         delta: 0,
         resultDelta: 0,
         performanceDelta: 0,
-        ratingHundredths: null,
+        rated: false,
         score: { own: 3, opponent: 3 },
       }),
       "viewer",
@@ -99,8 +99,7 @@ describe("ratingHistoryRow", () => {
 
   it("falls back to a plain Group game without a score", () => {
     expect(
-      ratingHistoryRow(game({ score: null, ratingHundredths: null }), "v", "en")
-        .title,
+      ratingHistoryRow(game({ score: null, rated: false }), "v", "en").title,
     ).toBe("Group game");
   });
 
@@ -126,7 +125,7 @@ describe("ratingHistoryRow", () => {
 
   it("speaks the whole line", () => {
     expect(ratingHistoryRow(game({}), "viewer", "en").spoken).toBe(
-      "Won 5–3, rated 8.1. Thu 12 Nov. Result +10, performance +9. +19 points",
+      "Won 5–3. Thu 12 Nov. Result +10, performance +9. +19 points",
     );
   });
 
@@ -285,7 +284,7 @@ const LEVEL_MATCH = item({
   muAfter: MU_OVR_71,
   venueName: "Galali",
   sets: [{ own: 5, opponent: 3 }],
-  football: { ratingHundredths: 780, goals: 1, mvp: false },
+  football: { rated: true, goals: 1, mvp: false },
 });
 
 const CALIBRATION = item({
@@ -318,7 +317,7 @@ describe("ratingHistoryLine", () => {
     expect(ratingHistoryLine(LEVEL_MATCH, VIEWER, "en")).toMatchObject({
       icon: { kind: "level" },
       title: "Level, verified match",
-      detail: "Won 5–3, Galali. Result, ratings 7.8, 1 goal",
+      detail: "Won 5–3, Galali. Result, ratings, 1 goal",
       byline: null,
       delta: "+3",
       after: "71",
@@ -349,6 +348,70 @@ describe("ratingHistoryLine", () => {
       delta: "−0.15",
       after: "3.30",
     });
+  });
+
+  it("says when the Lower-band rule cut a padel win or made a loss cost more, in English and Arabic", () => {
+    const padelMatch = (lowerBand: "won" | "lost" | null) =>
+      item({
+        kind: "level_match",
+        id: "padel",
+        at: THU_12_NOV,
+        sport: "padel",
+        muBefore: muFromLevel(3.85),
+        muAfter: muFromLevel(lowerBand === "lost" ? 3.71 : 3.85),
+        venueName: "Galali",
+        sets: [
+          {
+            own: lowerBand === "lost" ? 3 : 6,
+            opponent: lowerBand === "lost" ? 6 : 3,
+          },
+        ],
+        lowerBand,
+        football: null,
+      });
+    expect(ratingHistoryLine(padelMatch("won"), VIEWER, "en").detail).toBe(
+      "Won 6–3, Galali. Pair a level below, so the win counted a quarter",
+    );
+    expect(ratingHistoryLine(padelMatch("lost"), VIEWER, "en").detail).toBe(
+      "Lost 3–6, Galali. Pair a level below, so the loss counted one and a half times",
+    );
+    expect(ratingHistoryLine(padelMatch("lost"), VIEWER, "ar").detail).toMatch(
+      /زوج أدنى بمستوى، لذا حُسبت الخسارة مرة ونصفًا$/,
+    );
+    expect(ratingHistoryLine(padelMatch("won"), VIEWER, "ar").detail).toMatch(
+      /زوج أدنى بمستوى، لذا حُسب الفوز بربع قيمته$/,
+    );
+    expect(ratingHistoryLine(padelMatch(null), VIEWER, "en").detail).toBe(
+      "Won 6–3, Galali",
+    );
+  });
+
+  it("says when the Level ceiling held a padel Match, in English and Arabic", () => {
+    const held = (heldAt: "B3" | "B2" | null) =>
+      item({
+        kind: "level_match",
+        id: "held",
+        at: THU_12_NOV,
+        sport: "padel",
+        muBefore: muFromLevel(4.8),
+        muAfter: muFromLevel(4.8),
+        venueName: "Galali",
+        sets: [{ own: 6, opponent: 3 }],
+        heldAt,
+        football: null,
+      });
+    expect(ratingHistoryLine(held("B3"), VIEWER, "en").detail).toBe(
+      "Won 6–3, Galali. Held at the top of B-",
+    );
+    expect(ratingHistoryLine(held("B2"), VIEWER, "en").detail).toBe(
+      "Won 6–3, Galali. Held at the top of B",
+    );
+    expect(ratingHistoryLine(held("B3"), VIEWER, "ar").detail).toMatch(
+      /ثُبّت عند أعلى /,
+    );
+    expect(ratingHistoryLine(held(null), VIEWER, "en").detail).toBe(
+      "Won 6–3, Galali",
+    );
   });
 
   it("reads a Level override as adjusted on performance, with no setter and a way to dispute it", () => {
@@ -405,14 +468,14 @@ describe("ratingHistoryLine", () => {
       ...(game({
         delta: 18,
         pointsAfter: 1219,
-        ratingHundredths: 740,
+        rated: true,
       }) as Extract<RatingHistoryEntryData, { kind: "tier_game" }>),
       group: GROUP,
       band: "kanaad",
     });
     expect(ratingHistoryLine(tierGame, VIEWER, "en")).toMatchObject({
       title: "Tier points, Thursday Football",
-      detail: "Won 5–3, rated 7.4",
+      detail: "Won 5–3",
       delta: "+18",
       after: "1,219",
     });
@@ -508,6 +571,50 @@ describe("ratingHistoryLine", () => {
       detail: "Players agreed with your level, Janabiyah Padel Park",
       delta: "0.00",
     });
+  });
+
+  it("says when the Level ceiling held a Place award or a Level check, in English and Arabic", () => {
+    const award = item({
+      kind: "king_place",
+      id: "held-award",
+      at: THU_12_NOV,
+      sport: "padel",
+      muBefore: muFromLevel(4.74),
+      muAfter: muFromLevel(4.8),
+      venueName: "Janabiyah Padel Park",
+      finalPlace: 1,
+      teamCount: 8,
+      heldAt: "B3",
+    });
+    const check = item({
+      kind: "level_check",
+      id: "held-check",
+      at: THU_12_NOV,
+      sport: "padel",
+      muBefore: muFromLevel(4.7),
+      muAfter: muFromLevel(4.8),
+      venueName: "Janabiyah Padel Park",
+      verdictBand: "B",
+      agreed: false,
+      heldAt: "B3",
+    });
+    expect(ratingHistoryLine(award, VIEWER, "en")).toMatchObject({
+      detail: "Finished 1st of 8, Janabiyah Padel Park. Held at the top of B-",
+      delta: "+0.06",
+      after: "4.80",
+    });
+    expect(ratingHistoryLine(check, VIEWER, "en")).toMatchObject({
+      detail:
+        "Players placed you at B, Janabiyah Padel Park. Held at the top of B-",
+      delta: "+0.10",
+      after: "4.80",
+    });
+    expect(ratingHistoryLine(award, VIEWER, "ar").detail).toMatch(
+      /ثُبّت عند أعلى /,
+    );
+    expect(ratingHistoryLine(check, VIEWER, "ar").detail).toMatch(
+      /ثُبّت عند أعلى /,
+    );
   });
 
   it("marks the Match that confirmed a Level as a milestone", () => {

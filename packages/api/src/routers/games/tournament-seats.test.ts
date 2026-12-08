@@ -4,13 +4,14 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import {
   GameFormatEnum,
-  GameRegistrationModeEnum,
-  GameSportEnum,
   gamePlayers,
+  GameRegistrationModeEnum,
+  games,
+  GameSportEnum,
   gameTeamPlayers,
   gameTeams,
   gameWaitlist,
-  games,
+  groupMembers,
   groups,
   ratings,
   user,
@@ -32,8 +33,8 @@ import { gameById } from "#src/routers/games/byId";
 import { createTournament } from "#src/routers/games/createTournament";
 import { leaveGame } from "#src/routers/games/leave";
 import { moveSeat } from "#src/routers/games/moveSeat";
-import { registerSeat } from "#src/routers/games/registerSeat";
-import { registerWithPartner } from "#src/routers/games/registerWithPartner";
+import { registerSeat } from "#src/games/new-player-registers.test-support";
+import { registerWithPartner } from "#src/games/new-player-registers.test-support";
 import { requestLevelRange } from "#src/routers/games/requestLevelRange";
 import { sendLookupInvite } from "#src/routers/games/sendLookupInvite";
 import { mintLink } from "#src/invites/doors";
@@ -85,6 +86,9 @@ async function insertGroup(database: TestDatabase, createdBy: string) {
   if (!row) {
     throw new Error("Failed to insert group");
   }
+  await database
+    .insert(groupMembers)
+    .values({ groupId: row.id, userId: createdBy });
   return row;
 }
 
@@ -212,7 +216,8 @@ describe("Friendly tournament seats at 12 Game teams", () => {
 
       expect(joiner.registeredTeamCount).toBe(0);
       expect(joiner.registrationStatus).toBe("open");
-      expect(joiner.canRegister).toBe(true);
+      expect(joiner.canRegister).toBe(false);
+      expect(joiner.publicDoor).toMatchObject({ asks: true, status: "open" });
       expect(joiner.canWaitlist).toBe(false);
       expect(countLine).toBe("");
       expect(statusLine.startsWith("No seats left.")).toBe(false);
@@ -237,7 +242,11 @@ describe("Friendly tournament seats at 12 Game teams", () => {
         sideIndex: 1,
         position: "left",
       });
-      expect(seated).toEqual({ ok: true, waitlisted: false });
+      expect(seated).toEqual({
+        ok: true,
+        waitlisted: false,
+        requested: false,
+      });
     } finally {
       await close();
     }
@@ -260,7 +269,11 @@ describe("Friendly tournament seats at 12 Game teams", () => {
         sideIndex: 12,
         position: "left",
       });
-      expect(seated).toEqual({ ok: true, waitlisted: false });
+      expect(seated).toEqual({
+        ok: true,
+        waitlisted: false,
+        requested: false,
+      });
 
       const detail = await gameById(db, {
         gameId: created.gameId,
@@ -376,7 +389,11 @@ describe("Friendly tournament seats at 12 Game teams", () => {
         sideIndex: 12,
         position: "left",
       });
-      expect(result).toEqual({ ok: true, waitlisted: false });
+      expect(result).toEqual({
+        ok: true,
+        waitlisted: false,
+        requested: false,
+      });
 
       const callerView = await gameById(db, {
         gameId: created.gameId,
@@ -528,7 +545,11 @@ describe("Friendly tournament seats at 12 Game teams", () => {
         gameId: created.gameId,
         userId: waiter.id,
       });
-      expect(waitlisted).toEqual({ ok: true, waitlisted: true });
+      expect(waitlisted).toEqual({
+        ok: true,
+        waitlisted: true,
+        requested: false,
+      });
 
       const waitRows = await db.query.gameWaitlist.findMany({
         where: eq(gameWaitlist.gameId, created.gameId),

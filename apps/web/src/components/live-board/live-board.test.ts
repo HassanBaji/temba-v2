@@ -9,6 +9,8 @@ import {
   PREVIEW_NOW,
   PREVIEW_ROUND_START,
 } from "./board-fixtures";
+import { ROUND_CLOCK_IDLE } from "@repo/domain/live-board";
+
 import type { LiveBoardSnapshot } from "./board-kit";
 import { LiveBoard } from "./live-board";
 
@@ -36,16 +38,26 @@ describe("a Social's Live board", () => {
   it("opens on the courts with the table and the next Round", () => {
     const html = render(social);
     expect(html).toContain("On court now");
-    expect(html).toContain("Round 4, started 12:00");
+    expect(html).toContain("Court 1");
     expect(html).toContain("Layla &amp; Nora");
     expect(html).toContain("No score yet");
     expect(html).toContain("In play");
     expect(html).toContain("Round 4 of 7");
     expect(html).toContain("11:38");
     expect(html).toContain("after round 3 of 7");
-    expect(html).toContain("Next, 12:40");
+    expect(html).toContain(">Next<");
     expect(html).toContain("Follow on");
     expect(html).not.toContain("Win 3, draw 1, loss 0");
+  });
+
+  it("posts no clock time for a Round or a Match", () => {
+    for (const title of ["2a Social, On court", "3b Social, Next up"]) {
+      const html = render(preview(title));
+      expect(html).not.toMatch(/started \d|starts \d|Starts \d/);
+      expect(html).not.toMatch(/(Next|Then), \d/);
+      expect(html).not.toContain("12:00");
+      expect(html).not.toContain("12:40");
+    }
   });
 
   it("shows the full table with games and the points rule when held on Standings", () => {
@@ -53,26 +65,26 @@ describe("a Social's Live board", () => {
     expect(html).toContain("after round 3 of 7. Win 3, draw 1, loss 0");
     expect(html).toContain("16–8");
     expect(html).toContain("Rounds");
-    expect(html).not.toContain("Next, 12:40");
+    expect(html).not.toContain(">Next<");
   });
 
   it("places each pair on Next up and names the Round after it", () => {
     const html = render(preview("3b Social, Next up"));
     expect(html).toContain("Next up, round 5");
-    expect(html).toContain("starts 12:40, 30 minutes");
+    expect(html).toContain("30 minutes");
     expect(html).toContain("4th, 6 pts");
     expect(html).toContain("against");
-    expect(html).toContain("Then, 1:20");
+    expect(html).toContain(">Then<");
+    expect(html).toContain("Round 6");
   });
 
-  it("starts the Round when the Organizer does, whatever its posted time", () => {
+  it("counts down from the Game length from when the Organizer starts the Round", () => {
     const startedAt = new Date(PREVIEW_ROUND_START.getTime() + 7 * 60_000);
     const html = render({
       ...social,
       settings: {
         ...social.settings,
         roundClock: {
-          byHand: true,
           roundNumber: 4,
           startedAt,
           runningSince: startedAt,
@@ -80,9 +92,29 @@ describe("a Social's Live board", () => {
         },
       },
     });
-    expect(html).toContain("Round 4, started 12:07");
     expect(html).toContain("18:38");
     expect(html).toContain("left in the round");
+  });
+
+  it("counts up from Start when the Social has no Game length", () => {
+    const untimed: LiveBoardSnapshot = {
+      ...social,
+      content:
+        social.content.kind === "social"
+          ? { ...social.content, matchMinutes: null }
+          : social.content,
+    };
+    const html = render(untimed);
+    expect(html).toContain("18:22");
+    expect(html).toContain("into the round");
+    expect(html).not.toContain("left in the round");
+
+    const nextUp = render({
+      ...untimed,
+      settings: { ...untimed.settings, heldScreen: "next_up" },
+    });
+    expect(nextUp).toContain("Next up, round 5");
+    expect(nextUp).not.toContain("minutes");
   });
 
   it("holds the time left and says so while the Organizer has the clock paused", () => {
@@ -91,7 +123,6 @@ describe("a Social's Live board", () => {
       settings: {
         ...social.settings,
         roundClock: {
-          byHand: true,
           roundNumber: 4,
           startedAt: PREVIEW_ROUND_START,
           runningSince: null,
@@ -105,17 +136,29 @@ describe("a Social's Live board", () => {
     expect(html).not.toContain("left in the round");
   });
 
-  it("waits for the Organizer to start a Round once they run the clock", () => {
-    const roundThreeStarted = {
-      byHand: true,
-      roundNumber: 3,
-      startedAt: PREVIEW_ROUND_START,
-      runningSince: PREVIEW_ROUND_START,
-      elapsedMs: 0,
-    };
-    const unscored: LiveBoardSnapshot = {
+  it("reads a Round's full length until the Organizer starts it", () => {
+    for (const roundClock of [
+      ROUND_CLOCK_IDLE,
+      {
+        roundNumber: 3,
+        startedAt: PREVIEW_ROUND_START,
+        runningSince: PREVIEW_ROUND_START,
+        elapsedMs: 0,
+      },
+    ]) {
+      const html = render({
+        ...social,
+        settings: { ...social.settings, roundClock },
+      });
+      expect(html).toContain("30:00");
+      expect(html).toContain("round 4 not started");
+      expect(html).not.toContain("left in the round");
+    }
+  });
+
+  it("reads a Round nobody has started as up next, with no time", () => {
+    const waiting: LiveBoardSnapshot = {
       ...social,
-      settings: { ...social.settings, roundClock: roundThreeStarted },
       content:
         social.content.kind === "social"
           ? {
@@ -124,9 +167,10 @@ describe("a Social's Live board", () => {
                 round.roundNumber === 4
                   ? {
                       ...round,
+                      state: "scheduled" as const,
                       matches: round.matches.map((match) => ({
                         ...match,
-                        state: "on_court" as const,
+                        state: "scheduled" as const,
                         score1: null,
                         score2: null,
                       })),
@@ -136,23 +180,11 @@ describe("a Social's Live board", () => {
             }
           : social.content,
     };
-    const html = render(unscored);
+    const html = render(waiting);
     expect(html).toContain("Soon");
-    expect(html).toContain("30:00");
-    expect(html).toContain("round 4 not started");
     expect(html).toContain("Up next");
-    expect(html).not.toContain("Round 4, started 12:00");
+    expect(html).not.toContain("Starts");
     expect(html).not.toContain("No score yet");
-
-    // A Round with a score saved is being played: on court, with no clock.
-    const scored = render({
-      ...social,
-      settings: { ...social.settings, roundClock: roundThreeStarted },
-    });
-    expect(scored).toContain("Live");
-    expect(scored).toContain("In play");
-    expect(scored).not.toContain("round 4 not started");
-    expect(scored).not.toContain("left in the round");
   });
 
   it("falls back to the courts when the next Round is not posted", () => {
