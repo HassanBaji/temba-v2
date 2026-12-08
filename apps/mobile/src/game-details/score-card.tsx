@@ -183,11 +183,13 @@ function FooterNote({
   confirmedAtLabel,
   confirmedByOrganizer,
   stampedByName,
+  scoreStood,
 }: {
   phase: FriendlyScorePhase;
   confirmedAtLabel: string | null;
   confirmedByOrganizer: boolean;
   stampedByName: string | null;
+  scoreStood: boolean;
 }) {
   const palette = useTonePalette();
   const locale = useLocale();
@@ -212,6 +214,7 @@ function FooterNote({
           locale,
           confirmedByOrganizer,
           stampedByName,
+          scoreStood,
         )}
       </Text>
     </View>
@@ -723,6 +726,7 @@ export function ScoreCard({
             }
             confirmedByOrganizer={confirmation?.confirmedByOrganizer ?? false}
             stampedByName={match.stamp?.verifierName ?? null}
+            scoreStood={confirmation?.scoreStood ?? false}
           />
         )}
       </View>

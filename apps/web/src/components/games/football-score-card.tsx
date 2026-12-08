@@ -67,6 +67,7 @@ export function FootballScoreCard({
     score: { slot1: number; slot2: number } | null;
     confirmed: { slot1: boolean; slot2: boolean };
     organizerSides?: { slot: 1 | 2; confirmed: boolean }[];
+    scoreStood?: boolean;
     enteredByName: string | null;
     log?: MatchLogLine[];
   } | null;
@@ -159,6 +160,7 @@ export function FootballScoreCard({
                   completed,
                   locale,
                   match?.organizerSides,
+                  match?.scoreStood,
                 )}
                 {match?.enteredByName && !logged
                   ? ` ${m.webTournament.footballScore.enteredBySentence(match.enteredByName)}`

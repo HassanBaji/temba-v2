@@ -503,15 +503,12 @@ export async function matchResultFullyConfirmed(
   return sides.slot1 && sides.slot2;
 }
 
-export const PUBLIC_GAME_CONFIRM_WINDOW_MS = 24 * 60 * 60 * 1000;
-
 /**
- * When a Public Game's entered score stands unconfirmed: 24 hours after it
- * was entered (ADR-0071). A changed score keeps only its enterer's
- * confirmation, so the earliest one left is the entry. `null` while the
- * Match has no confirmation.
+ * When the score a Match waits on was entered. A changed score keeps only its
+ * enterer's confirmation, so the earliest one left is the entry. `null` while
+ * the Match has no confirmation.
  */
-export async function publicGameConfirmWindowClosesAt(
+async function scoreEnteredAt(
   database: DbClient,
   matchId: string,
 ): Promise<Date | null> {
@@ -522,10 +519,64 @@ export async function publicGameConfirmWindowClosesAt(
   if (confirmations.length === 0) {
     return null;
   }
-  const enteredAt = Math.min(
-    ...confirmations.map((row) => row.confirmedAt.getTime()),
+  return new Date(
+    Math.min(...confirmations.map((row) => row.confirmedAt.getTime())),
   );
-  return new Date(enteredAt + PUBLIC_GAME_CONFIRM_WINDOW_MS);
+}
+
+export const PUBLIC_GAME_CONFIRM_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * When a Public Game's entered score stands unconfirmed: 24 hours after it
+ * was entered (ADR-0071). `null` while the Match has no confirmation.
+ */
+export async function publicGameConfirmWindowClosesAt(
+  database: DbClient,
+  matchId: string,
+): Promise<Date | null> {
+  const enteredAt = await scoreEnteredAt(database, matchId);
+  return enteredAt
+    ? new Date(enteredAt.getTime() + PUBLIC_GAME_CONFIRM_WINDOW_MS)
+    : null;
+}
+
+export const FRIENDLY_SCORE_STANDS_AFTER_MS = 2 * 60 * 60 * 1000;
+
+/**
+ * Whether a Game's entered score stands on its own and counts: a Friendly
+ * game that is neither a Public Game, which has its 24 hours (ADR-0071), nor
+ * a Challenge Game, where each Team answers for itself (ADR-0123).
+ */
+export function friendlyScoreStands(
+  game: Pick<
+    typeof games.$inferSelect,
+    "format" | "isPublic" | "groupId" | "challengeId"
+  >,
+) {
+  return (
+    game.format === "friendly_game" &&
+    !isPublicGame(game) &&
+    game.challengeId == null
+  );
+}
+
+/**
+ * When a Friendly game's entered score stands: two hours after the Game's
+ * finish time, or after the score was entered or changed when that is later,
+ * so the other side always has two hours to answer it (ADR-0123). `null`
+ * while the Match has no confirmation.
+ */
+export async function friendlyScoreStandsAt(
+  database: DbClient,
+  game: Pick<typeof games.$inferSelect, "windowEnd">,
+  matchId: string,
+): Promise<Date | null> {
+  const enteredAt = await scoreEnteredAt(database, matchId);
+  if (!enteredAt) {
+    return null;
+  }
+  const from = Math.max(enteredAt.getTime(), game.windowEnd?.getTime() ?? 0);
+  return new Date(from + FRIENDLY_SCORE_STANDS_AFTER_MS);
 }
 
 /** Whether a Public Game's 24 hours to confirm its entered score have run out. */

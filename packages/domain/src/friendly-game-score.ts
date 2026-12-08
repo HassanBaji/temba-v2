@@ -142,12 +142,16 @@ export function scoreFooterNote(
   locale: Locale,
   confirmedByOrganizer = false,
   stampedByName: string | null = null,
+  scoreStood = false,
 ) {
   const m = messagesFor(locale).game.score;
   if (phase === "final" && stampedByName) {
     return messagesFor(locale).rating.verifier.stamp.stampedFinal(
       stampedByName,
     );
+  }
+  if (phase === "final" && scoreStood) {
+    return m.scoreStood;
   }
   if (phase === "final" && confirmedByOrganizer) {
     return m.confirmedByOrganizer;
@@ -239,10 +243,17 @@ export function scoreShowsConfirmations(input: {
 
 /**
  * A Public Game's entered score waits 24 hours for one player of the other
- * side (ADR-0071). `viewerMayConfirm` is whether the viewer's side has yet
- * to agree.
+ * side, then stands without counting (ADR-0071). Any other Friendly game's
+ * but a Challenge Game's stands and counts two hours after the Game's finish
+ * time, or after its entry when that is later (ADR-0123): `counts` tells
+ * the two apart. `viewerMayConfirm` is whether the viewer's side has yet to
+ * agree.
  */
-export type ScoreConfirmWindow = { closesAt: Date; viewerMayConfirm: boolean };
+export type ScoreConfirmWindow = {
+  closesAt: Date;
+  viewerMayConfirm: boolean;
+  counts?: boolean;
+};
 
 export function scoreCanConfirm(input: {
   confirmation: ScoreConfirmation | null;
@@ -265,9 +276,9 @@ export function scoreCanConfirm(input: {
 const MS_PER_MINUTE = 60_000;
 
 /**
- * The time left on a Public Game's confirm window, said to the side it waits
- * on or to everyone else. Once it has run out the score stands and does not
- * count.
+ * The time left before an entered score stands, said to the side it waits on
+ * or to everyone else. Once it has run out a Public Game's score stands and
+ * does not count; any other Friendly game's stands and counts.
  */
 export function scoreConfirmWindowLine(
   window: ScoreConfirmWindow | null | undefined,
@@ -278,16 +289,20 @@ export function scoreConfirmWindowLine(
     return null;
   }
   const m = messagesFor(locale).rating.publicGame;
+  const stands = messagesFor(locale).game.score.standsWindow;
   const minutes = Math.ceil(
     (new Date(window.closesAt).getTime() - now.getTime()) / MS_PER_MINUTE,
   );
   if (minutes <= 0) {
-    return m.stood;
+    return window.counts ? stands.due : m.stood;
   }
   const left =
     minutes < 60
       ? m.confirmWindow.minutes(minutes)
       : m.confirmWindow.hours(Math.floor(minutes / 60));
+  if (window.counts) {
+    return window.viewerMayConfirm ? stands.yours(left) : stands.theirs(left);
+  }
   return window.viewerMayConfirm
     ? m.confirmWindow.yours(left)
     : m.confirmWindow.theirs(left);

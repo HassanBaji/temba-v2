@@ -139,6 +139,7 @@ export const football = {
     tileNewSpoken: "جديد، لم يُقيَّم بعد",
     bothSidesConfirmed: "أكّد الفريقان.",
     confirmedByOrganizer: "أكّده المنظّم.",
+    scoreStood: "لم يردّ الفريق الآخر خلال ساعتين. تبقى النتيجة.",
     waitingOrganizerFor: (team: string) => `تأكيد المنظّم عن ${team}`,
     waitingPlayerFrom: (team: string) => `تأكيد لاعب واحد من ${team}`,
     waitingFor: (who: string) => `بانتظار ${who}.`,
