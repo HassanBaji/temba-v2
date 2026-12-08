@@ -6,6 +6,7 @@ import {
   activeSport,
   inSport,
   leadGroupTier,
+  notificationSport,
   sportContextSports,
   sportOnOpen,
   sportSheetRows,
@@ -216,5 +217,29 @@ describe("the Your sports sheet", () => {
       "Football, 3 groups, 1,318 group tier, Active",
     );
     assert.equal(padel?.spoken, "Padel, 2 groups, C level 3.1");
+  });
+});
+
+describe("a Notification's sport", () => {
+  it("is the Game's, then the Level's, then the Group's or the Team's", () => {
+    assert.equal(
+      notificationSport({
+        game: { sport: "football" },
+        group: { sport: "padel" },
+      }),
+      "football",
+    );
+    assert.equal(notificationSport({ levelSet: { sport: "padel" } }), "padel");
+    assert.equal(
+      notificationSport({ group: { sport: "football" } }),
+      "football",
+    );
+    assert.equal(notificationSport({ team: { sport: "padel" } }), "padel");
+  });
+
+  it("is none on an account row", () => {
+    assert.equal(notificationSport({}), null);
+    assert.equal(notificationSport({ game: null, group: null }), null);
+    assert.equal(notificationSport({ group: { sport: null } }), null);
   });
 });

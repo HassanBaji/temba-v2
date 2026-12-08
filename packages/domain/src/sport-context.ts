@@ -181,3 +181,21 @@ export function sportSheetRows(
     };
   });
 }
+
+/**
+ * The sport a Notification belongs to, for the mark on its row: the Game's,
+ * else the Level's, else the Group's or the Team's. An account row has none.
+ */
+export function notificationSport(item: {
+  game?: { sport?: string | null } | null;
+  levelSet?: { sport?: string | null } | null;
+  group?: { sport?: string | null } | null;
+  team?: { sport?: string | null } | null;
+}): Sport | null {
+  const sport =
+    item.game?.sport ??
+    item.levelSet?.sport ??
+    item.group?.sport ??
+    item.team?.sport;
+  return isSport(sport) ? sport : null;
+}
