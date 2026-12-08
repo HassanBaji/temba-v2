@@ -59,6 +59,7 @@ import { aloneTeams } from "./alone-teams";
 import { series } from "./series";
 import { publicGames } from "./public-games";
 import { socialCreate } from "./social-create";
+import { sportContext } from "./sport-context";
 
 export const en = {
   common,
@@ -87,6 +88,7 @@ export const en = {
   tournamentKing,
   tournamentAmericano,
   socialCreate,
+  sportContext,
   webDashboard,
   webGroup,
   webUi,

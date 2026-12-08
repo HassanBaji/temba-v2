@@ -8,6 +8,7 @@
     "./marks": "./src/marks.ts",
     "./fish": "./src/fish.ts",
     "./series": "./src/series.ts",
+    "./sport-coin": "./src/sport-coin.ts",
     "./theme.css": "./theme.css"
   },
   "scripts": {
