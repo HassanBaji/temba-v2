@@ -527,7 +527,7 @@ describe("a Social's board", () => {
     });
   });
 
-  it("shows a saved score on its Court at once and moves the table only when the Round is finished", async () => {
+  it("shows a score as confirmed on its Court the moment a player enters it, and moves the table only when the Round is finished", async () => {
     await withDb(async (database) => {
       const seeded = await seedSocial(database);
       await postEveryRound(database, seeded);
@@ -567,10 +567,11 @@ describe("a Social's board", () => {
         throw new Error("Expected a Social");
       }
       expect(saved.content.rounds[0]?.matches[0]).toMatchObject({
-        state: "awaiting_confirmation",
+        state: "confirmed",
         score1: 4,
         score2: 3,
       });
+      expect(saved.content.rounds[0]?.state).toBe("on_court");
       expect(
         saved.content.tables[0]?.rows.every((row) => row.played === 0),
       ).toBe(true);
@@ -582,16 +583,18 @@ describe("a Social's board", () => {
         slot1GamesWon: 5,
         slot2GamesWon: 2,
       });
-      const courtOneFinal = await liveSnapshot(database, token);
-      if (courtOneFinal.content.kind !== "social") {
+      const corrected = await liveSnapshot(database, token);
+      if (corrected.content.kind !== "social") {
         throw new Error("Expected a Social");
       }
-      expect(courtOneFinal.content.rounds[0]?.matches[0]?.state).toBe(
-        "confirmed",
-      );
-      expect(courtOneFinal.content.rounds[0]?.state).toBe("on_court");
+      expect(corrected.content.rounds[0]?.matches[0]).toMatchObject({
+        state: "confirmed",
+        score1: 5,
+        score2: 2,
+      });
+      expect(corrected.content.rounds[0]?.state).toBe("on_court");
       expect(
-        courtOneFinal.content.tables[0]?.rows.every((row) => row.played === 0),
+        corrected.content.tables[0]?.rows.every((row) => row.played === 0),
       ).toBe(true);
 
       await enterTournamentScore(database as unknown as Db, {
@@ -882,7 +885,7 @@ describe("a one-Match board", () => {
     });
   });
 
-  it("shows a football Game's sides, Score and Scorers once the teams are published", async () => {
+  it("shows a football Game's sides once the teams are published, and its Score and Scorers as final once a player enters them", async () => {
     await withDb(async (database) => {
       const owner = await insertUser(database, "Rashid Nasser");
       const [venue] = await database
@@ -951,6 +954,16 @@ describe("a one-Match board", () => {
         slot1: [ali!.id, hassan!.id],
         slot2: [khalid!.id, faisal!.id],
       });
+      const published = await liveSnapshot(database, token);
+      expect(published.content).toMatchObject({
+        kind: "football",
+        completed: false,
+        sides: [
+          { bib: "black", goals: null, scorers: [] },
+          { bib: "white", goals: null, scorers: [] },
+        ],
+      });
+
       await saveFootballScore(
         database,
         {
@@ -969,7 +982,7 @@ describe("a one-Match board", () => {
       const snapshot = await liveSnapshot(database, token);
       expect(snapshot.content).toMatchObject({
         kind: "football",
-        completed: false,
+        completed: true,
         courtName: "Pitch 2",
         sides: [
           {

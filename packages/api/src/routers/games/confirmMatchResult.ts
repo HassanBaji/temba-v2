@@ -33,11 +33,12 @@ type DbClient = typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
  * account, from an Organizer, or, on a football Challenge Game, from whoever
  * acts for one of its Teams. A score saved whole is already confirmed by
  * whoever saved it, so this door is for a Match reopened by a wrong-score
- * report or an upheld dispute, which keeps its score, and for a score
- * entered one Set at a time. `slot` is kept for clients that still name the
- * side an Organizer confirms for; it is refused from anyone else. The Match
- * must already have a result and must not be cancelled. Idempotent: a tap
- * after the Match completed succeeds for anyone who may confirm it.
+ * report or an upheld dispute, which keeps its score except on a football
+ * Challenge Game (ADR-0060), and for a score entered one Set at a time.
+ * `slot` is kept for clients that still name the side an Organizer confirms
+ * for; it is refused from anyone else. The Match must already have a result
+ * and must not be cancelled. Idempotent: a tap after the Match completed
+ * succeeds for anyone who may confirm it.
  */
 export async function confirmMatchResult(
   database: DbClient,
