@@ -34,7 +34,6 @@ import {
 import { bookingShareMessage, directionsUrl } from "../booking/booking-model";
 import { useNow } from "../games/use-now";
 import { useLocale, useMessages } from "../i18n/locale-provider";
-import { SportGlyph } from "../lib/sport-glyph";
 import { hairline } from "../primitives/hairline-width";
 import { Hatch } from "../primitives/hatch";
 import { initialsFor } from "../primitives/initials";
@@ -67,7 +66,6 @@ const SEAT_PADDING = 12;
 const STEP_TILE = 32;
 const STEP_ICON = 16;
 const PIN_ICON = 15;
-const SPORT_ICON = 14;
 const ACTION_ICON = 16;
 const ACTION_HEIGHT = 48;
 const SWATCH = 12;
@@ -676,14 +674,13 @@ export function UpNextCard({
             gap: 6,
           }}
         >
-          <SportGlyph sport={view.sport} color={colors.ink} size={SPORT_ICON} />
-          <Text size="meta" numberOfLines={1} style={{ flex: 1, minWidth: 0 }}>
-            <Text size="meta" weight="semibold">
-              {view.sportName}
-            </Text>
-            {view.title ? (
-              <Text size="meta" tone="muted">{`  ${view.title}`}</Text>
-            ) : null}
+          <Text
+            size="meta"
+            weight="semibold"
+            numberOfLines={1}
+            style={{ flex: 1, minWidth: 0 }}
+          >
+            {view.title ?? view.sportName}
           </Text>
           {view.countdown ? (
             <Text size="meta" weight="semibold" numberOfLines={1}>

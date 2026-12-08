@@ -62,8 +62,14 @@ function TitleLines({
   );
 }
 
-/** The games after the card, then All games as the list's last row. */
-export function UpNextList({ items }: { items: readonly UpNextItem[] }) {
+/** The games after the card, then the row that opens all of the sport's games. */
+export function UpNextList({
+  items,
+  sport,
+}: {
+  items: readonly UpNextItem[];
+  sport: Sport;
+}) {
   const m = useMessages();
   const locale = useLocale();
   const now = useNow();
@@ -114,7 +120,7 @@ export function UpNextList({ items }: { items: readonly UpNextItem[] }) {
           "focus-visible:ring-inset",
         )}
       >
-        {m.home.upNextCard.allGames}
+        {m.sportContext.allGames[sport]}
         <ArrowRight aria-hidden="true" className="size-4 rtl:-scale-x-100" />
       </Link>
     </Surface>
