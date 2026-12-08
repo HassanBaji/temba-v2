@@ -43,6 +43,7 @@ import { confirmMatchResult } from "#src/routers/games/confirmMatchResult";
 import { footballBoard } from "#src/routers/games/footballBoard";
 import { nameChallengeSquad } from "#src/routers/games/nameChallengeSquad";
 import { saveFootballScore } from "#src/routers/games/saveFootballScore";
+import { saveScore } from "#src/routers/games/saveScore";
 import { scoreSet } from "#src/routers/games/scoreSet";
 import { teamById } from "#src/routers/teams/byId";
 import { loadTeamRecord } from "#src/teams/team-record";
@@ -201,8 +202,8 @@ describe("challenges.confirmProposal", () => {
     });
   });
 
-  it("rates all four at the groupless weight and records the result on both Teams once scored", async () => {
-    await withDb(async ({ database, db }) => {
+  describe("a padel Challenge Game's score", () => {
+    async function confirmedGame({ database, db }: Fixture) {
       const match = await padelMatchup(database, sentAt);
       const { id: proposalId } = await proposeOnChallenge(db, {
         challengeId: match.challenge.id,
@@ -222,66 +223,119 @@ describe("challenges.confirmProposal", () => {
         with: { sets: { orderBy: (table, { asc }) => [asc(table.setNumber)] } },
       });
       const [first, second] = gameMatch!.sets;
-      for (const set of [first!, second!]) {
-        await scoreSet(db, {
-          gameId,
-          matchId: gameMatch!.id,
-          setId: set.id,
-          userId: match.poster.ali,
-          slot1GamesWon: 6,
-          slot2GamesWon: 3,
-        });
-      }
-      // Every player acts for their Team, so none of them settles the score
-      // alone: the entering player's partner adds nothing, and it rates once
-      // a player of the other Team agrees.
-      await confirmMatchResult(db, {
-        gameId,
-        matchId: gameMatch!.id,
-        userId: match.poster.omar,
-      });
-      expect(
-        await database.query.ratingEvents.findMany({
+      const ratingEventsOf = () =>
+        database.query.ratingEvents.findMany({
           where: eq(ratingEvents.matchId, gameMatch!.id),
-        }),
-      ).toHaveLength(0);
-      await confirmMatchResult(db, {
+        });
+      const status = async () =>
+        (
+          await database.query.matches.findFirst({
+            where: eq(matches.id, gameMatch!.id),
+          })
+        )?.status;
+      return {
+        match,
         gameId,
         matchId: gameMatch!.id,
-        userId: match.proposer.rafi,
-      });
+        setIds: [first!.id, second!.id],
+        ratingEventsOf,
+        status,
+      };
+    }
 
-      const events = await database.query.ratingEvents.findMany({
-        where: eq(ratingEvents.matchId, gameMatch!.id),
+    it("rates all four at the groupless weight and records the result on both Teams once scored", async () => {
+      await withDb(async (fixture) => {
+        const { match, gameId, matchId, setIds, ratingEventsOf, status } =
+          await confirmedGame(fixture);
+
+        await saveScore(fixture.db, {
+          gameId,
+          matchId,
+          userId: match.poster.ali,
+          sets: setIds.map((setId) => ({
+            setId,
+            slot1GamesWon: 6,
+            slot2GamesWon: 3,
+          })),
+        });
+
+        expect(await status()).toBe("completed");
+        const events = await ratingEventsOf();
+        expect(events.map((event) => event.userId).sort()).toEqual(
+          [
+            match.poster.ali,
+            match.poster.omar,
+            match.proposer.rafi,
+            match.proposer.saad,
+          ].sort(),
+        );
+        expect(events.every((event) => event.weight === 0.5)).toBe(true);
+        expect(
+          await confirmMatchResult(fixture.db, {
+            gameId,
+            matchId,
+            userId: match.proposer.rafi,
+          }),
+        ).toEqual({ ok: true });
+        expect(await ratingEventsOf()).toHaveLength(4);
+        expect(await loadTeamRecord(fixture.db, match.seef.id)).toMatchObject({
+          wins: 1,
+          losses: 0,
+        });
+        expect(await loadTeamRecord(fixture.db, match.riffa.id)).toMatchObject({
+          wins: 0,
+          losses: 1,
+        });
+        const mine = await listMine(fixture.db, {
+          userId: match.proposer.saad,
+        });
+        expect(mine.items.find((item) => item.kind === "played")).toMatchObject(
+          {
+            gameId,
+            team: { id: match.riffa.id },
+            opponent: { id: match.seef.id },
+            squadState: "locked",
+            sets: [
+              { us: 3, them: 6 },
+              { us: 3, them: 6 },
+              { us: null, them: null },
+            ],
+          },
+        );
       });
-      expect(events.map((event) => event.userId).sort()).toEqual(
-        [
-          match.poster.ali,
-          match.poster.omar,
-          match.proposer.rafi,
-          match.proposer.saad,
-        ].sort(),
-      );
-      expect(events.every((event) => event.weight === 0.5)).toBe(true);
-      expect(await loadTeamRecord(db, match.seef.id)).toMatchObject({
-        wins: 1,
-        losses: 0,
-      });
-      expect(await loadTeamRecord(db, match.riffa.id)).toMatchObject({
-        wins: 0,
-        losses: 1,
-      });
-      const mine = await listMine(db, { userId: match.proposer.saad });
-      expect(mine.items.find((item) => item.kind === "played")).toMatchObject({
-        gameId,
-        team: { id: match.riffa.id },
-        opponent: { id: match.seef.id },
-        squadState: "locked",
-        sets: [
-          { us: 3, them: 6 },
-          { us: 3, them: 6 },
-          { us: null, them: null },
-        ],
+    });
+
+    it("leaves a score entered Set by Set pending, and rates it on one confirmation, the entering player's partner's included", async () => {
+      await withDb(async (fixture) => {
+        const { match, gameId, matchId, setIds, ratingEventsOf, status } =
+          await confirmedGame(fixture);
+        for (const setId of setIds) {
+          await scoreSet(fixture.db, {
+            gameId,
+            matchId,
+            setId,
+            userId: match.poster.ali,
+            slot1GamesWon: 6,
+            slot2GamesWon: 3,
+          });
+        }
+        expect(await status()).toBe("pending");
+        expect(await ratingEventsOf()).toHaveLength(0);
+
+        await confirmMatchResult(fixture.db, {
+          gameId,
+          matchId,
+          userId: match.poster.omar,
+        });
+
+        expect(await status()).toBe("completed");
+        const events = await ratingEventsOf();
+        expect(events).toHaveLength(4);
+        expect(events.every((event) => event.weight === 0.5)).toBe(true);
+        expect(await loadTeamRecord(fixture.db, match.seef.id)).toMatchObject({
+          wins: 1,
+          losses: 0,
+        });
       });
     });
   });
@@ -401,9 +455,9 @@ describe("challenges.confirmProposal", () => {
   describe("a football Challenge Game's score", () => {
     /**
      * Hidd confirms Arad's Proposal and each Captain names a squad without
-     * themselves, so neither Captain is seated; Hidd's Captain enters 2-1.
+     * themselves, so neither Captain is seated.
      */
-    async function scored(fixture: Fixture) {
+    async function squadsNamed(fixture: Fixture) {
       const match = await footballMatchup(fixture.database, sentAt, {
         sideSize: 5,
         roster: 7,
@@ -432,86 +486,51 @@ describe("challenges.confirmProposal", () => {
           userId: ids[0]!,
         });
       }
-      await saveFootballScore(fixture.db, {
-        gameId,
-        userId: match.hiddIds[0]!,
-        slot1Goals: 2,
-        slot2Goals: 1,
-        scorers: [],
-      });
       const gameMatch = await fixture.database.query.matches.findFirst({
         where: eq(matches.gameId, gameId),
       });
-      const confirm = (userId: string) =>
-        confirmMatchResult(fixture.db, {
+      const matchId = gameMatch!.id;
+      const enter = (userId: string, slot1Goals = 2) =>
+        saveFootballScore(fixture.db, {
           gameId,
-          matchId: gameMatch!.id,
           userId,
+          slot1Goals,
+          slot2Goals: 1,
+          scorers: [],
         });
+      const confirm = (userId: string) =>
+        confirmMatchResult(fixture.db, { gameId, matchId, userId });
       const status = async () =>
         (
           await fixture.database.query.matches.findFirst({
-            where: eq(matches.id, gameMatch!.id),
+            where: eq(matches.id, matchId),
           })
         )?.status;
-      return { match, gameId, matchId: gameMatch!.id, confirm, status };
+      const ratingWindows = () =>
+        fixture.database.query.matchRatingWindows.findMany({
+          where: eq(matchRatingWindows.matchId, matchId),
+        });
+      return { match, gameId, matchId, enter, confirm, status, ratingWindows };
     }
 
-    it("waits for a confirmation from each Team, then opens the Rating window that moves OVR", async () => {
-      await withDb(async (fixture) => {
-        const { match, gameId, matchId, confirm, status } =
-          await scored(fixture);
-        const [hiddCaptain, hiddPlayer] = match.hiddIds;
-        const aradCaptain = match.aradIds[0]!;
-
-        const captainBoard = await footballBoard(fixture.db, {
-          gameId,
-          userId: hiddCaptain!,
-        });
-        expect(captainBoard.viewer).toMatchObject({
-          canConfirm: true,
-          canConfirmAsOrganizer: false,
-          canConfirmForSlots: [],
-        });
-
-        await confirm(hiddCaptain!);
-        await confirm(hiddPlayer!);
-        expect(await status()).toBe("pending");
-        const waiting = await footballBoard(fixture.db, {
-          gameId,
-          userId: hiddCaptain!,
-        });
-        expect(waiting.match?.confirmed).toEqual({
-          slot1: true,
-          slot2: false,
-        });
-        expect(waiting.viewer.canConfirm).toBe(false);
-        expect(
-          await refusal(
-            completeMatch(fixture.db, {
-              gameId,
-              matchId,
-              userId: hiddCaptain!,
-            }),
-          ),
-        ).toMatchObject({ code: "FORBIDDEN" });
-        expect(
-          await fixture.database.query.matchRatingWindows.findMany(),
-        ).toHaveLength(0);
-
-        await confirm(aradCaptain);
-        expect(await status()).toBe("completed");
-        expect(
-          await fixture.database.query.matchRatingWindows.findFirst({
-            where: eq(matchRatingWindows.matchId, matchId),
-          }),
-        ).toMatchObject({ mode: "everyone", countsForLevel: true });
-      });
-    });
+    /**
+     * A 2-1 that still waits on a confirmation. No door leaves a football
+     * Challenge Game's Score pending any more: saving it completes the Match
+     * and a wrong-score report clears it. A Score from before ADR-0123 can
+     * still wait, so this one is written straight to the table.
+     */
+    async function waitingScore(fixture: Fixture) {
+      const named = await squadsNamed(fixture);
+      await fixture.database
+        .update(matchSets)
+        .set({ slot1GamesWon: 2, slot2GamesWon: 1 })
+        .where(eq(matchSets.matchId, named.matchId));
+      return named;
+    }
 
     async function tagBothTeams(
       fixture: Fixture,
-      match: Awaited<ReturnType<typeof scored>>["match"],
+      match: Awaited<ReturnType<typeof squadsNamed>>["match"],
       organizerId: string,
     ) {
       const [group] = await fixture.database
@@ -524,14 +543,80 @@ describe("challenges.confirmProposal", () => {
         .where(inArray(teams.id, [match.hidd.id, match.arad.id]));
     }
 
-    it("does not complete on one person who acts for both Teams", async () => {
+    it("completes on one Captain's entry, with no confirmation from the other Team, and opens the Rating window that moves OVR", async () => {
       await withDb(async (fixture) => {
-        const { match, gameId, confirm, status } = await scored(fixture);
+        const {
+          match,
+          gameId,
+          matchId,
+          enter,
+          confirm,
+          status,
+          ratingWindows,
+        } = await squadsNamed(fixture);
+        const [hiddCaptain, hiddPlayer] = match.hiddIds;
+        const aradCaptain = match.aradIds[0]!;
+        expect(await ratingWindows()).toHaveLength(0);
+
+        await enter(hiddCaptain!);
+
+        expect(await status()).toBe("completed");
+        expect(await ratingWindows()).toMatchObject([
+          { mode: "everyone", countsForLevel: true },
+        ]);
+        const board = await footballBoard(fixture.db, {
+          gameId,
+          userId: aradCaptain,
+        });
+        expect(board.match).toMatchObject({
+          status: "completed",
+          score: { slot1: 2, slot2: 1 },
+          confirmed: { slot1: true, slot2: false },
+          enteredByName: "Hidd 1",
+          confirmedByName: null,
+        });
+        expect(board.viewer).toMatchObject({
+          canConfirm: false,
+          canConfirmAsOrganizer: false,
+          canConfirmForSlots: [],
+          canEnterScore: false,
+        });
+
+        for (const userId of [hiddCaptain!, hiddPlayer!, aradCaptain]) {
+          expect(await confirm(userId)).toEqual({ ok: true });
+        }
+        expect(await ratingWindows()).toHaveLength(1);
+        for (const userId of [hiddCaptain!, aradCaptain]) {
+          expect(await refusal(enter(userId, 3))).toEqual({
+            code: "FORBIDDEN",
+            message: messagesFor("en").football.errors.scoreLocked,
+          });
+        }
+        expect(
+          await refusal(
+            completeMatch(fixture.db, {
+              gameId,
+              matchId,
+              userId: hiddCaptain!,
+            }),
+          ),
+        ).toMatchObject({ code: "FORBIDDEN" });
+      });
+    });
+
+    it("completes on the entry of one person who acts for both Teams", async () => {
+      await withDb(async (fixture) => {
+        const { match, gameId, enter, confirm, status, ratingWindows } =
+          await squadsNamed(fixture);
         const [organizer] = await makeUsers(fixture.database, "Organizer", 1);
         await tagBothTeams(fixture, match, organizer!);
 
-        await confirm(organizer!);
-        expect(await status()).toBe("pending");
+        await enter(organizer!);
+
+        expect(await status()).toBe("completed");
+        expect(await ratingWindows()).toMatchObject([
+          { mode: "everyone", countsForLevel: true },
+        ]);
         const board = await footballBoard(fixture.db, {
           gameId,
           userId: organizer!,
@@ -543,53 +628,86 @@ describe("challenges.confirmProposal", () => {
           canConfirmForSlots: [],
         });
 
-        await confirm(organizer!);
-        expect(await status()).toBe("pending");
-        expect(
-          await fixture.database.query.matchRatingWindows.findMany(),
-        ).toHaveLength(0);
+        expect(await confirm(organizer!)).toEqual({ ok: true });
+        expect(await ratingWindows()).toHaveLength(1);
+      });
+    });
 
-        await confirm(match.aradIds[0]!);
+    it("completes a waiting Score on the confirmation of one person who acts for both Teams", async () => {
+      await withDb(async (fixture) => {
+        const { match, gameId, confirm, status, ratingWindows } =
+          await waitingScore(fixture);
+        const [organizer] = await makeUsers(fixture.database, "Organizer", 1);
+        await tagBothTeams(fixture, match, organizer!);
+        const waiting = await footballBoard(fixture.db, {
+          gameId,
+          userId: organizer!,
+        });
+        expect(waiting.match?.confirmed).toEqual({
+          slot1: false,
+          slot2: false,
+        });
+        expect(waiting.viewer).toMatchObject({
+          canConfirm: true,
+          canConfirmAsOrganizer: false,
+          canConfirmForSlots: [],
+        });
+
+        await confirm(organizer!);
+
         expect(await status()).toBe("completed");
+        expect(await ratingWindows()).toHaveLength(1);
+        const board = await footballBoard(fixture.db, {
+          gameId,
+          userId: organizer!,
+        });
+        expect(board.match?.confirmed).toEqual({ slot1: true, slot2: false });
+        expect(board.viewer.canConfirm).toBe(false);
       });
     });
 
     it("counts someone who acts for both Teams for their own Team's side", async () => {
       await withDb(async (fixture) => {
-        const { match, gameId, confirm, status } = await scored(fixture);
+        const { match, gameId, confirm, status } = await waitingScore(fixture);
         const aradCaptain = match.aradIds[0]!;
         await tagBothTeams(fixture, match, aradCaptain);
 
         await confirm(aradCaptain);
-        expect(await status()).toBe("pending");
+
+        expect(await status()).toBe("completed");
         const board = await footballBoard(fixture.db, {
           gameId,
           userId: aradCaptain,
         });
         expect(board.match?.confirmed).toEqual({ slot1: false, slot2: true });
         expect(board.viewer.canConfirm).toBe(false);
-
-        await confirm(match.aradIds[1]!);
-        expect(await status()).toBe("pending");
-
-        await confirm(match.hiddIds[1]!);
-        expect(await status()).toBe("completed");
       });
     });
 
     it("refuses someone who neither plays nor acts for a Team", async () => {
       await withDb(async (fixture) => {
-        const { match, confirm, status } = await scored(fixture);
-        expect(await refusal(confirm(match.hiddIds[6]!))).toMatchObject({
+        const { match, confirm, status, ratingWindows } =
+          await waitingScore(fixture);
+        const unnamed = match.hiddIds[6]!;
+        expect(await refusal(confirm(unnamed))).toEqual({
           code: "FORBIDDEN",
+          message: messagesFor("en").game.errors.confirmSeatedOrOrganizer,
         });
         expect(await status()).toBe("pending");
+        expect(await ratingWindows()).toHaveLength(0);
+
+        await confirm(match.aradIds[1]!);
+        expect(await status()).toBe("completed");
+        expect(await refusal(confirm(unnamed))).toEqual({
+          code: "BAD_REQUEST",
+          message: messagesFor("en").game.errors.matchCompleted,
+        });
       });
     });
 
-    it("keeps an older Unrated football Challenge Game's Captain final", async () => {
+    it("completes an older Unrated football Challenge Game on its Captain's word, as its Organizer and with no Rating window", async () => {
       await withDb(async (fixture) => {
-        const { match, gameId, confirm, status } = await scored(fixture);
+        const { match, gameId, confirm, status } = await waitingScore(fixture);
         await fixture.database
           .update(games)
           .set({ rated: false })
@@ -601,6 +719,11 @@ describe("challenges.confirmProposal", () => {
         expect(
           await fixture.database.query.matchRatingWindows.findMany(),
         ).toHaveLength(0);
+        const board = await footballBoard(fixture.db, {
+          gameId,
+          userId: match.hiddIds[0]!,
+        });
+        expect(board.match?.confirmed).toEqual({ slot1: false, slot2: false });
       });
     });
   });
