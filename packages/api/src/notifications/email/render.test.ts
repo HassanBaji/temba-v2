@@ -297,7 +297,7 @@ describe("renderNotificationEmail", () => {
     expect(email.html).toContain(">See your Games<");
   });
 
-  it("sends a Team invite to Challenges, Teams", () => {
+  it("sends a Team invite to My team in Maidan", () => {
     const email = render(
       item({
         type: "team_invite_received",
@@ -306,26 +306,31 @@ describe("renderNotificationEmail", () => {
       }),
     );
     expect(email.subject).toBe("Omar Aziz invited you to Gooz FC");
-    expect(email.html).toContain(
-      `href="${ORIGIN}/dashboard/challenges?tab=teams"`,
-    );
+    expect(email.html).toContain(`href="${ORIGIN}/dashboard/maidan/team"`);
     expect(email.html).toContain(">Open your Teams<");
+    expect(email.text).toContain("Accept or decline it in Maidan.");
   });
 
-  it("sends an expired Challenge to Challenges, Mine", () => {
-    const email = render(
-      item({
-        type: "challenge_expired",
-        audience: "player",
-        actor: null,
-        team: { id: "t-gooz", name: "Gooz FC" },
-      }),
-    );
+  it("sends an expired Challenge to Versus, Mine", () => {
+    const expired = item({
+      type: "challenge_expired",
+      audience: "player",
+      actor: null,
+      team: { id: "t-gooz", name: "Gooz FC", sport: "football" },
+      challenge: { id: "c-1", posted: false },
+    });
+    const email = render(expired);
     expect(email.subject).toBe("The challenge from Gooz FC expired");
     expect(email.html).toContain(
-      `href="${ORIGIN}/dashboard/challenges?tab=mine"`,
+      `href="${ORIGIN}/dashboard/maidan/play/versus?tab=mine"`,
     );
-    expect(email.html).toContain(">Open Challenges<");
+    expect(email.html).toContain(">Open Maidan<");
+    expect(email.text).toContain(
+      "No proposal came in. Ask Temba for another in Maidan.",
+    );
+    expect(
+      render({ ...expired, challenge: { id: "c-1", posted: true } }).text,
+    ).toContain("No team accepted. Ask for another in Maidan.");
   });
 
   it("sends a Proposal received, declined or expired to the Challenge", () => {
@@ -333,14 +338,17 @@ describe("renderNotificationEmail", () => {
       item({
         type: "challenge_proposal_received",
         audience: "player",
-        team: { id: "t-riffa", name: "Riffa Rackets" },
-        challenge: { id: "c-1" },
+        team: { id: "t-riffa", name: "Riffa Rackets", sport: "padel" },
+        challenge: { id: "c-1", posted: false },
       }),
     );
     expect(email.subject).toBe(
       "Riffa Rackets proposed a time for your challenge",
     );
-    expect(email.html).toContain(`href="${ORIGIN}/dashboard/challenges/c-1"`);
+    expect(email.html).toContain(
+      `href="${ORIGIN}/dashboard/maidan/challenges/c-1"`,
+    );
+    expect(email.html).toContain(">Open Maidan<");
     for (const type of [
       "challenge_proposal_declined",
       "challenge_proposal_expired",
@@ -354,7 +362,10 @@ describe("renderNotificationEmail", () => {
           game: null,
           challenge: { id: "c-1" },
         }),
-      ).toEqual({ kind: "challenges", path: "/dashboard/challenges/c-1" });
+      ).toEqual({
+        kind: "challenges",
+        path: "/dashboard/maidan/challenges/c-1",
+      });
     }
     for (const type of [
       "challenge_proposal_confirmed",
@@ -375,6 +386,94 @@ describe("renderNotificationEmail", () => {
         }),
       ).toEqual({ kind: "game", path: `/dashboard/games/${GAME.id}` });
     }
+  });
+
+  it("sends an Operator what a Team did with its Challenge request, to the queue", () => {
+    const email = render(
+      item({
+        type: "challenge_request_received",
+        audience: "admin",
+        team: { id: "t-gooz", name: "Gooz FC", sport: "football" },
+      }),
+    );
+    expect(email.subject).toBe("Gooz FC asked for a challenge");
+    expect(email.html).toContain(
+      "<strong>Gooz FC</strong> asked for a challenge",
+    );
+    expect(email.text).toContain("Agree, suggest another time, or decline.");
+    expect(email.html).toContain(
+      `href="${ORIGIN}/dashboard/operator/requests"`,
+    );
+    expect(email.html).toContain(">Open the requests<");
+    for (const type of [
+      "challenge_request_received",
+      "challenge_request_suggestion_accepted",
+      "challenge_request_withdrawn",
+    ] as const) {
+      expect(
+        notificationEmailDestination({ type, group: null, game: null }),
+      ).toEqual({ kind: "requestQueue", path: "/dashboard/operator/requests" });
+    }
+  });
+
+  it("sends a Team what Temba did with its Challenge request, to its requests", () => {
+    const email = render(
+      item({
+        type: "challenge_request_suggested",
+        audience: "player",
+        actor: null,
+        team: { id: "t-gooz", name: "Gooz FC", sport: "football" },
+      }),
+    );
+    expect(email.subject).toBe("Temba suggested a new time");
+    expect(email.text).toContain("Accept it or decline.");
+    expect(email.html).toContain(`href="${ORIGIN}/dashboard/maidan/requests"`);
+    expect(email.html).toContain(">Open your requests<");
+    for (const type of [
+      "challenge_request_agreed",
+      "challenge_request_suggested",
+      "challenge_request_declined",
+      "challenge_request_expired",
+    ] as const) {
+      expect(
+        notificationEmailDestination({ type, group: null, game: null }),
+      ).toEqual({ kind: "requests", path: "/dashboard/maidan/requests" });
+    }
+  });
+
+  it("sends a posted Challenge request to its Challenge, or to the requests without one", () => {
+    const posted = item({
+      type: "challenge_request_posted",
+      audience: "player",
+      actor: null,
+      team: { id: "t-gooz", name: "Gooz FC", sport: "football" },
+      challenge: { id: "c-1", posted: true },
+    });
+    const email = render(posted);
+    expect(email.subject).toBe("Your challenge is posted");
+    expect(email.text).toContain("Teams can accept it now.");
+    expect(email.html).toContain(
+      `href="${ORIGIN}/dashboard/maidan/challenges/c-1"`,
+    );
+    expect(email.html).toContain(">Open Maidan<");
+    expect(
+      notificationEmailDestination({ ...posted, challenge: null }),
+    ).toEqual({ kind: "requests", path: "/dashboard/maidan/requests" });
+  });
+
+  it("reads a Challenge request email in Arabic", () => {
+    const email = render(
+      item({
+        type: "challenge_request_agreed",
+        audience: "player",
+        actor: null,
+        team: { id: "t-gooz", name: "Gooz FC", sport: "football" },
+      }),
+      "ar",
+    );
+    expect(email.subject).toBe("تمبا تحجز الملعب لتحديك");
+    expect(email.html).toContain(">افتح طلباتك<");
+    expect(email.html).toContain('dir="rtl"');
   });
 
   it("sends the Pick room's Notifications to the Pick room", () => {

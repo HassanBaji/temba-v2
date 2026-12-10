@@ -73,7 +73,7 @@ export const challenge = {
         "Teams are yours, not a group’s. A group can have a team, but the team keeps its own record and rivals.",
       emptyTitle: "You don’t have a team yet",
       emptyCopy:
-        "A team posts and accepts challenges, keeps a record, and collects rivals. Padel teams are two players; football teams are five to seven.",
+        "A team asks Temba for challenges and accepts them, keeps a record, and collects rivals. Padel teams are two players; football teams are five to seven.",
       untilThen: "Until then",
       browse:
         "You can browse open challenges. Accepting one asks you to make a team first.",
@@ -83,7 +83,7 @@ export const challenge = {
   open: {
     emptyTitle: "No open challenges yet",
     emptyCopy:
-      "Teams post a challenge here when they want an opponent: the level they want, where and when they like to play.",
+      "Temba posts a challenge here once a team asks for one: the day, the time, the venue and the level wanted.",
     untilThen: "Until then, get your Team ready.",
     filteredEmptyTitle: "No challenges match",
     filteredEmptyCopy: "Try another sport, level, area or day.",
@@ -117,7 +117,7 @@ export const challenge = {
     createTeam: "Create team",
     emptyTitle: "No team yet",
     emptyCopy:
-      "Teams are yours, not a group's. Make one to post challenges and keep a record.",
+      "Teams are yours, not a group's. Make one to request challenges and keep a record.",
     createFirst: "Create a team",
     createFromGroup: (group: string) => `Create from ${group}`,
     lineSeparator: ". ",
@@ -205,7 +205,7 @@ export const challenge = {
     chip: (name: string, value: string) => `${name}: ${value}`,
   },
   post: {
-    cta: "Post a challenge",
+    cta: "Request a challenge",
     title: "New challenge",
     noTeamsTitle: "None of your Teams can post right now",
     noTeamsCopy:
@@ -429,7 +429,7 @@ export const challenge = {
     day: "Day",
     time: "Start",
     noSlots:
-      "No suggested time is left in the next two weeks. Ask the Team to post again.",
+      "No suggested time is left in the next two weeks. Ask the Team to request a new challenge.",
     price: "Price per player",
     priceHint: "Optional. Shown on the Game as the cost each.",
     pricePlaceholder: "1.500",
@@ -439,6 +439,40 @@ export const challenge = {
     footer: "They have 48 hours to confirm.",
     errorTitle: "Your options could not be loaded",
     noTeams: "None of your Teams can propose on this challenge",
+  },
+  /** A Challenge Temba posted (ADR-0125): a set Venue and start, taken by the first Team to accept. */
+  posted: {
+    acceptBy: (when: string) => `Accept by ${when}`,
+    status: (when: string) => `Open challenge, accept by ${when}`,
+    onBoard: {
+      football: "On the board. The first team to accept plays you.",
+      padel: "On the board. The first pair to accept plays you.",
+    },
+    firstToAccept: {
+      football: "The first team to accept plays",
+      padel: "The first pair to accept plays",
+    },
+    byTemba: (day: string) => `${day}, by Temba`,
+    rows: {
+      when: "When",
+      venue: "Venue",
+      format: "Format",
+      price: "Price",
+    },
+    noTeam: {
+      football: "You need a football team to accept",
+      padel: "You need a padel pair to accept",
+    },
+    accept: {
+      title: (team: string) => `Play ${team}?`,
+      description: {
+        football:
+          "The game is created with both teams on it. It counts for Temba Level once someone from each team confirms the score.",
+        padel: "The game is created with both pairs on it.",
+      },
+      team: { football: "Your team", padel: "Your pair" },
+      confirm: "Accept, make it a game",
+    },
   },
   detail: {
     title: "Challenge",
@@ -458,7 +492,7 @@ export const challenge = {
     withdrawConfirm: {
       title: "Withdraw this challenge?",
       description:
-        "It leaves the open board. You can post a new one at any time.",
+        "It leaves the open board. You can ask Temba for another at any time.",
       confirm: "Withdraw",
     },
     withdrawn: "Challenge withdrawn",

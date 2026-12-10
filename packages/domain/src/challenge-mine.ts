@@ -2,8 +2,10 @@ import type { Locale } from "@repo/i18n/locale";
 import { messagesFor } from "@repo/i18n/messages";
 
 import {
+  challengeClosesLabel,
   challengeDaysLine,
   challengeLevelWanted,
+  challengePostedLines,
   challengeProposalView,
   challengeVenuesLine,
   type ChallengeCardInput,
@@ -160,7 +162,12 @@ export function challengeMineWaitingView(
   };
 }
 
-/** A posted row: "Gooz FC, football", "Fri, Sat evenings, Fantasy FC. Wants C to B-", "0 proposals", "6 days left". */
+/**
+ * A posted row: "Gooz FC, football", "Fri, Sat evenings, Fantasy FC. Wants C
+ * to B-", "0 proposals", "6 days left". A Challenge Temba posted takes no
+ * Proposals: it reads its start and place, "Accept by Fri 8:00 PM" where the
+ * count was, and "On the board. The first team to accept plays you."
+ */
 export function challengeMinePostedView(
   input: ChallengeCardInput,
   now: Date,
@@ -172,9 +179,12 @@ export function challengeMinePostedView(
     input.team.displayName,
     copy.tab.sports[input.sport],
   );
+  const posted = input.posted
+    ? challengePostedLines(input, input.posted, locale)
+    : null;
   const line = copy.tab.mine.postedLine(
-    challengeDaysLine(input.days, input.timings, locale),
-    challengeVenuesLine(input.venues, locale),
+    posted?.startLine ?? challengeDaysLine(input.days, input.timings, locale),
+    posted?.placeLine ?? challengeVenuesLine(input.venues, locale),
     challengeLevelWanted(
       input.levelMinTenths,
       input.levelMaxTenths,
@@ -182,18 +192,32 @@ export function challengeMinePostedView(
       input.sport,
     ),
   );
-  const proposalsLine = copy.tab.mine.proposalCount(input.proposalCount);
+  const proposalsLine = input.posted
+    ? copy.posted.acceptBy(challengeClosesLabel(input.posted, now, locale))
+    : copy.tab.mine.proposalCount(input.proposalCount);
   const daysLeftLine = copy.card.daysLeft(
     challengeDaysLeft(input.expiresAt, now),
   );
+  const onBoardLine = posted ? copy.posted.onBoard[input.sport] : null;
+  const priceLine = posted?.priceLine ?? null;
   return {
     title,
     line,
     proposalsLine,
     daysLeftLine,
-    accessibilityLabel: [title, line, proposalsLine, daysLeftLine].join(
-      m.group.metaSeparator,
-    ),
+    posted: posted != null,
+    onBoardLine,
+    priceLine,
+    accessibilityLabel: [
+      title,
+      line,
+      priceLine,
+      proposalsLine,
+      daysLeftLine,
+      onBoardLine,
+    ]
+      .filter((part): part is string => part != null)
+      .join(m.group.metaSeparator),
   };
 }
 

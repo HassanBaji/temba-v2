@@ -28,6 +28,11 @@ export type NotificationCopyInput = {
   actor: { name: string } | null;
   partner?: { name: string } | null;
   team?: { name: string | null } | null;
+  /**
+   * The Challenge the row is about; `posted` when an Operator posted it
+   * (ADR-0125). `id` is listed so a row that carries only the id still fits.
+   */
+  challenge?: { id?: string; posted?: boolean } | null;
   group: { name: string | null } | null;
   game?: NotificationGame | null;
   gameCount?: number | null;
@@ -852,7 +857,7 @@ export function notificationCopy(
       title: item.team?.name
         ? m.challengeExpired(userName(item.team.name, locale))
         : m.challengeExpiredUnnamed,
-      subline: sub.postAgain,
+      subline: item.challenge?.posted ? sub.postedExpired : sub.postAgain,
     };
   }
   if (item.type === "challenge_proposal_received") {
@@ -919,8 +924,52 @@ export function notificationCopy(
       title: item.team?.name
         ? m.challengeRematchNudge(userName(item.team.name, locale))
         : m.challengeRematchNudgeUnnamed,
-      subline: sub.acceptRematch,
+      subline: item.challenge?.posted
+        ? sub.acceptRematchPosted
+        : sub.acceptRematch,
     };
+  }
+  if (item.type === "challenge_request_received") {
+    return {
+      title: item.team?.name
+        ? m.challengeRequestReceived(userName(item.team.name, locale))
+        : m.challengeRequestReceivedUnnamed,
+      subline: sub.requestReceived,
+    };
+  }
+  if (item.type === "challenge_request_suggestion_accepted") {
+    return {
+      title: item.team?.name
+        ? m.challengeRequestSuggestionAccepted(userName(item.team.name, locale))
+        : m.challengeRequestSuggestionAcceptedUnnamed,
+      subline: sub.requestSuggestionAccepted,
+    };
+  }
+  if (item.type === "challenge_request_withdrawn") {
+    return {
+      title: item.team?.name
+        ? m.challengeRequestWithdrawn(userName(item.team.name, locale))
+        : m.challengeRequestWithdrawnUnnamed,
+      subline: sub.requestWithdrawn,
+    };
+  }
+  if (item.type === "challenge_request_agreed") {
+    return { title: m.challengeRequestAgreed, subline: sub.requestAgreed };
+  }
+  if (item.type === "challenge_request_suggested") {
+    return {
+      title: m.challengeRequestSuggested,
+      subline: sub.requestSuggested,
+    };
+  }
+  if (item.type === "challenge_request_posted") {
+    return { title: m.challengeRequestPosted, subline: sub.requestPosted };
+  }
+  if (item.type === "challenge_request_declined") {
+    return { title: m.challengeRequestDeclined, subline: sub.askAnotherTime };
+  }
+  if (item.type === "challenge_request_expired") {
+    return { title: m.challengeRequestExpired, subline: sub.askAnotherTime };
   }
   if (item.type === "game_finished" && item.game) {
     const subline = gameFinishedSubline(item.audience, item.game, locale);

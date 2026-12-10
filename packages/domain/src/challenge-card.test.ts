@@ -4,13 +4,18 @@ import {
   challengeBoardFilterGroups,
   challengeBoardQuery,
   challengeCardView,
+  challengeClosesLabel,
   challengeDaysLine,
   challengeGameView,
+  challengeIneligibleLine,
   challengeLevelWanted,
+  challengePostedLines,
+  challengePriceLine,
   challengeProposalView,
   challengeWhenLine,
   NO_CHALLENGE_BOARD_FILTERS,
   type ChallengeCardInput,
+  type ChallengePostedTerms,
 } from "./challenge-card";
 
 const now = new Date("2026-11-08T10:00:00Z");
@@ -189,6 +194,156 @@ describe("challengeCardView", () => {
       ).nudgeLine,
     ).toBeNull();
     expect(challengeCardView(card(), "en", now).nudgeLine).toBeNull();
+  });
+});
+
+const POSTED: ChallengePostedTerms = {
+  venue: { id: "arad", name: "Arad Fort Pitch", city: "Arad" },
+  court: { id: "p2", name: "Pitch 2" },
+  startsAt: new Date("2026-11-13T18:00:00Z"),
+  pricePerPlayerFils: 1500,
+};
+
+function postedCard(
+  overrides: Partial<ChallengeCardInput> = {},
+): ChallengeCardInput {
+  return card({
+    days: [],
+    timings: [],
+    venues: [{ name: "Arad Fort Pitch" }],
+    proposalCount: 0,
+    expiresAt: new Date("2026-11-13T17:00:00Z"),
+    posted: POSTED,
+    ...overrides,
+  });
+}
+
+describe("challengeCardView for a posted Challenge", () => {
+  it("reads the set start, place and price where the preferences were, and when it closes", () => {
+    const view = challengeCardView(postedCard(), "en", now);
+    expect(view).toMatchObject({
+      posted: true,
+      sportLine: "Football, 6-a-side, avg 2.8. Wants OVR 64 to 80",
+      startLine: "Fri 13 Nov, 9:00 PM",
+      placeLine: "Arad Fort Pitch, Pitch 2",
+      formatLine: "6-a-side",
+      priceLine: "1.500 BD each",
+      acceptByLine: "Accept by Fri 8:00 PM",
+      whenLine: "Fri 13 Nov, 9:00 PM",
+      daysLine: "Fri 13 Nov, 9:00 PM",
+      slotsLine: null,
+      venuesLine: "Arad Fort Pitch, Pitch 2",
+      proposalsLine: "1.500 BD each. Accept by Fri 8:00 PM",
+      footerLine: "1.500 BD each. Accept by Fri 8:00 PM",
+      canAccept: true,
+      greyed: false,
+    });
+    expect(view.accessibilityLabel).toBe(
+      "Open Gooz FC's challenge, Football, 6-a-side, avg 2.8. Wants OVR 64 to 80, Fri 13 Nov, 9:00 PM, Arad Fort Pitch, Pitch 2, 1.500 BD each. Accept by Fri 8:00 PM",
+    );
+  });
+
+  it("leaves out a Court and a price that were not set, and the Format on padel", () => {
+    const view = challengeCardView(
+      postedCard({
+        sport: "padel",
+        sideSize: null,
+        posted: { ...POSTED, court: null, pricePerPlayerFils: null },
+      }),
+      "en",
+      now,
+    );
+    expect(view).toMatchObject({
+      placeLine: "Arad Fort Pitch",
+      formatLine: null,
+      priceLine: null,
+      footerLine: "Accept by Fri 8:00 PM",
+    });
+    expect(
+      challengeCardView(
+        postedCard({ posted: { ...POSTED, pricePerPlayerFils: 0 } }),
+        "en",
+        now,
+      ).priceLine,
+    ).toBe("Free");
+  });
+
+  it("dates the hour it closes in full more than a week out", () => {
+    const view = challengeCardView(
+      postedCard({
+        posted: { ...POSTED, startsAt: "2026-11-20T18:00:00Z" },
+      }),
+      "en",
+      now,
+    );
+    expect(view.acceptByLine).toBe("Accept by Fri 20 Nov, 8:00 PM");
+  });
+
+  it("tells a viewer with no Team what accepting needs", () => {
+    const view = challengeCardView(
+      postedCard({ viewer: { ineligibleReason: "no_team" } }),
+      "en",
+      now,
+    );
+    expect(view.greyedLine).toBe("You need a football team to accept");
+    expect(view.canAccept).toBe(true);
+    expect(
+      challengeIneligibleLine(
+        "no_team",
+        { sport: "padel", sideSize: null, posted: POSTED },
+        "en",
+      ),
+    ).toBe("You need a padel pair to accept");
+    expect(
+      challengeIneligibleLine(
+        "no_team",
+        { sport: "padel", sideSize: null },
+        "en",
+      ),
+    ).toBe("You need a padel Team to propose");
+  });
+
+  it("keeps a Challenge that takes Proposals as it was", () => {
+    expect(challengeCardView(card({ posted: null }), "en", now)).toEqual(
+      challengeCardView(card(), "en", now),
+    );
+    expect(challengeCardView(card(), "en", now)).toMatchObject({
+      posted: false,
+      startLine: null,
+      placeLine: null,
+      formatLine: null,
+      priceLine: null,
+      acceptByLine: null,
+    });
+  });
+
+  it("reads in Arabic", () => {
+    const view = challengeCardView(postedCard(), "ar", now);
+    expect(view.acceptByLine).toBe("القبول حتى الجمعة 8:00 م");
+    expect(view.priceLine).toBe("1.500 د.ب للفرد");
+  });
+});
+
+describe("posted line helpers", () => {
+  it("reads the terms Temba set", () => {
+    expect(
+      challengePostedLines({ sport: "football", sideSize: 7 }, POSTED, "en"),
+    ).toEqual({
+      startLine: "Fri 13 Nov, 9:00 PM",
+      placeLine: "Arad Fort Pitch, Pitch 2",
+      formatLine: "7-a-side",
+      priceLine: "1.500 BD each",
+    });
+  });
+
+  it("closes an hour before the start", () => {
+    expect(challengeClosesLabel(POSTED, now, "en")).toBe("Fri 8:00 PM");
+  });
+
+  it("reads a price each, free, or nothing", () => {
+    expect(challengePriceLine(1500, "en")).toBe("1.500 BD each");
+    expect(challengePriceLine(0, "en")).toBe("Free");
+    expect(challengePriceLine(null, "en")).toBeNull();
   });
 });
 

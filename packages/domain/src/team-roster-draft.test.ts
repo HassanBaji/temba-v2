@@ -184,7 +184,7 @@ describe("team roster draft", () => {
     assert.ok(view.footnote?.startsWith("Added players count for the roster"));
   });
 
-  it("says the Roster is enough to post once it holds a side", () => {
+  it("says the Roster is enough to request once it holds a side", () => {
     const draft = addDraftInvites(
       EMPTY_TEAM_ROSTER_DRAFT,
       Array.from({ length: 5 }, (_, index) => ({
@@ -202,7 +202,7 @@ describe("team roster draft", () => {
     assert.equal(view.rows[1]?.meta, "Invited on Temba");
     assert.equal(
       view.footnote,
-      "Six is enough to post a 6-a-side challenge; the matchday squad is named per game, after it's confirmed.",
+      "Six is enough to request a 6-a-side challenge; the matchday squad is named per game, after it's confirmed.",
     );
     assert.equal(
       teamCreateSubmitLabel(
@@ -526,7 +526,7 @@ describe("team phone lookup card", () => {
         name: "Ali Mansoor",
         initials: "AM",
         line: "On Temba. Football OVR 64, FWD. 9 games with you",
-        note: "Ali gets the invite in the app. The seat shows as waiting until they accept; you can post challenges meanwhile.",
+        note: "Ali gets the invite in the app. The seat shows as waiting until they accept; you can request challenges meanwhile.",
         action: "Invite",
         actionA11y: "Invite Ali Mansoor",
       },
@@ -563,7 +563,7 @@ describe("team phone lookup card", () => {
         name: "+973 •••• 6610",
         initials: "?",
         line: "On Temba",
-        note: "+973 •••• 6610 gets the invite in the app. The seat shows as waiting until they accept; you can post challenges meanwhile.",
+        note: "+973 •••• 6610 gets the invite in the app. The seat shows as waiting until they accept; you can request challenges meanwhile.",
         action: "Invite",
         actionA11y: "Invite +973 •••• 6610",
       },

@@ -1293,7 +1293,7 @@ describe("notificationCopy for a Team invite", () => {
           { text: " invited you to ", strong: false },
           { text: "Gooz FC", strong: true },
         ],
-        subline: "Accept or decline it in Teams.",
+        subline: "Accept or decline it in Maidan.",
       },
     );
   });
@@ -1322,7 +1322,7 @@ describe("notificationCopy for a Team invite", () => {
 });
 
 describe("notificationCopy for an expired Challenge", () => {
-  it("names the Team and says to post again", () => {
+  it("names the Team and says to ask Temba for another", () => {
     assert.deepEqual(
       notificationCopy(
         {
@@ -1340,8 +1340,36 @@ describe("notificationCopy for an expired Challenge", () => {
           { text: "Gooz FC", strong: true },
           { text: " expired", strong: false },
         ],
-        subline: "No proposal came in. Post again from Challenges.",
+        subline: "No proposal came in. Ask Temba for another in Maidan.",
       },
+    );
+  });
+
+  it("says no Team accepted when Temba posted it", () => {
+    const item = {
+      type: "challenge_expired",
+      audience: "player",
+      actor: null,
+      team: { name: "Gooz FC" },
+      challenge: { posted: true },
+      group: null,
+    };
+    assert.equal(
+      notificationCopy(item, "en")?.subline,
+      "No team accepted. Ask for another in Maidan.",
+    );
+    assert.equal(
+      notificationCopy(item, "ar")?.subline,
+      "لم يقبله أي فريق. اطلب تحديًا آخر من الميدان.",
+    );
+    assert.equal(
+      notificationCopy({ ...item, challenge: { posted: false } }, "en")
+        ?.subline,
+      "No proposal came in. Ask Temba for another in Maidan.",
+    );
+    assert.equal(
+      notificationCopy({ ...item, challenge: null }, "en")?.subline,
+      "No proposal came in. Ask Temba for another in Maidan.",
     );
   });
 
@@ -1500,6 +1528,136 @@ describe("notificationCopy for a Proposal", () => {
         "en",
       )?.subline,
       "Accept it to propose a time and a venue.",
+    );
+  });
+
+  it("says an accept makes the Game on a Rematch Temba posted", () => {
+    const item = {
+      type: "challenge_rematch_nudge",
+      audience: "player",
+      actor: null,
+      team: { name: "Smash Brothers" },
+      challenge: { posted: true },
+      group: null,
+    };
+    assert.equal(
+      notificationCopy(item, "en")?.subline,
+      "Accept it and it's a game.",
+    );
+    assert.equal(notificationCopy(item, "ar")?.subline, "اقبله فيصير مباراة.");
+  });
+});
+
+describe("notificationCopy for a Challenge request", () => {
+  function copy(
+    type: string,
+    audience: "admin" | "player",
+    team: string | null,
+    locale: "en" | "ar" = "en",
+  ) {
+    return notificationCopy(
+      { type, audience, actor: null, team: { name: team }, group: null },
+      locale,
+    );
+  }
+  function titleText(copied: ReturnType<typeof copy>) {
+    return copied?.title.map((part) => part.text).join("");
+  }
+
+  it("names the Team in bold to the Operators and says what to do next", () => {
+    assert.deepEqual(copy("challenge_request_received", "admin", "Gooz FC"), {
+      title: [
+        { text: "Gooz FC", strong: true },
+        { text: " asked for a challenge", strong: false },
+      ],
+      subline: "Agree, suggest another time, or decline.",
+    });
+    assert.deepEqual(
+      copy("challenge_request_suggestion_accepted", "admin", "Gooz FC"),
+      {
+        title: [
+          { text: "Gooz FC", strong: true },
+          { text: " accepted the new time", strong: false },
+        ],
+        subline: "Book the field, then post it.",
+      },
+    );
+    assert.deepEqual(copy("challenge_request_withdrawn", "admin", "Gooz FC"), {
+      title: [
+        { text: "Gooz FC", strong: true },
+        { text: " withdrew their request", strong: false },
+      ],
+      subline: "Release the field if you booked one.",
+    });
+  });
+
+  it("reads an unnamed Team plainly to the Operators", () => {
+    assert.equal(
+      titleText(copy("challenge_request_received", "admin", null)),
+      "A Team asked for a challenge",
+    );
+    assert.equal(
+      titleText(copy("challenge_request_suggestion_accepted", "admin", null)),
+      "A Team accepted the new time",
+    );
+    assert.equal(
+      titleText(copy("challenge_request_withdrawn", "admin", null)),
+      "A Team withdrew their request",
+    );
+  });
+
+  it("tells the Team each move Temba made, without naming the Team", () => {
+    assert.deepEqual(copy("challenge_request_agreed", "player", "Gooz FC"), {
+      title: [{ text: "Temba is booking your challenge", strong: false }],
+      subline: "It goes on the board once the field is booked.",
+    });
+    assert.deepEqual(copy("challenge_request_suggested", "player", "Gooz FC"), {
+      title: [{ text: "Temba suggested a new time", strong: false }],
+      subline: "Accept it or decline.",
+    });
+    assert.deepEqual(copy("challenge_request_posted", "player", "Gooz FC"), {
+      title: [{ text: "Your challenge is posted", strong: false }],
+      subline: "Teams can accept it now.",
+    });
+    assert.deepEqual(copy("challenge_request_declined", "player", "Gooz FC"), {
+      title: [{ text: "Temba could not book your challenge", strong: false }],
+      subline: "Ask for another time.",
+    });
+    assert.deepEqual(copy("challenge_request_expired", "player", null), {
+      title: [{ text: "Your request ran out of time", strong: false }],
+      subline: "Ask for another time.",
+    });
+  });
+
+  it("reads in Arabic, with the Team's name isolated", () => {
+    assert.deepEqual(
+      copy("challenge_request_received", "admin", "Gooz FC", "ar"),
+      {
+        title: [
+          { text: isolate("Gooz FC"), strong: true },
+          { text: " طلب تحديًا", strong: false },
+        ],
+        subline: "وافق، أو اقترح وقتًا آخر، أو ارفض.",
+      },
+    );
+    assert.equal(
+      titleText(copy("challenge_request_withdrawn", "admin", null, "ar")),
+      "سحب فريق طلبه",
+    );
+    assert.deepEqual(
+      copy("challenge_request_suggested", "player", null, "ar"),
+      {
+        title: [{ text: "اقترحت تمبا وقتًا جديدًا", strong: false }],
+        subline: "اقبله أو ارفضه.",
+      },
+    );
+    assert.equal(
+      titleText(copy("challenge_request_expired", "player", null, "ar")),
+      "انتهت مهلة طلبك",
+    );
+    assert.equal(
+      copy("challenge_request_declined", "player", null, "ar")?.subline,
+      "اطلب وقتًا آخر.",
     );
   });
 });

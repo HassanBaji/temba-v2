@@ -2,6 +2,10 @@ import type { Locale } from "@repo/i18n/locale";
 import { messagesFor } from "@repo/i18n/messages";
 
 import {
+  challengePostedLines,
+  type ChallengePostedTerms,
+} from "./challenge-card";
+import {
   challengeTeamFaceLine,
   type ChallengeTeamFace,
 } from "./challenge-detail";
@@ -18,12 +22,14 @@ import {
   formatWeekday,
 } from "./format-game-start";
 import { initials } from "./initials";
+import type { MaidanTarget } from "./maidan";
 import { shortPlayerName } from "./player-name";
 import { zonedParts } from "./product-timezone";
 import {
   filsToMajorInput,
   parseOptionalPricePerPlayerFils,
 } from "./price-per-player";
+import type { Sport } from "./sport";
 
 type Instant = Date | string;
 
@@ -468,3 +474,72 @@ export function acceptProposeLabel(
 export function acceptDraftHasExtras(draft: AcceptDraft) {
   return draft.courtId != null || draft.price.trim().length > 0;
 }
+
+/** A posted Challenge as `challenges.listOpen` and `challenges.byId` return it, as far as the sheet reads it. */
+export type PostedAcceptInput = {
+  sport: Sport;
+  sideSize: number | null;
+  team: { displayName: string };
+  posted?: ChallengePostedTerms | null;
+  viewer: {
+    eligibleTeams: readonly { id: string; displayName: string }[];
+  };
+};
+
+export type PostedAcceptTerm = {
+  key: "when" | "venue" | "format" | "price";
+  label: string;
+  value: string;
+};
+
+/**
+ * The sheet Accept opens on a posted Challenge (ADR-0125): "Play Gooz FC?",
+ * the terms Temba set, the viewer's Teams that may accept, the first one
+ * picked, and "Accept, make it a game". A viewer with no Team that may accept
+ * reads why, with the way to create one. Null on a Challenge that takes
+ * Proposals.
+ */
+export function postedAcceptView(card: PostedAcceptInput, locale: Locale) {
+  if (!card.posted) {
+    return null;
+  }
+  const m = messagesFor(locale);
+  const copy = m.challenge.posted;
+  const lines = challengePostedLines(card, card.posted, locale);
+  const terms: (PostedAcceptTerm | null)[] = [
+    { key: "when", label: copy.rows.when, value: lines.startLine },
+    { key: "venue", label: copy.rows.venue, value: lines.placeLine },
+    lines.formatLine
+      ? { key: "format", label: copy.rows.format, value: lines.formatLine }
+      : null,
+    lines.priceLine
+      ? { key: "price", label: copy.rows.price, value: lines.priceLine }
+      : null,
+  ];
+  const teams = card.viewer.eligibleTeams.map((team) => ({
+    value: team.id,
+    label: team.displayName,
+  }));
+  const createTeam: MaidanTarget = { kind: "team_new" };
+  return {
+    title: copy.accept.title(card.team.displayName),
+    description: copy.accept.description[card.sport],
+    terms: terms.filter((term): term is PostedAcceptTerm => term != null),
+    teamLabel: copy.accept.team[card.sport],
+    teams,
+    defaultTeamId: teams[0]?.value ?? null,
+    pickTeam: teams.length > 1,
+    confirmLabel: copy.accept.confirm,
+    toast: m.challenge.proposal.confirmed,
+    noTeam:
+      teams.length === 0
+        ? {
+            line: copy.noTeam[card.sport],
+            actionLabel: m.maidan.actions.create.title[card.sport],
+            target: createTeam,
+          }
+        : null,
+  };
+}
+
+export type PostedAcceptView = NonNullable<ReturnType<typeof postedAcceptView>>;

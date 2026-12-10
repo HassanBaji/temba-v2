@@ -202,7 +202,7 @@ export const team = {
       invite: "Invite",
       inviteA11y: (name: string) => `Invite ${name}`,
       inviteNote: (name: string) =>
-        `${name} gets the invite in the app. The seat shows as waiting until they accept; you can post challenges meanwhile.`,
+        `${name} gets the invite in the app. The seat shows as waiting until they accept; you can request challenges meanwhile.`,
       newTitle: "Not on Temba yet",
       newLine: "Add them anyway. They don't need the app to be on the team.",
       unclaimedLine: "Not on Temba yet. Already added by phone elsewhere",
@@ -235,7 +235,7 @@ export const team = {
     enough: (count: number, side: number) => {
       const words = ["Five", "Six", "Seven", "Eight", "Nine", "Ten"];
       const lead = words[count - 5] ?? String(count);
-      return `${lead} is enough to post a ${side}-a-side challenge; the matchday squad is named per game, after it's confirmed.`;
+      return `${lead} is enough to request a ${side}-a-side challenge; the matchday squad is named per game, after it's confirmed.`;
     },
     addedNote:
       "Added players count for the roster and show in challenges by name. If they join Temba with that number later, the seat becomes theirs: history, record and marks included.",
@@ -271,7 +271,7 @@ export const team = {
         before: "Tag as ",
         strong: `${group}'s team`,
         after:
-          ". Shows on the group page; organizers can post challenges for it.",
+          ". Shows on the group page; organizers can request challenges for it.",
       }),
     },
   },
@@ -342,7 +342,7 @@ export const team = {
       wonDrawnLost: "won, drawn, lost",
     },
     membersSpoken: (names: string) => `Members: ${names}`,
-    postChallenge: "Post a challenge",
+    postChallenge: "Request a challenge",
     share: "Share",
     shareText: (team: string, url: string) => `${team} on Temba: ${url}`,
     shareCopied: "Team link copied",
@@ -359,7 +359,7 @@ export const team = {
       lastNoScore: (day: string) => `Last: played on ${day}, no score`,
       next: (last: string, day: string) => `${last}. Next ${day}`,
       footnote:
-        "Rematch pre-fills a challenge to that team and sends it straight to them.",
+        "Rematch pre-fills a request with that team. They get a nudge once Temba posts it.",
       emptyTitle: "No rivals yet",
       emptyBody:
         "Play the same team twice and they show up here with the head-to-head.",

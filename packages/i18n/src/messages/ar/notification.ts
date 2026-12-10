@@ -450,6 +450,26 @@ export const notification = {
     challengeRematchNudgeUnnamed: [
       plain("فريق لعبتم ضده يتحداكم في مباراة إعادة"),
     ],
+    challengeRequestReceived: (team: string) => [
+      strong(team),
+      plain(" طلب تحديًا"),
+    ],
+    challengeRequestReceivedUnnamed: [plain("طلب فريق تحديًا")],
+    challengeRequestSuggestionAccepted: (team: string) => [
+      strong(team),
+      plain(" قبل الوقت الجديد"),
+    ],
+    challengeRequestSuggestionAcceptedUnnamed: [plain("قبل فريق الوقت الجديد")],
+    challengeRequestWithdrawn: (team: string) => [
+      strong(team),
+      plain(" سحب طلبه"),
+    ],
+    challengeRequestWithdrawnUnnamed: [plain("سحب فريق طلبه")],
+    challengeRequestAgreed: [plain("تمبا تحجز الملعب لتحديك")],
+    challengeRequestSuggested: [plain("اقترحت تمبا وقتًا جديدًا")],
+    challengeRequestPosted: [plain("نُشر تحديك")],
+    challengeRequestDeclined: [plain("لم تتمكن تمبا من حجز تحديك")],
+    challengeRequestExpired: [plain("انتهت مهلة طلبك")],
   },
   subline: {
     everyMatchIn: "كل المباريات مسجّلة.",
@@ -458,8 +478,9 @@ export const notification = {
     decideOnGame: "وافق أو ارفض من صفحة المباراة.",
     decideOnGroup: "وافق أو ارفض من صفحة المجموعة.",
     takeYourSeat: "يمكنك الانضمام إلى المباراة الآن.",
-    acceptInTeams: "اقبلها أو ارفضها من صفحة الفرق.",
-    postAgain: "لم يصل أي عرض. انشر من جديد من التحديات.",
+    acceptInTeams: "اقبلها أو ارفضها من الميدان.",
+    postAgain: "لم يصل أي عرض. اطلب من تمبا تحديًا آخر من الميدان.",
+    postedExpired: "لم يقبله أي فريق. اطلب تحديًا آخر من الميدان.",
     confirmOrAnotherTime: "أكّده أو اطلب وقتًا آخر خلال 48 ساعة.",
     proposeAgain: "أرسل عرضًا جديدًا ما دام التحدي مفتوحًا.",
     bothPairsSeated: "الزوجان في مقاعدهما. اطّلع على المباراة.",
@@ -468,6 +489,14 @@ export const notification = {
     kickOffTomorrow: "تنطلق المباراة بعد 24 ساعة.",
     seeWhoIsNamed: "اطّلع على المباراة ومن سُمّي معك.",
     acceptRematch: "اقبله لتقترح وقتًا وملعبًا.",
+    acceptRematchPosted: "اقبله فيصير مباراة.",
+    requestReceived: "وافق، أو اقترح وقتًا آخر، أو ارفض.",
+    requestSuggestionAccepted: "احجز الملعب ثم انشره.",
+    requestWithdrawn: "ألغِ حجز الملعب إن كنت حجزته.",
+    requestAgreed: "يظهر على اللوحة بعد حجز الملعب.",
+    requestSuggested: "اقبله أو ارفضه.",
+    requestPosted: "يمكن للفرق قبوله الآن.",
+    askAnotherTime: "اطلب وقتًا آخر.",
     tierAdjusted: (reason: string, from: string, to: string) =>
       `${reason}. من ${isolate(from)} إلى ${isolate(to)}.`,
     tierAdjustedWithNote: (

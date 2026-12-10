@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import type { ChallengePostedTerms } from "./challenge-card";
 import {
   challengeAgoLine,
   challengeConfirmedView,
@@ -8,6 +9,8 @@ import {
   challengeDetailRows,
   challengeDetailStatusLine,
   challengeLevelValue,
+  challengePostedFooter,
+  challengePostedOwnerLine,
   challengeProposalCard,
   challengeTeamFaceLine,
   challengeTeamFaceView,
@@ -258,6 +261,131 @@ describe("challengeConfirmSheetDescription", () => {
     );
     expect(challengeConfirmSheetDescription("padel", "en")).toBe(
       "The Game is created with both Teams on it. The other proposals are passed over and told.",
+    );
+  });
+});
+
+describe("a Challenge Temba posted", () => {
+  const posted: ChallengePostedTerms = {
+    venue: { id: "arad", name: "Arad Fort Pitch", city: "Arad" },
+    court: { id: "p2", name: "Pitch 2" },
+    startsAt: new Date("2026-11-13T18:00:00Z"),
+    pricePerPlayerFils: 1500,
+  };
+  const status = {
+    state: "open" as const,
+    expiresAt: new Date("2026-11-13T17:00:00Z"),
+    posterName: "Gooz FC",
+    hasViewerProposal: false,
+    gameCancelled: false,
+    posted,
+  };
+  const details = {
+    sport: "football",
+    sideSize: 7,
+    levelMinTenths: 28,
+    levelMaxTenths: 48,
+    venues: [{ name: "Arad Fort Pitch" }],
+    days: [],
+    timings: [],
+    exactSlots: [],
+    team: {
+      displayName: "Gooz FC",
+      record: { wins: 5, draws: 1, losses: 4 },
+    },
+    postedBy: { name: "Yousif Ali" },
+    createdAt: new Date("2026-11-08T09:00:00Z"),
+    posted,
+  };
+
+  it("says when it closes while open, and reads as any other once it is a Game", () => {
+    expect(challengeDetailStatusLine(status, now, "en")).toBe(
+      "Open challenge, accept by Fri 8:00 PM",
+    );
+    expect(
+      challengeDetailStatusLine({ ...status, state: "confirmed" }, now, "en"),
+    ).toBe("Confirmed, now a game");
+    expect(
+      challengeDetailStatusLine({ ...status, state: "expired" }, now, "en"),
+    ).toBe("This challenge expired");
+    expect(challengeDetailStatusLine(status, now, "ar")).toBe(
+      "تحدٍّ مفتوح، القبول حتى الجمعة 8:00 م",
+    );
+  });
+
+  it("lists the terms Temba set in place of the preferences", () => {
+    const rows = challengeDetailRows(details, "en");
+    expect(rows.map((row) => [row.key, row.label, row.value])).toEqual([
+      ["when", "When", "Fri 13 Nov, 9:00 PM"],
+      ["venue", "Venue", "Arad Fort Pitch, Pitch 2"],
+      ["format", "Format", "7-a-side"],
+      ["price", "Price", "1.500 BD each"],
+      ["level", "Level wanted", "OVR 64 to 80"],
+      ["record", "Record", "Gooz FC 5–1–4"],
+      ["posted", "Posted", "Sun 8 Nov, by Temba"],
+    ]);
+  });
+
+  it("leaves out the Format on padel and a price that was not set", () => {
+    const rows = challengeDetailRows(
+      {
+        ...details,
+        sport: "padel",
+        sideSize: null,
+        levelMinTenths: null,
+        levelMaxTenths: null,
+        posted: { ...posted, court: null, pricePerPlayerFils: null },
+      },
+      "en",
+    );
+    expect(rows.map((row) => [row.key, row.value])).toEqual([
+      ["when", "Fri 13 Nov, 9:00 PM"],
+      ["venue", "Arad Fort Pitch"],
+      ["level", "Any level"],
+      ["record", "Gooz FC 5–4"],
+      ["posted", "Sun 8 Nov, by Temba"],
+    ]);
+  });
+
+  it("keeps the preference rows when posted is null", () => {
+    expect(
+      challengeDetailRows({ ...details, posted: null }, "en").map(
+        (row) => row.key,
+      ),
+    ).toEqual(["level", "venues", "days", "timings", "record", "posted"]);
+  });
+
+  it("closes with the hour to accept by and who plays", () => {
+    expect(
+      challengePostedFooter({ sport: "football", posted }, now, "en"),
+    ).toEqual({
+      title: "Accept by Fri 8:00 PM",
+      hint: "The first team to accept plays",
+    });
+    expect(
+      challengePostedFooter({ sport: "padel", posted }, now, "en").hint,
+    ).toBe("The first pair to accept plays");
+    expect(
+      challengePostedFooter(
+        {
+          sport: "football",
+          posted: { ...posted, startsAt: "2026-11-27T18:00:00Z" },
+        },
+        now,
+        "en",
+      ).title,
+    ).toBe("Accept by Fri 27 Nov, 8:00 PM");
+  });
+
+  it("tells the Team that owns it that it waits on the board", () => {
+    expect(challengePostedOwnerLine("football", "en")).toBe(
+      "On the board. The first team to accept plays you.",
+    );
+    expect(challengePostedOwnerLine("padel", "en")).toBe(
+      "On the board. The first pair to accept plays you.",
+    );
+    expect(challengePostedOwnerLine("padel", "ar")).toBe(
+      "على اللوحة. أول ثنائي يقبله يلعب ضدكما.",
     );
   });
 });

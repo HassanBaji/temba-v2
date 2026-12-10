@@ -18,8 +18,10 @@ import {
   acceptTeamToPropose,
   acceptVenueChips,
   initialAcceptDraft,
+  postedAcceptView,
   validateAcceptDraft,
   type AcceptOptions,
+  type PostedAcceptInput,
 } from "./challenge-accept";
 
 const friday = new Date("2026-11-13T16:00:00Z");
@@ -217,5 +219,151 @@ describe("the Accept sheet as designed", () => {
     );
     expect(acceptDraftHasExtras(picked)).toBe(false);
     expect(acceptDraftHasExtras(acceptPickCourt(picked, "c1"))).toBe(true);
+  });
+});
+
+describe("the Accept sheet of a Challenge Temba posted", () => {
+  function postedChallenge(
+    overrides: Partial<PostedAcceptInput> = {},
+  ): PostedAcceptInput {
+    return {
+      sport: "football",
+      sideSize: 7,
+      team: { displayName: "Gooz FC" },
+      posted: {
+        venue: { id: "arad", name: "Arad Fort Pitch", city: "Arad" },
+        court: { id: "p2", name: "Pitch 2" },
+        startsAt: new Date("2026-11-13T18:00:00Z"),
+        pricePerPlayerFils: 1500,
+      },
+      viewer: { eligibleTeams: [{ id: "hidd", displayName: "Hidd United" }] },
+      ...overrides,
+    };
+  }
+
+  it("is null on a Challenge that takes Proposals", () => {
+    expect(postedAcceptView(postedChallenge({ posted: null }), "en")).toBe(
+      null,
+    );
+    expect(postedAcceptView(postedChallenge({ posted: undefined }), "en")).toBe(
+      null,
+    );
+  });
+
+  it("reads the terms Temba set and accepts with the viewer's one Team", () => {
+    expect(postedAcceptView(postedChallenge(), "en")).toEqual({
+      title: "Play Gooz FC?",
+      description:
+        "The game is created with both teams on it. It counts for Temba Level once someone from each team confirms the score.",
+      terms: [
+        { key: "when", label: "When", value: "Fri 13 Nov, 9:00 PM" },
+        { key: "venue", label: "Venue", value: "Arad Fort Pitch, Pitch 2" },
+        { key: "format", label: "Format", value: "7-a-side" },
+        { key: "price", label: "Price", value: "1.500 BD each" },
+      ],
+      teamLabel: "Your team",
+      teams: [{ value: "hidd", label: "Hidd United" }],
+      defaultTeamId: "hidd",
+      pickTeam: false,
+      confirmLabel: "Accept, make it a game",
+      toast: "It's a game",
+      noTeam: null,
+    });
+  });
+
+  it("asks which Team when more than one may accept, starting on the first", () => {
+    const view = postedAcceptView(
+      postedChallenge({
+        viewer: {
+          eligibleTeams: [
+            { id: "hidd", displayName: "Hidd United" },
+            { id: "budaiya", displayName: "Budaiya Boys" },
+          ],
+        },
+      }),
+      "en",
+    );
+    expect(view).toMatchObject({
+      pickTeam: true,
+      defaultTeamId: "hidd",
+      teams: [
+        { value: "hidd", label: "Hidd United" },
+        { value: "budaiya", label: "Budaiya Boys" },
+      ],
+      noTeam: null,
+    });
+  });
+
+  it("says what is missing and where to create it when no Team may accept", () => {
+    const view = postedAcceptView(
+      postedChallenge({ viewer: { eligibleTeams: [] } }),
+      "en",
+    );
+    expect(view).toMatchObject({
+      teams: [],
+      defaultTeamId: null,
+      pickTeam: false,
+      noTeam: {
+        line: "You need a football team to accept",
+        actionLabel: "Create a team",
+        target: { kind: "team_new" },
+      },
+    });
+  });
+
+  it("says pair on padel, with no Format, Court or price to list", () => {
+    const base = postedChallenge();
+    const view = postedAcceptView(
+      postedChallenge({
+        sport: "padel",
+        sideSize: null,
+        team: { displayName: "Riffa Rackets" },
+        posted: base.posted && {
+          ...base.posted,
+          venue: { id: "ppr", name: "Padel Point Riffa", city: null },
+          court: null,
+          pricePerPlayerFils: null,
+        },
+        viewer: { eligibleTeams: [] },
+      }),
+      "en",
+    );
+    expect(view).toMatchObject({
+      title: "Play Riffa Rackets?",
+      description: "The game is created with both pairs on it.",
+      terms: [
+        { key: "when", label: "When", value: "Fri 13 Nov, 9:00 PM" },
+        { key: "venue", label: "Venue", value: "Padel Point Riffa" },
+      ],
+      teamLabel: "Your pair",
+      noTeam: {
+        line: "You need a padel pair to accept",
+        actionLabel: "Create a pair",
+        target: { kind: "team_new" },
+      },
+    });
+  });
+
+  it("lists a free Game's price, and reads in Arabic", () => {
+    const base = postedChallenge();
+    expect(
+      postedAcceptView(
+        postedChallenge({
+          posted: base.posted && { ...base.posted, pricePerPlayerFils: 0 },
+        }),
+        "en",
+      )?.terms.at(-1),
+    ).toEqual({ key: "price", label: "Price", value: "Free" });
+    expect(postedAcceptView(postedChallenge(), "ar")).toMatchObject({
+      teamLabel: "فريقك",
+      confirmLabel: "اقبل، واجعلها مباراة",
+      toast: "صارت مباراة",
+      terms: [
+        { key: "when", label: "الموعد", value: "الجمعة 13 نوفمبر، 9:00 م" },
+        { key: "venue", label: "الملعب" },
+        { key: "format", label: "الصيغة", value: "7 ضد 7" },
+        { key: "price", label: "السعر", value: "1.500 د.ب للفرد" },
+      ],
+    });
   });
 });

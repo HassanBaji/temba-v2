@@ -153,6 +153,89 @@ describe("challengeMinePostedView", () => {
     expect(view.line).toBe("Fri, Sat evenings, Fantasy FC. Wants OVR 64 to 80");
     expect(view.proposalsLine).toBe("0 proposals");
     expect(view.daysLeftLine).toBe("6 days left");
+    expect(view).toMatchObject({
+      posted: false,
+      onBoardLine: null,
+      priceLine: null,
+    });
+  });
+
+  describe("on a Challenge Temba posted", () => {
+    const posted = {
+      id: "c2",
+      sport: "football" as const,
+      sideSize: 7,
+      levelMinTenths: 28,
+      levelMaxTenths: 48,
+      days: [],
+      timings: [],
+      exactSlots: [],
+      venues: [{ name: "Arad Fort Pitch" }],
+      note: null,
+      proposalCount: 0,
+      expiresAt: new Date("2026-11-13T17:00:00Z"),
+      team: {
+        displayName: "Gooz FC",
+        rosterCount: 9,
+        teamLevel: null,
+        members: [],
+      },
+      viewer: { ineligibleReason: "own" as const },
+      posted: {
+        venue: { id: "arad", name: "Arad Fort Pitch", city: "Arad" },
+        court: { id: "p2", name: "Pitch 2" },
+        startsAt: new Date("2026-11-13T18:00:00Z"),
+        pricePerPlayerFils: 1500,
+      },
+    };
+
+    it("reads the set start and place, when it closes, and that it waits on the board", () => {
+      expect(challengeMinePostedView(posted, now, "en")).toEqual({
+        title: "Gooz FC, football",
+        line: "Fri 13 Nov, 9:00 PM, Arad Fort Pitch, Pitch 2. Wants OVR 64 to 80",
+        proposalsLine: "Accept by Fri 8:00 PM",
+        daysLeftLine: "6 days left",
+        posted: true,
+        onBoardLine: "On the board. The first team to accept plays you.",
+        priceLine: "1.500 BD each",
+        accessibilityLabel:
+          "Gooz FC, football, Fri 13 Nov, 9:00 PM, Arad Fort Pitch, Pitch 2. Wants OVR 64 to 80, 1.500 BD each, Accept by Fri 8:00 PM, 6 days left, On the board. The first team to accept plays you.",
+      });
+    });
+
+    it("says pair on padel and leaves out a price that was not set", () => {
+      const view = challengeMinePostedView(
+        {
+          ...posted,
+          sport: "padel",
+          sideSize: null,
+          levelMinTenths: null,
+          levelMaxTenths: null,
+          team: { ...posted.team, displayName: "Riffa Rackets" },
+          posted: { ...posted.posted, court: null, pricePerPlayerFils: null },
+        },
+        now,
+        "en",
+      );
+      expect(view.title).toBe("Riffa Rackets, padel");
+      expect(view.line).toBe(
+        "Fri 13 Nov, 9:00 PM, Arad Fort Pitch. Open to any level",
+      );
+      expect(view.priceLine).toBe(null);
+      expect(view.onBoardLine).toBe(
+        "On the board. The first pair to accept plays you.",
+      );
+      expect(view.accessibilityLabel).toBe(
+        "Riffa Rackets, padel, Fri 13 Nov, 9:00 PM, Arad Fort Pitch. Open to any level, Accept by Fri 8:00 PM, 6 days left, On the board. The first pair to accept plays you.",
+      );
+    });
+
+    it("reads in Arabic", () => {
+      const view = challengeMinePostedView(posted, now, "ar");
+      expect(view.proposalsLine).toBe("القبول حتى الجمعة 8:00 م");
+      expect(view.onBoardLine).toBe("على اللوحة. أول فريق يقبله يلعب ضدكم.");
+      expect(view.priceLine).toBe("1.500 د.ب للفرد");
+    });
   });
 });
 
