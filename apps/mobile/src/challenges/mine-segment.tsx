@@ -13,6 +13,7 @@ import type { Sport } from "@repo/domain/sport";
 import { Fragment } from "react";
 import { Pressable, View } from "react-native";
 
+import { Notice } from "../groups/notice";
 import type { Slot } from "../home/home-model";
 import { useLocale, useMessages } from "../i18n/locale-provider";
 import { Button } from "../primitives/button";
@@ -42,7 +43,8 @@ export type MineSegmentProps = {
   onOpenGame?: (gameId: string) => void;
   onConfirm: (proposal: { id: string; teamName: string }) => void;
   onDecline: (proposal: { id: string; teamName: string }) => void;
-  onGoToTeams: () => void;
+  onOpenTeam: () => void;
+  onRetry: () => void;
 };
 
 type ItemOf<K extends MineItem["kind"]> = Extract<MineItem, { kind: K }>;
@@ -210,7 +212,11 @@ function WaitingBody({
   );
 }
 
-/** Your Team's open Challenge: the line, the proposals so far, then the seats still to fill. */
+/**
+ * Your Team's open Challenge: the line, then the seats still to fill. One that
+ * takes Proposals counts them beside its title. One Temba posted says when it
+ * closes under the seats, where the hour has the room it needs.
+ */
 function PostedCard({
   item,
   props,
@@ -224,6 +230,16 @@ function PostedCard({
   const input = challengeCardInput(item.challenge);
   const view = challengeMinePostedView(input, now, locale);
   const card = challengeCardView(input, locale, now);
+  const status = (
+    <>
+      <Text size="meta" weight="semibold" style={{ flexShrink: 1 }}>
+        {view.proposalsLine}
+      </Text>
+      <Text size="eyebrow" tone="muted">
+        {view.daysLeftLine}
+      </Text>
+    </>
+  );
   return (
     <Surface padded={false} radius="card" style={{ overflow: "hidden" }}>
       <Pressable
@@ -244,19 +260,42 @@ function PostedCard({
           <Text size="eyebrow" tone="muted" style={{ marginTop: 2 }}>
             {view.line}
           </Text>
+          {view.priceLine ? (
+            <Text size="eyebrow" tone="muted" style={{ marginTop: 2 }}>
+              {view.priceLine}
+            </Text>
+          ) : null}
         </View>
-        <View style={{ alignItems: "flex-end" }}>
-          <Text size="meta" weight="semibold">
-            {view.proposalsLine}
-          </Text>
-          <Text size="eyebrow" tone="muted">
-            {view.daysLeftLine}
-          </Text>
-        </View>
+        {view.posted ? null : (
+          <View style={{ alignItems: "flex-end" }}>{status}</View>
+        )}
       </Pressable>
       <Hairline />
-      <View style={{ paddingHorizontal: 16, paddingVertical: 11 }}>
+      <View style={{ paddingHorizontal: 16, paddingVertical: 11, gap: 10 }}>
         <ChallengeSeats card={card} compact />
+        {view.posted ? (
+          <View
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+            style={{ gap: 2 }}
+          >
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "baseline",
+                justifyContent: "space-between",
+                gap: 12,
+              }}
+            >
+              {status}
+            </View>
+            {view.onBoardLine ? (
+              <Text size="eyebrow" tone="muted">
+                {view.onBoardLine}
+              </Text>
+            ) : null}
+          </View>
+        ) : null}
       </View>
     </Surface>
   );
@@ -399,6 +438,7 @@ function ListFrame({ children }: { children: React.ReactNode[] }) {
  * Challenge, the Proposals you sent, and the Challenges that are now Games.
  */
 export function MineSegment(props: MineSegmentProps) {
+  const m = useMessages();
   const locale = useLocale();
   if (props.items.status === "loading") {
     return (
@@ -409,13 +449,23 @@ export function MineSegment(props: MineSegmentProps) {
       </View>
     );
   }
-  if (props.items.status !== "ready" || props.items.value.length === 0) {
+  if (props.items.status === "error") {
+    return (
+      <Notice
+        alert
+        title={m.challenge.open.errorTitle}
+        description={props.items.message}
+        onRetry={props.onRetry}
+      />
+    );
+  }
+  if (props.items.value.length === 0) {
     return (
       <SegmentEmpty
         segment="mine"
         sport={props.sport}
         canSwitch={props.canSwitch}
-        onGoToTeams={props.onGoToTeams}
+        onOpenTeam={props.onOpenTeam}
       />
     );
   }

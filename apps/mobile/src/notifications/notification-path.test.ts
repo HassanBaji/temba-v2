@@ -84,6 +84,47 @@ describe("notificationPath", () => {
     );
   });
 
+  it("opens Requests when Temba answers a Challenge request", () => {
+    for (const type of [
+      "challenge_request_agreed",
+      "challenge_request_suggested",
+      "challenge_request_declined",
+      "challenge_request_expired",
+    ]) {
+      expect(notificationPath({ type, group: null })).toBe("/maidan/requests");
+      expect(notificationPath({ type, group: null, challenge })).toBe(
+        "/maidan/requests",
+      );
+    }
+  });
+
+  it("opens the Challenge once a request is posted, and Requests when the item carries none", () => {
+    expect(
+      notificationPath({
+        type: "challenge_request_posted",
+        group: null,
+        challenge,
+      }),
+    ).toBe("/maidan/challenges/c1");
+    expect(
+      notificationPath({
+        type: "challenge_request_posted",
+        group: null,
+        challenge: null,
+      }),
+    ).toBe("/maidan/requests");
+  });
+
+  it("has no screen for what an Operator is told about a Challenge request", () => {
+    for (const type of [
+      "challenge_request_received",
+      "challenge_request_suggestion_accepted",
+      "challenge_request_withdrawn",
+    ]) {
+      expect(notificationPath({ type, group: null, challenge })).toBeNull();
+    }
+  });
+
   it("opens Rate the game when ratings open for the Organizer", () => {
     expect(
       notificationPath({ type: "performance_ratings_open", group, game }),

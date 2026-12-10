@@ -14,7 +14,6 @@ import {
   mineLiveCount,
   NO_BOARD_FILTERS,
   setBoardFilter,
-  toggleValue,
   type MineItem,
 } from "./challenges-model";
 
@@ -151,12 +150,5 @@ describe("Mine in the Sport context", () => {
   it("counts what is still live, not what was played", () => {
     expect(mineLiveCount(mineItemsInSport(items, "football"))).toBe(2);
     expect(mineLiveCount(mineItemsInSport(items, "padel"))).toBe(2);
-  });
-});
-
-describe("toggleValue", () => {
-  it("adds and removes a pick", () => {
-    expect(toggleValue(["fri"], "sat")).toEqual(["fri", "sat"]);
-    expect(toggleValue(["fri", "sat"], "fri")).toEqual(["sat"]);
   });
 });

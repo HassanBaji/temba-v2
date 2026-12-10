@@ -28,16 +28,9 @@ export function challengeAcceptPath(challengeId: string) {
 export type OpenChallenge =
   RouterOutputs["challenges"]["listOpen"]["challenges"][number];
 
-export type MineChallenge =
-  RouterOutputs["challenges"]["listMine"]["posted"][number];
-
 export type MineItem = RouterOutputs["challenges"]["listMine"]["items"][number];
 
 export type ChallengeDetail = RouterOutputs["challenges"]["byId"];
-
-export type PostOptions = RouterOutputs["challenges"]["listPostOptions"];
-
-export type PostableTeam = PostOptions["teams"][number];
 
 /** A listed Challenge, or the detail's open state, as the card reads it. */
 export function challengeCardInput(
@@ -158,11 +151,4 @@ export function mineItemsInSport(
 /** The Mine segment's count: everything still live, as `challenges.listMine` counts it. */
 export function mineLiveCount(items: readonly MineItem[]) {
   return items.filter((item) => item.kind !== "played").length;
-}
-
-/** Add a value to a multi-pick, or take it out when it is already there. */
-export function toggleValue<T>(values: readonly T[], value: T): T[] {
-  return values.includes(value)
-    ? values.filter((candidate) => candidate !== value)
-    : [...values, value];
 }

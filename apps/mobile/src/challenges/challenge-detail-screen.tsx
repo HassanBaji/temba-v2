@@ -1,5 +1,8 @@
 import { spacing } from "@repo/design-tokens";
-import { acceptTeamToPropose } from "@repo/domain/challenge-accept";
+import {
+  acceptTeamToPropose,
+  postedAcceptView,
+} from "@repo/domain/challenge-accept";
 import { challengeCardView } from "@repo/domain/challenge-card";
 import {
   challengeConfirmedView,
@@ -7,6 +10,8 @@ import {
   challengeDetailFooter,
   challengeDetailRows,
   challengeDetailStatusLine,
+  challengePostedFooter,
+  challengePostedOwnerLine,
   challengeTeamFaceView,
   type ChallengeTeamFace,
 } from "@repo/domain/challenge-detail";
@@ -38,6 +43,7 @@ import {
   ChallengeHeaderRow,
   ChallengeInfoRows,
   ChallengeNote,
+  ChallengeOnBoard,
   ChallengeTeamVsTeam,
 } from "./challenge-detail-parts";
 import { ProposalQueue, ViewerProposals } from "./challenge-detail-proposals";
@@ -47,6 +53,8 @@ import {
   MINE_PATH,
   type ChallengeDetail,
 } from "./challenges-model";
+import { postedAcceptLeads } from "./posted-accept-model";
+import { PostedAcceptSheet } from "./posted-accept-sheet";
 
 const REFETCH_ON_FOREGROUND = { refetchOnWindowFocus: "always" as const };
 const HERO_PADDING_BOTTOM = 22;
@@ -80,11 +88,48 @@ function LightStatusBar() {
   return null;
 }
 
+/** The bar pinned under an open Challenge: what Accept leads to, and Accept. */
+function AcceptBar({
+  title,
+  hint,
+  accessibilityLabel,
+  disabled,
+  onPress,
+}: {
+  title: string;
+  hint: string;
+  accessibilityLabel: string;
+  disabled: boolean;
+  onPress: () => void;
+}) {
+  const m = useMessages();
+  return (
+    <>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text weight="semibold">{title}</Text>
+        <Text size="meta" tone="muted">
+          {hint}
+        </Text>
+      </View>
+      <Button
+        label={m.challenge.accept.cta}
+        accessibilityLabel={accessibilityLabel}
+        size="lg"
+        disabled={disabled}
+        onPress={onPress}
+      />
+    </>
+  );
+}
+
 /**
  * 2a: one Challenge in its open state, with Accept for a Team that may
  * propose; 2c: the viewer's pending Proposal; the poster's Proposal queue,
  * where one is confirmed into the Challenge Game; 2d: the confirmed state,
- * on ink. `openAccept` opens the Accept sheet once the Challenge loads.
+ * on ink. A Challenge Temba posted has set terms and takes no Proposals:
+ * Accept makes it a Game at once through its own sheet, and its Team reads
+ * that it is on the board. `openAccept` opens the Challenge's Accept sheet
+ * once it loads.
  */
 export function ChallengeDetailScreen({
   challengeId,
@@ -103,6 +148,7 @@ export function ChallengeDetailScreen({
   const [accepting, setAccepting] = useState<{ teamId: string | null } | null>(
     null,
   );
+  const [postedAccepting, setPostedAccepting] = useState(false);
   const openedFromLink = useRef(false);
   const challenge = api.challenges.byId.useQuery(
     { id: challengeId },
@@ -117,7 +163,8 @@ export function ChallengeDetailScreen({
         utils.challenges.byId.invalidate({ id: challengeId }),
         utils.challenges.listOpen.invalidate(),
         utils.challenges.listMine.invalidate(),
-        utils.challenges.listPostOptions.invalidate(),
+        utils.challengeRequests.invalidate(),
+        utils.maidan.hub.invalidate(),
       ]);
       router.replace(MINE_PATH);
     },
@@ -171,14 +218,24 @@ export function ChallengeDetailScreen({
   const proposingTeam = data
     ? acceptTeamToPropose(data.viewerEligibleTeams, data.viewerProposals)
     : null;
-  const proposingTeamId = data?.state === "open" ? proposingTeam?.id : null;
+  const acceptView = data ? postedAcceptView(data, locale) : null;
+  const postedAcceptOpen =
+    data?.state === "open" && postedAcceptLeads(acceptView);
+  const proposingTeamId =
+    data?.state === "open" && !acceptView ? proposingTeam?.id : null;
 
   useEffect(() => {
-    if (openAccept && !openedFromLink.current && proposingTeamId) {
+    if (!openAccept || openedFromLink.current) {
+      return;
+    }
+    if (proposingTeamId) {
       openedFromLink.current = true;
       setAccepting({ teamId: proposingTeamId });
+    } else if (postedAcceptOpen) {
+      openedFromLink.current = true;
+      setPostedAccepting(true);
     }
-  }, [openAccept, proposingTeamId]);
+  }, [openAccept, proposingTeamId, postedAcceptOpen]);
 
   const header = (
     <ScreenHeader
@@ -228,6 +285,13 @@ export function ChallengeDetailScreen({
   const showAcceptBar =
     open && !actsForPoster && data.viewerProposals.length === 0;
   const footer = challengeDetailFooter(data.proposalCount, locale);
+  const postedFooter = data.posted
+    ? challengePostedFooter(
+        { sport: data.sport, posted: data.posted },
+        now,
+        locale,
+      )
+    : null;
 
   const sheets = (
     <>
@@ -247,6 +311,14 @@ export function ChallengeDetailScreen({
         teamId={accepting?.teamId}
         onClose={() => setAccepting(null)}
       />
+      {acceptView ? (
+        <PostedAcceptSheet
+          challengeId={challengeId}
+          view={acceptView}
+          visible={postedAccepting && open}
+          onClose={() => setPostedAccepting(false)}
+        />
+      ) : null}
     </>
   );
 
@@ -365,6 +437,7 @@ export function ChallengeDetailScreen({
       posterName: data.team.displayName,
       hasViewerProposal: viewerProposal != null,
       gameCancelled: false,
+      posted: data.posted,
     },
     now,
     locale,
@@ -375,27 +448,29 @@ export function ChallengeDetailScreen({
       refreshing={refreshing}
       onRefresh={onRefresh}
       footer={
-        showAcceptBar ? (
-          <>
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <Text weight="semibold">{footer.title}</Text>
-              <Text size="meta" tone="muted">
-                {proposingTeam ? footer.hint : (card.greyedLine ?? footer.hint)}
-              </Text>
-            </View>
-            <Button
-              label={m.challenge.accept.cta}
-              accessibilityLabel={m.challenge.accept.ctaA11y(card.title)}
-              size="lg"
-              disabled={!proposingTeam}
-              onPress={() =>
-                proposingTeam
-                  ? setAccepting({ teamId: proposingTeam.id })
-                  : undefined
-              }
-            />
-          </>
-        ) : undefined
+        !showAcceptBar ? undefined : postedFooter ? (
+          <AcceptBar
+            title={postedFooter.title}
+            hint={card.greyedLine ?? postedFooter.hint}
+            accessibilityLabel={m.challenge.accept.ctaA11y(card.title)}
+            disabled={!postedAcceptOpen}
+            onPress={() => setPostedAccepting(true)}
+          />
+        ) : (
+          <AcceptBar
+            title={footer.title}
+            hint={
+              proposingTeam ? footer.hint : (card.greyedLine ?? footer.hint)
+            }
+            accessibilityLabel={m.challenge.accept.ctaA11y(card.title)}
+            disabled={!proposingTeam}
+            onPress={() =>
+              proposingTeam
+                ? setAccepting({ teamId: proposingTeam.id })
+                : undefined
+            }
+          />
+        )
       }
     >
       <View style={{ gap: spacing.surface }}>
@@ -468,6 +543,11 @@ export function ChallengeDetailScreen({
                 onConfirm: () => decline.mutate({ proposalId: proposal.id }),
               })
             }
+          />
+        ) : null}
+        {open && data.posted && actsForPoster ? (
+          <ChallengeOnBoard
+            line={challengePostedOwnerLine(data.sport, locale)}
           />
         ) : null}
         {open && card.nudgeLine ? (

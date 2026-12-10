@@ -39,8 +39,7 @@ export type OpenSegmentProps = {
   onClearFilters: () => void;
   onOpenChallenge: (challengeId: string) => void;
   onAcceptChallenge: (challengeId: string) => void;
-  onPost: () => void;
-  onGoToTeams: () => void;
+  onOpenTeam: () => void;
   onRetry: () => void;
 };
 
@@ -197,7 +196,7 @@ export function OpenSegment(props: OpenSegmentProps) {
         segment="open"
         sport={props.sport}
         canSwitch={props.canSwitch}
-        onGoToTeams={props.onGoToTeams}
+        onOpenTeam={props.onOpenTeam}
       />
     );
   }
@@ -236,7 +235,7 @@ export function OpenSegment(props: OpenSegmentProps) {
             ))}
           </Surface>
           <Text size="eyebrow" tone="muted">
-            {m.challenge.tab.openFootnote}
+            {m.maidan.versus.footnote[props.sport]}
           </Text>
         </View>
       )}

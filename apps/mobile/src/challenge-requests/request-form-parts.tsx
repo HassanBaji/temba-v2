@@ -7,11 +7,9 @@ import { useMessages } from "../i18n/locale-provider";
 import { mirrorInRtl } from "../i18n/rtl";
 import { hairline } from "../primitives/hairline-width";
 import { InitialsTile } from "../primitives/initials-tile";
-import { useLeaveScreen } from "../primitives/screen-header";
 import { SurfaceToneContext } from "../primitives/surface-context";
 import { Text } from "../primitives/text";
 import { useColors } from "../theme/theme-provider";
-import { CHALLENGES_PATH } from "./challenges-model";
 
 const SECTION_HEADING_GAP = 12;
 const CHIP_GAP = 6;
@@ -21,23 +19,22 @@ function BackArrow(props: LucideProps) {
   return <ArrowLeft {...props} style={mirrorInRtl} />;
 }
 
-/** Back arrow and the step's title on one line; back leaves the flow unless a step handles it. */
-export function PostChallengeHeader({
+/** Back arrow and the step's title on one line. */
+export function RequestFormHeader({
   title,
   onBack,
 }: {
   title: string;
-  onBack?: () => void;
+  onBack: () => void;
 }) {
   const m = useMessages();
   const colors = useColors();
-  const leave = useLeaveScreen(CHALLENGES_PATH);
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={m.common.back}
-        onPress={onBack ?? leave}
+        onPress={onBack}
         style={({ pressed }) => ({
           width: sizes.touchTarget,
           height: sizes.touchTarget,
@@ -63,14 +60,14 @@ export function PostChallengeHeader({
 }
 
 /** A form section: expanded heading, a muted note at its end, then the controls. */
-export function PostChallengeSection({
+export function RequestFormSection({
   title,
   hint,
   error,
   children,
 }: {
   title: string;
-  hint?: string;
+  hint?: string | null;
   error?: string;
   children: React.ReactNode;
 }) {
@@ -114,7 +111,7 @@ export function PostChallengeSection({
 }
 
 /** The 44px boxes every choice here uses: 13px semibold, ink when picked. */
-export function PostChallengeChip({
+export function RequestFormChip({
   label,
   selected,
   multiple = false,
@@ -171,7 +168,7 @@ export function PostChallengeChip({
 }
 
 /** Equal columns with the design's 6px gutters. */
-export function PostChallengeGrid({
+export function RequestFormGrid({
   label,
   columns,
   multiple = false,
@@ -204,30 +201,39 @@ export function PostChallengeGrid({
   );
 }
 
-/** A Team to post as: initials tile, name, sport and Roster; ink when picked. */
-export function PostChallengeTeamCard({
+/**
+ * A Team to ask as: initials tile, name, sport and Roster, then its open
+ * requests; ink when picked. A Team that holds the cap cannot be picked, and
+ * its line says why.
+ */
+export function RequestFormTeamCard({
   title,
   detail,
+  line,
   accessibilityLabel,
   selected,
+  disabled,
   onPress,
 }: {
   title: string;
   detail: string;
+  line: string | null;
   accessibilityLabel: string;
   selected: boolean;
+  disabled: boolean;
   onPress: () => void;
 }) {
   const colors = useColors();
+  const quiet = selected ? colors.onControlMuted : colors.muted;
   return (
     <SurfaceToneContext.Provider value={selected ? "ink" : "paper"}>
       <Pressable
         accessibilityRole="radio"
         accessibilityLabel={accessibilityLabel}
-        accessibilityState={{ checked: selected }}
+        accessibilityState={{ checked: selected, disabled }}
+        disabled={disabled}
         onPress={onPress}
         style={({ pressed }) => ({
-          flex: 1,
           minHeight: 64,
           paddingVertical: 12,
           paddingHorizontal: 14,
@@ -247,6 +253,7 @@ export function PostChallengeTeamCard({
         <View
           accessibilityElementsHidden
           importantForAccessibility="no-hide-descendants"
+          style={{ opacity: disabled ? DISABLED_OPACITY : 1 }}
         >
           <InitialsTile
             name={title}
@@ -258,16 +265,24 @@ export function PostChallengeTeamCard({
           <Text
             weight="semibold"
             numberOfLines={2}
-            style={{ color: selected ? colors.onControl : colors.ink }}
+            style={{
+              color: selected ? colors.onControl : colors.ink,
+              opacity: disabled ? DISABLED_OPACITY : 1,
+            }}
           >
             {title}
           </Text>
           <Text
             size="eyebrow"
-            style={{ color: selected ? colors.onControlMuted : colors.muted }}
+            style={{ color: quiet, opacity: disabled ? DISABLED_OPACITY : 1 }}
           >
             {detail}
           </Text>
+          {line ? (
+            <Text size="eyebrow" style={{ color: quiet }}>
+              {line}
+            </Text>
+          ) : null}
         </View>
       </Pressable>
     </SurfaceToneContext.Provider>

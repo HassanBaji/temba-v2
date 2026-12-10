@@ -1,8 +1,7 @@
 import {
-  challengesTabFromQuery,
-  type ChallengesTab,
+  versusTabFromQuery,
+  type VersusTab,
 } from "@repo/domain/challenges-tab";
-import { inSport } from "@repo/domain/sport-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 
@@ -12,12 +11,17 @@ import {
 } from "../game-details/confirm-sheet";
 import { useMessages } from "../i18n/locale-provider";
 import { slotOf } from "../lib/slot-of";
-import { MAIDAN_NEW_REQUEST_PATH } from "../maidan/maidan-model";
+import {
+  MAIDAN_NEW_REQUEST_PATH,
+  MAIDAN_PLAY_PATH,
+  MAIDAN_TEAM_PATH,
+} from "../maidan/maidan-model";
+import { useRefetchOnFocus } from "../maidan/use-refetch-on-focus";
 import { Screen } from "../primitives/screen";
+import { useLeaveScreen } from "../primitives/screen-header";
 import { useToast } from "../primitives/toast";
 import { useSportContext } from "../sport-context/sport-context-provider";
 import { gamePath } from "../games/games-model";
-import { newTeamPath, teamPath } from "../teams/teams-model";
 import { api } from "../trpc/react";
 import {
   boardFiltersIn,
@@ -35,14 +39,16 @@ import { ChallengesView } from "./challenges-view";
 
 const REFETCH_ON_FOREGROUND = { refetchOnWindowFocus: "always" as const };
 
+/** Maidan › Play › Versus: the posted Challenges of the sport the App is in, Open and Mine. */
 export function ChallengesScreen() {
   const router = useRouter();
   const toast = useToast();
   const m = useMessages();
   const utils = api.useUtils();
+  const leave = useLeaveScreen(MAIDAN_PLAY_PATH);
   const params = useLocalSearchParams<{ tab?: string }>();
-  const tab = challengesTabFromQuery(params.tab);
-  const setTab = (next: ChallengesTab) =>
+  const tab = versusTabFromQuery(params.tab);
+  const setTab = (next: VersusTab) =>
     router.setParams({ tab: next === "open" ? undefined : next });
   const [refreshing, setRefreshing] = useState(false);
   const { sport, canSwitch } = useSportContext();
@@ -51,6 +57,7 @@ export function ChallengesScreen() {
   const filtered = boardHasFilters(filters);
   const [confirm, setConfirm] = useState<ConfirmRequest | null>(null);
 
+  const hub = api.maidan.hub.useQuery({ sport }, REFETCH_ON_FOREGROUND);
   const challenges = api.challenges.listMine.useQuery(
     undefined,
     REFETCH_ON_FOREGROUND,
@@ -66,47 +73,11 @@ export function ChallengesScreen() {
     boardQuery(NO_BOARD_FILTERS, sport),
     REFETCH_ON_FOREGROUND,
   );
-  const teams = api.teams.mine.useQuery(undefined, REFETCH_ON_FOREGROUND);
-  const pending = api.teams.pendingInvites.useQuery(
-    undefined,
-    REFETCH_ON_FOREGROUND,
-  );
-  const organized = api.games.listCreateGroups.useQuery(undefined, {
-    enabled: tab === "teams",
-  });
 
   const mineItems = useMemo(
     () => challenges.data && mineItemsInSport(challenges.data.items, sport),
     [challenges.data, sport],
   );
-  const teamsInSport = useMemo(
-    () => teams.data && inSport(teams.data, sport),
-    [teams.data, sport],
-  );
-  const invitesInSport = useMemo(
-    () => pending.data && inSport(pending.data, sport),
-    [pending.data, sport],
-  );
-  const organizedInSport = useMemo(
-    () => inSport(organized.data ?? [], sport),
-    [organized.data, sport],
-  );
-
-  const viewer = api.users.profileDetails.useQuery(undefined, {
-    enabled: tab === "teams" && teamsInSport?.length === 0,
-  });
-
-  const accept = api.teams.acceptInAppInvite.useMutation({
-    onSuccess: async (result) => {
-      toast.show(m.team.toast.joined);
-      await Promise.all([
-        utils.teams.pendingInvites.invalidate(),
-        utils.teams.mine.invalidate(),
-      ]);
-      router.push(teamPath(result.teamId));
-    },
-    onError: (error) => toast.show(error.message),
-  });
 
   const confirmProposal = api.challenges.confirmProposal.useMutation({
     onSuccess: async (result) => {
@@ -114,6 +85,7 @@ export function ChallengesScreen() {
       await Promise.all([
         utils.challenges.invalidate(),
         utils.games.invalidate(),
+        utils.maidan.invalidate(),
       ]);
       router.push(gamePath(result.gameId));
     },
@@ -134,17 +106,28 @@ export function ChallengesScreen() {
     onSettled: () => setConfirm(null),
   });
 
+  const { refetch: refetchHub } = hub;
+  const { refetch: refetchMine } = challenges;
+  const { refetch: refetchOpenInSport } = openInSport;
+  const { refetch: refetchBoard } = board;
+  const boardReadsApart = tab === "open" && filtered;
   const refetchAll = useCallback(
-    () =>
+    (options?: { cancelRefetch: boolean }) =>
       Promise.all([
-        challenges.refetch(),
-        openInSport.refetch(),
-        teams.refetch(),
-        pending.refetch(),
-        ...(tab === "open" && filtered ? [board.refetch()] : []),
+        refetchHub(options),
+        refetchMine(options),
+        refetchOpenInSport(options),
+        ...(boardReadsApart ? [refetchBoard(options)] : []),
       ]),
-    [challenges, openInSport, teams, pending, board, tab, filtered],
+    [
+      refetchHub,
+      refetchMine,
+      refetchOpenInSport,
+      refetchBoard,
+      boardReadsApart,
+    ],
   );
+  useRefetchOnFocus(() => refetchAll({ cancelRefetch: false }));
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -165,31 +148,15 @@ export function ChallengesScreen() {
         counts={{
           open: openInSport.data?.challenges.length ?? null,
           mine: mineItems ? mineLiveCount(mineItems) : null,
-          teams: teamsInSport?.length ?? null,
         }}
-        teams={slotOf({
-          data: teamsInSport,
-          error: teams.error,
-          isLoading: teams.isLoading,
-        })}
-        invites={slotOf({
-          data: invitesInSport,
-          error: pending.error,
-          isLoading: pending.isLoading,
-        })}
-        organizedGroups={organizedInSport}
-        viewerName={viewer.data?.name ?? null}
-        acceptingId={
-          accept.isPending ? (accept.variables?.inviteId ?? null) : null
-        }
-        onOpenTeam={(teamId) => router.push(teamPath(teamId))}
-        onCreate={(groupId) => router.push(newTeamPath(groupId))}
-        onAccept={(inviteId) => accept.mutate({ inviteId })}
-        onRetry={() => void refetchAll()}
+        canRequest={(hub.data?.team.actingCount ?? 0) > 0}
+        onRequest={() => router.push(MAIDAN_NEW_REQUEST_PATH)}
+        onBack={leave}
+        onOpenTeam={() => router.push(MAIDAN_TEAM_PATH)}
         mine={{
           items: slotOf({
             data: mineItems,
-            error: challenges.error,
+            error: challenges.data ? null : challenges.error,
             isLoading: challenges.isLoading,
           }),
           confirmingId: confirmProposal.isPending
@@ -216,9 +183,14 @@ export function ChallengesScreen() {
               confirmLabel: m.challenge.proposal.declineConfirm.confirm,
               onConfirm: () => decline.mutate({ proposalId: proposal.id }),
             }),
+          onRetry: () => void refetchMine(),
         }}
         open={{
-          board: slotOf(board),
+          board: slotOf({
+            data: board.data,
+            error: board.data ? null : board.error,
+            isLoading: board.isLoading,
+          }),
           filters,
           onFilter: (key, value) =>
             setFilterState((current) => ({
@@ -232,8 +204,7 @@ export function ChallengesScreen() {
           onClearFilters: () => setFilterState(null),
           onOpenChallenge: (id) => router.push(challengePath(id)),
           onAcceptChallenge: (id) => router.push(challengeAcceptPath(id)),
-          onPost: () => router.push(MAIDAN_NEW_REQUEST_PATH),
-          onRetry: () => void board.refetch(),
+          onRetry: () => void refetchBoard(),
         }}
       />
       <ConfirmSheet

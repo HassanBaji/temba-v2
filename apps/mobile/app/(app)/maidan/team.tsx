@@ -1,7 +1,5 @@
-import { Redirect } from "expo-router";
-
-import { MAIDAN_VERSUS_PATH } from "../../../src/maidan/maidan-model";
+import { MaidanTeamScreen } from "../../../src/maidan/maidan-team-screen";
 
 export default function MaidanTeam() {
-  return <Redirect href={`${MAIDAN_VERSUS_PATH}?tab=teams`} />;
+  return <MaidanTeamScreen />;
 }

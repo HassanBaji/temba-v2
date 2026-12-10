@@ -1,62 +1,60 @@
-import { radii, sizes } from "@repo/design-tokens";
+import { sizes } from "@repo/design-tokens";
 import {
-  challengesSegments,
-  type ChallengesCounts,
-  type ChallengesTab,
+  versusSegments,
+  type VersusCounts,
+  type VersusTab,
 } from "@repo/domain/challenges-tab";
+import type { Sport } from "@repo/domain/sport";
 import { Plus } from "lucide-react-native";
 import { Pressable, View } from "react-native";
 
 import { useLocale, useMessages } from "../i18n/locale-provider";
+import { ModeHeader } from "../maidan/mode-header";
+import { Button } from "../primitives/button";
 import { hairline } from "../primitives/hairline-width";
-import { ScreenHeader } from "../primitives/screen-header";
-import { SportEyebrow } from "../sport-context/sport-eyebrow";
 import { Text } from "../primitives/text";
 import { useColors } from "../theme/theme-provider";
 import { MineSegment, type MineSegmentProps } from "./mine-segment";
 import { OpenSegment, type OpenSegmentProps } from "./open-segment";
-import { TeamsSegment, type TeamsSegmentProps } from "./teams-segment";
 
 const SEGMENT_GAP = 24;
 const UNDERLINE = 2;
 const HEADER_GAP = 16;
 
-export type ChallengesViewProps = TeamsSegmentProps & {
-  tab: ChallengesTab;
-  onTabChange: (tab: ChallengesTab) => void;
-  counts: ChallengesCounts;
-  open: Omit<OpenSegmentProps, "onGoToTeams" | "sport" | "canSwitch">;
+export type ChallengesViewProps = {
+  tab: VersusTab;
+  onTabChange: (tab: VersusTab) => void;
+  counts: VersusCounts;
+  /** The Sport context: both segments are already this sport's. */
+  sport: Sport;
+  canSwitch: boolean;
+  /** The viewer acts for a Team of the sport, so they may ask Temba for a Challenge. */
+  canRequest: boolean;
+  onRequest: () => void;
+  onBack: () => void;
+  onOpenTeam: () => void;
+  open: Omit<OpenSegmentProps, "onOpenTeam" | "sport" | "canSwitch">;
   mine: Omit<
     MineSegmentProps,
-    "onGoToTeams" | "onOpenChallenge" | "sport" | "canSwitch"
+    "onOpenTeam" | "onOpenChallenge" | "sport" | "canSwitch"
   >;
 };
 
-/** The black square that posts a challenge. */
-function PostButton({ onPress }: { onPress: () => void }) {
+/** Asks Temba for a Challenge: it opens the request form. */
+function RequestAction({ onPress }: { onPress: () => void }) {
   const m = useMessages();
   const colors = useColors();
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={m.challenge.post.cta}
+    <Button
+      label={m.maidan.play.request}
+      size="sm"
+      icon={<Plus size={sizes.iconRow} color={colors.onControl} />}
       onPress={onPress}
-      style={({ pressed }) => ({
-        width: sizes.touchTarget,
-        height: sizes.touchTarget,
-        borderRadius: radii.lg,
-        backgroundColor: colors.control,
-        alignItems: "center",
-        justifyContent: "center",
-        opacity: pressed ? 0.85 : 1,
-      })}
-    >
-      <Plus size={sizes.iconAction} color={colors.onControl} />
-    </Pressable>
+    />
   );
 }
 
-/** Open, Mine and Teams with their counts, underlined when picked. */
+/** Open and Mine with their counts, underlined when picked. */
 function SegmentBar({
   tab,
   counts,
@@ -68,7 +66,7 @@ function SegmentBar({
   return (
     <View
       accessibilityRole="tablist"
-      accessibilityLabel={m.challenge.segments.label}
+      accessibilityLabel={m.maidan.versus.segmentsLabel}
       style={{
         flexDirection: "row",
         gap: SEGMENT_GAP,
@@ -76,7 +74,7 @@ function SegmentBar({
         borderBottomColor: colors.rule,
       }}
     >
-      {challengesSegments(counts, locale).map((segment) => {
+      {versusSegments(counts, locale).map((segment) => {
         const selected = segment.key === tab;
         return (
           <Pressable
@@ -113,28 +111,30 @@ function SegmentBar({
   );
 }
 
+/** Maidan › Play › Versus: the board of posted Challenges, and the viewer's own. */
 export function ChallengesView(props: ChallengesViewProps) {
   const m = useMessages();
   return (
     <View style={{ gap: HEADER_GAP }}>
-      <ScreenHeader
-        eyebrow={<SportEyebrow />}
-        title={m.common.maidan}
-        actions={<PostButton onPress={props.open.onPost} />}
+      <ModeHeader
+        title={m.maidan.versus.title}
+        lead={m.maidan.versus.lead[props.sport]}
+        action={
+          props.canRequest ? <RequestAction onPress={props.onRequest} /> : null
+        }
+        onBack={props.onBack}
       />
       <SegmentBar
         tab={props.tab}
         counts={props.counts}
         onTabChange={props.onTabChange}
       />
-      {props.tab === "teams" ? (
-        <TeamsSegment {...props} />
-      ) : props.tab === "open" ? (
+      {props.tab === "open" ? (
         <OpenSegment
           {...props.open}
           sport={props.sport}
           canSwitch={props.canSwitch}
-          onGoToTeams={() => props.onTabChange("teams")}
+          onOpenTeam={props.onOpenTeam}
         />
       ) : (
         <MineSegment
@@ -142,7 +142,7 @@ export function ChallengesView(props: ChallengesViewProps) {
           sport={props.sport}
           canSwitch={props.canSwitch}
           onOpenChallenge={props.open.onOpenChallenge}
-          onGoToTeams={() => props.onTabChange("teams")}
+          onOpenTeam={props.onOpenTeam}
         />
       )}
     </View>

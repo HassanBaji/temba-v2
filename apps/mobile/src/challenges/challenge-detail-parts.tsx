@@ -269,6 +269,26 @@ export function ChallengeNote({ note }: { note: string }) {
   );
 }
 
+/** What the owning Team reads on a Challenge Temba posted, where the Proposals were. */
+export function ChallengeOnBoard({ line }: { line: string }) {
+  const palette = useTonePalette();
+  return (
+    <View
+      style={{
+        borderWidth: hairline,
+        borderColor: palette.rule,
+        borderRadius: radii.card,
+        paddingVertical: 16,
+        paddingHorizontal: 18,
+      }}
+    >
+      <Text size="meta" tone="muted">
+        {line}
+      </Text>
+    </View>
+  );
+}
+
 /** A small grey line under a card. */
 export function ChallengeFootnote({ children }: { children: string }) {
   return (

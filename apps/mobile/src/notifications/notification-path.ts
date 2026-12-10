@@ -9,6 +9,7 @@ import {
   gameRatePath,
 } from "../games/games-model";
 import { groupTierHistoryPath } from "../groups/groups-model";
+import { MAIDAN_REQUESTS_PATH } from "../maidan/maidan-model";
 import { ratingHistoryPath, ratingsPath } from "../profile/ratings-path";
 import { TEAMS_PATH } from "../teams/teams-model";
 
@@ -75,7 +76,18 @@ const CHALLENGE_TYPES = new Set([
   "challenge_rematch_nudge",
 ]);
 
-/** Where a Notification opens in the App; the web mapping, on mobile routes. */
+const REQUEST_TYPES = new Set([
+  "challenge_request_agreed",
+  "challenge_request_suggested",
+  "challenge_request_declined",
+  "challenge_request_expired",
+]);
+
+/**
+ * Where a Notification opens in the App; the web mapping, on mobile routes.
+ * What an Operator is told about a Challenge request opens nothing here: the
+ * queue is on the web.
+ */
 export function notificationPath(item: {
   type: string;
   group: { id: string } | null;
@@ -124,6 +136,14 @@ export function notificationPath(item: {
   }
   if (item.type === "challenge_expired") {
     return MINE_PATH;
+  }
+  if (REQUEST_TYPES.has(item.type)) {
+    return MAIDAN_REQUESTS_PATH;
+  }
+  if (item.type === "challenge_request_posted") {
+    return item.challenge
+      ? challengePath(item.challenge.id)
+      : MAIDAN_REQUESTS_PATH;
   }
   if (item.type === "history_linked") {
     return `/games${gamesHubTabQuery("history")}`;
