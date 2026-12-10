@@ -1,16 +1,21 @@
 "use client";
 
 import { BellIcon } from "lucide-react";
+import { useState } from "react";
 
 import { GroupTierCard } from "~/components/home/group-tier-card";
 import { HomeHeaderView } from "~/components/home/home-header";
 import { LevelCard } from "~/components/home/level-card";
 import { UpNextCardView } from "~/components/home/up-next-card";
 import { useLocale, useMessages } from "~/components/locale-provider";
-import { SportSheetBody } from "~/components/sport-context/sport-sheet";
+import {
+  SportSheetBody,
+  SportSheetDialog,
+} from "~/components/sport-context/sport-sheet";
 import { formatDayMonth } from "@repo/domain/format-game-start";
 import { homeGroupTierView } from "@repo/domain/home-group-tier";
 import { gameCardView } from "@repo/domain/home-up-next-card";
+import type { Sport } from "@repo/domain/sport";
 import { sportSheetRows } from "@repo/domain/sport-context";
 
 import {
@@ -45,6 +50,46 @@ function Column({ id, children }: { id: string; children: React.ReactNode }) {
   );
 }
 
+/** Home as one screen that switches: the header opens the sheet, and a pick redraws the card and the rating. */
+function Walkthrough({ dateLine }: { dateLine: string }) {
+  const locale = useLocale();
+  const [sport, setSport] = useState<Sport>("football");
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const preview = sport === "football" ? footballUpNext : padelUpNext;
+  const tierView = homeGroupTierView(groupTiers, locale);
+
+  return (
+    <Column id="walkthrough">
+      <HomeHeaderView
+        sport={sport}
+        dateLine={dateLine}
+        canSwitch
+        onSwitchSport={() => setSheetOpen(true)}
+        bell={<PreviewBell />}
+      />
+      <UpNextCardView
+        view={gameCardView(preview.item, SPORT_CONTEXT_PREVIEW_NOW, locale)}
+        sideSize={preview.sideSize}
+        hrefFor={nowhere}
+      />
+      {sport === "football" && tierView ? (
+        <GroupTierCard view={tierView} />
+      ) : (
+        <LevelCard level={padelLevel} sport="padel" />
+      )}
+      <SportSheetDialog
+        open={sheetOpen}
+        onClose={() => setSheetOpen(false)}
+        rows={sportSheetRows({ ...sportSheet, active: sport }, locale)}
+        onSelect={(next) => {
+          setSport(next);
+          setSheetOpen(false);
+        }}
+      />
+    </Column>
+  );
+}
+
 /** Home in the Sport context (ADR-0124), drawn from fixtures: nothing here reads the API. */
 export function SportContextPreviews() {
   const m = useMessages();
@@ -57,6 +102,8 @@ export function SportContextPreviews() {
 
   return (
     <div className="flex flex-col gap-16">
+      <Walkthrough dateLine={dateLine} />
+
       <div className="flex flex-wrap items-start gap-10">
         {(
           [

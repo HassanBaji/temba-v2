@@ -87,6 +87,51 @@ export function SportSheetBody({
   );
 }
 
+/** The sheet around its rows: a bottom sheet on a small screen, a dialog on a wide one. */
+export function SportSheetDialog({
+  open,
+  onClose,
+  rows,
+  onSelect,
+}: {
+  open: boolean;
+  onClose: () => void;
+  rows: readonly SportSheetRow[];
+  onSelect: (sport: Sport) => void;
+}) {
+  const m = useMessages();
+  return (
+    <ResponsiveDialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) {
+          onClose();
+        }
+      }}
+    >
+      <ResponsiveDialogContent
+        className="flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-[460px]"
+        showCloseButton={false}
+      >
+        <div className="flex items-start justify-between gap-4 px-[22px] pt-[22px]">
+          <ResponsiveDialogHeader className="min-w-0 p-0 text-start group-data-[vaul-drawer-direction=bottom]/drawer-content:text-start">
+            <ResponsiveDialogTitle className="font-expanded text-h1 leading-none tracking-[-0.03em]">
+              {m.sportContext.sheet.title}
+            </ResponsiveDialogTitle>
+            <ResponsiveDialogDescription className="text-meta leading-relaxed">
+              {m.sportContext.sheet.lead}
+            </ResponsiveDialogDescription>
+          </ResponsiveDialogHeader>
+          <CloseButton variant="boxed" onClick={onClose} />
+        </div>
+        <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain px-[22px] py-5 *:shrink-0">
+          <SportSheetBody rows={rows} onSelect={onSelect} />
+        </div>
+      </ResponsiveDialogContent>
+    </ResponsiveDialog>
+  );
+}
+
 /**
  * "Your sports": the one place the player switches the Sport context by hand
  * (ADR-0124). Picking a row says nothing: the toast is for automatic switches.
@@ -98,7 +143,6 @@ export function SportSheet({
   open: boolean;
   onClose: () => void;
 }) {
-  const m = useMessages();
   const locale = useLocale();
   const { sport, sports, groupSports, select } = useSportContext();
   const playsFootball = sports.includes("football");
@@ -127,39 +171,14 @@ export function SportSheet({
   );
 
   return (
-    <ResponsiveDialog
+    <SportSheetDialog
       open={open}
-      onOpenChange={(next) => {
-        if (!next) {
-          onClose();
-        }
+      onClose={onClose}
+      rows={rows}
+      onSelect={(next) => {
+        select(next);
+        onClose();
       }}
-    >
-      <ResponsiveDialogContent
-        className="flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-[460px]"
-        showCloseButton={false}
-      >
-        <div className="flex items-start justify-between gap-4 px-[22px] pt-[22px]">
-          <ResponsiveDialogHeader className="min-w-0 p-0 text-start group-data-[vaul-drawer-direction=bottom]/drawer-content:text-start">
-            <ResponsiveDialogTitle className="font-expanded text-h1 leading-none tracking-[-0.03em]">
-              {m.sportContext.sheet.title}
-            </ResponsiveDialogTitle>
-            <ResponsiveDialogDescription className="text-meta leading-relaxed">
-              {m.sportContext.sheet.lead}
-            </ResponsiveDialogDescription>
-          </ResponsiveDialogHeader>
-          <CloseButton variant="boxed" onClick={onClose} />
-        </div>
-        <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain px-[22px] py-5 *:shrink-0">
-          <SportSheetBody
-            rows={rows}
-            onSelect={(next) => {
-              select(next);
-              onClose();
-            }}
-          />
-        </div>
-      </ResponsiveDialogContent>
-    </ResponsiveDialog>
+    />
   );
 }
