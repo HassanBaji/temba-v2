@@ -123,7 +123,7 @@ export default function VersusPage({
     },
     locale,
   );
-  const actsForTeam = ready && (hub.data?.team.actingCount ?? 0) > 0;
+  const actsForTeam = ready && (hub.data?.team.askingCount ?? 0) > 0;
 
   return (
     <DashboardShell hidePageHeader hideMobileTopBar>

@@ -202,7 +202,7 @@ export const team = {
       invite: "Invite",
       inviteA11y: (name: string) => `Invite ${name}`,
       inviteNote: (name: string) =>
-        `${name} gets the invite in the app. The seat shows as waiting until they accept; you can request challenges meanwhile.`,
+        `${name} gets the invite in the app. The seat shows as waiting until they accept.`,
       newTitle: "Not on Temba yet",
       newLine: "Add them anyway. They don't need the app to be on the team.",
       unclaimedLine: "Not on Temba yet. Already added by phone elsewhere",

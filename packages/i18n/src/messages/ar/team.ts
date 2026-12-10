@@ -227,7 +227,7 @@ export const team = {
       invite: "دعوة",
       inviteA11y: (name: string) => `دعوة ${isolate(name)}`,
       inviteNote: (name: string) =>
-        `تصل الدعوة إلى ${isolate(name)} في التطبيق. يظهر المقعد بانتظار القبول حتى يقبل؛ ويمكنك طلب التحديات في الأثناء.`,
+        `تصل الدعوة إلى ${isolate(name)} في التطبيق. يظهر المقعد بانتظار القبول حتى يقبل.`,
       newTitle: "ليس على Temba بعد",
       newLine: "أضفه على أي حال. لا يحتاج إلى التطبيق ليكون في الفريق.",
       unclaimedLine: "ليس على Temba بعد. سبقت إضافته برقم الهاتف",

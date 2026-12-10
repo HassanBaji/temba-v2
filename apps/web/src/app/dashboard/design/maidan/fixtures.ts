@@ -221,6 +221,7 @@ export const footballHub: MaidanHubInput = {
       viewerActs: true,
     },
     actingCount: 1,
+    askingCount: 1,
     pendingInvites: 1,
   },
   play: {
@@ -259,6 +260,7 @@ export const padelHub: MaidanHubInput = {
       viewerActs: true,
     },
     actingCount: 2,
+    askingCount: 2,
     pendingInvites: 0,
   },
   play: {
@@ -277,7 +279,13 @@ export const padelHub: MaidanHubInput = {
 /** Design 2d: a player with no Team of the sport. */
 export const noTeamHub: MaidanHubInput = {
   sport: "football",
-  team: { count: 0, primary: null, actingCount: 0, pendingInvites: 0 },
+  team: {
+    count: 0,
+    primary: null,
+    actingCount: 0,
+    askingCount: 0,
+    pendingInvites: 0,
+  },
   play: footballHub.play,
   requests: NO_REQUESTS,
   operator: null,

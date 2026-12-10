@@ -22,6 +22,7 @@ const NO_TEAM: MaidanHubInput["team"] = {
   count: 0,
   primary: null,
   actingCount: 0,
+  askingCount: 0,
   pendingInvites: 0,
 };
 
@@ -46,6 +47,7 @@ function hub(overrides: Partial<MaidanHubInput> = {}): MaidanHubInput {
         viewerActs: true,
       },
       actingCount: 1,
+      askingCount: 1,
       pendingInvites: 0,
     },
     play: { versusOpen: 5, rushOpen: 3, nextRush: null },

@@ -149,7 +149,7 @@ export function ChallengesScreen() {
           open: openInSport.data?.challenges.length ?? null,
           mine: mineItems ? mineLiveCount(mineItems) : null,
         }}
-        canRequest={(hub.data?.team.actingCount ?? 0) > 0}
+        canRequest={(hub.data?.team.askingCount ?? 0) > 0}
         onRequest={() => router.push(MAIDAN_NEW_REQUEST_PATH)}
         onBack={leave}
         onOpenTeam={() => router.push(MAIDAN_TEAM_PATH)}

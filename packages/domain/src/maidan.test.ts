@@ -31,7 +31,13 @@ const SEEF = {
 function footballHub(overrides: HubOverrides = {}): MaidanHubInput {
   const base: MaidanHubInput = {
     sport: "football",
-    team: { count: 1, primary: GOOZ, actingCount: 1, pendingInvites: 0 },
+    team: {
+      count: 1,
+      primary: GOOZ,
+      actingCount: 1,
+      askingCount: 1,
+      pendingInvites: 0,
+    },
     play: {
       versusOpen: 5,
       rushOpen: 3,
@@ -85,7 +91,7 @@ function padelHub(overrides: HubOverrides = {}): MaidanHubInput {
   });
 }
 
-const NO_TEAM = { count: 0, primary: null, actingCount: 0 };
+const NO_TEAM = { count: 0, primary: null, actingCount: 0, askingCount: 0 };
 const NO_REQUESTS = { live: 0, needsAnswer: 0, suggestion: null };
 
 function keys(view: ReturnType<typeof maidanHubView>) {
@@ -131,10 +137,10 @@ describe("maidanHubView for a football captain", () => {
       {
         key: "requests",
         title: "Requests",
-        lines: ["2 with Temba", "1 needs your answer"],
+        lines: ["2 open", "1 needs your answer"],
         target: { kind: "requests" },
         pictureLabel: "A date and a place",
-        accessibilityLabel: "Requests, 2 with Temba, 1 needs your answer",
+        accessibilityLabel: "Requests, 2 open, 1 needs your answer",
       },
     ]);
   });
@@ -182,7 +188,7 @@ describe("maidanHubView for a football captain", () => {
 describe("maidanHubView needs you", () => {
   it("names the Team when the viewer acts for more than one", () => {
     const view = maidanHubView(
-      footballHub({ team: { count: 2, actingCount: 2 } }),
+      footballHub({ team: { count: 2, actingCount: 2, askingCount: 2 } }),
       NOW,
       "en",
     );
@@ -249,7 +255,11 @@ describe("maidanHubView sections", () => {
   it("shows no Requests to a member who acts for no Team", () => {
     const view = maidanHubView(
       footballHub({
-        team: { primary: { ...GOOZ, viewerActs: false }, actingCount: 0 },
+        team: {
+          primary: { ...GOOZ, viewerActs: false },
+          actingCount: 0,
+          askingCount: 0,
+        },
         requests: NO_REQUESTS,
       }),
       NOW,
@@ -273,7 +283,7 @@ describe("maidanHubView sections", () => {
     expect(view.sections.map((section) => section.lines)).toEqual([
       ["Gooz FC", "Squad of 14"],
       ["2 game modes", "Nothing open yet"],
-      ["Nothing with Temba", "Ask for a time and a place"],
+      ["Nothing open", "Ask for a time and a place"],
     ]);
     expect(view.actions[0]).toMatchObject({
       key: "join",
@@ -292,10 +302,7 @@ describe("maidanHubView sections", () => {
       "en",
     );
     expect(view.sections[1]?.lines).toEqual(["2 game modes", "1 game open"]);
-    expect(view.sections[2]?.lines).toEqual([
-      "3 with Temba",
-      "2 need your answer",
-    ]);
+    expect(view.sections[2]?.lines).toEqual(["3 open", "2 need your answer"]);
   });
 });
 
@@ -313,7 +320,7 @@ describe("maidanHubView for a player with no Team", () => {
     ]);
     expect(view.actions.map((action) => [action.title, action.line])).toEqual([
       ["Create a team", "Name it and add players by phone"],
-      ["Join a game", "8 open across Versus and Rush"],
+      ["Join a game", "3 games open"],
       ["Take a seat in Rush", "Fri 11 Dec, 7:30 PM, 4 seats left"],
     ]);
     expect(view.actions[0]).toMatchObject({
@@ -321,6 +328,36 @@ describe("maidanHubView for a player with no Team", () => {
       section: "team",
       target: { kind: "team_new" },
     });
+  });
+
+  it("tells an invited player that an invite waits", () => {
+    const view = maidanHubView(
+      footballHub({
+        team: { ...NO_TEAM, pendingInvites: 2 },
+        requests: NO_REQUESTS,
+      }),
+      NOW,
+      "en",
+    );
+    expect(view.sections[0]?.lines).toEqual([
+      "No team yet",
+      "2 invites to answer",
+    ]);
+  });
+
+  it("does not offer asking to a Team that is short of players", () => {
+    for (const [hub, line] of [
+      [footballHub, "Add players to ask"],
+      [padelHub, "Add your partner to ask"],
+    ] as const) {
+      const view = maidanHubView(
+        hub({ team: { askingCount: 0 }, requests: NO_REQUESTS }),
+        NOW,
+        "en",
+      );
+      expect(view.sections.at(-1)?.lines).toEqual(["Nothing open", line]);
+      expect(view.actions.map((action) => action.key)).not.toContain("request");
+    }
   });
 
   it("says pair on padel", () => {

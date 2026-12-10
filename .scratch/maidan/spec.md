@@ -195,12 +195,14 @@ The caller acts for the Team. Padel: the Team has both players and no `sideSize`
     } | null;
     /** Teams of the sport the viewer acts for. */
     actingCount: number;
+    /** Of those, the Teams with the players it takes to ask (padel both, football five). */
+    askingCount: number;
     pendingInvites: number;
   };
   play: {
-    /** Open posted Challenges of the sport. */
+    /** Open posted Challenges of the sport, other than the viewer's Teams'. */
     versusOpen: number;
-    /** Upcoming Rush games of the sport. */
+    /** Rush games still to start that the viewer can take a seat in: registration open, a seat free, not already in. */
     rushOpen: number;
     nextRush: { gameId: string; startsAt: Date; seatsLeft: number | null } | null;
   };
@@ -223,9 +225,10 @@ The caller acts for the Team. Padel: the Team has both players and no `sideSize`
 Pure, in `@repo/domain`, `locale` last. Both Apps render only these.
 
 - `maidan.ts`: `MAIDAN_SECTIONS`, `maidanHubView(hub, now, locale)` → `{ needsYou, sections, actions }`. A section is `{ key, title, lines: [string, string], target }`; an action is `{ key, title, line, section, target }`. `target` is a `MaidanTarget` each App maps to its own route: `team | team_home(teamId) | team_new | team_invite(teamId) | play | versus | rush | game(gameId) | requests | request_new | operator_queue`.
-  - Sections: My team (padel: My pair) and Play always; Requests when the viewer acts for a Team of the sport.
+  - Sections: My team (padel: My pair) and Play always; Requests when the viewer acts for a Team of the sport. A player with no Team and a Team invite reads that the invite waits. Requests reads how many are open, then what needs an answer, else the invitation to ask, else what the Team lacks to ask.
+  - Open counts are what the viewer could join: Versus counts only for someone who acts for a Team.
   - Needs you: an unanswered suggestion first; for an Operator, requests waiting.
-  - Actions: Join a game; Take a seat in Rush (when one is coming up); Request a challenge (acts for a Team); Add a player (football, acts, Roster not full); Start another pair (padel, has a pair); Create a team or pair (has none).
+  - Actions: Join a game; Take a seat in Rush (when one is coming up); Request a challenge (a Team the viewer acts for can ask); Add a player (football, acts, Roster not full); Start another pair (padel, has a pair); Create a team or pair (has none).
 - `maidan-play.ts`: `maidanModesView(hub, locale)`: the two mode cards.
 - `challenge-request-card.ts`: `challengeRequestCardView(row, now, locale)` → title, subline, stepper (three steps, each `done | current | todo`), footnote, `needsAnswer`, the Team's actions, and the closed line. `operatorRequestRowView(row, now, locale)` → the same facts with the Operator's actions.
 - `challenge-request-form.ts`: form state, defaults and problems for the request form; `requestRematchDefaults`.

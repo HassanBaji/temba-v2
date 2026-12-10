@@ -67,7 +67,7 @@ function joinMode(hub: MaidanHubInput): GameMode {
   return hub.play.versusOpen === 0 && hub.play.rushOpen > 0 ? "rush" : "versus";
 }
 
-/** The buttons above the mode cards: Join a game, and Request a challenge for someone who acts for a Team. */
+/** The buttons above the mode cards: Join a game, and Request a challenge for someone whose Team can ask. */
 export function maidanPlayActions(
   hub: MaidanHubInput,
   locale: Locale,
@@ -79,7 +79,7 @@ export function maidanPlayActions(
     target: { kind: joinMode(hub) },
     solid: true,
   };
-  if (hub.team.actingCount === 0) {
+  if (hub.team.askingCount === 0) {
     return [join];
   }
   return [

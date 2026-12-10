@@ -47,12 +47,14 @@ export type MaidanHubInput = {
     } | null;
     /** Teams of the sport the viewer acts for. */
     actingCount: number;
+    /** Of those, the Teams with the players it takes to ask for a game. */
+    askingCount: number;
     pendingInvites: number;
   };
   play: {
-    /** Open posted Challenges of the sport. */
+    /** Open posted Challenges of the sport, other than the viewer's Teams'. */
     versusOpen: number;
-    /** Upcoming Rush games of the sport. */
+    /** Rush games of the sport still to start that the viewer can take a seat in. */
     rushOpen: number;
     nextRush: {
       gameId: string;
@@ -128,7 +130,12 @@ function teamSection(hub: MaidanHubInput, locale: Locale): MaidanHubSection {
   const partner =
     (primary?.otherMemberNames[0] ?? "").trim() || m.team.memberFallback;
   const lines: [string, string] = !primary
-    ? [copy.noneTitle[hub.sport], copy.noneLine]
+    ? [
+        copy.noneTitle[hub.sport],
+        hub.team.pendingInvites > 0
+          ? copy.invited(hub.team.pendingInvites)
+          : copy.noneLine,
+      ]
     : hub.sport === "football"
       ? [primary.displayName, copy.squad(primary.rosterCount)]
       : [
@@ -148,13 +155,18 @@ function teamSection(hub: MaidanHubInput, locale: Locale): MaidanHubSection {
   };
 }
 
+/** What the viewer could join: Versus counts only for someone who acts for a Team. */
+function openToViewer(hub: MaidanHubInput) {
+  return (
+    (hub.team.actingCount > 0 ? hub.play.versusOpen : 0) + hub.play.rushOpen
+  );
+}
+
 function playSection(hub: MaidanHubInput, locale: Locale): MaidanHubSection {
   const copy = messagesFor(locale).maidan.sections.play;
   const lines: [string, string] = [
     copy.modes(GAME_MODES.length),
-    hub.team.count === 0
-      ? copy.rushOpen
-      : copy.open(hub.play.versusOpen + hub.play.rushOpen),
+    hub.team.count === 0 ? copy.rushOpen : copy.open(openToViewer(hub)),
   ];
   return {
     key: "play",
@@ -172,10 +184,12 @@ function requestsSection(
 ): MaidanHubSection {
   const copy = messagesFor(locale).maidan.sections.requests;
   const lines: [string, string] = [
-    copy.withTemba(hub.requests.live),
+    copy.open(hub.requests.live),
     hub.requests.needsAnswer > 0
       ? copy.needsAnswer(hub.requests.needsAnswer)
-      : copy.ask,
+      : hub.team.askingCount > 0
+        ? copy.ask
+        : copy.cannotAsk[hub.sport],
   ];
   return {
     key: "requests",
@@ -288,8 +302,9 @@ function teamActions(hub: MaidanHubInput, locale: Locale): ActionDraft[] {
 /**
  * The Maidan hub (design 1a, 2a, 2d): the one row that needs the viewer, the
  * sections with their two lines, and the actions that fit them. Requests is
- * there only for someone who acts for a Team of the sport. A player with no
- * Team reads Create a team first.
+ * there only for someone who acts for a Team of the sport, and asking only
+ * once one of those Teams has its players. A player with no Team reads Create
+ * a team first.
  */
 export function maidanHubView(hub: MaidanHubInput, now: Date, locale: Locale) {
   const copy = messagesFor(locale).maidan.actions;
@@ -312,19 +327,22 @@ export function maidanHubView(hub: MaidanHubInput, now: Date, locale: Locale) {
   const join: ActionDraft = {
     key: "join",
     title: copy.join.title,
-    line: copy.join.line(hub.play.versusOpen + hub.play.rushOpen),
+    line: acts
+      ? copy.join.line(openToViewer(hub))
+      : messagesFor(locale).maidan.modes.rush.open(hub.play.rushOpen),
     section: "play",
     target: { kind: "play" },
   };
-  const request: ActionDraft | null = acts
-    ? {
-        key: "request",
-        title: copy.request.title,
-        line: copy.request.line,
-        section: "requests",
-        target: { kind: "request_new" },
-      }
-    : null;
+  const request: ActionDraft | null =
+    hub.team.askingCount > 0
+      ? {
+          key: "request",
+          title: copy.request.title,
+          line: copy.request.line,
+          section: "requests",
+          target: { kind: "request_new" },
+        }
+      : null;
   const actions = [
     create,
     join,

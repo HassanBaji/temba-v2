@@ -20,6 +20,7 @@ function hub(overrides: Partial<MaidanHubInput> = {}): MaidanHubInput {
         viewerActs: true,
       },
       actingCount: 1,
+      askingCount: 1,
       pendingInvites: 0,
     },
     play: { versusOpen: 5, rushOpen: 3, nextRush: null },

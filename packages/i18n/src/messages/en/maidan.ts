@@ -35,6 +35,11 @@ export const maidan = {
       waitingPartner: "Waiting for your partner",
       noneTitle: { football: "No team yet", padel: "No pair yet" },
       noneLine: "Create or join one",
+      invited: (n: number) =>
+        plural("en", n, {
+          one: "1 invite to answer",
+          other: "{n} invites to answer",
+        }),
       picture: { football: "A team", padel: "A pair" },
     },
     play: {
@@ -53,14 +58,17 @@ export const maidan = {
     },
     requests: {
       title: "Requests",
-      withTemba: (n: number) =>
-        n === 0 ? "Nothing with Temba" : `${n} with Temba`,
+      open: (n: number) => (n === 0 ? "Nothing open" : `${n} open`),
       needsAnswer: (n: number) =>
         plural("en", n, {
           one: "1 needs your answer",
           other: "{n} need your answer",
         }),
       ask: "Ask for a time and a place",
+      cannotAsk: {
+        football: "Add players to ask",
+        padel: "Add your partner to ask",
+      },
       picture: "A date and a place",
     },
   },

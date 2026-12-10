@@ -43,7 +43,13 @@ const NO_REQUESTS = { live: 0, needsAnswer: 0, suggestion: null };
 function emptyHub(sport: Sport) {
   return {
     sport,
-    team: { count: 0, primary: null, actingCount: 0, pendingInvites: 0 },
+    team: {
+      count: 0,
+      primary: null,
+      actingCount: 0,
+      askingCount: 0,
+      pendingInvites: 0,
+    },
     play: { versusOpen: 0, rushOpen: 0, nextRush: null },
     requests: NO_REQUESTS,
     operator: null,
@@ -140,6 +146,7 @@ describe("maidan.hub", () => {
           viewerActs: false,
         },
         actingCount: 0,
+        askingCount: 0,
         pendingInvites: 0,
       });
       expect([...forMember.team.primary!.otherMemberNames].sort()).toEqual([
@@ -157,6 +164,7 @@ describe("maidan.hub", () => {
         count: 1,
         primary: { id: gooz.team.id, rosterCount: 7, viewerActs: true },
         actingCount: 1,
+        askingCount: 1,
       });
       expect(forCaptain.team.primary!.otherMemberNames).toHaveLength(6);
       expect(forCaptain.team.primary!.otherMemberNames).not.toContain(
@@ -209,6 +217,7 @@ describe("maidan.hub", () => {
           viewerActs: true,
         },
         actingCount: 2,
+        askingCount: 0,
         pendingInvites: 0,
       });
       expect([...forViewer.team.primary!.otherMemberNames].sort()).toEqual([
@@ -222,6 +231,7 @@ describe("maidan.hub", () => {
         count: 2,
         primary: { id: newStars.id, viewerActs: true, rosterCount: 2 },
         actingCount: 1,
+        askingCount: 0,
       });
 
       await database.delete(teams).where(eq(teams.id, newStars.id));
@@ -229,6 +239,7 @@ describe("maidan.hub", () => {
         count: 1,
         primary: { id: oldBoys.id, viewerActs: false, rosterCount: 3 },
         actingCount: 0,
+        askingCount: 0,
       });
     });
   });
@@ -274,6 +285,7 @@ describe("maidan.hub", () => {
           viewerActs: true,
         },
         actingCount: 1,
+        askingCount: 1,
         pendingInvites: 0,
       });
       expect((await hub(ali!)).team.primary).toMatchObject({
@@ -437,7 +449,7 @@ describe("maidan.hub", () => {
     });
   });
 
-  it("counts the Rush games still to start and offers the soonest one with a seat the viewer has not taken", async () => {
+  it("counts the Rush games the viewer can still take a seat in, and offers the soonest", async () => {
     await withDb(async ({ database, db }) => {
       const [operator, viewer, other, a, b, c, d] = await makeUsers(
         database,
@@ -490,12 +502,12 @@ describe("maidan.hub", () => {
 
       expect(await play(viewer!, "padel")).toEqual({
         versusOpen: 0,
-        rushOpen: 6,
+        rushOpen: 2,
         nextRush: { gameId: open.id, startsAt: open.startsAt, seatsLeft: 3 },
       });
       expect(await play(other!, "padel")).toEqual({
         versusOpen: 0,
-        rushOpen: 6,
+        rushOpen: 3,
         nextRush: { gameId: mine.id, startsAt: mine.startsAt, seatsLeft: 3 },
       });
       expect(

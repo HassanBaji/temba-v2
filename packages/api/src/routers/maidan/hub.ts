@@ -77,6 +77,24 @@ function rosterOf(database: DbClient, teamId: string) {
     .orderBy(asc(teamMembers.createdAt));
 }
 
+/** Of these Teams, how many have the players it takes to ask for a game. */
+async function completeTeamCount(
+  database: DbClient,
+  teamIds: readonly string[],
+  sport: Sport,
+) {
+  if (teamIds.length === 0) {
+    return 0;
+  }
+  const rows = await database
+    .select({ teamId: teamMembers.teamId, count: count() })
+    .from(teamMembers)
+    .where(inArray(teamMembers.teamId, [...teamIds]))
+    .groupBy(teamMembers.teamId);
+  const { completeAt } = teamRosterRule(sport);
+  return rows.filter((row) => row.count >= completeAt).length;
+}
+
 async function pendingInviteCount(
   database: DbClient,
   userId: string,
@@ -217,10 +235,11 @@ async function requestsWaitingForTemba(database: DbClient, now: Date) {
 /**
  * The Maidan hub for one sport, as `maidanHubView` reads it. Team: the
  * viewer's Teams of the sport (on the Roster, or acted for), the oldest one
- * they act for, else the oldest they are on, and their pending Team invites.
- * Play: the open posted Challenges of other Teams, and the Rush games still
- * to start, with the soonest one the viewer can take a seat in. Requests: of
- * the Teams the viewer acts for. Operators also get the count of requests
+ * they act for, else the oldest they are on, how many of the Teams they act
+ * for can ask for a game, and their pending Team invites. Play: the open
+ * posted Challenges of other Teams, and the Rush games still to start that
+ * the viewer can take a seat in, with the soonest. Requests: of the Teams the
+ * viewer acts for. Operators also get the count of requests
  * waiting for Temba, across both sports.
  */
 export async function maidanHub(
@@ -246,26 +265,35 @@ export async function maidanHub(
   ];
   const primary = actingTeams[0] ?? memberTeams[0] ?? null;
 
-  const [roster, pendingInvites, versusOpen, rush, requests, waiting] =
-    await Promise.all([
-      primary ? rosterOf(database, primary.id) : [],
-      pendingInviteCount(database, userId, sport),
-      openVersusCount(database, sport, teamIds, now),
-      listRush(database, { userId, sport, now, locale: args.locale }),
-      teamRequests(database, actingIds, now),
-      args.isOperator ? requestsWaitingForTemba(database, now) : null,
-    ]);
+  const [
+    roster,
+    askingCount,
+    pendingInvites,
+    versusOpen,
+    rush,
+    requests,
+    waiting,
+  ] = await Promise.all([
+    primary ? rosterOf(database, primary.id) : [],
+    completeTeamCount(database, actingIds, sport),
+    pendingInviteCount(database, userId, sport),
+    openVersusCount(database, sport, teamIds, now),
+    listRush(database, { userId, sport, now, locale: args.locale }),
+    teamRequests(database, actingIds, now),
+    args.isOperator ? requestsWaitingForTemba(database, now) : null,
+  ]);
 
-  const upcomingRush = rush.filter(
-    (game) => game.startTime.getTime() > now.getTime(),
-  );
-  const nextRush = upcomingRush.find(
+  const openRush = rush.filter(
     (game) =>
+      game.startTime.getTime() > now.getTime() &&
       game.registrationStatus === "open" &&
       !game.isRegistered &&
       !game.isSeated &&
-      !game.isWaitlisted,
+      !game.isWaitlisted &&
+      (game.playersAllowed == null ||
+        game.registeredUserCount < game.playersAllowed),
   );
+  const [nextRush] = openRush;
 
   return {
     sport,
@@ -287,11 +315,12 @@ export async function maidanHub(
           }
         : null,
       actingCount: actingIds.length,
+      askingCount,
       pendingInvites,
     },
     play: {
       versusOpen,
-      rushOpen: upcomingRush.length,
+      rushOpen: openRush.length,
       nextRush: nextRush
         ? {
             gameId: nextRush.id,

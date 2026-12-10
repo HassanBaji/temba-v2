@@ -59,6 +59,14 @@ export const maidan = {
       waitingPartner: "بانتظار شريكك",
       noneTitle: { football: "لا فريق بعد", padel: "لا ثنائي بعد" },
       noneLine: "أنشئ واحدًا أو انضم إلى واحد",
+      invited: (n: number) =>
+        plural("ar", n, {
+          one: "دعوة واحدة بانتظار ردّك",
+          two: "دعوتان بانتظار ردّك",
+          few: "{n} دعوات بانتظار ردّك",
+          many: "{n} دعوة بانتظار ردّك",
+          other: "{n} دعوة بانتظار ردّك",
+        }),
       picture: { football: "فريق", padel: "ثنائي" },
     },
     play: {
@@ -80,15 +88,15 @@ export const maidan = {
     },
     requests: {
       title: "الطلبات",
-      withTemba: (n: number) =>
+      open: (n: number) =>
         n === 0
-          ? "لا شيء لدى تمبا"
+          ? "لا طلبات مفتوحة"
           : plural("ar", n, {
-              one: "طلب واحد لدى تمبا",
-              two: "طلبان لدى تمبا",
-              few: "{n} طلبات لدى تمبا",
-              many: "{n} طلبًا لدى تمبا",
-              other: "{n} طلب لدى تمبا",
+              one: "طلب واحد مفتوح",
+              two: "طلبان مفتوحان",
+              few: "{n} طلبات مفتوحة",
+              many: "{n} طلبًا مفتوحًا",
+              other: "{n} طلب مفتوح",
             }),
       needsAnswer: (n: number) =>
         plural("ar", n, {
@@ -99,6 +107,10 @@ export const maidan = {
           other: "{n} طلب بانتظار ردّك",
         }),
       ask: "اطلب وقتًا ومكانًا",
+      cannotAsk: {
+        football: "أضف لاعبين لتطلب",
+        padel: "أضف شريكك لتطلب",
+      },
       picture: "تاريخ ومكان",
     },
   },

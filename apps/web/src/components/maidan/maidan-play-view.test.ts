@@ -36,6 +36,7 @@ function hub({ teams, acts, versus, rush }: Standing): MaidanHubInput {
             }
           : null,
       actingCount: acts,
+      askingCount: acts,
       pendingInvites: 0,
     },
     play: { versusOpen: versus, rushOpen: rush, nextRush: null },

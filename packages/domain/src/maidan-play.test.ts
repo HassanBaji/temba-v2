@@ -18,6 +18,7 @@ function hub(
       count: overrides.teams ?? 1,
       primary: null,
       actingCount: overrides.acting ?? 1,
+      askingCount: overrides.acting ?? 1,
       pendingInvites: 0,
     },
     play: {
