@@ -2,7 +2,9 @@ import type { Locale } from "@repo/i18n/locale";
 import { messagesFor } from "@repo/i18n/messages";
 
 import {
+  challengeIneligibleLine,
   challengePostedLines,
+  type ChallengeIneligibleReason,
   type ChallengePostedTerms,
 } from "./challenge-card";
 import {
@@ -483,6 +485,7 @@ export type PostedAcceptInput = {
   posted?: ChallengePostedTerms | null;
   viewer: {
     eligibleTeams: readonly { id: string; displayName: string }[];
+    ineligibleReason?: ChallengeIneligibleReason | null;
   };
 };
 
@@ -495,9 +498,10 @@ export type PostedAcceptTerm = {
 /**
  * The sheet Accept opens on a posted Challenge (ADR-0125): "Play Gooz FC?",
  * the terms Temba set, the viewer's Teams that may accept, the first one
- * picked, and "Accept, make it a game". A viewer with no Team that may accept
- * reads why, with the way to create one. Null on a Challenge that takes
- * Proposals.
+ * picked, and "Accept, make it a game". When none may accept, the button
+ * gives way to why: `blocked` for a viewer whose Team does not qualify,
+ * `noTeam` with the way to create one for a viewer with no Team of the sport.
+ * Null on a Challenge that takes Proposals.
  */
 export function postedAcceptView(card: PostedAcceptInput, locale: Locale) {
   if (!card.posted) {
@@ -521,6 +525,8 @@ export function postedAcceptView(card: PostedAcceptInput, locale: Locale) {
     label: team.displayName,
   }));
   const createTeam: MaidanTarget = { kind: "team_new" };
+  const reason = card.viewer.ineligibleReason ?? "no_team";
+  const hasTeam = reason !== "no_team";
   return {
     title: copy.accept.title(card.team.displayName),
     description: copy.accept.description[card.sport],
@@ -531,8 +537,12 @@ export function postedAcceptView(card: PostedAcceptInput, locale: Locale) {
     pickTeam: teams.length > 1,
     confirmLabel: copy.accept.confirm,
     toast: m.challenge.proposal.confirmed,
+    blocked:
+      teams.length === 0 && hasTeam
+        ? challengeIneligibleLine(reason, card, locale)
+        : null,
     noTeam:
-      teams.length === 0
+      teams.length === 0 && !hasTeam
         ? {
             line: copy.noTeam[card.sport],
             actionLabel: m.maidan.actions.create.title[card.sport],

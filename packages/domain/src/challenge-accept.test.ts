@@ -267,6 +267,7 @@ describe("the Accept sheet of a Challenge Temba posted", () => {
       pickTeam: false,
       confirmLabel: "Accept, make it a game",
       toast: "It's a game",
+      blocked: null,
       noTeam: null,
     });
   });
@@ -294,21 +295,64 @@ describe("the Accept sheet of a Challenge Temba posted", () => {
     });
   });
 
-  it("says what is missing and where to create it when no Team may accept", () => {
-    const view = postedAcceptView(
-      postedChallenge({ viewer: { eligibleTeams: [] } }),
-      "en",
-    );
-    expect(view).toMatchObject({
+  it("says what is missing and where to create it when the viewer has no Team of the sport", () => {
+    const noTeam = {
+      line: "You need a football team to accept",
+      actionLabel: "Create a team",
+      target: { kind: "team_new" },
+    };
+    for (const viewer of [
+      { eligibleTeams: [] },
+      { eligibleTeams: [], ineligibleReason: null },
+      { eligibleTeams: [], ineligibleReason: "no_team" as const },
+    ]) {
+      expect(postedAcceptView(postedChallenge({ viewer }), "en")).toMatchObject(
+        {
+          teams: [],
+          defaultTeamId: null,
+          pickTeam: false,
+          blocked: null,
+          noTeam,
+        },
+      );
+    }
+  });
+
+  it("says why when the viewer's Team may not accept, with nothing to create", () => {
+    const blocked = (
+      ineligibleReason: NonNullable<
+        PostedAcceptInput["viewer"]["ineligibleReason"]
+      >,
+    ) =>
+      postedAcceptView(
+        postedChallenge({ viewer: { eligibleTeams: [], ineligibleReason } }),
+        "en",
+      );
+
+    expect(blocked("roster_short")).toMatchObject({
       teams: [],
       defaultTeamId: null,
-      pickTeam: false,
-      noTeam: {
-        line: "You need a football team to accept",
-        actionLabel: "Create a team",
-        target: { kind: "team_new" },
-      },
+      blocked: "Your Roster is short for 7-a-side",
+      noTeam: null,
     });
+    expect(blocked("level_outside")?.blocked).toBe(
+      "Your Team Level is outside the level wanted",
+    );
+    expect(blocked("shares_member")?.blocked).toBe(
+      "Your Team shares a player with this one",
+    );
+    expect(blocked("own")?.blocked).toBe("Your Team's challenge");
+    expect(
+      postedAcceptView(
+        postedChallenge({
+          viewer: {
+            eligibleTeams: [{ id: "hidd", displayName: "Hidd United" }],
+            ineligibleReason: null,
+          },
+        }),
+        "en",
+      ),
+    ).toMatchObject({ blocked: null, noTeam: null });
   });
 
   it("says pair on padel, with no Format, Court or price to list", () => {
