@@ -1,6 +1,6 @@
 import { useLocalSearchParams } from "expo-router";
 
-import { ChallengeDetailScreen } from "../../../src/challenges/challenge-detail-screen";
+import { ChallengeDetailScreen } from "../../../../src/challenges/challenge-detail-screen";
 
 export default function Challenge() {
   const { id, accept } = useLocalSearchParams<{

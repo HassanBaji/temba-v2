@@ -9,14 +9,15 @@ import { challengesTabQuery } from "@repo/domain/challenges-tab";
 import { sportOrDefault, type Sport } from "@repo/domain/sport";
 import type { Locale } from "@repo/i18n/locale";
 
+import { MAIDAN_PATH } from "../maidan/maidan-model";
 import type { RouterOutputs } from "../trpc/react";
 
-export const CHALLENGES_PATH = "/challenges";
-export const NEW_CHALLENGE_PATH = "/challenges/new";
-export const MINE_PATH = `/challenges${challengesTabQuery("mine")}`;
+export const CHALLENGES_PATH = MAIDAN_PATH;
+export const NEW_CHALLENGE_PATH = `${MAIDAN_PATH}/new`;
+export const MINE_PATH = `${MAIDAN_PATH}${challengesTabQuery("mine")}`;
 
 export function challengePath(challengeId: string) {
-  return `/challenges/${challengeId}`;
+  return `${MAIDAN_PATH}/challenges/${challengeId}`;
 }
 
 /** The detail with the Accept sheet already up. */

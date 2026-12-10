@@ -1,16 +1,21 @@
 import { challengesTabQuery } from "@repo/domain/challenges-tab";
 
-/** Teams live in Challenges › Teams; a Team's own screens nest under the Challenges tab. */
-export const TEAMS_PATH = `/challenges${challengesTabQuery("teams")}`;
-export const NEW_TEAM_PATH = "/challenges/teams/new";
+import { MAIDAN_PATH } from "../maidan/maidan-model";
+
+/**
+ * Teams are listed on the Teams segment of the Maidan tab's root; a Team's own
+ * screens nest under the tab.
+ */
+export const TEAMS_PATH = `${MAIDAN_PATH}${challengesTabQuery("teams")}`;
+export const NEW_TEAM_PATH = `${MAIDAN_PATH}/teams/new`;
 
 export function teamPath(teamId: string) {
-  return `/challenges/teams/${teamId}`;
+  return `${MAIDAN_PATH}/teams/${teamId}`;
 }
 
 /** The post form with this Team chosen. */
 export function postChallengePath(teamId: string) {
-  return `/challenges/new?${new URLSearchParams({ team: teamId }).toString()}`;
+  return `${MAIDAN_PATH}/new?${new URLSearchParams({ team: teamId }).toString()}`;
 }
 
 /** Create team, tagged to `groupId` when given. */

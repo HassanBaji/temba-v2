@@ -119,7 +119,7 @@ export function ChallengesView(props: ChallengesViewProps) {
     <View style={{ gap: HEADER_GAP }}>
       <ScreenHeader
         eyebrow={<SportEyebrow />}
-        title={m.common.challenges}
+        title={m.common.maidan}
         actions={<PostButton onPress={props.open.onPost} />}
       />
       <SegmentBar

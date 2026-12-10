@@ -68,19 +68,19 @@ describe("notificationPath", () => {
     }
   });
 
-  it("opens Challenges for Challenge notifications", () => {
+  it("opens Maidan for Challenge and Team notifications", () => {
     expect(
       notificationPath({
         type: "challenge_proposal_received",
         group: null,
         challenge,
       }),
-    ).toBe("/challenges/c1");
+    ).toBe("/maidan/challenges/c1");
     expect(
       notificationPath({ type: "team_invite_received", group: null }),
-    ).toBe("/challenges?tab=teams");
+    ).toBe("/maidan?tab=teams");
     expect(notificationPath({ type: "challenge_expired", group: null })).toBe(
-      "/challenges?tab=mine",
+      "/maidan?tab=mine",
     );
   });
 

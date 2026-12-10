@@ -7,6 +7,7 @@ import {
   boardQuery,
   challengeAcceptPath,
   challengePath,
+  CHALLENGES_PATH,
   MINE_PATH,
   mineItemsInSport,
   mineLiveCount,
@@ -19,12 +20,13 @@ import {
 } from "./challenges-model";
 
 describe("challenge paths", () => {
-  it("nest under the Challenges tab", () => {
-    expect(challengePath("c1")).toBe("/challenges/c1");
-    expect(challengeAcceptPath("c1")).toBe("/challenges/c1?accept=1");
-    expect(NEW_CHALLENGE_PATH).toBe("/challenges/new");
-    expect(MINE_PATH).toBe("/challenges?tab=mine");
-    expect(rematchPath("t1", "t2")).toBe("/challenges/new?team=t1&rematch=t2");
+  it("nest under the Maidan tab", () => {
+    expect(CHALLENGES_PATH).toBe("/maidan");
+    expect(challengePath("c1")).toBe("/maidan/challenges/c1");
+    expect(challengeAcceptPath("c1")).toBe("/maidan/challenges/c1?accept=1");
+    expect(NEW_CHALLENGE_PATH).toBe("/maidan/new");
+    expect(MINE_PATH).toBe("/maidan?tab=mine");
+    expect(rematchPath("t1", "t2")).toBe("/maidan/new?team=t1&rematch=t2");
   });
 });
 

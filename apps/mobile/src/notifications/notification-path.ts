@@ -1,7 +1,7 @@
-import { challengesTabQuery } from "@repo/domain/challenges-tab";
 import { gamesHubTabQuery } from "@repo/domain/games-hub-tab";
 import { isSport } from "@repo/domain/sport";
 
+import { challengePath, MINE_PATH } from "../challenges/challenges-model";
 import {
   footballPickRoomPath,
   gamePath,
@@ -10,6 +10,7 @@ import {
 } from "../games/games-model";
 import { groupTierHistoryPath } from "../groups/groups-model";
 import { ratingHistoryPath, ratingsPath } from "../profile/ratings-path";
+import { TEAMS_PATH } from "../teams/teams-model";
 
 const GROUP_TYPES = new Set(["group_member_joined", "tier_band_changed"]);
 
@@ -116,13 +117,13 @@ export function notificationPath(item: {
     return gamePath(item.game.id);
   }
   if (item.type === "team_invite_received") {
-    return `/challenges${challengesTabQuery("teams")}`;
+    return TEAMS_PATH;
   }
   if (item.challenge && CHALLENGE_TYPES.has(item.type)) {
-    return `/challenges/${item.challenge.id}`;
+    return challengePath(item.challenge.id);
   }
   if (item.type === "challenge_expired") {
-    return `/challenges${challengesTabQuery("mine")}`;
+    return MINE_PATH;
   }
   if (item.type === "history_linked") {
     return `/games${gamesHubTabQuery("history")}`;

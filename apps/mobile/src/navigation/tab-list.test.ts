@@ -1,14 +1,19 @@
 import { messagesFor } from "@repo/i18n/messages";
 import { describe, expect, it } from "vitest";
 
-import { stackMissingRoot, tabBarHidden, visibleTabs } from "./tab-list";
+import {
+  MARKED_TAB,
+  stackMissingRoot,
+  tabBarHidden,
+  visibleTabs,
+} from "./tab-list";
 
 describe("visibleTabs", () => {
-  it("shows Home, Games, Challenges, Groups and Profile", () => {
+  it("shows Home, Games, Maidan, Groups and Profile", () => {
     expect(visibleTabs(messagesFor("en")).map((tab) => tab.title)).toEqual([
       "Home",
       "Games",
-      "Challenges",
+      "Maidan",
       "Groups",
       "Profile",
     ]);
@@ -18,10 +23,17 @@ describe("visibleTabs", () => {
     expect(visibleTabs(messagesFor("ar")).map((tab) => tab.title)).toEqual([
       "الرئيسية",
       "المباريات",
-      "التحديات",
+      "الميدان",
       "المجموعات",
       "الملف الشخصي",
     ]);
+  });
+
+  it("marks Maidan, the middle tab, and no other", () => {
+    const slots = visibleTabs(messagesFor("en")).map((tab) => tab.slot);
+    expect(MARKED_TAB).toBe("maidan");
+    expect(slots.filter((slot) => slot === MARKED_TAB)).toHaveLength(1);
+    expect(slots.indexOf(MARKED_TAB)).toBe((slots.length - 1) / 2);
   });
 });
 
@@ -65,19 +77,29 @@ describe("tabBarHidden", () => {
     );
   });
 
-  it("keeps the tab bar on the Challenges segments, Teams, Player profiles and Series pages", () => {
-    expect(tabBarHidden(["(app)", "challenges"])).toBe(false);
-    expect(tabBarHidden(["(app)", "challenges", "teams", "[id]"])).toBe(false);
-    expect(tabBarHidden(["(app)", "challenges", "teams", "new"])).toBe(false);
-    expect(
-      tabBarHidden(["(app)", "challenges", "players", "[userId]", "matches"]),
-    ).toBe(false);
-    expect(tabBarHidden(["(app)", "challenges", "series", "[id]"])).toBe(false);
+  it("keeps the tab bar, and the marked block with it, on the Maidan hub and its sections", () => {
+    expect(tabBarHidden(["(app)", "maidan"])).toBe(false);
+    expect(tabBarHidden(["(app)", "maidan", "team"])).toBe(false);
+    expect(tabBarHidden(["(app)", "maidan", "play"])).toBe(false);
+    expect(tabBarHidden(["(app)", "maidan", "play", "versus"])).toBe(false);
+    expect(tabBarHidden(["(app)", "maidan", "play", "rush"])).toBe(false);
+    expect(tabBarHidden(["(app)", "maidan", "requests"])).toBe(false);
   });
 
-  it("hides the tab bar on a Challenge's own screens", () => {
-    expect(tabBarHidden(["(app)", "challenges", "[id]"])).toBe(true);
-    expect(tabBarHidden(["(app)", "challenges", "new"])).toBe(true);
+  it("keeps the tab bar on Teams, Player profiles and Series pages under Maidan", () => {
+    expect(tabBarHidden(["(app)", "maidan", "teams"])).toBe(false);
+    expect(tabBarHidden(["(app)", "maidan", "teams", "[id]"])).toBe(false);
+    expect(tabBarHidden(["(app)", "maidan", "teams", "new"])).toBe(false);
+    expect(
+      tabBarHidden(["(app)", "maidan", "players", "[userId]", "matches"]),
+    ).toBe(false);
+    expect(tabBarHidden(["(app)", "maidan", "series", "[id]"])).toBe(false);
+  });
+
+  it("hides the tab bar on a Challenge's own screens and the request form", () => {
+    expect(tabBarHidden(["(app)", "maidan", "challenges", "[id]"])).toBe(true);
+    expect(tabBarHidden(["(app)", "maidan", "new"])).toBe(true);
+    expect(tabBarHidden(["(app)", "maidan", "requests", "new"])).toBe(true);
   });
 
   it("keeps the tab bar on the Book screen and My bookings in Profile", () => {

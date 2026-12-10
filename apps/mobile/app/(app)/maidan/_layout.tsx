@@ -1,5 +1,5 @@
 import { TabStack } from "../../../src/navigation/tab-stack";
 
-export default function ChallengesLayout() {
+export default function MaidanLayout() {
   return <TabStack />;
 }
