@@ -1,5 +1,5 @@
 import { and, eq } from "drizzle-orm";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
   challengeRequests,
@@ -23,7 +23,7 @@ import {
   type Fixture,
 } from "#src/challenges/challenges.test-support";
 
-import { maidanHub } from "./hub";
+import { hubViewerIsOperator, maidanHub } from "./hub";
 import { addRushGame } from "./maidan.test-support";
 
 type Database = Fixture["database"];
@@ -767,5 +767,27 @@ describe("maidan.hub", () => {
         },
       });
     });
+  });
+});
+
+describe("hubViewerIsOperator", () => {
+  it("asks Clerk only about a User the directory lists as an Operator, and lets Clerk decide", async () => {
+    const player = vi.fn(async () => ({ operator: true }));
+    expect(await hubViewerIsOperator({ isOperator: false }, player)).toBe(
+      false,
+    );
+    expect(player).not.toHaveBeenCalled();
+
+    const operator = vi.fn(async () => ({ operator: true }));
+    expect(await hubViewerIsOperator({ isOperator: true }, operator)).toBe(
+      true,
+    );
+    expect(operator).toHaveBeenCalledTimes(1);
+
+    for (const metadata of [{ operator: false }, {}, undefined]) {
+      expect(
+        await hubViewerIsOperator({ isOperator: true }, async () => metadata),
+      ).toBe(false);
+    }
   });
 });

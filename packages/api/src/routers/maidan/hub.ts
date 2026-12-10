@@ -311,6 +311,20 @@ export async function maidanHub(
   } satisfies MaidanHubInput;
 }
 
+/**
+ * Clerk decides who is an Operator; `user.is_operator` only finds them
+ * (ADR-0081). Reading the copy first keeps the Clerk read off the hub of
+ * every player who is not one.
+ */
+export async function hubViewerIsOperator(
+  appUser: { isOperator: boolean },
+  getPublicMetadata: () => Promise<Record<string, unknown> | undefined>,
+) {
+  return (
+    appUser.isOperator && isOperatorPublicMetadata(await getPublicMetadata())
+  );
+}
+
 export const hubProcedure = protectedProcedure
   .input(z.object({ sport: sportSchema }))
   .query(async ({ ctx, input }) => {
@@ -318,7 +332,7 @@ export const hubProcedure = protectedProcedure
     return maidanHub(ctx.db, {
       userId: appUser.id,
       sport: input.sport,
-      isOperator: isOperatorPublicMetadata(await ctx.getPublicMetadata()),
+      isOperator: await hubViewerIsOperator(appUser, ctx.getPublicMetadata),
       locale: ctx.locale,
     });
   });
