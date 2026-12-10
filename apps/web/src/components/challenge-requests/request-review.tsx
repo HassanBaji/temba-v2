@@ -7,19 +7,18 @@ import { useMessages } from "~/components/locale-provider";
 import { Button } from "~/components/ui/button";
 import { FormErrorSummary } from "~/components/ui/form-error-summary";
 import { Switch } from "~/components/ui/switch";
-import type { ChallengeCardView } from "@repo/domain/challenge-card";
 import type { ChallengeNudgeView } from "@repo/domain/challenge-form";
+import type { RequestReviewRow } from "@repo/domain/challenge-request-form";
 import { cn } from "~/lib/utils";
 
-import { ChallengeCardPreview } from "./challenge-card";
 import {
-  ChallengePostChip,
-  ChallengePostFooter,
-  ChallengePostGrid,
-  ChallengePostHeader,
-} from "./challenge-post-parts";
+  RequestFormChip,
+  RequestFormFooter,
+  RequestFormGrid,
+  RequestFormHeader,
+} from "./request-form-parts";
 
-/** "Also send it straight to a team you've played?" and the switch; which Team when there are several. */
+/** The Rematch question and its switch; which Team when the asking Team has played several. */
 function NudgeRow({
   nudge,
   onNudge,
@@ -47,51 +46,45 @@ function NudgeRow({
         />
       </div>
       {nudge.on && nudge.options.length > 1 ? (
-        <ChallengePostGrid label={nudge.teamsLabel} columns={2}>
+        <RequestFormGrid label={nudge.teamsLabel} columns={2}>
           {nudge.options.map((option) => (
-            <ChallengePostChip
+            <RequestFormChip
               key={option.value}
               label={option.label}
               selected={option.value === nudge.selected}
               onClick={() => onNudge(option.value)}
             />
           ))}
-        </ChallengePostGrid>
+        </RequestFormGrid>
       ) : null}
     </div>
   );
 }
 
-/** 3b: the card as the board will show it, what posting means, and the nudge. */
-export function ChallengePostReview({
-  card,
+/** What is asked, row by row, the Rematch question, and "Send to Temba". */
+export function RequestReview({
   rows,
   nudge,
   onNudge,
   error,
   pending,
   onEdit,
-  onPost,
+  onSend,
 }: {
-  card: ChallengeCardView;
-  rows: { key: string; label: string; value: string }[];
+  rows: readonly RequestReviewRow[];
   nudge: ChallengeNudgeView | null;
   onNudge: (teamId: string | null) => void;
   error: string | null;
   pending: boolean;
   onEdit: () => void;
-  onPost: () => void;
+  onSend: () => void;
 }) {
   const m = useMessages();
-  const copy = m.challenge.review;
+  const copy = m.challengeRequest.form;
   return (
     <>
-      <ChallengePostHeader title={copy.title} onBack={onEdit} />
+      <RequestFormHeader title={copy.review} onBack={onEdit} />
       <div className="space-y-[22px] pt-[22px]">
-        <section className="space-y-2.5">
-          <h2 className="text-meta text-muted-foreground">{copy.cardTitle}</h2>
-          <ChallengeCardPreview card={card} />
-        </section>
         <dl className="border-rule bg-paper rounded-card overflow-hidden border">
           {rows.map((row, index) => (
             <div
@@ -102,22 +95,24 @@ export function ChallengePostReview({
               )}
             >
               <dt className="text-muted-foreground shrink-0">{row.label}</dt>
-              <dd className="text-end">{row.value}</dd>
+              <dd className="min-w-0 break-words text-end">
+                {row.key === "note" ? <bdi>{row.value}</bdi> : row.value}
+              </dd>
             </div>
           ))}
         </dl>
         {nudge ? <NudgeRow nudge={nudge} onNudge={onNudge} /> : null}
         <FormErrorSummary message={error} />
       </div>
-      <ChallengePostFooter>
+      <RequestFormFooter>
         <Button
           type="button"
           size="lg"
           className="flex-1"
           pending={pending}
-          onClick={onPost}
+          onClick={onSend}
         >
-          {m.challenge.post.submit}
+          {copy.submit}
         </Button>
         <Button
           type="button"
@@ -126,9 +121,9 @@ export function ChallengePostReview({
           className="text-muted-foreground w-[104px] font-normal"
           onClick={onEdit}
         >
-          {m.challenge.post.edit}
+          {copy.edit}
         </Button>
-      </ChallengePostFooter>
+      </RequestFormFooter>
     </>
   );
 }

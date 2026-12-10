@@ -4,6 +4,7 @@ import { DashboardShell } from "~/components/dashboard-shell";
 import { getRequestMessages } from "~/lib/request-locale";
 
 import { MaidanPreviews } from "./maidan-previews";
+import { MaidanScreenPreviews } from "./maidan-screen-previews";
 
 export default async function MaidanDesignPreviewPage() {
   if (process.env.NODE_ENV !== "development") {
@@ -13,7 +14,10 @@ export default async function MaidanDesignPreviewPage() {
 
   return (
     <DashboardShell title={m.webMaidan.previewTitle} width="wide">
-      <MaidanPreviews />
+      <div className="flex flex-col gap-16">
+        <MaidanScreenPreviews />
+        <MaidanPreviews />
+      </div>
     </DashboardShell>
   );
 }

@@ -163,6 +163,14 @@ describe("notificationHref", () => {
         notificationHref({ type, group: null }),
         "/dashboard/maidan/requests",
       );
+      assert.equal(
+        notificationHref({
+          type,
+          group: null,
+          challengeRequest: { id: "r1" },
+        }),
+        "/dashboard/maidan/requests?request=r1",
+      );
     }
   });
 

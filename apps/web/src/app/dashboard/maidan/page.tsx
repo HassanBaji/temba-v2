@@ -1,17 +1,49 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { useState } from "react";
 
-import { DashboardRouteLoading } from "~/components/layout/dashboard-route-loading";
-import { MAIDAN_VERSUS_HREF } from "~/lib/maidan-paths";
+import { ErrorState } from "~/components/common/error-state";
+import { DashboardShell } from "~/components/dashboard-shell";
+import { useLocale, useMessages } from "~/components/locale-provider";
+import { MaidanHubSkeleton } from "~/components/maidan/maidan-hub-skeleton";
+import {
+  MaidanHubFrame,
+  MaidanHubView,
+} from "~/components/maidan/maidan-hub-view";
+import { useSportContext } from "~/components/sport-context/sport-context-provider";
+import { maidanHubView } from "@repo/domain/maidan";
+import { api } from "~/trpc/react";
 
-/** The hub is not built yet: until it is, Maidan opens on Versus. */
+/** The Maidan hub (ADR-0125) of the Sport context's sport. */
 export default function MaidanPage() {
-  const router = useRouter();
-  useEffect(() => {
-    router.replace(MAIDAN_VERSUS_HREF);
-  }, [router]);
+  const m = useMessages();
+  const locale = useLocale();
+  const { sport, ready } = useSportContext();
+  const [now] = useState(() => new Date());
+  const hub = api.maidan.hub.useQuery({ sport }, { enabled: ready });
 
-  return <DashboardRouteLoading />;
+  return (
+    <DashboardShell hidePageHeader hideMobileTopBar>
+      {hub.data ? (
+        <MaidanHubView
+          view={maidanHubView(hub.data, now, locale)}
+          sport={hub.data.sport}
+        />
+      ) : (
+        <MaidanHubFrame sport={ready ? sport : null}>
+          {hub.error ? (
+            <ErrorState
+              title={m.maidan.hub.errorTitle}
+              error={hub.error}
+              onRetry={() => {
+                void hub.refetch();
+              }}
+            />
+          ) : (
+            <MaidanHubSkeleton />
+          )}
+        </MaidanHubFrame>
+      )}
+    </DashboardShell>
+  );
 }

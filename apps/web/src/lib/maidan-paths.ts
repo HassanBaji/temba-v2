@@ -16,6 +16,13 @@ export const MAIDAN_RUSH_HREF = `${MAIDAN_PLAY_HREF}/rush`;
 /** The Challenge requests of the Teams the viewer acts for. */
 export const MAIDAN_REQUESTS_HREF = `${MAIDAN_HREF}/requests`;
 
+/** Requests, opened for one request: the page moves to that request's sport. */
+export function maidanRequestsHref(requestId?: string | null) {
+  return requestId
+    ? `${MAIDAN_REQUESTS_HREF}?request=${encodeURIComponent(requestId)}`
+    : MAIDAN_REQUESTS_HREF;
+}
+
 export const MAIDAN_NEW_REQUEST_HREF = `${MAIDAN_REQUESTS_HREF}/new`;
 
 /** The request form, with the Team chosen and, for a Rematch, the Team it played. */

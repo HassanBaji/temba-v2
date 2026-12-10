@@ -6,11 +6,12 @@ import { EntityMonogram } from "~/components/common/entity-monogram";
 import { PageTitle } from "~/components/layout/page-title";
 import { ChoiceChip } from "~/components/temba/choice-chip";
 import { BackButton } from "~/components/ui/nav-icon-button";
-import { MAIDAN_VERSUS_HREF } from "~/lib/maidan-paths";
+import { RovingRadioGroup } from "~/components/ui/roving-radio-group";
+import { MAIDAN_REQUESTS_HREF } from "~/lib/maidan-paths";
 import { cn } from "~/lib/utils";
 
 /** Back arrow and the step's title, on one line. */
-export function ChallengePostHeader({
+export function RequestFormHeader({
   title,
   backHref,
   onBack,
@@ -24,7 +25,7 @@ export function ChallengePostHeader({
       {onBack ? (
         <BackButton onClick={onBack} />
       ) : (
-        <BackButton href={backHref ?? MAIDAN_VERSUS_HREF} />
+        <BackButton href={backHref ?? MAIDAN_REQUESTS_HREF} />
       )}
       <PageTitle className="text-ink">{title}</PageTitle>
     </header>
@@ -32,7 +33,7 @@ export function ChallengePostHeader({
 }
 
 /** A form section: expanded heading, a muted note at its end, then the controls. */
-export function ChallengePostSection({
+export function RequestFormSection({
   title,
   hint,
   error,
@@ -69,16 +70,21 @@ export function ChallengePostSection({
   );
 }
 
-/** The 44px boxes every choice here uses: 13px semibold, ink when picked. */
-export function ChallengePostChip({
+/**
+ * The 44px boxes every choice here uses: 13px semibold, ink when picked. A
+ * `detail` sits under the label and lets the box grow.
+ */
+export function RequestFormChip({
   selected,
   label,
+  detail,
   multiple = false,
   className,
   ...props
 }: Omit<React.ComponentProps<"button">, "children"> & {
   selected: boolean;
   label: string;
+  detail?: string | null;
   multiple?: boolean;
 }) {
   return (
@@ -88,11 +94,22 @@ export function ChallengePostChip({
       selected={selected}
       className={cn(
         "text-meta h-11 w-full min-w-0 px-2 font-semibold",
+        detail && "h-auto flex-col gap-0.5 py-2",
         className,
       )}
       {...props}
     >
-      <span className="truncate">{label}</span>
+      <span className="max-w-full truncate">{label}</span>
+      {detail ? (
+        <span
+          className={cn(
+            "max-w-full truncate text-[11px] font-normal leading-tight",
+            selected ? "text-on-control-muted" : "text-muted-foreground",
+          )}
+        >
+          {detail}
+        </span>
+      ) : null}
     </ChoiceChip>
   );
 }
@@ -100,11 +117,12 @@ export function ChallengePostChip({
 const COLUMNS = {
   2: "grid-cols-2",
   3: "grid-cols-3",
+  4: "grid-cols-4",
   6: "grid-cols-6",
-  7: "grid-cols-7",
 } as const;
 
-export function ChallengePostGrid({
+/** A grid of boxes: one tab stop and arrow keys when one is picked, a plain group when several are. */
+export function RequestFormGrid({
   label,
   columns,
   multiple = false,
@@ -115,71 +133,99 @@ export function ChallengePostGrid({
   multiple?: boolean;
   children: React.ReactNode;
 }) {
+  const className = cn("grid gap-1.5", COLUMNS[columns]);
+  if (multiple) {
+    return (
+      <div role="group" aria-label={label} className={className}>
+        {children}
+      </div>
+    );
+  }
   return (
-    <div
-      role={multiple ? "group" : "radiogroup"}
-      aria-label={label}
-      className={cn("grid gap-1.5", COLUMNS[columns])}
-    >
+    <RovingRadioGroup aria-label={label} className={className}>
       {children}
-    </div>
+    </RovingRadioGroup>
   );
 }
 
-/** A Team to post as: initials tile, name, sport and Roster; ink when picked. */
-export function ChallengePostTeamCard({
+/**
+ * A Team to ask as: initials tile, name, sport and Roster; ink when picked.
+ * `line` says how many requests it has open; a Team that may not ask is
+ * disabled and its line stays readable.
+ */
+export function RequestFormTeamCard({
   title,
   detail,
+  line,
   accessibilityLabel,
   selected,
+  disabled = false,
   onSelect,
 }: {
   title: string;
   detail: string;
+  line?: string | null;
   accessibilityLabel: string;
   selected: boolean;
+  disabled?: boolean;
   onSelect: () => void;
 }) {
+  const solid = selected && !disabled;
   return (
     <button
       type="button"
       role="radio"
       aria-checked={selected}
       aria-label={accessibilityLabel}
+      disabled={disabled}
       onClick={onSelect}
       className={cn(
-        "focus-visible:ring-ring/50 flex min-h-16 items-center gap-2.5 rounded-lg border px-3.5 py-3 text-start outline-none transition-colors focus-visible:ring-[3px]",
-        selected
+        "focus-visible:ring-ring/50 flex min-h-16 flex-col justify-center gap-1.5 rounded-lg border px-3.5 py-3 text-start outline-none transition-colors focus-visible:ring-[3px] disabled:cursor-not-allowed",
+        solid
           ? "surface-control border-ink bg-control text-on-control"
-          : "border-rule bg-paper text-ink hover:bg-wash",
+          : "border-rule bg-paper text-ink",
+        !solid && !disabled && "hover:bg-wash",
       )}
     >
-      <EntityMonogram
-        name={title}
-        size="md"
-        tone={selected ? "inverse" : "control"}
-      />
-      <span className="flex min-w-0 flex-col gap-0.5">
-        <span className="text-body truncate font-semibold">{title}</span>
+      <span
+        className={cn(
+          "flex min-w-0 items-center gap-2.5",
+          disabled && "opacity-50",
+        )}
+      >
+        <EntityMonogram
+          name={title}
+          size="md"
+          tone={solid ? "inverse" : "control"}
+        />
+        <span className="flex min-w-0 flex-col gap-0.5">
+          <span className="text-body truncate font-semibold">{title}</span>
+          <span
+            className={cn(
+              "text-eyebrow",
+              solid ? "text-on-control-muted" : "text-muted-foreground",
+            )}
+          >
+            {detail}
+          </span>
+        </span>
+      </span>
+      {line ? (
         <span
           className={cn(
             "text-eyebrow",
-            selected ? "text-on-control-muted" : "text-muted-foreground",
+            solid ? "text-on-control-muted" : "text-muted-foreground",
           )}
         >
-          {detail}
+          {line}
         </span>
-      </span>
+      ) : null}
     </button>
   );
 }
 
 /** Pinned above the tab bar: the step's primary action and its way out. */
-export function ChallengePostFooter({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export function RequestFormFooter({ children }: { children: React.ReactNode }) {
   return (
     <div className="border-rule bg-background sticky bottom-[calc(var(--bottom-nav-height)+env(safe-area-inset-bottom,0px))] z-10 -mx-4 mt-[26px] flex gap-2.5 border-t px-4 pb-[calc(var(--bottom-nav-mark-rise)+0.5rem)] pt-3.5 min-[430px]:-mx-5 min-[430px]:px-5 md:mx-0 md:px-0 lg:bottom-0 lg:pb-3.5">
       {children}

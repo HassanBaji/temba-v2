@@ -12,7 +12,7 @@ import {
   youRatingsHref,
 } from "~/lib/dashboard-paths";
 import {
-  MAIDAN_REQUESTS_HREF,
+  maidanRequestsHref,
   MAIDAN_TEAM_HREF,
   MAIDAN_VERSUS_HREF,
   maidanChallengeHref,
@@ -24,6 +24,7 @@ export function notificationHref(item: {
   group: { id: string } | null;
   game?: { id: string; sport?: string | null } | null;
   challenge?: { id: string } | null;
+  challengeRequest?: { id: string } | null;
   levelSet?: { sport?: string | null } | null;
 }): string | null {
   if (
@@ -143,12 +144,12 @@ export function notificationHref(item: {
     item.type === "challenge_request_declined" ||
     item.type === "challenge_request_expired"
   ) {
-    return MAIDAN_REQUESTS_HREF;
+    return maidanRequestsHref(item.challengeRequest?.id);
   }
   if (item.type === "challenge_request_posted") {
     return item.challenge
       ? maidanChallengeHref(item.challenge.id)
-      : MAIDAN_REQUESTS_HREF;
+      : maidanRequestsHref(item.challengeRequest?.id);
   }
   if (item.type === "history_linked") {
     return `/dashboard/games${gamesHubTabQuery("history")}`;

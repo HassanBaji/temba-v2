@@ -132,7 +132,13 @@ function WaitingCard({
   );
 }
 
-/** Your Team's open Challenge: the line, the proposals so far, then the seats still to fill. */
+/**
+ * Your Team's open Challenge: the line, then the seats still to fill. One that
+ * takes Proposals counts them beside its title. One Temba posted says its
+ * price under the line and, under the seats where the hour has room, when it
+ * closes and that the first Team to accept plays; the link's name reads all of
+ * it.
+ */
 function PostedCard({
   item,
   now,
@@ -147,8 +153,18 @@ function PostedCard({
   };
   const view = challengeMinePostedView(input, now, locale);
   const card = challengeCardView(input, locale, now);
+  const status = (
+    <>
+      <p className="text-meta font-semibold">{view.proposalsLine}</p>
+      {view.daysLeftLine ? (
+        <p className="text-eyebrow text-muted-foreground">
+          {view.daysLeftLine}
+        </p>
+      ) : null}
+    </>
+  );
   return (
-    <div className={LIST_FRAME}>
+    <div className={LIST_FRAME} data-slot="mine-posted">
       <Link
         href={maidanChallengeHref(item.challengeId)}
         aria-label={view.accessibilityLabel}
@@ -164,16 +180,28 @@ function PostedCard({
           <p className="text-eyebrow text-muted-foreground mt-0.5">
             {view.line}
           </p>
+          {view.priceLine ? (
+            <p className="text-eyebrow text-muted-foreground mt-0.5">
+              {view.priceLine}
+            </p>
+          ) : null}
         </div>
-        <div className="shrink-0 text-end">
-          <p className="text-meta font-semibold">{view.proposalsLine}</p>
-          <p className="text-eyebrow text-muted-foreground">
-            {view.daysLeftLine}
-          </p>
-        </div>
+        {view.posted ? null : <div className="shrink-0 text-end">{status}</div>}
       </Link>
-      <div className="px-4 py-3">
+      <div className="flex flex-col gap-2.5 px-4 py-3">
         <ChallengeSeats card={card} compact />
+        {view.posted ? (
+          <div aria-hidden="true" data-slot="mine-posted-closes">
+            <div className="flex items-baseline justify-between gap-3">
+              {status}
+            </div>
+            {view.onBoardLine ? (
+              <p className="text-eyebrow text-muted-foreground mt-0.5">
+                {view.onBoardLine}
+              </p>
+            ) : null}
+          </div>
+        ) : null}
       </div>
     </div>
   );
@@ -273,7 +301,6 @@ export function ChallengeMineSegment({
   loading = false,
   onConfirm,
   onDecline,
-  onGoToTeams,
 }: {
   /** The active sport's rows. */
   items: MineItem[] | undefined;
@@ -281,20 +308,13 @@ export function ChallengeMineSegment({
   loading?: boolean;
   onConfirm: ProposalAction;
   onDecline: ProposalAction;
-  onGoToTeams: () => void;
 }) {
   const locale = useLocale();
   if (loading) {
     return <ListPageSkeleton />;
   }
   if (!items || items.length === 0) {
-    return (
-      <ChallengeSegmentEmpty
-        segment="mine"
-        sport={sport}
-        onGoToTeams={onGoToTeams}
-      />
-    );
+    return <ChallengeSegmentEmpty segment="mine" sport={sport} />;
   }
   const now = new Date();
   return (
