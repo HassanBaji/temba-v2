@@ -1,9 +1,10 @@
 import { TRPCError } from "@trpc/server";
-import { and, eq, exists, isNotNull, isNull, not } from "drizzle-orm";
+import { and, eq, exists, inArray, isNotNull, isNull, not } from "drizzle-orm";
 import { z } from "zod";
 
 import {
   challengeProposals,
+  challengeRequests,
   challenges,
   games,
   gameTeams,
@@ -18,6 +19,10 @@ import {
   isChallengeOpen,
   isProposalPending,
 } from "@repo/domain/challenge-clock";
+import {
+  challengeRequestState,
+  isRequestWithTemba,
+} from "@repo/domain/challenge-request";
 import { teamIsComplete, teamIsSquad } from "@repo/domain/team-roster";
 import { DEFAULT_LOCALE, type Locale } from "@repo/i18n/locale";
 import { messagesFor } from "@repo/i18n/messages";
@@ -33,9 +38,11 @@ type DbClient = typeof db;
 type Tx = Parameters<Parameters<DbClient["transaction"]>[0]>[0];
 
 /**
- * Deleting a Team deletes its Challenges and Proposals, and a Challenge Game
- * would lose its Challenge and the other Team its Organizers. So a Team leaves
- * the Challenge board, and plays or cancels its Challenge Games, first.
+ * Deleting a Team deletes its Challenges, Proposals and Challenge requests,
+ * and a Challenge Game would lose its Challenge and the other Team its
+ * Organizers. So a Team leaves the Challenge board, withdraws what it asked
+ * Temba for (an Operator may have booked a field), and plays or cancels its
+ * Challenge Games, first.
  */
 async function refuseWhileInChallenges(
   tx: Tx,
@@ -76,6 +83,28 @@ async function refuseWhileInChallenges(
   });
   if (sent.some((proposal) => isProposalPending(proposal, now))) {
     refuse(m.pendingProposal);
+  }
+
+  const asked = await tx.query.challengeRequests.findMany({
+    where: and(
+      eq(challengeRequests.teamId, teamId),
+      inArray(challengeRequests.status, ["requested", "suggested", "booking"]),
+    ),
+    columns: {
+      status: true,
+      venueId: true,
+      startsAt: true,
+      suggestedVenueId: true,
+      suggestedStartsAt: true,
+      suggestionAcceptedAt: true,
+    },
+  });
+  if (
+    asked.some((request) =>
+      isRequestWithTemba(challengeRequestState(request, now)),
+    )
+  ) {
+    refuse(m.challengeRequest);
   }
 
   const [unfinished] = await tx

@@ -68,6 +68,8 @@ export const team = {
       "Withdraw this Team's pending proposals before dissolving it",
     challengeGame:
       "This Team has a challenge game to play. Cancel or finish it before dissolving the Team.",
+    challengeRequest:
+      "Withdraw this Team's challenge requests before dissolving it",
   },
   leaveConfirm: {
     title: (name: string) => `Leave ${name}?`,

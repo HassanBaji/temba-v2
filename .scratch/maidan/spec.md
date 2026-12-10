@@ -165,6 +165,7 @@ Refusals: not acting for the Team is `FORBIDDEN`; a wrong state is `BAD_REQUEST`
 - **`post`**: the procedure refuses (`PRECONDITION_FAILED`, "Temba posts challenges now. Request one in Maidan."). The plain `postChallenge` function stays for the Challenges that Teams already posted and their tests.
 - **`propose`**, **`changeProposal`**: refuse a posted Challenge ("This challenge has a set time. Accept it instead.").
 - **`withdraw`**: on a posted Challenge it also tells Operators, so the field can be released.
+- **`teams.dissolve`**: refuses while the Team has a request still with Temba ("Withdraw this Team's challenge requests before dissolving it"), as it does for an open Challenge.
 - **Cards** (`loadChallengeCards`, so `listOpen`, `listMine`, `byId`): each gains `posted: { venue, court, startsAt, pricePerPlayerFils } | null`. `listOpen` lists posted Challenges first, soonest start first.
 - `challenge.expire` is unchanged; its Notification's subline reads for a posted Challenge.
 
@@ -260,7 +261,21 @@ Mobile routes (`apps/mobile/app/(app)/maidan/`, moved from `challenges/`):
 | `challenges/[id]` | Challenge detail | hidden |
 | `teams/*`, `players/*`, `series/*` | as before | shown |
 
-Web routes: `/dashboard/maidan`, `/maidan/team`, `/maidan/play`, `/maidan/play/versus`, `/maidan/play/rush`, `/maidan/requests`, `/maidan/requests/new`, `/maidan/challenges/[id]`, and `/dashboard/operator/requests` behind the Operator gate. Old links redirect: `/dashboard/challenges` → `/maidan/play/versus` (`?tab=mine` kept, `?tab=teams` → `/maidan/team`), `/dashboard/challenges/new` → `/maidan/requests/new`, `/dashboard/challenges/:id` → `/maidan/challenges/:id`.
+Web routes, all under `/dashboard`:
+
+| Route | Page |
+| --- | --- |
+| `/dashboard/maidan` | hub |
+| `/dashboard/maidan/team` | My team |
+| `/dashboard/maidan/play` | Play (modes) |
+| `/dashboard/maidan/play/versus` | Versus: Open and Mine |
+| `/dashboard/maidan/play/rush` | Rush games |
+| `/dashboard/maidan/requests` | Requests |
+| `/dashboard/maidan/requests/new` | request form |
+| `/dashboard/maidan/challenges/[id]` | Challenge detail |
+| `/dashboard/operator/requests` | Operator queue, behind the Operator gate |
+
+Old links redirect: `/dashboard/challenges` → `/dashboard/maidan/play/versus` (`?tab=mine` kept, `?tab=teams` → `/dashboard/maidan/team`), `/dashboard/challenges/new` → `/dashboard/maidan/requests/new`, `/dashboard/challenges/:id` → `/dashboard/maidan/challenges/:id`.
 
 ## 9. Screens
 

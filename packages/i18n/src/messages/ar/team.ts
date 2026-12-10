@@ -66,6 +66,7 @@ export const team = {
     pendingProposal: "اسحب العروض المعلّقة لهذا الفريق قبل حلّه",
     challengeGame:
       "لهذا الفريق مباراة تحدٍّ لم تُلعب بعد. ألغها أو أكملها قبل حلّ الفريق.",
+    challengeRequest: "اسحب طلبات التحدي لهذا الفريق قبل حلّه",
   },
   leaveConfirm: {
     title: (name: string) => `مغادرة ${name}؟`,
