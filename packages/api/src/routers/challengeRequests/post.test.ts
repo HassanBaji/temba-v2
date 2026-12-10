@@ -196,6 +196,52 @@ describe("challengeRequests.post", () => {
     });
   });
 
+  it("posts the terms the Operator saw, never ones that came to stand since", async () => {
+    await withDb(async ({ database, db }) => {
+      const setup = await requestSetup(database);
+      const { id } = await ask(db, setup);
+      const asked = { startsAt: kickoff, venueId: setup.pitches.id };
+      const taken = { startsAt: otherKickoff, venueId: setup.arena.id };
+      await suggestRequestTerms(db, {
+        requestId: id,
+        ...taken,
+        operatorUserId: setup.operator.id,
+        now,
+      });
+      await acceptRequestSuggestion(db, {
+        requestId: id,
+        userId: setup.captain,
+        now,
+      });
+      jobs.clear();
+      const post = (seen: { startsAt: Date; venueId: string }) =>
+        postChallengeRequest(db, {
+          requestId: id,
+          seen,
+          operatorUserId: setup.otherOperator.id,
+          now: later,
+        });
+
+      for (const stale of [asked, { ...taken, venueId: setup.pitches.id }]) {
+        expect(await refusal(post(stale))).toEqual({
+          code: "BAD_REQUEST",
+          message: en.challengeRequest.errors.movedOn,
+        });
+      }
+      expect(await requestRow(database, id)).toMatchObject({
+        status: "booking",
+        challengeId: null,
+      });
+      expect(jobs.added).toEqual([]);
+
+      const posted = await post(taken);
+      expect(await challengeRow(database, posted.challengeId)).toMatchObject({
+        venueId: setup.arena.id,
+        startsAt: otherKickoff,
+      });
+    });
+  });
+
   it("posts a request an Operator agreed to, and a padel pair's with a 90-minute Game", async () => {
     await withDb(async ({ database, db }) => {
       const setup = await requestSetup(database);

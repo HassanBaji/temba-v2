@@ -24,6 +24,10 @@ import { messagesFor } from "@repo/i18n/messages";
 
 import { resolveAppUser } from "#src/auth/resolve-app-user";
 import { lockRequestForOperator } from "#src/challenge-requests/lock-request";
+import {
+  refuseUnseenTerms,
+  seenTermsInput,
+} from "#src/challenge-requests/seen-terms";
 import { checkProposalTerms } from "#src/challenges/proposal-terms";
 import { type db } from "#src/db";
 import { enqueueAt, removeJob } from "#src/jobs/enqueue";
@@ -48,6 +52,7 @@ export const postChallengeRequestInput = z.object({
     .max(PRICE_PER_PLAYER_MAX_FILS)
     .nullable()
     .optional(),
+  seen: seenTermsInput.optional(),
 });
 
 export type PostChallengeRequestInput = z.input<
@@ -67,7 +72,9 @@ function refuse(message: string): never {
  * transaction the Challenge goes on the board with that Venue, Court, start
  * and price, open until an hour before the start and posted in the name of
  * the User who asked; the request is linked to it and its own expiry dropped;
- * the Team is told, and so is the Team a Rematch named.
+ * the Team is told, and so is the Team a Rematch named. Terms that changed
+ * since the Operator's page was loaded (`seen`) are not posted unseen: the
+ * field was booked for the ones on that page.
  */
 export async function postChallengeRequest(
   database: DbClient,
@@ -88,6 +95,8 @@ export async function postChallengeRequest(
       now,
       locale,
     });
+    const terms = challengeRequestTerms(request);
+    refuseUnseenTerms(input.seen, terms, locale);
 
     const roster = await tx
       .select({ name: user.name })
@@ -115,7 +124,6 @@ export async function postChallengeRequest(
       }
     }
 
-    const terms = challengeRequestTerms(request);
     const startProblem = postedStartProblem(terms.startsAt, now);
     if (startProblem) {
       refuse(

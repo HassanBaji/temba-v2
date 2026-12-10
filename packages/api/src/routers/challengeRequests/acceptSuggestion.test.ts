@@ -4,6 +4,7 @@ import { challengeRequestTerms } from "@repo/domain/challenge-request";
 import { messagesFor } from "@repo/i18n/messages";
 
 import {
+  DAY,
   HOUR,
   ask,
   now,
@@ -85,6 +86,55 @@ describe("challengeRequests.acceptSuggestion", () => {
           challengeRequestId: id,
         });
       }
+    });
+  });
+
+  it("takes the suggestion the Team saw, never one put in its place since", async () => {
+    await withDb(async ({ database, db }) => {
+      const setup = await requestSetup(database);
+      const { id } = await ask(db, setup);
+      const first = { startsAt: otherKickoff, venueId: setup.arena.id };
+      const replacement = {
+        startsAt: new Date(otherKickoff.getTime() + DAY),
+        venueId: setup.arena.id,
+      };
+      for (const terms of [first, replacement]) {
+        await suggestRequestTerms(db, {
+          requestId: id,
+          ...terms,
+          operatorUserId: setup.operator.id,
+          now,
+        });
+      }
+      jobs.clear();
+      const accept = (seen: { startsAt: Date; venueId: string }) =>
+        acceptRequestSuggestion(db, {
+          requestId: id,
+          userId: setup.captain,
+          seen,
+          now: later,
+        });
+
+      for (const stale of [
+        first,
+        { ...replacement, venueId: setup.pitches.id },
+      ]) {
+        expect(await refusal(accept(stale))).toEqual({
+          code: "BAD_REQUEST",
+          message: en.challengeRequest.errors.movedOn,
+        });
+      }
+      expect(await requestRow(database, id)).toMatchObject({
+        status: "suggested",
+        suggestionAcceptedAt: null,
+      });
+      expect(jobs.added).toEqual([]);
+
+      expect(await accept(replacement)).toEqual({ id });
+      expect(challengeRequestTerms(await requestRow(database, id))).toEqual({
+        ...replacement,
+        suggested: true,
+      });
     });
   });
 

@@ -148,15 +148,17 @@ Shared loader `packages/api/src/challenge-requests/load-request-rows.ts` returns
 | `create` | acts for the Team | `teamId, sideSize?, levelMinTenths?, levelMaxTenths?, venueId, startsAt, note?, nudgeTeamId?` | Checks section 5.3. Writes the request, enqueues its expiry at the deadline, tells every Operator. Returns `{ id }`. |
 | `listMine` (query) | signed in | none | `{ requests }` of the Teams the viewer acts for: live first, then closed in the last 30 days, at most 30. |
 | `withdraw` | acts for the Team | `requestId` | From `requested`, `suggested`, `booking`. Tells Operators unless it was still `requested`. |
-| `acceptSuggestion` | acts for the Team | `requestId` | `suggested` → `booking`. Moves the expiry. Tells Operators. |
-| `declineSuggestion` | acts for the Team | `requestId` | `suggested` → `withdrawn`. Tells Operators. |
+| `acceptSuggestion` | acts for the Team | `requestId, seen?` | `suggested` → `booking`. Moves the expiry. Tells Operators. |
+| `declineSuggestion` | acts for the Team | `requestId, seen?` | `suggested` → `withdrawn`. Tells Operators. |
 | `listForOperator` (query) | Operator | none | `{ requests, venues }`: every live request, plus posted and closed ones of the last 14 days; Venues per sport with their Courts. |
 | `agree` | Operator | `requestId` | `requested` → `booking`. Tells the Team. |
 | `suggest` | Operator | `requestId, startsAt, venueId?` | From `requested`, `booking`, `suggested`. The new terms must differ from the standing ones. → `suggested`. Moves the expiry. Tells the Team. |
-| `post` | Operator | `requestId, courtId?, pricePerPlayerFils?` | From `requested`, `booking`. Reads the Team's rules again, writes the Challenge (3.2), its expiry job, links the request, tells the Team, and sends the Rematch nudge when one was asked. Returns `{ id, challengeId }`. |
+| `post` | Operator | `requestId, courtId?, pricePerPlayerFils?, seen?` | From `requested`, `booking`. Reads the Team's rules again, writes the Challenge (3.2), its expiry job, links the request, tells the Team, and sends the Rematch nudge when one was asked. Returns `{ id, challengeId }`. |
 | `decline` | Operator | `requestId, reason?` | From `requested`, `suggested`, `booking`. Tells the Team. |
 
 Refusals: not acting for the Team is `FORBIDDEN`; a wrong state is `BAD_REQUEST` with the request's own copy; a missing request is `NOT_FOUND`. Every mutation locks the request row.
+
+`seen: { startsAt, venueId }` is the Venue and start on the page the door was pressed from. A suggestion can be replaced, and a Team can take one, while that page is open; when `seen` is sent and no longer matches the standing terms, the door refuses ("This request has moved on. Refresh and try again.") and nothing is written. Both Apps send it; it is optional so that a client without it keeps working.
 
 ### 5.2 `challenges` (changed and added)
 
