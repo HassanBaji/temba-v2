@@ -50,6 +50,29 @@ const config = {
         destination: "/dashboard/groups",
         permanent: true,
       },
+      // Challenges moved under Maidan (ADR-0126). Old links, emails and
+      // Notifications keep landing; the first rule that matches wins.
+      {
+        source: "/dashboard/challenges",
+        has: [{ type: "query", key: "tab", value: "teams" }],
+        destination: "/dashboard/maidan/team",
+        permanent: false,
+      },
+      {
+        source: "/dashboard/challenges",
+        destination: "/dashboard/maidan/play/versus",
+        permanent: false,
+      },
+      {
+        source: "/dashboard/challenges/new",
+        destination: "/dashboard/maidan/requests/new",
+        permanent: false,
+      },
+      {
+        source: "/dashboard/challenges/:id",
+        destination: "/dashboard/maidan/challenges/:id",
+        permanent: false,
+      },
       // The Manage area moved to the Venue console (ADR-0031).
       ...(consoleOrigin
         ? [

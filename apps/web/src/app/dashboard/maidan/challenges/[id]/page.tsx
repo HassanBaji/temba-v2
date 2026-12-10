@@ -26,6 +26,7 @@ import { useEnterSport } from "~/components/sport-context/sport-context-provider
 import { Button } from "~/components/ui/button";
 import { BackButton } from "~/components/ui/nav-icon-button";
 import { Surface } from "~/components/ui/surface";
+import { MAIDAN_VERSUS_HREF } from "~/lib/maidan-paths";
 import { cn } from "~/lib/utils";
 import { acceptTeamToPropose } from "@repo/domain/challenge-accept";
 import { challengeCardView } from "@repo/domain/challenge-card";
@@ -44,8 +45,6 @@ import { api, type RouterOutputs } from "~/trpc/react";
 import { OWN_ERROR_UI } from "~/trpc/query-client";
 
 type ChallengeDetail = RouterOutputs["challenges"]["byId"];
-
-const CHALLENGES_FALLBACK = "/dashboard/challenges";
 
 /** Edge to edge on phones, matching the mobile App; a card from `md` up. */
 const HERO_BLEED =
@@ -120,7 +119,7 @@ function PaperHeader({ status }: { status: string }) {
   return (
     <div>
       <div className="flex items-center justify-between">
-        <BackButton href={CHALLENGES_FALLBACK} />
+        <BackButton href={MAIDAN_VERSUS_HREF} />
         <ChallengeTag />
       </div>
       <p role="status" className="text-meta text-muted-foreground mt-3.5">
@@ -165,7 +164,7 @@ export default function ChallengePage({
         utils.challenges.listMine.invalidate(),
         utils.challenges.listPostOptions.invalidate(),
       ]);
-      router.push(`${CHALLENGES_FALLBACK}${challengesTabQuery("mine")}`);
+      router.push(`${MAIDAN_VERSUS_HREF}${challengesTabQuery("mine")}`);
     },
   });
   const refreshProposals = () =>
@@ -405,7 +404,7 @@ export default function ChallengePage({
               <BackButton
                 variant="boxed"
                 surface={tone}
-                href={CHALLENGES_FALLBACK}
+                href={MAIDAN_VERSUS_HREF}
               />
               <ChallengeTag tone={tone} />
             </div>

@@ -11,6 +11,13 @@ import {
   youRatingHistoryHref,
   youRatingsHref,
 } from "~/lib/dashboard-paths";
+import {
+  MAIDAN_REQUESTS_HREF,
+  MAIDAN_TEAM_HREF,
+  MAIDAN_VERSUS_HREF,
+  maidanChallengeHref,
+  OPERATOR_REQUESTS_HREF,
+} from "~/lib/maidan-paths";
 
 export function notificationHref(item: {
   type: string;
@@ -108,7 +115,7 @@ export function notificationHref(item: {
     return `/dashboard/games/${item.game.id}`;
   }
   if (item.type === "team_invite_received") {
-    return `/dashboard/challenges${challengesTabQuery("teams")}`;
+    return MAIDAN_TEAM_HREF;
   }
   if (
     (item.type === "challenge_proposal_received" ||
@@ -118,10 +125,30 @@ export function notificationHref(item: {
       item.type === "challenge_rematch_nudge") &&
     item.challenge
   ) {
-    return `/dashboard/challenges/${item.challenge.id}`;
+    return maidanChallengeHref(item.challenge.id);
   }
   if (item.type === "challenge_expired") {
-    return `/dashboard/challenges${challengesTabQuery("mine")}`;
+    return `${MAIDAN_VERSUS_HREF}${challengesTabQuery("mine")}`;
+  }
+  if (
+    item.type === "challenge_request_received" ||
+    item.type === "challenge_request_suggestion_accepted" ||
+    item.type === "challenge_request_withdrawn"
+  ) {
+    return OPERATOR_REQUESTS_HREF;
+  }
+  if (
+    item.type === "challenge_request_agreed" ||
+    item.type === "challenge_request_suggested" ||
+    item.type === "challenge_request_declined" ||
+    item.type === "challenge_request_expired"
+  ) {
+    return MAIDAN_REQUESTS_HREF;
+  }
+  if (item.type === "challenge_request_posted") {
+    return item.challenge
+      ? maidanChallengeHref(item.challenge.id)
+      : MAIDAN_REQUESTS_HREF;
   }
   if (item.type === "history_linked") {
     return `/dashboard/games${gamesHubTabQuery("history")}`;

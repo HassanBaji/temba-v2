@@ -1,7 +1,8 @@
-import { challengesTabQuery } from "@repo/domain/challenges-tab";
 import { isCoinKind, type CoinKind } from "@repo/domain/marks";
 import type { Sport } from "@repo/domain/sport";
 import type { Messages } from "@repo/i18n/messages";
+
+import { MAIDAN_HREF, MAIDAN_TEAM_HREF } from "~/lib/maidan-paths";
 
 const PLAYER_PROFILE = /^\/dashboard\/players\/[^/]+\/?$/;
 const PLAYER_MATCHES = /^\/dashboard\/players\/([^/]+)\/matches\/?$/;
@@ -145,8 +146,8 @@ export function titleFromPath(pathname: string, m: Messages) {
   if (pathname.startsWith("/dashboard/teams")) {
     return titles.myTeams;
   }
-  if (pathname.startsWith("/dashboard/challenges")) {
-    return m.common.challenges;
+  if (pathname.startsWith(MAIDAN_HREF)) {
+    return m.common.maidan;
   }
   if (pathname.startsWith("/dashboard/venues")) {
     return m.webUi.nav.venues;
@@ -212,7 +213,7 @@ export function detailBackHref(pathname: string | null): string | undefined {
     return "/dashboard/groups";
   }
   if (/^\/dashboard\/teams\/(?!new$)[^/]+/.test(pathname)) {
-    return `/dashboard/challenges${challengesTabQuery("teams")}`;
+    return MAIDAN_TEAM_HREF;
   }
   if (/^\/dashboard\/venues\/(?!new$)[^/]+/.test(pathname)) {
     return "/dashboard/venues";

@@ -23,14 +23,12 @@ import { TeamFormLine } from "~/components/teams/team-form-line";
 import { TeamGamesList } from "~/components/teams/team-games-list";
 import { TeamRivalsList } from "~/components/teams/team-rivals-list";
 import { TeamAddPlayersDialog } from "~/components/teams/team-add-players-dialog";
-import {
-  TEAMS_HREF,
-  TeamDetailHero,
-} from "~/components/teams/team-detail-hero";
+import { TeamDetailHero } from "~/components/teams/team-detail-hero";
 import { TeamRosterList } from "~/components/teams/team-roster-list";
 import { Button } from "~/components/ui/button";
 import { YouSection } from "~/components/you/you-section";
 import { toastGlobalFormError } from "~/lib/form-mutation-error";
+import { MAIDAN_NEW_REQUEST_HREF, MAIDAN_TEAM_HREF } from "~/lib/maidan-paths";
 import { shareLinkWithFeedback } from "~/lib/share-link";
 import {
   ENTITY_IMAGE_ACCEPT,
@@ -93,7 +91,7 @@ export default function TeamHomePage({
     onSuccess: async () => {
       toast.success(m.team.toast.dissolved);
       await utils.teams.mine.invalidate();
-      router.push(TEAMS_HREF);
+      router.push(MAIDAN_TEAM_HREF);
     },
   });
 
@@ -164,7 +162,7 @@ export default function TeamHomePage({
     onSuccess: async () => {
       toast.success(m.team.toast.left);
       await utils.teams.mine.invalidate();
-      router.push(TEAMS_HREF);
+      router.push(MAIDAN_TEAM_HREF);
     },
   });
 
@@ -189,7 +187,9 @@ export default function TeamHomePage({
           description={m.team.forbidden.description}
           action={
             <Button asChild>
-              <Link href={TEAMS_HREF}>{m.webDashboard.team.backToTeams}</Link>
+              <Link href={MAIDAN_TEAM_HREF}>
+                {m.webDashboard.team.backToTeams}
+              </Link>
             </Button>
           }
         />
@@ -224,7 +224,7 @@ export default function TeamHomePage({
       triggerClassName={MENU_ON_INK}
     >
       <ActionMenuItem asChild>
-        <Link href={TEAMS_HREF}>{m.webDashboard.team.allTeams}</Link>
+        <Link href={MAIDAN_TEAM_HREF}>{m.webDashboard.team.allTeams}</Link>
       </ActionMenuItem>
       {data.groupTag && detail.openGroupLabel ? (
         <ActionMenuItem asChild>
@@ -315,7 +315,7 @@ export default function TeamHomePage({
           <div className="flex min-w-0 flex-col gap-[26px]">
             <TeamDetailHero
               hero={detail.hero}
-              postHref={`/dashboard/challenges/new?${new URLSearchParams({ team: id }).toString()}`}
+              postHref={`${MAIDAN_NEW_REQUEST_HREF}?${new URLSearchParams({ team: id }).toString()}`}
               onInvite={() => setInviteOpen(true)}
               onShare={() => {
                 const share = detail.hero.share;

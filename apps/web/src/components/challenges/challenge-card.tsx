@@ -6,15 +6,12 @@ import { MapPinIcon } from "lucide-react";
 import { EntityMonogram } from "~/components/common/entity-monogram";
 import { useMessages } from "~/components/locale-provider";
 import { Hatch } from "~/components/ui/hatch";
+import { maidanChallengeHref } from "~/lib/maidan-paths";
 import { cn } from "~/lib/utils";
 import type { ChallengeCardView } from "@repo/domain/challenge-card";
 
-export function challengeHref(challengeId: string) {
-  return `/dashboard/challenges/${challengeId}`;
-}
-
 function challengeAcceptHref(challengeId: string) {
-  return `${challengeHref(challengeId)}?accept=1`;
+  return `${maidanChallengeHref(challengeId)}?accept=1`;
 }
 
 const acceptClassName =
@@ -160,7 +157,7 @@ export function ChallengeCard({ card }: { card: ChallengeCardView }) {
       )}
     >
       <Link
-        href={challengeHref(card.id)}
+        href={maidanChallengeHref(card.id)}
         aria-label={card.accessibilityLabel}
         className="absolute inset-0 outline-none"
       />

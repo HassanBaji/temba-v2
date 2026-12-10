@@ -23,6 +23,10 @@ import { useSportContext } from "~/components/sport-context/sport-context-provid
 import { SportPageEyebrow } from "~/components/sport-context/sport-page-eyebrow";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs";
 import {
+  MAIDAN_NEW_REQUEST_HREF,
+  MAIDAN_VERSUS_HREF,
+} from "~/lib/maidan-paths";
+import {
   challengesSegments,
   challengesTabFromQuery,
   challengesTabQuery,
@@ -42,7 +46,7 @@ export default function ChallengesPage({
   const m = useMessages();
   const locale = useLocale();
   const router = useRouter();
-  const pathname = usePathname() ?? "/dashboard/challenges";
+  const pathname = usePathname() ?? MAIDAN_VERSUS_HREF;
   const utils = api.useUtils();
 
   function setTab(next: string) {
@@ -155,11 +159,11 @@ export default function ChallengesPage({
 
   return (
     <DashboardShell
-      title={m.common.challenges}
+      title={m.common.maidan}
       eyebrow={<SportPageEyebrow />}
       action={
         <Link
-          href="/dashboard/challenges/new"
+          href={MAIDAN_NEW_REQUEST_HREF}
           aria-label={m.challenge.post.cta}
           className="bg-control text-on-control focus-visible:ring-ring/50 hover:bg-control/90 flex size-11 items-center justify-center rounded-lg outline-none focus-visible:ring-[3px]"
         >

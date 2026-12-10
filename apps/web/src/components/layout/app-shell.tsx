@@ -75,7 +75,10 @@ export function AppShell({
             className={cn(
               "mx-auto w-full min-w-0 flex-1 outline-none md:py-6",
               pageGutterX,
-              "pb-[calc(var(--bottom-nav-height)+env(safe-area-inset-bottom,0px)+1rem)] lg:pb-6",
+              hideNav
+                ? "pb-[calc(var(--bottom-nav-height)+env(safe-area-inset-bottom,0px)+1rem)]"
+                : "pb-[calc(var(--bottom-nav-height)+var(--bottom-nav-mark-rise)+env(safe-area-inset-bottom,0px)+0.5rem)]",
+              "lg:pb-6",
               width === "wide" ? "max-w-wide" : "max-w-content",
               isSubPage && !hideMobileTopBar && "max-md:pt-4",
             )}

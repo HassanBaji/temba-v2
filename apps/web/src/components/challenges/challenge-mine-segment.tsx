@@ -8,6 +8,7 @@ import { useLocale, useMessages } from "~/components/locale-provider";
 import { ResultMark } from "~/components/temba/result-mark";
 import { Button } from "~/components/ui/button";
 import { Surface } from "~/components/ui/surface";
+import { maidanChallengeHref } from "~/lib/maidan-paths";
 import { cn } from "~/lib/utils";
 import {
   challengeCardView,
@@ -22,7 +23,7 @@ import {
 } from "@repo/domain/challenge-mine";
 import type { RouterOutputs } from "~/trpc/react";
 
-import { challengeHref, ChallengeSeats } from "./challenge-card";
+import { ChallengeSeats } from "./challenge-card";
 import { ChallengeSegmentEmpty } from "./challenge-segment-empty";
 
 type MineItem = RouterOutputs["challenges"]["listMine"]["items"][number];
@@ -79,7 +80,7 @@ function WaitingCard({
         <p className={cn("text-eyebrow", muted)}>{view.expiresLine}</p>
       </div>
       <Link
-        href={challengeHref(item.challengeId)}
+        href={maidanChallengeHref(item.challengeId)}
         aria-label={m.challenge.mine.open(view.accessibilityLabel)}
         className="focus-visible:ring-ring/50 flex items-center gap-3 rounded-md outline-none focus-visible:ring-[3px]"
       >
@@ -149,7 +150,7 @@ function PostedCard({
   return (
     <div className={LIST_FRAME}>
       <Link
-        href={challengeHref(item.challengeId)}
+        href={maidanChallengeHref(item.challengeId)}
         aria-label={view.accessibilityLabel}
         className={ROW}
       >
@@ -191,7 +192,7 @@ function PendingRow({
   const view = challengeProposalView(item.proposal, now, locale);
   return (
     <Link
-      href={challengeHref(item.challengeId)}
+      href={maidanChallengeHref(item.challengeId)}
       aria-label={m.challenge.mine.open(view.accessibilityLabel)}
       className={ROW}
     >

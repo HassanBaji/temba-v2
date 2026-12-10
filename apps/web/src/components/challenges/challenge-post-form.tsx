@@ -11,6 +11,7 @@ import { DetailPageSkeleton } from "~/components/common/page-skeleton";
 import { useLocale, useMessages } from "~/components/locale-provider";
 import { ChoiceChip } from "~/components/temba/choice-chip";
 import { Button } from "~/components/ui/button";
+import { MAIDAN_VERSUS_HREF, maidanChallengeHref } from "~/lib/maidan-paths";
 import { challengeCardView } from "@repo/domain/challenge-card";
 import { challengeExpiresAt } from "@repo/domain/challenge-clock";
 import {
@@ -53,8 +54,6 @@ import {
 } from "./challenge-post-parts";
 import { ChallengePostReview } from "./challenge-post-review";
 import { ChallengePostSlotDialog } from "./challenge-post-slot-dialog";
-
-const CHALLENGES_HREF = "/dashboard/challenges";
 
 function toggle<T>(values: readonly T[], value: T): T[] {
   return values.includes(value)
@@ -108,7 +107,7 @@ export function ChallengePostForm({
         utils.challenges.listMine.invalidate(),
         utils.challenges.listPostOptions.invalidate(),
       ]);
-      router.push(`${CHALLENGES_HREF}/${id}`);
+      router.push(maidanChallengeHref(id));
     },
     onError: (error) => {
       toast.error(error.message);
@@ -118,7 +117,7 @@ export function ChallengePostForm({
   if (options.error) {
     return (
       <PostFrame>
-        <ChallengePostHeader title={copy.title} backHref={CHALLENGES_HREF} />
+        <ChallengePostHeader title={copy.title} backHref={MAIDAN_VERSUS_HREF} />
         <div className="pt-[22px]">
           <ErrorState
             headingLevel={2}
@@ -135,7 +134,7 @@ export function ChallengePostForm({
   if (!options.data || !draft) {
     return (
       <PostFrame>
-        <ChallengePostHeader title={copy.title} backHref={CHALLENGES_HREF} />
+        <ChallengePostHeader title={copy.title} backHref={MAIDAN_VERSUS_HREF} />
         <div className="pt-[22px]">
           <DetailPageSkeleton />
         </div>
@@ -146,7 +145,7 @@ export function ChallengePostForm({
   if (data.teams.length === 0) {
     return (
       <PostFrame>
-        <ChallengePostHeader title={copy.title} backHref={CHALLENGES_HREF} />
+        <ChallengePostHeader title={copy.title} backHref={MAIDAN_VERSUS_HREF} />
         <div className="space-y-2 pt-[22px]">
           <h2 className="text-title font-semibold">{copy.noTeamsTitle}</h2>
           <p className="text-body text-muted-foreground">{copy.noTeamsCopy}</p>
@@ -227,7 +226,7 @@ export function ChallengePostForm({
   return (
     <PostFrame>
       <form onSubmit={onReview} noValidate>
-        <ChallengePostHeader title={copy.title} backHref={CHALLENGES_HREF} />
+        <ChallengePostHeader title={copy.title} backHref={MAIDAN_VERSUS_HREF} />
         <div className="flex flex-col gap-[26px] pt-[22px]">
           <ChallengePostSection
             title={copy.team}
@@ -483,7 +482,7 @@ export function ChallengePostForm({
             className="text-muted-foreground w-[104px] font-normal"
             asChild
           >
-            <Link href={CHALLENGES_HREF}>{m.common.cancel}</Link>
+            <Link href={MAIDAN_VERSUS_HREF}>{m.common.cancel}</Link>
           </Button>
         </ChallengePostFooter>
       </form>

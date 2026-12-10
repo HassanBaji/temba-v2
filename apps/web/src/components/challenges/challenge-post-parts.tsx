@@ -6,6 +6,7 @@ import { EntityMonogram } from "~/components/common/entity-monogram";
 import { PageTitle } from "~/components/layout/page-title";
 import { ChoiceChip } from "~/components/temba/choice-chip";
 import { BackButton } from "~/components/ui/nav-icon-button";
+import { MAIDAN_VERSUS_HREF } from "~/lib/maidan-paths";
 import { cn } from "~/lib/utils";
 
 /** Back arrow and the step's title, on one line. */
@@ -23,7 +24,7 @@ export function ChallengePostHeader({
       {onBack ? (
         <BackButton onClick={onBack} />
       ) : (
-        <BackButton href={backHref ?? "/dashboard/challenges"} />
+        <BackButton href={backHref ?? MAIDAN_VERSUS_HREF} />
       )}
       <PageTitle className="text-ink">{title}</PageTitle>
     </header>
@@ -180,7 +181,7 @@ export function ChallengePostFooter({
   children: React.ReactNode;
 }) {
   return (
-    <div className="border-rule bg-background sticky bottom-[calc(var(--bottom-nav-height)+env(safe-area-inset-bottom,0px))] z-10 -mx-4 mt-[26px] flex gap-2.5 border-t px-4 py-3.5 min-[430px]:-mx-5 min-[430px]:px-5 md:mx-0 md:px-0 lg:bottom-0">
+    <div className="border-rule bg-background sticky bottom-[calc(var(--bottom-nav-height)+env(safe-area-inset-bottom,0px))] z-10 -mx-4 mt-[26px] flex gap-2.5 border-t px-4 pb-[calc(var(--bottom-nav-mark-rise)+0.5rem)] pt-3.5 min-[430px]:-mx-5 min-[430px]:px-5 md:mx-0 md:px-0 lg:bottom-0 lg:pb-3.5">
       {children}
     </div>
   );

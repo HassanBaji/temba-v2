@@ -62,6 +62,16 @@ describe("titleFromPath", () => {
       "Create Game",
     );
   });
+
+  it.each([
+    "/dashboard/maidan",
+    "/dashboard/maidan/team",
+    "/dashboard/maidan/play/versus",
+    "/dashboard/maidan/requests/new",
+    "/dashboard/maidan/challenges/abc",
+  ])("titles %s Maidan", (pathname) => {
+    assert.equal(titleFromPath(pathname, en), "Maidan");
+  });
 });
 
 describe("detailBackHref", () => {
@@ -114,12 +124,11 @@ describe("detailBackHref", () => {
     assert.equal(detailBackHref("/dashboard/games/abc"), "/dashboard/games");
   });
 
-  it("sends a Team back to Challenges, Teams", () => {
+  it("sends a Team back to My team", () => {
     assert.equal(
       detailBackHref("/dashboard/teams/abc"),
-      "/dashboard/challenges?tab=teams",
+      "/dashboard/maidan/team",
     );
-    assert.equal(titleFromPath("/dashboard/challenges", en), "Challenges");
   });
 });
 
@@ -165,7 +174,8 @@ describe("pageHidesBottomNav", () => {
     "/dashboard/games",
     "/dashboard/groups",
     "/dashboard/groups/new",
-    "/dashboard/challenges",
+    "/dashboard/maidan",
+    "/dashboard/maidan/play/versus",
   ])("keeps the bottom nav on %s", (pathname) => {
     assert.equal(pageHidesBottomNav(pathname), false);
   });

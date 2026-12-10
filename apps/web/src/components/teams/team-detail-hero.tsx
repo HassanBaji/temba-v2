@@ -1,6 +1,5 @@
 "use client";
 
-import { challengesTabQuery } from "@repo/domain/challenges-tab";
 import { type TeamDetailView } from "@repo/domain/team-detail";
 import { Loader2Icon, Share } from "lucide-react";
 import Link from "next/link";
@@ -10,13 +9,12 @@ import { PLAYER_HERO_BLEED } from "~/components/players/player-profile-hero";
 import { Avatar, AvatarFallback, AvatarImage } from "~/components/ui/avatar";
 import { Button } from "~/components/ui/button";
 import { BackButton } from "~/components/ui/nav-icon-button";
+import { MAIDAN_TEAM_HREF } from "~/lib/maidan-paths";
 import { cn } from "~/lib/utils";
 
 import { TeamTile } from "./team-detail-tile";
 
 const HERO_BUTTON = "h-12 min-h-12 rounded-[12px] text-[14px]";
-
-export const TEAMS_HREF = `/dashboard/challenges${challengesTabQuery("teams")}`;
 
 function RecordSeats({ seats }: { seats: TeamDetailView["hero"]["seats"] }) {
   if (seats.kind === "roster") {
@@ -119,7 +117,7 @@ export function TeamDetailHero({
         <BackButton
           variant="boxed"
           surface="ink"
-          href={TEAMS_HREF}
+          href={MAIDAN_TEAM_HREF}
           className="border-dimrule size-10 rounded-[10px] border bg-transparent"
         />
         {menu}

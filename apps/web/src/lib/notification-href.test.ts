@@ -125,17 +125,63 @@ describe("notificationHref", () => {
     );
   });
 
-  it("opens Challenges, Teams for a Team invite, where the invite is accepted", () => {
+  it("opens My team for a Team invite, where the invite is accepted", () => {
     assert.equal(
       notificationHref({ type: "team_invite_received", group: null }),
-      "/dashboard/challenges?tab=teams",
+      "/dashboard/maidan/team",
     );
   });
 
-  it("opens Challenges, Mine for an expired Challenge", () => {
+  it("opens Versus, Mine for an expired Challenge", () => {
     assert.equal(
       notificationHref({ type: "challenge_expired", group: null }),
-      "/dashboard/challenges?tab=mine",
+      "/dashboard/maidan/play/versus?tab=mine",
+    );
+  });
+
+  it("opens the Operator queue for what a Team did with its Challenge request", () => {
+    for (const type of [
+      "challenge_request_received",
+      "challenge_request_suggestion_accepted",
+      "challenge_request_withdrawn",
+    ]) {
+      assert.equal(
+        notificationHref({ type, group: null }),
+        "/dashboard/operator/requests",
+      );
+    }
+  });
+
+  it("opens Requests for what Temba did with a Challenge request", () => {
+    for (const type of [
+      "challenge_request_agreed",
+      "challenge_request_suggested",
+      "challenge_request_declined",
+      "challenge_request_expired",
+    ]) {
+      assert.equal(
+        notificationHref({ type, group: null }),
+        "/dashboard/maidan/requests",
+      );
+    }
+  });
+
+  it("opens the posted Challenge of a Challenge request, and Requests when it is gone", () => {
+    assert.equal(
+      notificationHref({
+        type: "challenge_request_posted",
+        group: null,
+        challenge: { id: "c1" },
+      }),
+      "/dashboard/maidan/challenges/c1",
+    );
+    assert.equal(
+      notificationHref({
+        type: "challenge_request_posted",
+        group: null,
+        challenge: null,
+      }),
+      "/dashboard/maidan/requests",
     );
   });
 
@@ -149,7 +195,7 @@ describe("notificationHref", () => {
     ]) {
       assert.equal(
         notificationHref({ type, group: null, challenge: { id: "c1" } }),
-        "/dashboard/challenges/c1",
+        "/dashboard/maidan/challenges/c1",
       );
     }
     for (const type of [

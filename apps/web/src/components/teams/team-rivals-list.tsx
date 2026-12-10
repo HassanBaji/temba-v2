@@ -6,12 +6,13 @@ import Link from "next/link";
 
 import { YouCard } from "~/components/you/you-section";
 import { Button } from "~/components/ui/button";
+import { MAIDAN_NEW_REQUEST_HREF } from "~/lib/maidan-paths";
 
 import { TeamTile } from "./team-detail-tile";
 
 /** Rematch opens the post form for this Team, pre-filled from the Rival. */
 function rematchHref(teamId: string, rivalTeamId: string) {
-  return `/dashboard/challenges/new?${new URLSearchParams({ team: teamId, rematch: rivalTeamId }).toString()}`;
+  return `${MAIDAN_NEW_REQUEST_HREF}?${new URLSearchParams({ team: teamId, rematch: rivalTeamId }).toString()}`;
 }
 
 function NoRivals({

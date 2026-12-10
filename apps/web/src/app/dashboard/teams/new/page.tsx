@@ -23,7 +23,7 @@ import {
   globalFormErrorMessage,
   toastGlobalFormError,
 } from "~/lib/form-mutation-error";
-import { challengesTabQuery } from "@repo/domain/challenges-tab";
+import { MAIDAN_TEAM_HREF } from "~/lib/maidan-paths";
 import {
   ENTITY_IMAGE_ACCEPT,
   entityImageFileError,
@@ -50,7 +50,6 @@ import { cn } from "~/lib/utils";
 import { api } from "~/trpc/react";
 
 const FIELD_IDS = { name: "team-name" };
-const TEAMS_HREF = `/dashboard/challenges${challengesTabQuery("teams")}`;
 
 type Mode = "form" | "group";
 type Source = "phone" | "temba";
@@ -235,7 +234,7 @@ function NewTeamForm() {
           {mode === "group" ? (
             <BackButton onClick={leaveGroupMode} />
           ) : (
-            <BackButton href={TEAMS_HREF} />
+            <BackButton href={MAIDAN_TEAM_HREF} />
           )}
           <h1 className="text-h2 font-bold tracking-[-0.01em]">{title}</h1>
         </header>
@@ -505,7 +504,7 @@ function NewTeamForm() {
           )}
         </div>
 
-        <div className="border-rule bg-background sticky bottom-[calc(var(--bottom-nav-height)+env(safe-area-inset-bottom,0px))] z-10 mt-auto flex gap-2.5 border-t py-3.5 lg:bottom-0">
+        <div className="border-rule bg-background sticky bottom-[calc(var(--bottom-nav-height)+env(safe-area-inset-bottom,0px))] z-10 mt-auto flex gap-2.5 border-t pb-[calc(var(--bottom-nav-mark-rise)+0.5rem)] pt-3.5 lg:bottom-0 lg:pb-3.5">
           <Button
             type="submit"
             size="lg"
@@ -523,7 +522,7 @@ function NewTeamForm() {
             asChild
             className="text-muted-foreground h-[50px] min-h-[50px] w-[104px] rounded-lg px-0 text-[15px] font-normal"
           >
-            <Link href={TEAMS_HREF}>{m.common.cancel}</Link>
+            <Link href={MAIDAN_TEAM_HREF}>{m.common.cancel}</Link>
           </Button>
         </div>
       </form>
