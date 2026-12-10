@@ -249,6 +249,7 @@ export function FootballGameDetails({
             sideSize: game.sideSize,
             windowStart: game.windowStart,
             windowEnd: game.windowEnd,
+            posted: challenge.posted,
           },
           locale,
         ),

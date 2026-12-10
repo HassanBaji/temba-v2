@@ -21,6 +21,7 @@ export function challengeInfoRows(
     {
       sport,
       rated,
+      posted: challenge.posted,
       postedByTeamName: challenge.postedByTeamName,
       postedAt: challenge.postedAt,
       proposedByTeamName: challenge.proposedBy.teamName,
