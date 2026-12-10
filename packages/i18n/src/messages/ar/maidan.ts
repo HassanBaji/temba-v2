@@ -45,7 +45,7 @@ export const maidan = {
   },
   sections: {
     team: {
-      title: { football: "فريقي", padel: "ثنائيّ" },
+      title: { football: "فريقي", padel: "ثنائيّي" },
       squad: (n: number) =>
         plural("ar", n, {
           zero: "لا أحد في القائمة",

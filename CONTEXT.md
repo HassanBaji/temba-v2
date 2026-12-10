@@ -236,7 +236,7 @@ A Team's ask to Temba for a Versus game (ADR-0125): one Venue and one start, at 
 _Avoid_: Challenge (that is what gets posted), Proposal, booking request, Group join request, Group link request, game request
 
 **Accept**:
-A Team taking a Challenge an Operator posted (ADR-0125). The first eligible Team to accept gets the Game, created at once; there is nothing to confirm after it. Eligible as for a Proposal: same sport, another Team, no shared member, a Roster that fields the Challenge format (padel: both players) and a Team Level inside the Level wanted. Done by someone who acts for the accepting Team.
+A Team taking a Challenge an Operator posted (ADR-0125). The first eligible Team to accept gets the Game, created at once; there is nothing to confirm after it. Eligible as for a Proposal: same sport, another Team, no shared member, a Roster that fields the Challenge format (padel: both players) and a Team Level inside the Level wanted. Done by someone who acts for the accepting Team and not for the posting one: nobody settles a Challenge for both sides.
 _Avoid_: propose (only a Challenge a Team posted itself takes a Proposal), join (that is a seat on a Game), confirm
 
 **Challenge**:

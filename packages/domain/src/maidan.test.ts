@@ -458,7 +458,7 @@ describe("maidanHubView in Arabic", () => {
       "أضف لاعبًا",
     ]);
     expect(maidanHubView(padelHub(), NOW, "ar").sections[0]?.title).toBe(
-      "ثنائيّ",
+      "ثنائيّي",
     );
   });
 });

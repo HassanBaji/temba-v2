@@ -3,7 +3,7 @@ import { plural } from "../../plural";
 import type { maidanTeam as source } from "../en/maidan-team";
 
 export const maidanTeam = {
-  title: { football: "فريقي", padel: "ثنائيّ" },
+  title: { football: "فريقي", padel: "ثنائيّي" },
   lead: {
     captain: "أنت القائد",
     organizer: "أنت من منظّمي هذا الفريق",
