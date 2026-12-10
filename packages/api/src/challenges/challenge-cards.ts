@@ -17,6 +17,7 @@ import {
 } from "@repo/domain/challenge-clock";
 
 import {
+  loadViewerMembership,
   loadViewerTeams,
   viewerEligibility,
 } from "#src/challenges/challenge-eligibility";
@@ -109,6 +110,7 @@ export async function loadChallengeCards(
     levels,
     matches,
     viewerTeams,
+    membership,
     nudgedNames,
     postedVenues,
     postedCourts,
@@ -116,6 +118,7 @@ export async function loadChallengeCards(
     loadTeamLevels(database, teamRows),
     loadTeamMatches(database, teamIds),
     loadViewerTeams(database, args.userId),
+    loadViewerMembership(database, args.userId),
     loadTeamDisplayNames(
       database,
       rows.flatMap((row) => (row.nudgeTeamId ? [row.nudgeTeamId] : [])),
@@ -153,6 +156,7 @@ export async function loadChallengeCards(
       row,
       roster.map((member) => member.userId),
       viewerTeams,
+      membership,
     );
     const nudgedName = row.nudgeTeamId
       ? nudgedNames.get(row.nudgeTeamId)

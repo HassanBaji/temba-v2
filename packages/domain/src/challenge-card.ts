@@ -33,6 +33,7 @@ import { teamRosterRule } from "./team-roster";
 /** Why a viewer cannot propose on a Challenge; the card greys and says so. */
 export const CHALLENGE_INELIGIBLE_REASONS = [
   "no_team",
+  "not_acting",
   "own",
   "padel_incomplete",
   "roster_short",
@@ -294,6 +295,8 @@ export function challengeIneligibleLine(
       return challenge.posted
         ? copy.posted.noTeam[challenge.sport]
         : m.noTeam[challenge.sport];
+    case "not_acting":
+      return challenge.posted ? copy.posted.notActing : m.notActing;
     case "own":
       return m.own;
     case "padel_incomplete":

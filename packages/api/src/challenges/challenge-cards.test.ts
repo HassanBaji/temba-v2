@@ -217,4 +217,47 @@ describe("loadChallengeCards", () => {
       ]);
     });
   });
+
+  it("tells a football player who acts for no Team of theirs that the captain does, reads their own Team's Challenge as theirs, and sends only someone with no Team of the sport to create one", async () => {
+    await withDb(async ({ database, db }) => {
+      const match = await footballMatchup(database, now, { sideSize: 5 });
+      const posted = await addPostedChallenge(database, {
+        teamId: match.hidd.id,
+        postedBy: match.hiddIds[0]!,
+        sport: "football",
+        sideSize: 5,
+        venueId: match.venue.id,
+        startsAt: kickOff,
+        postedAt: now,
+      });
+      const [stranger, padelPlayer, partner] = await makeUsers(
+        database,
+        "Other",
+        3,
+      );
+      await makeTeam(database, {
+        name: "Riffa Rackets",
+        sport: "padel",
+        userIds: [padelPlayer!, partner!],
+      });
+      const viewerOf = async (userId: string) => {
+        const cards = await loadChallengeCards(db, [posted, match.challenge], {
+          userId,
+          now,
+        });
+        return cards.map((card) => card.viewer);
+      };
+      const both = (reason: string) =>
+        [1, 2].map(() => ({
+          eligibleTeams: [],
+          ineligibleReason: reason,
+          actsForPoster: false,
+        }));
+
+      expect(await viewerOf(match.aradIds[1]!)).toEqual(both("not_acting"));
+      expect(await viewerOf(match.hiddIds[1]!)).toEqual(both("own"));
+      expect(await viewerOf(stranger!)).toEqual(both("no_team"));
+      expect(await viewerOf(padelPlayer!)).toEqual(both("no_team"));
+    });
+  });
 });

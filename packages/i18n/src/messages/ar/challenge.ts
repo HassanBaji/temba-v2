@@ -234,6 +234,7 @@ export const challenge = {
       padel: "تحتاج إلى فريق بادل لتقدّم عرضًا",
       football: "تحتاج إلى فريق كرة قدم لتقدّم عرضًا",
     },
+    notActing: "قائد فريقك هو من يقدّم العرض",
     rosterShort: (side: string) => `قائمة فريقك لا تكفي لمباراة ${side}`,
     padelIncomplete: "فريق البادل يحتاج إلى اللاعبَين",
     levelOutside: "مستوى فريقك خارج المستوى المطلوب",
@@ -401,8 +402,7 @@ export const challenge = {
     proposalNotPending: "هذا العرض لم يعد معلّقًا",
     confirmOwnProposal:
       "أنت تمثّل الفريقين، لذا على الفريق الآخر تأكيد هذا العرض",
-    acceptOwnChallenge:
-      "أنت تمثّل الفريقين، لذا على شخص آخر قبول هذا التحدي",
+    acceptOwnChallenge: "أنت تمثّل الفريقين، لذا على شخص آخر قبول هذا التحدي",
     changeLimit: (max: number) =>
       plural("ar", max, {
         zero: "لا يمكن تغيير العرض. اسحبه وأرسل عرضًا جديدًا.",
@@ -525,6 +525,7 @@ export const challenge = {
       football: "تحتاج إلى فريق كرة قدم لتقبل",
       padel: "تحتاج إلى ثنائي بادل لتقبل",
     },
+    notActing: "قائد فريقك هو من يقبل التحدي",
     accept: {
       title: (team: string) => `تلعبون ضد ${isolate(team)}؟`,
       description: {

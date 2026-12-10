@@ -303,6 +303,34 @@ describe("challengeCardView for a posted Challenge", () => {
     ).toBe("You need a padel Team to propose");
   });
 
+  it("tells a player who does not act for their Team that the captain does, with nothing to press", () => {
+    const view = challengeCardView(
+      postedCard({ viewer: { ineligibleReason: "not_acting" } }),
+      "en",
+      now,
+    );
+    expect(view.greyed).toBe(true);
+    expect(view.canAccept).toBe(false);
+    expect(view.greyedLine).toBe("Your captain accepts for your team");
+    expect(
+      challengeCardView(
+        card({ viewer: { ineligibleReason: "not_acting" } }),
+        "en",
+        now,
+      ),
+    ).toMatchObject({
+      canAccept: false,
+      greyedLine: "Your captain proposes for your Team",
+    });
+    expect(
+      challengeCardView(
+        postedCard({ viewer: { ineligibleReason: "not_acting" } }),
+        "ar",
+        now,
+      ).greyedLine,
+    ).toBe("قائد فريقك هو من يقبل التحدي");
+  });
+
   it("keeps a Challenge that takes Proposals as it was", () => {
     expect(challengeCardView(card({ posted: null }), "en", now)).toEqual(
       challengeCardView(card(), "en", now),

@@ -98,6 +98,7 @@ function recheckMessage(
       return m.sharesMember;
     case "own":
     case "no_team":
+    case "not_acting":
       return messagesFor(locale).challenge.errors.notActing;
   }
 }

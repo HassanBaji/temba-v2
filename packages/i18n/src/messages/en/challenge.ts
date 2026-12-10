@@ -187,6 +187,7 @@ export const challenge = {
       padel: "You need a padel Team to propose",
       football: "You need a football Team to propose",
     },
+    notActing: "Your captain proposes for your Team",
     rosterShort: (side: string) => `Your Roster is short for ${side}`,
     padelIncomplete: "Your padel Team needs both players",
     levelOutside: "Your Team Level is outside the level wanted",
@@ -465,6 +466,7 @@ export const challenge = {
       football: "You need a football team to accept",
       padel: "You need a padel pair to accept",
     },
+    notActing: "Your captain accepts for your team",
     accept: {
       title: (team: string) => `Play ${team}?`,
       description: {
