@@ -505,11 +505,18 @@ export type ChallengeConfirmedInput = {
   proposedBy: { name: string | null; isViewer: boolean };
   confirmedBy: { name: string | null };
   confirmedAt: Instant | null;
+  /**
+   * Set on a Challenge Temba posted: who asked for it. `proposedBy` is then
+   * whoever accepted, and nobody confirmed.
+   */
+  posted?: { requestedBy: { name: string | null; isViewer: boolean } } | null;
 };
 
 /**
  * The confirmed head and rows: "8:00" and "PM", "Thu 12 Nov, Padel Point
- * Riffa", "Court 2, 90 min"; Proposed by, Confirmed by, Court and Cost.
+ * Riffa", "Court 2, 90 min"; Proposed by, Confirmed by, Court and Cost. A
+ * Challenge Temba posted lists who requested it and who accepted, and says
+ * Temba booked the place.
  */
 export function challengeConfirmedView(
   game: ChallengeConfirmedInput,
@@ -536,15 +543,52 @@ export function challengeConfirmedView(
       : (game.court?.name ?? duration);
   const place = game.court
     ? m.challenge.detail.game.place(game.venue.name, game.court.name)
-    : game.venue.name;
-  const proposer = game.proposedBy.isViewer
-    ? copy.you
-    : shortPlayerName(game.proposedBy.name ?? fallback);
-  const confirmer = shortPlayerName(game.confirmedBy.name ?? fallback);
+    : m.common.isolate(game.venue.name);
+  const personLine = (person: { name: string | null; isViewer: boolean }) =>
+    person.isViewer ? copy.you : shortPlayerName(person.name ?? fallback);
+  const decided = (name: string, team: string) =>
+    game.confirmedAt
+      ? copy.byTeamAgo(
+          name,
+          team,
+          challengeAgoLine(game.confirmedAt, now, locale),
+        )
+      : copy.byTeam(name, team);
+  const people = game.posted
+    ? [
+        {
+          key: "requested",
+          label: copy.requestedBy,
+          value: copy.byTeam(personLine(game.posted.requestedBy), teams.poster),
+        },
+        {
+          key: "accepted",
+          label: copy.acceptedBy,
+          value: decided(personLine(game.proposedBy), teams.proposer),
+        },
+      ]
+    : [
+        {
+          key: "proposed",
+          label: copy.proposedBy,
+          value: copy.byTeam(personLine(game.proposedBy), teams.proposer),
+        },
+        {
+          key: "confirmed",
+          label: copy.confirmedBy,
+          value: decided(
+            shortPlayerName(game.confirmedBy.name ?? fallback),
+            teams.poster,
+          ),
+        },
+      ];
+  const accepted = game.posted != null;
   return {
     statusLine: game.cancelled
       ? m.challenge.detail.game.cancelled
-      : m.challenge.detailScreen.status.confirmed,
+      : accepted
+        ? m.challenge.detailScreen.status.accepted
+        : m.challenge.detailScreen.status.confirmed,
     time,
     meridiem: meridiem.length > 0 ? meridiem : null,
     dayLine: copy.dayAt(
@@ -553,29 +597,19 @@ export function challengeConfirmedView(
     ),
     placeLine,
     rows: [
-      {
-        key: "proposed",
-        label: copy.proposedBy,
-        value: copy.byTeam(proposer, teams.proposer),
-      },
-      {
-        key: "confirmed",
-        label: copy.confirmedBy,
-        value: game.confirmedAt
-          ? copy.byTeamAgo(
-              confirmer,
-              teams.poster,
-              challengeAgoLine(game.confirmedAt, now, locale),
-            )
-          : copy.byTeam(confirmer, teams.poster),
-      },
+      ...people,
       {
         key: "place",
         label:
           game.sport === "football"
             ? m.challenge.detail.game.pitch
             : m.challenge.detail.game.court,
-        value: copy.bookIt(place),
+        value: accepted
+          ? m.challenge.gameDetails.placeBook(
+              place,
+              m.challenge.detail.game.bookedByTemba,
+            )
+          : copy.bookIt(place),
       },
       {
         key: "cost",

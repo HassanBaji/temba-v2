@@ -168,6 +168,7 @@ Refusals: not acting for the Team is `FORBIDDEN`; a wrong state is `BAD_REQUEST`
 - **`teams.dissolve`**: refuses while the Team has a request still with Temba ("Withdraw this Team's challenge requests before dissolving it"), as it does for an open Challenge.
 - **Cards** (`loadChallengeCards`, so `listOpen`, `listMine`, `byId`): each gains `posted: { venue, court, startsAt, pricePerPlayerFils } | null`. `listOpen` lists posted Challenges first, soonest start first.
 - `challenge.expire` is unchanged; its Notification's subline reads for a posted Challenge.
+- **Accepted, read back.** Nobody proposed or confirmed a posted Challenge, so its confirmed state says so. `challenges.byId` adds `game.posted: { requestedBy: { name, isViewer } } | null` and `games.byId` adds `challenge.posted: boolean`. The Challenge then reads "Accepted, now a game" with "Requested by" (the Team that asked) and "Accepted by" (the Team that took it); the Game reads "Posted by Temba for X"; and the Pitch or Court row ends "Booked by Temba" where a Game between two Teams says "Book it yourselves".
 
 ### 5.3 What `create` checks
 

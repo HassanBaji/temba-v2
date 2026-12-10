@@ -509,6 +509,7 @@ export const challenge = {
       court: "Court",
       place: (venue: string, court: string) => `${venue}, ${court}`,
       bookYourselves: "Book it yourselves",
+      bookedByTemba: "Booked by Temba",
       cost: "Cost",
       costEach: (amount: string) => `${amount} each, pay at the venue`,
       costSplit: "Split four ways, pay at the venue",
@@ -601,6 +602,10 @@ export const challenge = {
     fromChallenge: "From challenge",
     postedBy: (team: string) => `Posted by ${team}`,
     postedByOn: (team: string, day: string) => `Posted by ${team}, ${day}`,
+    postedByTembaFor: (team: string) => `Posted by Temba for ${team}`,
+    postedByTembaForOn: (team: string, day: string) =>
+      `Posted by Temba for ${team}, ${day}`,
+    acceptedBy: "Accepted by",
     proposedBy: "Proposed by",
     proposedConfirmed: (team: string, confirmer: string) =>
       `${team}, confirmed by ${confirmer}`,
@@ -629,6 +634,7 @@ export const challenge = {
             }),
       proposalSent: (team: string) => `Proposal sent, waiting for ${team}`,
       confirmed: "Confirmed, now a game",
+      accepted: "Accepted, now a game",
     },
     versus: "vs",
     opponentName: "Your team?",
@@ -715,6 +721,8 @@ export const challenge = {
       viewGame: "View game",
       proposedBy: "Proposed by",
       confirmedBy: "Confirmed by",
+      requestedBy: "Requested by",
+      acceptedBy: "Accepted by",
       you: "You",
       byTeam: (name: string, team: string) => `${name}, ${team}`,
       byTeamAgo: (name: string, team: string, ago: string) =>

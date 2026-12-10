@@ -1,3 +1,4 @@
+import { isolate } from "@repo/i18n/bidi";
 import { describe, expect, it } from "vitest";
 
 import type { ChallengePostedTerms } from "./challenge-card";
@@ -251,6 +252,74 @@ describe("the confirmed state", () => {
       ["Court", "Book it: Padel Point Riffa, Court 2"],
       ["Cost", "Split four ways, pay at the venue"],
     ]);
+  });
+
+  const accepted = {
+    sport: "football",
+    startsAt: new Date("2026-11-12T17:00:00Z"),
+    endsAt: new Date("2026-11-12T18:00:00Z"),
+    cancelled: false,
+    venue: { name: "Arad Fort Pitch" },
+    court: { name: "Pitch 2" },
+    pricePerPlayerFils: 1500,
+    proposedBy: { name: "Sara Khalifa", isViewer: false },
+    confirmedBy: { name: "Sara Khalifa" },
+    confirmedAt: new Date(now.getTime() - HOUR),
+    posted: { requestedBy: { name: "Yousif Ali", isViewer: true } },
+  };
+  const teams = { proposer: "Hidd United", poster: "Gooz FC" };
+
+  it("says who requested a Challenge Temba posted, who accepted it, and that Temba booked the pitch", () => {
+    const view = challengeConfirmedView(accepted, teams, now, "en");
+    expect(view.statusLine).toBe("Accepted, now a game");
+    expect(view.rows.map((row) => [row.key, row.label, row.value])).toEqual([
+      ["requested", "Requested by", "You, Gooz FC"],
+      ["accepted", "Accepted by", "Sara K, Hidd United, 1h ago"],
+      ["place", "Pitch", "Arad Fort Pitch, Pitch 2. Booked by Temba"],
+      ["cost", "Cost", "1.500 BD each, pay at the venue"],
+    ]);
+
+    const theirs = challengeConfirmedView(
+      {
+        ...accepted,
+        court: null,
+        proposedBy: { name: "Sara Khalifa", isViewer: true },
+        confirmedAt: null,
+        posted: { requestedBy: { name: null, isViewer: false } },
+      },
+      teams,
+      now,
+      "en",
+    );
+    expect(theirs.rows.map((row) => row.value).slice(0, 3)).toEqual([
+      "Member, Gooz FC",
+      "You, Hidd United",
+      "Arad Fort Pitch. Booked by Temba",
+    ]);
+  });
+
+  it("keeps a cancelled Game's line on a Challenge Temba posted", () => {
+    expect(
+      challengeConfirmedView({ ...accepted, cancelled: true }, teams, now, "en")
+        .statusLine,
+    ).toBe("The game was cancelled");
+  });
+
+  it("writes the accepted rows in Arabic with every name isolated", () => {
+    const view = challengeConfirmedView(accepted, teams, now, "ar");
+    expect(view.statusLine).toBe("قُبل، وصار مباراة");
+    expect(view.rows.map((row) => [row.label, row.value]).slice(0, 3)).toEqual([
+      ["طلبه", `${isolate("أنت")}، ${isolate("Gooz FC")}`],
+      ["قبله", `${isolate("Sara K")}، ${isolate("Hidd United")}، قبل 1 س`],
+      [
+        "الملعب",
+        `${isolate("Arad Fort Pitch")}، ${isolate("Pitch 2")}. حجزه تمبا`,
+      ],
+    ]);
+    expect(
+      challengeConfirmedView({ ...accepted, court: null }, teams, now, "ar")
+        .rows[2]?.value,
+    ).toBe(`${isolate("Arad Fort Pitch")}. حجزه تمبا`);
   });
 });
 

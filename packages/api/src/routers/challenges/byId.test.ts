@@ -233,6 +233,7 @@ describe("challenges.byId", () => {
           },
           confirmedBy: { name: "Hidd 1" },
           confirmedAt: sentAt,
+          posted: null,
           sides: [
             {
               teamId: match.hidd.id,
@@ -370,6 +371,7 @@ describe("challenges.byId", () => {
           },
           confirmedBy: { name: "Player 4" },
           confirmedAt: now,
+          posted: { requestedBy: { name: "Player 1", isViewer: false } },
           sides: [
             {
               teamId: match.seef.id,
@@ -393,6 +395,10 @@ describe("challenges.byId", () => {
         expect((await read(id, match.poster.omar)).viewerCanWithdraw).toBe(
           false,
         );
+        expect((await read(id, match.poster.ali)).game).toMatchObject({
+          proposedBy: { name: "Player 4", isViewer: false },
+          posted: { requestedBy: { name: "Player 1", isViewer: true } },
+        });
 
         const lapsed = await post();
         await database

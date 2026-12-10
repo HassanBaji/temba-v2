@@ -384,6 +384,7 @@ describe("challenges.accept", () => {
         expect(details).toMatchObject({ id: gameId, sport: "football" });
         expect(details.challenge).toMatchObject({
           id: match.posted.id,
+          posted: true,
           postedByTeamId: match.hidd.id,
           proposedBy: { userId: organizer, teamId: match.arad.id },
           confirmedBy: { userId: organizer, isViewer: false },

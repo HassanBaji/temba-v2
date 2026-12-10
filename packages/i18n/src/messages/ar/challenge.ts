@@ -569,6 +569,7 @@ export const challenge = {
       place: (venue: string, court: string) =>
         `${isolate(venue)}، ${isolate(court)}`,
       bookYourselves: "احجزوه بأنفسكم",
+      bookedByTemba: "حجزه تمبا",
       cost: "التكلفة",
       costEach: (amount: string) => `${amount} للفرد، الدفع في الملعب`,
       costSplit: "تُقسم على أربعة، الدفع في الملعب",
@@ -668,6 +669,10 @@ export const challenge = {
     fromChallenge: "من التحدي",
     postedBy: (team: string) => `نشره ${isolate(team)}`,
     postedByOn: (team: string, day: string) => `نشره ${isolate(team)}، ${day}`,
+    postedByTembaFor: (team: string) => `نشره تمبا بطلب من ${isolate(team)}`,
+    postedByTembaForOn: (team: string, day: string) =>
+      `نشره تمبا بطلب من ${isolate(team)}، ${day}`,
+    acceptedBy: "قبله",
     proposedBy: "اقترحه",
     proposedConfirmed: (team: string, confirmer: string) =>
       `${isolate(team)}، وأكّده ${isolate(confirmer)}`,
@@ -699,6 +704,7 @@ export const challenge = {
             }),
       proposalSent: (team: string) => `أُرسل العرض، بانتظار ${isolate(team)}`,
       confirmed: "تأكّد، وصار مباراة",
+      accepted: "قُبل، وصار مباراة",
     },
     versus: "ضد",
     opponentName: "فريقك؟",
@@ -809,6 +815,8 @@ export const challenge = {
       viewGame: "اعرض المباراة",
       proposedBy: "اقترحه",
       confirmedBy: "أكّده",
+      requestedBy: "طلبه",
+      acceptedBy: "قبله",
       you: "أنت",
       byTeam: (name: string, team: string) =>
         `${isolate(name)}، ${isolate(team)}`,
