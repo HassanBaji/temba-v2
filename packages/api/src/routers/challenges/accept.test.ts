@@ -632,11 +632,11 @@ describe("challenges.accept", () => {
 
       expect(await accept(match.seef.id, match.poster.ali)).toEqual({
         code: "BAD_REQUEST",
-        message: errors.notActing,
+        message: "Your Team's challenge",
       });
       expect(await accept(eleven.id, squad[0]!)).toEqual({
         code: "BAD_REQUEST",
-        message: errors.notActing,
+        message: "You need a padel pair to accept",
       });
       expect(await accept(mixed.id, nour!)).toEqual({
         code: "BAD_REQUEST",

@@ -97,6 +97,7 @@ function recheckMessage(
     case "shares_member":
       return m.sharesMember;
     case "own":
+      return messagesFor(locale).challenge.ineligible.own;
     case "no_team":
     case "not_acting":
       return messagesFor(locale).challenge.errors.notActing;

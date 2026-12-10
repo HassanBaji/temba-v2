@@ -69,8 +69,11 @@ export async function acceptChallenge(
     ) {
       throw new TRPCError({ code: "FORBIDDEN", message: m.errors.notActing });
     }
-    if (!posterTeam || acceptingTeam.sport !== challenge.sport) {
-      refuse(m.errors.notActing);
+    if (!posterTeam) {
+      refuse(m.errors.notOpen);
+    }
+    if (acceptingTeam.sport !== challenge.sport) {
+      refuse(m.posted.noTeam[challenge.sport]);
     }
     if (
       acceptingTeam.id !== posterTeam.id &&
