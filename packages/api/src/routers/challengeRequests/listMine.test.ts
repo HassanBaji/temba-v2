@@ -14,6 +14,7 @@ import {
   ask,
   kickoff,
   now,
+  otherKickoff,
   requestSetup,
 } from "#src/challenge-requests/challenge-requests.test-support";
 import { playTeams, withDb } from "#src/challenges/challenges.test-support";
@@ -265,6 +266,42 @@ describe("challengeRequests.listMine", () => {
         where: eq(challengeRequests.id, waiting.id),
       });
       expect(stored?.status).toBe("requested");
+    });
+  });
+
+  it("reads a suggestion nobody answered in time the same before and after its job stamps it", async () => {
+    await withDb(async ({ database, db }) => {
+      const setup = await requestSetup(database);
+      const { id } = await ask(db, setup);
+      await suggestRequestTerms(db, {
+        requestId: id,
+        startsAt: otherKickoff,
+        venueId: setup.arena.id,
+        operatorUserId: setup.operator.id,
+        now,
+      });
+      const ranOut = new Date(otherKickoff.getTime() - HOUR);
+      const read = async () =>
+        (
+          await listMyChallengeRequests(db, {
+            userId: setup.captain,
+            now: new Date(ranOut.getTime() + MINUTE),
+          })
+        ).requests;
+      const closed = {
+        id,
+        state: "expired",
+        terms: { venue: { id: setup.pitches.id }, startsAt: kickoff },
+        suggestion: { venue: { id: setup.arena.id }, accepted: false },
+      };
+
+      expect(await read()).toMatchObject([closed]);
+
+      await database
+        .update(challengeRequests)
+        .set({ status: "expired", expiredAt: ranOut, updatedAt: ranOut })
+        .where(eq(challengeRequests.id, id));
+      expect(await read()).toMatchObject([closed]);
     });
   });
 

@@ -135,11 +135,14 @@ export async function loadChallengeRequestRows(
   };
 
   return rows.map((row) => {
-    const terms = challengeRequestTerms(row);
+    const state = challengeRequestState(row, args.now);
+    // Read as its job will stamp it, so a suggestion nobody answered in time
+    // gives way to the ask on both sides of the stamp.
+    const terms = challengeRequestTerms({ ...row, status: state });
     return {
       id: row.id,
       sport: row.sport,
-      state: challengeRequestState(row, args.now),
+      state,
       team: namedTeam(row.teamId),
       requestedBy: {
         id: row.requestedBy,
@@ -180,8 +183,9 @@ export type ChallengeRequestRow = Awaited<
 
 /**
  * The moment a request that has left Temba's hands is dated by: the start of
- * its Challenge once posted, its deadline when it ran out of time, and
- * otherwise when it was declined or withdrawn.
+ * its Challenge once posted, when it ran out of time (the job's stamp, or the
+ * deadline it has yet to stamp), and otherwise when it was declined or
+ * withdrawn.
  */
 function settledAt(row: RequestRow, now: Date) {
   const state = challengeRequestState(row, now);
@@ -189,12 +193,7 @@ function settledAt(row: RequestRow, now: Date) {
     return challengeRequestTerms(row).startsAt;
   }
   if (state === "expired") {
-    return new Date(
-      Math.max(
-        row.updatedAt.getTime(),
-        challengeRequestDeadline(row).getTime(),
-      ),
-    );
+    return row.expiredAt ?? challengeRequestDeadline(row);
   }
   return row.updatedAt;
 }
