@@ -134,3 +134,23 @@ Each has a default, and the branch does the default.
 **Q10. Is "Maidan" right in English?** Default: "Maidan" in English and "الميدان" in Arabic, never "Al Maidan" and never translated, as the design has it.
 
 **Q11. Should a request that sits unanswered warn anyone before it expires?** Default: no. It shows in the queue's New section, oldest start first, and expires an hour before its start.
+
+**Q12. Should Requests and the hub's needs-you row cover both sports at once?** Default: they follow the sport the App is in, like every other list. A request Notification opens Requests in its request's sport.
+
+**Q13. Is accepting a suggestion on one tap right, when declining asks first?** Default: yes. Accepting keeps the request alive; declining withdraws it.
+
+**Q14. Should Temba read as masculine or feminine in Arabic?** Default: masculine, as the older catalog has it. One pass changes it.
+
+**Q15. Should "Join a game" count Versus for a player who is on a Team but does not act for it?** Default: no. They can read the board but cannot accept.
+
+## 7. Known gaps, left for later
+
+- **Season and Competitions** are in the design and not built. Each needs its own spec.
+- **A suggestion that only moves the Venue** still reads "a new time" on the hub, the request card and the Notification.
+- **Operators are not told** when the Game of a posted Challenge is cancelled, and cannot take a posted Challenge down themselves.
+- **A Team may hold two posted Challenges for the same start.** Nothing checks the overlap.
+- **The Operator queue keeps a withdrawn or expired posted Challenge under Posted.**
+- **Mobile back rows** are named for the page above ("Maidan", "Play") but go back one step in history, so a page reached another way returns there.
+- **Mobile duplication:** the Rush list repeats the Games tab's list, and the request button repeats the Button primitive.
+- **Copy:** "Squad of N" on the hub against "Roster" elsewhere; Notification sublines say "Teams" and "field" to a padel pair; `m.challenge.goToTeams`, `m.challenge.post.cta` and four more keys have no user left.
+- **Not seen running:** the mobile App on a device, and the web pages signed in. The web previews under `/dashboard/design/maidan` are the only screens that were looked at.
