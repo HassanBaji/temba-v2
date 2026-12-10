@@ -377,10 +377,10 @@ describe("challengeRequestCardView in Arabic", () => {
       "نُشر",
     ]);
     expect(view.footnote).toBe(
-      "لدى تمبا. تراه الفرق الأخرى بعد حجز الملعب ونشره.",
+      "لدى تمبا. تراه الفرق الأخرى بعد حجز الملعب ونشر التحدي.",
     );
     expect(challengeRequestCardView(suggested(), NOW, "ar").title).toBe(
-      "تمبا تقترح السبت 12 ديسمبر، 7:00 م",
+      "تمبا يقترح السبت 12 ديسمبر، 7:00 م",
     );
   });
 

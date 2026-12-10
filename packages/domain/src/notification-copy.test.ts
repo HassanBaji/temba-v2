@@ -1647,7 +1647,7 @@ describe("notificationCopy for a Challenge request", () => {
     assert.deepEqual(
       copy("challenge_request_suggested", "player", null, "ar"),
       {
-        title: [{ text: "اقترحت تمبا وقتًا جديدًا", strong: false }],
+        title: [{ text: "اقترح تمبا وقتًا جديدًا", strong: false }],
         subline: "اقبله أو ارفضه.",
       },
     );

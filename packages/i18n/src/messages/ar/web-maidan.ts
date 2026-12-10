@@ -1,7 +1,7 @@
 import type { webMaidan as source } from "../en/web-maidan";
 
 export const webMaidan = {
-  description: "مباريات تنشرها تمبا: تحدَّ فريقًا أو انضم بمفردك",
+  description: "مباريات ينشرها تمبا: تحدَّ فريقًا أو انضم بمفردك",
   previewTitle: "معاينة الميدان",
   preview: {
     hubFootball: "الميدان: كرة القدم، فريق، ووقت مقترح بانتظار ردّك",

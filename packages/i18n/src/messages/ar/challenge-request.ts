@@ -8,7 +8,7 @@ export const challengeRequest = {
     closed: "هذا الطلب مغلق",
     noSuggestion: "لا يوجد وقت جديد للرد عليه",
     movedOn: "تغيّرت حالة هذا الطلب. حدّث الصفحة وحاول من جديد.",
-    startTooSoon: "اختر موعدًا بعد يوم على الأقل لتتمكن تمبا من الحجز",
+    startTooSoon: "اختر موعدًا بعد يوم على الأقل ليتمكن تمبا من الحجز",
     startTooFar: (days: number) => `اختر موعدًا خلال ${days} يومًا`,
     capReached: (cap: number) =>
       `يمكن للفريق أن يكون له ${cap} طلبات مفتوحة. اسحب أحدها أولًا.`,
@@ -20,8 +20,8 @@ export const challengeRequest = {
   page: {
     title: "الطلبات",
     lead: {
-      football: "اطلب وقتًا ومكانًا. تمبا تحجز الملعب ثم تنشر التحدي.",
-      padel: "اطلب وقتًا ومكانًا. تمبا تحجز الملعب ثم تنشر التحدي.",
+      football: "اطلب وقتًا ومكانًا. تمبا يحجز الملعب ثم ينشر التحدي.",
+      padel: "اطلب وقتًا ومكانًا. تمبا يحجز الملعب ثم ينشر التحدي.",
     },
     request: "اطلب تحديًا",
     openTitle: "مفتوحة",
@@ -31,9 +31,9 @@ export const challengeRequest = {
     errorTitle: "تعذّر تحميل طلباتك",
   },
   card: {
-    suggests: (when: string) => `تمبا تقترح ${when}`,
+    suggests: (when: string) => `تمبا يقترح ${when}`,
     suggestsLine: (venue: string, asked: string) =>
-      `في ${isolate(venue)}. طلبتَ ${isolate(asked)}.`,
+      `في ${isolate(venue)}. طلبتم ${isolate(asked)}.`,
     partSeparator: "، ",
     venue: (name: string) => isolate(name),
     forTeam: (team: string) => `لـ ${isolate(team)}`,
@@ -62,12 +62,12 @@ export const challengeRequest = {
     stepA11y: (label: string, status: string) => `${label}، ${status}`,
     footnote: {
       requested: {
-        football: "لدى تمبا. تراه الفرق الأخرى بعد حجز الملعب ونشره.",
-        padel: "لدى تمبا. تراه الثنائيات الأخرى بعد حجز الملعب ونشره.",
+        football: "لدى تمبا. تراه الفرق الأخرى بعد حجز الملعب ونشر التحدي.",
+        padel: "لدى تمبا. تراه الثنائيات الأخرى بعد حجز الملعب ونشر التحدي.",
       },
       booking: {
-        football: "تمبا تحجز الملعب. بعدها يظهر على اللوحة.",
-        padel: "تمبا تحجز الملعب. بعدها يظهر على اللوحة.",
+        football: "تمبا يحجز الملعب. بعدها يظهر على اللوحة.",
+        padel: "تمبا يحجز الملعب. بعدها يظهر على اللوحة.",
       },
       onBoard: {
         football: "على اللوحة. أول فريق يقبله يلعب ضدكم.",
@@ -77,17 +77,17 @@ export const challengeRequest = {
       gameUnnamed: "صارت مباراة.",
     },
     closed: {
-      declined: "لم تتمكن تمبا من حجزه.",
+      declined: "لم يتمكن تمبا من حجزه.",
       declinedBecause: (reason: string) =>
-        `لم تتمكن تمبا من حجزه. ${isolate(reason)}`,
-      withdrawn: "سحبتَه.",
-      suggestionDeclined: "رفضتَ الوقت الجديد.",
+        `لم يتمكن تمبا من حجزه. ${isolate(reason)}`,
+      withdrawn: "سحبتم الطلب.",
+      suggestionDeclined: "رفضتم الوقت الجديد.",
       expired: "انتهى وقته قبل أن يُنشر.",
       notAccepted: {
         football: "لم يقبله أي فريق.",
         padel: "لم يقبله أي ثنائي.",
       },
-      challengeWithdrawn: "سحبتَ التحدي.",
+      challengeWithdrawn: "سحبتم التحدي.",
     },
     actions: {
       accept_suggestion: "اقبل الوقت الجديد",
@@ -99,7 +99,7 @@ export const challengeRequest = {
     viewGame: "عرض المباراة",
     withdrawConfirm: {
       title: "تسحب هذا الطلب؟",
-      description: "تتوقف تمبا عن العمل عليه. يمكنك الطلب من جديد في أي وقت.",
+      description: "يتوقف تمبا عن العمل عليه. يمكنك الطلب من جديد في أي وقت.",
       confirm: "اسحب",
     },
     declineConfirm: {
@@ -118,9 +118,9 @@ export const challengeRequest = {
     title: "اطلب تحديًا",
     lead: {
       football:
-        "اختر وقتًا ومكانًا. تمبا تحجز الملعب ثم تنشر التحدي للفرق الأخرى.",
+        "اختر وقتًا ومكانًا. تمبا يحجز الملعب ثم ينشر التحدي للفرق الأخرى.",
       padel:
-        "اختر وقتًا ومكانًا. تمبا تحجز الملعب ثم تنشر التحدي للثنائيات الأخرى.",
+        "اختر وقتًا ومكانًا. تمبا يحجز الملعب ثم ينشر التحدي للثنائيات الأخرى.",
     },
     team: { football: "الفريق", padel: "الثنائي" },
     format: "الصيغة",
@@ -174,9 +174,9 @@ export const challengeRequest = {
       `يصل تنبيه إلى ${isolate(team)} حين يُنشر على اللوحة`,
     next: {
       football:
-        "توافق تمبا أو تقترح وقتًا آخر، ثم تحجز الملعب وتنشر التحدي. أول فريق يقبله يلعب ضدكم.",
+        "يوافق تمبا أو يقترح وقتًا آخر، ثم يحجز الملعب وينشر التحدي. أول فريق يقبله يلعب ضدكم.",
       padel:
-        "توافق تمبا أو تقترح وقتًا آخر، ثم تحجز الملعب وتنشر التحدي. أول ثنائي يقبله يلعب ضدكما.",
+        "يوافق تمبا أو يقترح وقتًا آخر، ثم يحجز الملعب وينشر التحدي. أول ثنائي يقبله يلعب ضدكما.",
     },
     rematchAfter: " بعد نشره، ويبقى التحدي على اللوحة.",
   },
@@ -232,7 +232,7 @@ export const challengeRequest = {
       title: "انشر على اللوحة",
       description: "تراه الفرق الأخرى، وأول من يقبله يلعب.",
       court: "الملعب الفرعي",
-      noCourt: "لا ملعب بعد",
+      noCourt: "لا ملعب فرعي بعد",
       price: "السعر للفرد",
       priceHint: "اختياري. تراه الفرق قبل أن تقبل.",
       pricePlaceholder: "1.500",

@@ -27,7 +27,7 @@ export const maidan = {
     errorTitle: "تعذّر تحميل الميدان",
   },
   needsYou: {
-    suggestionTitle: "اقترحت تمبا وقتًا جديدًا",
+    suggestionTitle: "اقترح تمبا وقتًا جديدًا",
     suggestionLine: (when: string) => `${when}، لطلبك`,
     suggestionLineFor: (when: string, team: string) =>
       `${when}، لطلب ${isolate(team)}`,
@@ -136,7 +136,7 @@ export const maidan = {
     },
     request: {
       title: "اطلب تحديًا",
-      line: "اختر وقتًا ومكانًا، وتمبا تحجز",
+      line: "اختر وقتًا ومكانًا، وتمبا يحجز",
     },
     addPlayer: {
       title: "أضف لاعبًا",
@@ -161,7 +161,7 @@ export const maidan = {
     join: "انضم إلى مباراة",
     request: "اطلب تحديًا",
     modesTitle: "الأطوار",
-    footnote: "لكل طور صفحته، وفيها المباريات التي نشرتها تمبا.",
+    footnote: "لكل طور صفحته، وفيها المباريات التي نشرها تمبا.",
   },
   modes: {
     versus: {
@@ -198,8 +198,8 @@ export const maidan = {
   versus: {
     title: VERSUS,
     lead: {
-      football: "فريق ضد فريق. تمبا تنشر التحدي، وأول فريق يقبله يلعب.",
-      padel: "ثنائي ضد ثنائي. تمبا تنشر التحدي، وأول ثنائي يقبله يلعب.",
+      football: "فريق ضد فريق. تمبا ينشر التحدي، وأول فريق يقبله يلعب.",
+      padel: "ثنائي ضد ثنائي. تمبا ينشر التحدي، وأول ثنائي يقبله يلعب.",
     },
     segmentsLabel: `أقسام ${VERSUS}`,
     footnote: {
@@ -210,18 +210,18 @@ export const maidan = {
     },
     emptyTitle: "لا شيء على اللوحة بعد",
     emptyCopy: {
-      football: "تنشر تمبا تحديًا هنا بعد أن يطلبه فريق ويُحجز الملعب.",
-      padel: "تنشر تمبا تحديًا هنا بعد أن يطلبه ثنائي ويُحجز الملعب.",
+      football: "ينشر تمبا تحديًا هنا بعد أن يطلبه فريق ويُحجز الملعب.",
+      padel: "ينشر تمبا تحديًا هنا بعد أن يطلبه ثنائي ويُحجز الملعب.",
     },
   },
   rush: {
     title: RUSH,
     lead: {
-      football: "انضم بمفردك. تمبا تنشر المباراة، وأنت تأخذ مقعدًا.",
-      padel: "انضم وحدك واحصل على شريك. تمبا تنشر المباراة، وأنت تأخذ مقعدًا.",
+      football: "انضم بمفردك. تمبا ينشر المباراة، وأنت تأخذ مقعدًا.",
+      padel: "انضم وحدك واحصل على شريك. تمبا ينشر المباراة، وأنت تأخذ مقعدًا.",
     },
     emptyTitle: `لا مباريات ${RUSH} بعد`,
-    emptyCopy: "تمبا تنشرها هنا.",
+    emptyCopy: "تمبا ينشرها هنا.",
     errorTitle: `تعذّر تحميل مباريات ${RUSH}`,
   },
 } satisfies typeof source;

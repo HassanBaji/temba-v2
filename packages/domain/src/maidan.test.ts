@@ -482,7 +482,7 @@ describe("maidanHubView actions", () => {
 describe("maidanHubView in Arabic", () => {
   it("reads the hub in Arabic", () => {
     const view = maidanHubView(footballHub(), NOW, "ar");
-    expect(view.needsYou?.title).toBe("اقترحت تمبا وقتًا جديدًا");
+    expect(view.needsYou?.title).toBe("اقترح تمبا وقتًا جديدًا");
     expect(view.sections.map((section) => section.title)).toEqual([
       "فريقي",
       "اللعب",

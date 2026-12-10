@@ -471,7 +471,7 @@ describe("renderNotificationEmail", () => {
       }),
       "ar",
     );
-    expect(email.subject).toBe("تمبا تحجز الملعب لتحديك");
+    expect(email.subject).toBe("تمبا يحجز الملعب لتحديك");
     expect(email.html).toContain(">افتح طلباتك<");
     expect(email.html).toContain('dir="rtl"');
   });
