@@ -18,6 +18,7 @@ import { DashboardShell } from "~/components/dashboard-shell";
 import { useLocale, useMessages } from "~/components/locale-provider";
 import { InviteDoorDialog } from "~/components/invites/invite-door-dialog";
 import { DetailPageSkeleton } from "~/components/common/page-skeleton";
+import { useEnterSport } from "~/components/sport-context/sport-context-provider";
 import { TeamFormLine } from "~/components/teams/team-form-line";
 import { TeamGamesList } from "~/components/teams/team-games-list";
 import { TeamRivalsList } from "~/components/teams/team-rivals-list";
@@ -79,6 +80,7 @@ export default function TeamHomePage({
   } | null>(null);
 
   const team = api.teams.byId.useQuery({ id });
+  useEnterSport(team.data ? sportOrDefault(team.data.sport) : undefined);
   const organized = api.games.listCreateGroups.useQuery(undefined, {
     enabled: addOpen,
   });

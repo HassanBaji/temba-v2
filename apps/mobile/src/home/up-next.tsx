@@ -1,5 +1,6 @@
 import { radii, sizes, spacing } from "@repo/design-tokens";
 import type { HomeNoGamesCreateAction } from "@repo/domain/home-no-games";
+import type { Sport } from "@repo/domain/sport";
 import { ArrowRight, Plus, Search } from "lucide-react-native";
 import { Pressable, View } from "react-native";
 
@@ -99,7 +100,13 @@ function trailingLabel(row: UpNextRowView): string | null {
   return row.trailing.label;
 }
 
-function AllGamesRow({ onNavigate }: { onNavigate: Navigate }) {
+function AllGamesRow({
+  sport,
+  onNavigate,
+}: {
+  sport: Sport;
+  onNavigate: Navigate;
+}) {
   const m = useMessages();
   const palette = useTonePalette();
   return (
@@ -115,7 +122,7 @@ function AllGamesRow({ onNavigate }: { onNavigate: Navigate }) {
         opacity: pressed ? 0.7 : 1,
       })}
     >
-      <Text weight="semibold">{m.home.upNextCard.allGames}</Text>
+      <Text weight="semibold">{m.sportContext.allGames[sport]}</Text>
       <ArrowRight
         size={ARROW_ICON}
         color={palette.foreground}
@@ -125,12 +132,14 @@ function AllGamesRow({ onNavigate }: { onNavigate: Navigate }) {
   );
 }
 
-/** The games after the card, then All games as the list's last row. */
+/** The games after the card, then the row that opens all of the sport's games. */
 export function UpNextList({
   items,
+  sport,
   onNavigate,
 }: {
   items: readonly UpNextItem[];
+  sport: Sport;
   onNavigate: Navigate;
 }) {
   const locale = useLocale();
@@ -178,7 +187,7 @@ export function UpNextList({
           </View>
         );
       })}
-      <AllGamesRow onNavigate={onNavigate} />
+      <AllGamesRow sport={sport} onNavigate={onNavigate} />
     </Surface>
   );
 }

@@ -3,7 +3,7 @@ import {
   PUBLIC_GROUPS_PREVIEW_MONOGRAMS,
   publicGroupsEmptyLine,
 } from "@repo/domain/groups-list-empty-states";
-import type { PublicGroupSportFilter } from "@repo/domain/sport";
+import type { Sport } from "@repo/domain/sport";
 import { Users } from "lucide-react-native";
 import { View } from "react-native";
 
@@ -19,13 +19,30 @@ import { useColors } from "../theme/theme-provider";
 const MONOGRAM_SIZE = 40;
 const NEXT_GAME_WIDTH = 52;
 
-function EmptyHeading({ title, line }: { title: string; line: string }) {
+type SportEmptyProps = {
+  sport: Sport;
+  /** A player with both sports is told the other one may have some. */
+  canSwitch: boolean;
+};
+
+function EmptyHeading({
+  title,
+  line,
+  sport,
+  canSwitch,
+}: SportEmptyProps & { title: string; line: string }) {
+  const m = useMessages().sportContext;
   return (
     <View style={{ gap: 8 }}>
       <Text size="h1" width="expanded" weight="bold" accessibilityRole="header">
         {title}
       </Text>
       <Text tone="muted">{line}</Text>
+      {canSwitch ? (
+        <Text size="meta" tone="muted">
+          {m.otherSportMayHave[sport]}
+        </Text>
+      ) : null}
     </View>
   );
 }
@@ -43,9 +60,11 @@ function HatchedMonogram() {
  * the first Group drawn as a hatched row, its Standing and next Game not set.
  */
 export function MyGroupsEmpty({
+  sport,
+  canSwitch,
   onCreate,
   onBrowsePublic,
-}: {
+}: SportEmptyProps & {
   onCreate: () => void;
   onBrowsePublic: () => void;
 }) {
@@ -69,8 +88,10 @@ export function MyGroupsEmpty({
             </View>
           </View>
           <EmptyHeading
-            title={m.group.list.mineEmptyTitle}
+            title={m.sportContext.noGroups[sport]}
             line={m.group.list.mineEmptyCopy}
+            sport={sport}
+            canSwitch={canSwitch}
           />
         </View>
         <Hairline />
@@ -98,12 +119,10 @@ export function MyGroupsEmpty({
 
 /** The Public tab with nothing to join: hatched monograms where Groups will list. */
 export function PublicGroupsEmpty({
-  sportFilter,
+  sport,
+  canSwitch,
   onCreate,
-}: {
-  sportFilter: PublicGroupSportFilter;
-  onCreate: () => void;
-}) {
+}: SportEmptyProps & { onCreate: () => void }) {
   const locale = useLocale();
   const m = useMessages();
   return (
@@ -133,8 +152,10 @@ export function PublicGroupsEmpty({
             )}
           </View>
           <EmptyHeading
-            title={m.group.list.publicEmptyTitle}
-            line={publicGroupsEmptyLine(sportFilter, locale)}
+            title={m.sportContext.noPublicGroups[sport]}
+            line={publicGroupsEmptyLine(sport, locale)}
+            sport={sport}
+            canSwitch={canSwitch}
           />
         </View>
       </Surface>

@@ -779,6 +779,7 @@ export function FootballGameDetails({
         you: playedModel.you,
         avatar: viewer ? { name: viewer.name, image: viewer.image } : null,
         series: game.series,
+        sport: game.sport,
       }}
       board={
         <PlayedFootballBoard
@@ -846,6 +847,7 @@ export function FootballGameDetails({
         <FootballHero
           tone={model.hero.tone}
           lines={lines}
+          sport={game.sport}
           series={game.series}
           genderTag={game.genderTag}
           joinSettings={game}

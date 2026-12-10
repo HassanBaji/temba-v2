@@ -14,6 +14,8 @@ import { cn } from "~/lib/utils";
 export function AppShell({
   children,
   title,
+  eyebrow,
+  barTitle,
   icon,
   description,
   action,
@@ -25,6 +27,8 @@ export function AppShell({
 }: {
   children: ReactNode;
   title?: string;
+  eyebrow?: ReactNode;
+  barTitle?: ReactNode;
   icon?: ReactNode;
   description?: string;
   action?: ReactNode;
@@ -57,6 +61,8 @@ export function AppShell({
           {hideMobileTopBar ? null : (
             <MobileTopBarFromPath
               title={title ?? ""}
+              eyebrow={eyebrow}
+              barTitle={barTitle}
               icon={icon}
               action={action}
               isSubPage={isSubPage}
@@ -77,6 +83,7 @@ export function AppShell({
             {hidePageHeader || !title ? null : (
               <PageHeader
                 title={title}
+                eyebrow={eyebrow}
                 description={description}
                 action={action}
                 className="mb-6 hidden lg:flex"

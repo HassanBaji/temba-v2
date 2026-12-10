@@ -16,6 +16,8 @@ const NAV_BUTTON = 40;
 const NAV_HIT_SLOP = (sizes.touchTarget - NAV_BUTTON) / 2;
 const TITLE_GAP = 20;
 const ACTION_GAP = 8;
+const EYEBROW_GAP = 2;
+const BAR_LEADING_GAP = 8;
 
 type HeaderNav =
   | { nav?: undefined; fallback?: undefined; onNav?: undefined }
@@ -24,6 +26,10 @@ type HeaderNav =
 export type ScreenHeaderProps = HeaderNav & {
   /** A short name centred in the nav row, above a `title` that names the subject. */
   barTitle?: string;
+  /** A mark ahead of the `barTitle`, like the sport coin on a Game. */
+  barLeading?: React.ReactNode;
+  /** A quiet line above the `title` of a tab's own screen, like its sport. */
+  eyebrow?: React.ReactNode;
   title?: string;
   actions?: React.ReactNode;
   children?: React.ReactNode;
@@ -31,6 +37,8 @@ export type ScreenHeaderProps = HeaderNav & {
 
 export function ScreenHeader({
   barTitle,
+  barLeading,
+  eyebrow,
   title,
   nav,
   fallback,
@@ -69,7 +77,14 @@ export function ScreenHeader({
             gap: 12,
           }}
         >
-          {heading}
+          {eyebrow ? (
+            <View style={{ flexShrink: 1, gap: EYEBROW_GAP }}>
+              {eyebrow}
+              {heading}
+            </View>
+          ) : (
+            heading
+          )}
           {actionRow}
         </View>
         {children}
@@ -96,11 +111,14 @@ export function ScreenHeader({
               bottom: 0,
               left: NAV_BUTTON + ACTION_GAP,
               right: NAV_BUTTON + ACTION_GAP,
+              flexDirection: "row",
               alignItems: "center",
               justifyContent: "center",
+              gap: BAR_LEADING_GAP,
             }}
           >
-            <Text weight="semibold" numberOfLines={1}>
+            {barLeading}
+            <Text weight="semibold" numberOfLines={1} style={{ flexShrink: 1 }}>
               {barTitle}
             </Text>
           </View>

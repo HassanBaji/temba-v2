@@ -764,6 +764,14 @@ _Avoid_: step (when you mean a task), onboarding step, action item
 The sports a User told the Onboarding questionnaire they play: padel, football or both. It decides which questions they answer. A User with none recorded onboarded before the question existed and is read as padel only.
 _Avoid_: favourite sports, interests
 
+**Sport context**:
+The one sport the App is in on a device: football or padel (ADR-0124). Home, Games, Groups, Challenges and the standings on them show only that sport; the account, the Profile header, marks, Notifications and payments are shared. A User's sports are their Sports played and the sport of every Group they belong to, football first; with one sport there is no switch. The player switches from the Home header, through the "Your sports" sheet. Opening a Game, a Group, a Team, a Challenge or an Invite link of the other sport switches the App and says so once ("Switched to Football"); reading Notifications or the other Profile segment does not. Stored on the device, never on the account. Pure in `@repo/domain/sport-context`.
+_Avoid_: sport filter, sport mode, active tab
+
+**Sport coin**:
+The flat coin that names the Sport context: green for football, a gold ball for padel, in the Home header and on a Game's top bar. The fourth place colour appears (ADR-0124). Data in `@repo/design-tokens/sport-coin`.
+_Avoid_: sport badge, sport icon (that is the glyph)
+
 **Football self-placement**:
 A new football player's own starting Level, picked as Beginner, Casual, Competitive or Pro instead of a letter. Each declares the football Level that Make teams balances on (D, C, C+ or B; never A) until football results rate, and states the OVR it starts at: 43, 61, 72 and 78. The You page keeps the word as a caption under the OVR until a Match counts. One time, like the padel Level declaration.
 _Avoid_: football rating (when you mean the self-placed start), skill level

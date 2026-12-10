@@ -13,6 +13,7 @@ import {
   challengeCardView,
   challengeProposalView,
 } from "@repo/domain/challenge-card";
+import type { Sport } from "@repo/domain/sport";
 import {
   challengeMineGameView,
   challengeMinePostedView,
@@ -267,12 +268,15 @@ function GameRow({
  */
 export function ChallengeMineSegment({
   items,
+  sport,
   loading = false,
   onConfirm,
   onDecline,
   onGoToTeams,
 }: {
+  /** The active sport's rows. */
   items: MineItem[] | undefined;
+  sport: Sport;
   loading?: boolean;
   onConfirm: ProposalAction;
   onDecline: ProposalAction;
@@ -283,7 +287,13 @@ export function ChallengeMineSegment({
     return <ListPageSkeleton />;
   }
   if (!items || items.length === 0) {
-    return <ChallengeSegmentEmpty segment="mine" onGoToTeams={onGoToTeams} />;
+    return (
+      <ChallengeSegmentEmpty
+        segment="mine"
+        sport={sport}
+        onGoToTeams={onGoToTeams}
+      />
+    );
   }
   const now = new Date();
   return (

@@ -9,6 +9,7 @@ import {
   challengeMineSections,
   challengeMineWaitingView,
 } from "@repo/domain/challenge-mine";
+import type { Sport } from "@repo/domain/sport";
 import { Fragment } from "react";
 import { Pressable, View } from "react-native";
 
@@ -32,6 +33,9 @@ const MARK = 18;
 
 export type MineSegmentProps = {
   items: Slot<MineItem[]>;
+  /** The Sport context: the items are already this sport's. */
+  sport: Sport;
+  canSwitch: boolean;
   confirmingId: string | null;
   decliningId: string | null;
   onOpenChallenge: (challengeId: string) => void;
@@ -406,7 +410,14 @@ export function MineSegment(props: MineSegmentProps) {
     );
   }
   if (props.items.status !== "ready" || props.items.value.length === 0) {
-    return <SegmentEmpty segment="mine" onGoToTeams={props.onGoToTeams} />;
+    return (
+      <SegmentEmpty
+        segment="mine"
+        sport={props.sport}
+        canSwitch={props.canSwitch}
+        onGoToTeams={props.onGoToTeams}
+      />
+    );
   }
   const now = new Date();
   return (

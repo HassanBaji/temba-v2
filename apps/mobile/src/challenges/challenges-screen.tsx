@@ -1,14 +1,10 @@
 import {
-  challengeBoardQuery,
-  NO_CHALLENGE_BOARD_FILTERS,
-  type ChallengeBoardFilters,
-} from "@repo/domain/challenge-card";
-import {
   challengesTabFromQuery,
   type ChallengesTab,
 } from "@repo/domain/challenges-tab";
+import { inSport } from "@repo/domain/sport-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 
 import {
   ConfirmSheet,
@@ -18,14 +14,22 @@ import { useMessages } from "../i18n/locale-provider";
 import { slotOf } from "../lib/slot-of";
 import { Screen } from "../primitives/screen";
 import { useToast } from "../primitives/toast";
+import { useSportContext } from "../sport-context/sport-context-provider";
 import { gamePath } from "../games/games-model";
 import { newTeamPath, teamPath } from "../teams/teams-model";
 import { api } from "../trpc/react";
 import {
+  boardFiltersIn,
+  boardHasFilters,
+  boardQuery,
   challengeAcceptPath,
   challengePath,
+  mineItemsInSport,
+  mineLiveCount,
   NEW_CHALLENGE_PATH,
+  NO_BOARD_FILTERS,
   setBoardFilter,
+  type BoardFilterState,
 } from "./challenges-model";
 import { ChallengesView } from "./challenges-view";
 
@@ -41,19 +45,27 @@ export function ChallengesScreen() {
   const setTab = (next: ChallengesTab) =>
     router.setParams({ tab: next === "open" ? undefined : next });
   const [refreshing, setRefreshing] = useState(false);
-  const [filters, setFilters] = useState<ChallengeBoardFilters>(
-    NO_CHALLENGE_BOARD_FILTERS,
-  );
+  const { sport, canSwitch } = useSportContext();
+  const [filterState, setFilterState] = useState<BoardFilterState | null>(null);
+  const filters = boardFiltersIn(filterState, sport);
+  const filtered = boardHasFilters(filters);
   const [confirm, setConfirm] = useState<ConfirmRequest | null>(null);
 
   const challenges = api.challenges.listMine.useQuery(
     undefined,
     REFETCH_ON_FOREGROUND,
   );
-  const board = api.challenges.listOpen.useQuery(challengeBoardQuery(filters), {
+  const board = api.challenges.listOpen.useQuery(boardQuery(filters, sport), {
     ...REFETCH_ON_FOREGROUND,
     enabled: tab === "open",
   });
+  // `listMine` counts the Open board across both sports, so the segment's
+  // count reads this sport's unfiltered board. Until a filter is picked that
+  // is the Open tab's own query, so only a filtered board refetches apart.
+  const openInSport = api.challenges.listOpen.useQuery(
+    boardQuery(NO_BOARD_FILTERS, sport),
+    REFETCH_ON_FOREGROUND,
+  );
   const teams = api.teams.mine.useQuery(undefined, REFETCH_ON_FOREGROUND);
   const pending = api.teams.pendingInvites.useQuery(
     undefined,
@@ -62,8 +74,26 @@ export function ChallengesScreen() {
   const organized = api.games.listCreateGroups.useQuery(undefined, {
     enabled: tab === "teams",
   });
+
+  const mineItems = useMemo(
+    () => challenges.data && mineItemsInSport(challenges.data.items, sport),
+    [challenges.data, sport],
+  );
+  const teamsInSport = useMemo(
+    () => teams.data && inSport(teams.data, sport),
+    [teams.data, sport],
+  );
+  const invitesInSport = useMemo(
+    () => pending.data && inSport(pending.data, sport),
+    [pending.data, sport],
+  );
+  const organizedInSport = useMemo(
+    () => inSport(organized.data ?? [], sport),
+    [organized.data, sport],
+  );
+
   const viewer = api.users.profileDetails.useQuery(undefined, {
-    enabled: tab === "teams" && teams.data?.length === 0,
+    enabled: tab === "teams" && teamsInSport?.length === 0,
   });
 
   const accept = api.teams.acceptInAppInvite.useMutation({
@@ -108,11 +138,12 @@ export function ChallengesScreen() {
     () =>
       Promise.all([
         challenges.refetch(),
+        openInSport.refetch(),
         teams.refetch(),
         pending.refetch(),
-        ...(tab === "open" ? [board.refetch()] : []),
+        ...(tab === "open" && filtered ? [board.refetch()] : []),
       ]),
-    [challenges, teams, pending, board, tab],
+    [challenges, openInSport, teams, pending, board, tab, filtered],
   );
 
   const onRefresh = useCallback(async () => {
@@ -129,14 +160,24 @@ export function ChallengesScreen() {
       <ChallengesView
         tab={tab}
         onTabChange={setTab}
+        sport={sport}
+        canSwitch={canSwitch}
         counts={{
-          open: challenges.data?.counts.open ?? null,
-          mine: challenges.data?.counts.mine ?? null,
-          teams: teams.data?.length ?? null,
+          open: openInSport.data?.challenges.length ?? null,
+          mine: mineItems ? mineLiveCount(mineItems) : null,
+          teams: teamsInSport?.length ?? null,
         }}
-        teams={slotOf(teams)}
-        invites={slotOf(pending)}
-        organizedGroups={organized.data ?? []}
+        teams={slotOf({
+          data: teamsInSport,
+          error: teams.error,
+          isLoading: teams.isLoading,
+        })}
+        invites={slotOf({
+          data: invitesInSport,
+          error: pending.error,
+          isLoading: pending.isLoading,
+        })}
+        organizedGroups={organizedInSport}
         viewerName={viewer.data?.name ?? null}
         acceptingId={
           accept.isPending ? (accept.variables?.inviteId ?? null) : null
@@ -147,7 +188,7 @@ export function ChallengesScreen() {
         onRetry={() => void refetchAll()}
         mine={{
           items: slotOf({
-            data: challenges.data?.items,
+            data: mineItems,
             error: challenges.error,
             isLoading: challenges.isLoading,
           }),
@@ -180,8 +221,15 @@ export function ChallengesScreen() {
           board: slotOf(board),
           filters,
           onFilter: (key, value) =>
-            setFilters((current) => setBoardFilter(current, key, value)),
-          onClearFilters: () => setFilters(NO_CHALLENGE_BOARD_FILTERS),
+            setFilterState((current) => ({
+              sport,
+              filters: setBoardFilter(
+                boardFiltersIn(current, sport),
+                key,
+                value,
+              ),
+            })),
+          onClearFilters: () => setFilterState(null),
           onOpenChallenge: (id) => router.push(challengePath(id)),
           onAcceptChallenge: (id) => router.push(challengeAcceptPath(id)),
           onPost: () => router.push(NEW_CHALLENGE_PATH),

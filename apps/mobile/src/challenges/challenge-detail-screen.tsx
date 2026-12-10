@@ -30,6 +30,7 @@ import { Surface } from "../primitives/surface";
 import { Text } from "../primitives/text";
 import { useToast } from "../primitives/toast";
 import { gamePath } from "../games/games-model";
+import { useEnterSport } from "../sport-context/sport-context-provider";
 import { api } from "../trpc/react";
 import { AcceptSheet } from "./accept-sheet";
 import {
@@ -107,6 +108,7 @@ export function ChallengeDetailScreen({
     { id: challengeId },
     REFETCH_ON_FOREGROUND,
   );
+  useEnterSport(challenge.data?.sport);
 
   const withdraw = api.challenges.withdraw.useMutation({
     onSuccess: async () => {

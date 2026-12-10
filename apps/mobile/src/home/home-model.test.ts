@@ -5,10 +5,13 @@ import type { LatestCabinet, LatestSeriesWins } from "@repo/domain/home-latest";
 
 import {
   homeLatest,
+  homeRating,
   latestTarget,
   levelFromApi,
   noLevelCopy,
   standingInSport,
+  type HomeLevel,
+  type Slot,
 } from "./home-model";
 import type { RouterOutputs } from "../trpc/react";
 
@@ -146,6 +149,73 @@ describe("per-sport sections", () => {
   });
 });
 
+describe("homeRating", () => {
+  const level: Slot<HomeLevel> = { status: "ready", value: { kind: "none" } };
+  const tier = {
+    groupId: "karbabad",
+    name: "Karbabad Friday Football",
+    memberCount: 22,
+    band: "hamour" as const,
+    place: 3,
+    points: 1318,
+    provisional: false,
+    gamesOfFive: 5,
+  };
+
+  it("shows the Group tier card to a football player in a tier Group", () => {
+    const rating = homeRating(
+      "football",
+      level,
+      { status: "ready", value: [tier] },
+      "en",
+    );
+    if (rating.status !== "ready" || rating.value.kind !== "groupTier") {
+      throw new Error("Expected the Group tier card");
+    }
+    assert.equal(rating.value.view.groupName, "Karbabad Friday Football");
+    assert.equal(rating.value.view.lead.points, "1,318");
+  });
+
+  it("keeps the Level card for a football player in no tier Group", () => {
+    assert.deepEqual(
+      homeRating("football", level, { status: "ready", value: [] }, "en"),
+      { status: "ready", value: { kind: "level", level: { kind: "none" } } },
+    );
+  });
+
+  it("waits for the tier Groups on football, so the Level card does not flash first", () => {
+    assert.deepEqual(
+      homeRating("football", level, { status: "loading" }, "en"),
+      { status: "loading" },
+    );
+    assert.deepEqual(
+      homeRating(
+        "football",
+        level,
+        { status: "error", message: "Offline" },
+        "en",
+      ),
+      { status: "error", message: "Offline" },
+    );
+  });
+
+  it("shows padel its Level card whatever the tier Groups say", () => {
+    assert.deepEqual(homeRating("padel", level, { status: "loading" }, "en"), {
+      status: "ready",
+      value: { kind: "level", level: { kind: "none" } },
+    });
+    assert.deepEqual(
+      homeRating(
+        "padel",
+        { status: "loading" },
+        { status: "ready", value: [tier] },
+        "en",
+      ),
+      { status: "loading" },
+    );
+  });
+});
+
 describe("homeLatest", () => {
   const NOW = new Date("2026-11-21T09:00:00.000Z");
 
@@ -197,7 +267,7 @@ describe("homeLatest", () => {
   }
 
   const input = {
-    sports: ["padel" as const],
+    sport: "padel" as const,
     seen: null,
     now: NOW,
   };
@@ -243,6 +313,21 @@ describe("homeLatest", () => {
       kind: "game",
       gameId: "friday-30",
     });
+  });
+
+  it("leaves out a Mark of the sport the App is not in", () => {
+    assert.equal(
+      homeLatest(
+        {
+          ...input,
+          sport: "football",
+          cabinet: cabinet("2026-11-19T18:00:00.000Z"),
+          seriesWins: undefined,
+        },
+        "en",
+      ),
+      null,
+    );
   });
 
   it("hides the row once this device opened it, and a Series win past 14 days", () => {

@@ -81,6 +81,8 @@ import { Text } from "../primitives/text";
 import { useToast } from "../primitives/toast";
 import { SeriesGameCard } from "../series/series-game-card";
 import type { WithGameSeries } from "../series/series-hero-line";
+import { sportOrDefault } from "@repo/domain/sport";
+import { useEnterSport } from "../sport-context/sport-context-provider";
 import { AloneJoinSheet } from "../tournament/alone-join-sheet";
 import type { AloneSocialHandlers } from "../tournament/alone-social";
 import { TournamentBar } from "../tournament/tournament-bar";
@@ -224,6 +226,7 @@ export function GameDetailsScreen({
 
   const game = api.games.byId.useQuery({ id: gameId }, REFETCH_ON_FOREGROUND);
   const data = game.data;
+  useEnterSport(data ? sportOrDefault(data.sport) : undefined);
   const football = data != null && isFootballRosterGame(data);
   const friendly = data != null && !football && isFriendlyGameDetails(data);
   const tournament = data != null && isDrawnTournamentDetails(data);
@@ -1126,6 +1129,7 @@ export function GameDetailsScreen({
                   place={heroPlace}
                   figures={heroFigures}
                   series={data.series}
+                  sport={data.sport}
                   tag={data.challenge ? m.challenge.gameDetails.tag : undefined}
                   genderTag={data.genderTag}
                   joinSettings={data}

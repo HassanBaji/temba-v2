@@ -3,14 +3,15 @@ import {
   HISTORY_PAGE_SIZE,
   nextHistoryCursor,
 } from "@repo/domain/match-history-card";
-import type { SportFilter } from "@repo/domain/football-hub";
 import { gamesHubTabFromQuery } from "@repo/domain/games-hub-tab";
+import { inSport } from "@repo/domain/sport-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { useMessages } from "../i18n/locale-provider";
 import { Screen } from "../primitives/screen";
 import { useToast } from "../primitives/toast";
+import { useSportContext } from "../sport-context/sport-context-provider";
 import { invalidateRatingReads } from "../trpc/invalidate-rating-reads";
 import { api } from "../trpc/react";
 import type { Slot } from "../home/home-model";
@@ -44,7 +45,7 @@ export function GamesScreen() {
       setTab(gamesHubTabFromQuery(params.tab));
     }
   }, [params.tab]);
-  const [sportFilter, setSportFilter] = useState<SportFilter>("all");
+  const { sport, canSwitch } = useSportContext();
   const [pickerGame, setPickerGame] = useState<HubGameRow | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -57,10 +58,23 @@ export function GamesScreen() {
     REFETCH_ON_FOREGROUND,
   );
   const history = api.games.listMyMatchHistory.useInfiniteQuery(
-    { limit: HISTORY_PAGE_SIZE, groupTournaments: true, kingOfTheCourt: true },
+    {
+      limit: HISTORY_PAGE_SIZE,
+      sport,
+      groupTournaments: true,
+      kingOfTheCourt: true,
+    },
     { ...REFETCH_ON_FOREGROUND, getNextPageParam: nextHistoryCursor },
   );
   const historyRows = useMemo(() => history.data?.pages.flat(), [history.data]);
+  const myGamesInSport = useMemo(
+    () => myGames.data && inSport(myGames.data, sport),
+    [myGames.data, sport],
+  );
+  const publicGamesInSport = useMemo(
+    () => publicGames.data && inSport(publicGames.data, sport),
+    [publicGames.data, sport],
+  );
 
   const { join, pendingGameId } = useGameJoin();
   const confirmScore = api.games.confirmMatchResult.useMutation({
@@ -111,8 +125,18 @@ export function GamesScreen() {
       <GamesView
         tab={tab}
         onTabChange={setTab}
-        myGames={slotOf(myGames)}
-        publicGames={slotOf(publicGames)}
+        sport={sport}
+        canSwitch={canSwitch}
+        myGames={slotOf({
+          data: myGamesInSport,
+          error: myGames.error,
+          isLoading: myGames.isLoading,
+        })}
+        publicGames={slotOf({
+          data: publicGamesInSport,
+          error: publicGames.error,
+          isLoading: publicGames.isLoading,
+        })}
         history={historySlot}
         historyHasMore={history.hasNextPage}
         historyLoadingMore={history.isFetchingNextPage}
@@ -133,8 +157,6 @@ export function GamesScreen() {
         }
         onJoinWaitlist={(game) => join(waitlistJoinRequest(game))}
         onRegister={(gameId) => join(registerRequest(gameId))}
-        sportFilter={sportFilter}
-        onSportFilterChange={setSportFilter}
         football={{
           onJoin: (gameId) => router.push(footballJoinPath(gameId)),
           onEnterScore: (gameId) => router.push(footballScorePath(gameId)),

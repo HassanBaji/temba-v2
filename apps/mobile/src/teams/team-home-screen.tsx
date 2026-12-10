@@ -24,6 +24,7 @@ import { Skeleton } from "../primitives/skeleton";
 import { useToast } from "../primitives/toast";
 import { rematchPath } from "../challenges/challenges-model";
 import { groupPath } from "../groups/groups-model";
+import { useEnterSport } from "../sport-context/sport-context-provider";
 import { api } from "../trpc/react";
 import { TEAMS_PATH, postChallengePath, teamPath } from "./teams-model";
 import { TeamAddPlayersSheet } from "./team-add-players-sheet";
@@ -48,6 +49,7 @@ export function TeamHomeScreen({ teamId }: { teamId: string }) {
 
   const team = api.teams.byId.useQuery({ id: teamId }, REFETCH_ON_FOREGROUND);
   const data = team.data;
+  useEnterSport(data ? sportOrDefault(data.sport) : undefined);
   const organized = api.games.listCreateGroups.useQuery(undefined, {
     enabled: addOpen,
   });

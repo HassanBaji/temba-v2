@@ -38,8 +38,8 @@ export type NotificationItem = {
   gameCount: number | null;
   actor: NotificationPerson | null;
   partner: NotificationPerson | null;
-  team: { id: string; name: string | null } | null;
-  group: { id: string; name: string | null } | null;
+  team: { id: string; name: string | null; sport: string | null } | null;
+  group: { id: string; name: string | null; sport: string | null } | null;
   challenge: { id: string } | null;
   game: {
     id: string;
@@ -290,8 +290,8 @@ export async function loadNotificationItems(
     with: {
       actor: { columns: { id: true, name: true, image: true } },
       partner: { columns: { id: true, name: true, image: true } },
-      team: { columns: { id: true, name: true } },
-      group: { columns: { id: true, name: true } },
+      team: { columns: { id: true, name: true, sport: true } },
+      group: { columns: { id: true, name: true, sport: true } },
       challenge: { columns: { id: true } },
       game: {
         columns: {

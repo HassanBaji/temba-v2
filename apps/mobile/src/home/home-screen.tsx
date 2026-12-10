@@ -3,22 +3,23 @@ import { formatDayMonth } from "@repo/domain/format-game-start";
 import { RECENT_FORM_MATCH_COUNT } from "@repo/domain/home-recent-form";
 import { homeNoGamesCreateAction } from "@repo/domain/home-no-games";
 import { openWeekRows } from "@repo/domain/home-open-week";
-import { homeSport, homeSports } from "@repo/domain/home-sports";
 import { homeStats } from "@repo/domain/home-stats";
-import { sportSwitchLevel } from "@repo/domain/ratings-screen";
-import type { Sport } from "@repo/domain/sport";
+import { inSport } from "@repo/domain/sport-context";
 import { useRouter, type Href } from "expo-router";
 import { useCallback, useState } from "react";
 
 import { useNow } from "../games/use-now";
-import { useLocale, useMessages } from "../i18n/locale-provider";
+import { useLocale } from "../i18n/locale-provider";
 import { Screen } from "../primitives/screen";
 import { useRequestAnswers } from "../requests/request-answers-provider";
 import { checklistFrom } from "../profile-tasks/profile-tasks-model";
+import { useSportContext } from "../sport-context/sport-context-provider";
+import { SportSheet } from "../sport-context/sport-sheet";
 import { api } from "../trpc/react";
 import {
   homeChecklist,
   homeLatest,
+  homeRating,
   latestTarget,
   levelFromApi,
   recentFormFromHistory,
@@ -53,13 +54,13 @@ function slotOf<T, U>(
 }
 
 export function HomeScreen() {
-  const m = useMessages();
   const locale = useLocale();
   const now = useNow();
   const { user } = useUser();
   const router = useRouter();
   const [refreshing, setRefreshing] = useState(false);
-  const [chosenSport, setChosenSport] = useState<Sport | null>(null);
+  const [sportSheetOpen, setSportSheetOpen] = useState(false);
+  const { sport, canSwitch } = useSportContext();
   const { skipped, setChecklistSkipped } = useChecklistSkipped();
   const { seen, ready: seenReady, markSeen } = useLatestSeen();
   const { refetch: refetchRequests } = useRequestAnswers();
@@ -95,24 +96,14 @@ export function HomeScreen() {
     isLoading: home.isLoading || bookings.isLoading,
   };
   const upNext = slotOf(upNextSource, (data) =>
-    upNextItems(data.games, data.bookings),
+    inSport(upNextItems(data.games, data.bookings), sport),
   );
-  const nextSport =
-    upNext.status === "ready" ? (upNext.value[0]?.sport ?? null) : null;
 
-  const sports = homeSports(onboarding.data?.sports);
-  const sport = homeSport(chosenSport, sports, nextSport);
-  const twoSports = sports.length > 1;
-
-  const padelRating = api.ratings.me.useQuery(
-    { sport: "padel" },
-    { ...REFETCH_ON_FOREGROUND, enabled: sports.includes("padel") },
-  );
-  const footballRating = api.ratings.me.useQuery(
-    { sport: "football" },
-    { ...REFETCH_ON_FOREGROUND, enabled: sports.includes("football") },
-  );
-  const rating = sport === "football" ? footballRating : padelRating;
+  const rating = api.ratings.me.useQuery({ sport }, REFETCH_ON_FOREGROUND);
+  const groupTiers = api.ratings.myGroupTiers.useQuery(undefined, {
+    ...REFETCH_ON_FOREGROUND,
+    enabled: sport === "football",
+  });
   const history = api.games.listMyMatchHistory.useQuery(
     { limit: RECENT_FORM_MATCH_COUNT, sport },
     REFETCH_ON_FOREGROUND,
@@ -140,7 +131,7 @@ export function HomeScreen() {
         {
           cabinet: cabinet.data,
           seriesWins: seriesWins.data,
-          sports,
+          sport,
           seen,
           now,
         },
@@ -149,8 +140,6 @@ export function HomeScreen() {
     : null;
 
   const model: HomeModel = {
-    name: user?.fullName ?? user?.firstName ?? user?.username ?? m.common.you,
-    imageUri: user?.imageUrl ?? null,
     pendingInviteCount: home.data?.pendingInviteCount ?? 0,
     unreadNotificationCount: unread.data?.count ?? 0,
     checklist: homeChecklist(
@@ -162,18 +151,19 @@ export function HomeScreen() {
       createGroupCount: createGroups.data?.length,
       locale,
     }),
-    openGames: myGames.data ? openWeekRows(myGames.data, now, locale) : [],
+    openGames: myGames.data
+      ? openWeekRows(inSport(myGames.data, sport), now, locale)
+      : [],
     latest,
     dateLine: formatDayMonth(now, locale, { weekday: "long", month: "long" }),
-    sports: twoSports ? sports : [sport],
     sport,
-    levels: twoSports
-      ? {
-          padel: sportSwitchLevel("padel", padelRating.data, locale),
-          football: sportSwitchLevel("football", footballRating.data, locale),
-        }
-      : {},
-    level: slotOf(rating, levelFromApi),
+    canSwitch,
+    rating: homeRating(
+      sport,
+      slotOf(rating, levelFromApi),
+      slotOf(groupTiers, (rows) => rows),
+      locale,
+    ),
     recentForm: slotOf(history, (rows) => recentFormFromHistory(rows, locale)),
     stats: slotOf(profile, (data) => homeStats(data, locale)),
     standing: slotOf(home, (data) => standingInSport(data.standing, sport)),
@@ -184,8 +174,8 @@ export function HomeScreen() {
       Promise.all([
         home.refetch(),
         bookings.refetch(),
-        padelRating.refetch(),
-        footballRating.refetch(),
+        rating.refetch(),
+        sport === "football" ? groupTiers.refetch() : undefined,
         history.refetch(),
         profile.refetch(),
         cabinet.refetch(),
@@ -200,8 +190,9 @@ export function HomeScreen() {
     [
       home,
       bookings,
-      padelRating,
-      footballRating,
+      rating,
+      groupTiers,
+      sport,
       history,
       profile,
       cabinet,
@@ -238,16 +229,24 @@ export function HomeScreen() {
   }, [latest, details.data, markSeen, onNavigate]);
 
   return (
-    <Screen refreshing={refreshing} onRefresh={onRefresh}>
-      <HomeView
-        model={model}
-        onNavigate={onNavigate}
-        onSport={setChosenSport}
-        onOpenLatest={onOpenLatest}
-        onRetry={() => void refetchAll()}
-        onSkipChecklist={() => setChecklistSkipped(true)}
-        onShowChecklist={() => setChecklistSkipped(false)}
-      />
-    </Screen>
+    <>
+      <Screen refreshing={refreshing} onRefresh={onRefresh}>
+        <HomeView
+          model={model}
+          onNavigate={onNavigate}
+          onSwitchSport={() => setSportSheetOpen(true)}
+          onOpenLatest={onOpenLatest}
+          onRetry={() => void refetchAll()}
+          onSkipChecklist={() => setChecklistSkipped(true)}
+          onShowChecklist={() => setChecklistSkipped(false)}
+        />
+      </Screen>
+      {canSwitch ? (
+        <SportSheet
+          visible={sportSheetOpen}
+          onClose={() => setSportSheetOpen(false)}
+        />
+      ) : null}
+    </>
   );
 }

@@ -5,6 +5,7 @@ import {
   type ChallengeTeamInviteInput,
   type ChallengeTeamRowInput,
 } from "@repo/domain/challenges-tab";
+import type { Sport } from "@repo/domain/sport";
 import {
   teamCreateFromGroupOptions,
   type TeamGroupTagInput,
@@ -23,7 +24,6 @@ import { Hatch } from "../primitives/hatch";
 import { InitialsTile } from "../primitives/initials-tile";
 import { Skeleton } from "../primitives/skeleton";
 import { Surface } from "../primitives/surface";
-import { useTonePalette } from "../primitives/surface-context";
 import { Text } from "../primitives/text";
 import { useColors } from "../theme/theme-provider";
 
@@ -34,6 +34,9 @@ const FOOTBALL_OPEN_SEATS = 5;
 export type PendingTeamInvite = ChallengeTeamInviteInput;
 
 export type TeamsSegmentProps = {
+  /** The Sport context: Teams, invites and Groups are already this sport's. */
+  sport: Sport;
+  canSwitch: boolean;
   teams: Slot<ChallengeTeamRowInput[]>;
   invites: Slot<PendingTeamInvite[]>;
   organizedGroups: readonly TeamGroupTagInput[];
@@ -199,10 +202,15 @@ function InvitedTo({
   );
 }
 
-/** 1d's tiles: you, then the seats a padel pair and a football side still need. */
-function SeatsSketch({ viewerName }: { viewerName: string }) {
+/** 1d's tiles: you, then the seats a Team of the active sport still needs. */
+function SeatsSketch({
+  viewerName,
+  sport,
+}: {
+  viewerName: string;
+  sport: Sport;
+}) {
   const m = useMessages();
-  const palette = useTonePalette();
   return (
     <View
       accessibilityElementsHidden
@@ -214,33 +222,28 @@ function SeatsSketch({ viewerName }: { viewerName: string }) {
         gap: 10,
       }}
     >
-      <View style={{ flexDirection: "row", gap: 4 }}>
-        <InitialsTile name={viewerName} size="md" tone="inverse" />
-        <View style={{ width: SKETCH.pair, height: SKETCH.pair }}>
-          <Hatch radius={radii.md} />
-        </View>
-      </View>
-      <Text size="eyebrow" tone="muted">
-        {m.challenge.tab.sports.padel}
-      </Text>
-      <View
-        style={{
-          width: hairline,
-          height: 24,
-          backgroundColor: palette.rule,
-          marginHorizontal: 4,
-        }}
-      />
-      <View style={{ flexDirection: "row", gap: 4 }}>
-        <InitialsTile name={viewerName} size="2xs" tone="inverse" />
-        {Array.from({ length: FOOTBALL_OPEN_SEATS }, (_, index) => (
-          <View key={index} style={{ width: SKETCH.side, height: SKETCH.side }}>
-            <Hatch radius={radii.slot} />
+      {sport === "padel" ? (
+        <View style={{ flexDirection: "row", gap: 4 }}>
+          <InitialsTile name={viewerName} size="md" tone="inverse" />
+          <View style={{ width: SKETCH.pair, height: SKETCH.pair }}>
+            <Hatch radius={radii.md} />
           </View>
-        ))}
-      </View>
+        </View>
+      ) : (
+        <View style={{ flexDirection: "row", gap: 4 }}>
+          <InitialsTile name={viewerName} size="2xs" tone="inverse" />
+          {Array.from({ length: FOOTBALL_OPEN_SEATS }, (_, index) => (
+            <View
+              key={index}
+              style={{ width: SKETCH.side, height: SKETCH.side }}
+            >
+              <Hatch radius={radii.slot} />
+            </View>
+          ))}
+        </View>
+      )}
       <Text size="eyebrow" tone="muted">
-        {m.challenge.tab.sports.football}
+        {m.challenge.tab.sports[sport]}
       </Text>
     </View>
   );
@@ -271,13 +274,18 @@ function InfoRow({
   );
 }
 
-/** 1d: no Team yet. The ways to make one on black, then what you can do until then. */
+/** 1d: no Team in the active sport yet. The ways to make one on black, then what you can do until then. */
 function NoTeamYet({
+  sport,
+  canSwitch,
   organizedGroups,
   viewerName,
   invited,
   onCreate,
-}: Pick<TeamsSegmentProps, "organizedGroups" | "onCreate"> & {
+}: Pick<
+  TeamsSegmentProps,
+  "sport" | "canSwitch" | "organizedGroups" | "onCreate"
+> & {
   viewerName: string;
   invited: boolean;
 }) {
@@ -295,11 +303,16 @@ function NoTeamYet({
       >
         <View style={{ gap: 8 }}>
           <Text size="h2" width="expanded" accessibilityRole="header">
-            {copy.emptyTitle}
+            {m.sportContext.noTeams[sport]}
           </Text>
           <Text tone="muted">{copy.emptyCopy}</Text>
+          {canSwitch ? (
+            <Text size="meta" tone="muted">
+              {m.sportContext.otherSportMayHave[sport]}
+            </Text>
+          ) : null}
         </View>
-        <SeatsSketch viewerName={viewerName} />
+        <SeatsSketch viewerName={viewerName} sport={sport} />
         <Button
           label={m.challenge.teams.createFirst}
           size="lg"
@@ -390,6 +403,8 @@ export function TeamsSegment(props: TeamsSegmentProps) {
     return (
       <View style={{ gap: spacing.section }}>
         <NoTeamYet
+          sport={props.sport}
+          canSwitch={props.canSwitch}
           organizedGroups={props.organizedGroups}
           viewerName={props.viewerName ?? m.challenge.tab.teams.you}
           invited={invites.status === "ready" && invites.value.length > 0}

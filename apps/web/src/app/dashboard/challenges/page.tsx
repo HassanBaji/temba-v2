@@ -3,26 +3,31 @@
 import Link from "next/link";
 import { PlusIcon } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
-import { use, useState } from "react";
+import { use, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { ChallengeOpenSegment } from "~/components/challenges/challenge-open-segment";
 import { ChallengeMineSegment } from "~/components/challenges/challenge-mine-segment";
 import { ChallengeTeamsSegment } from "~/components/challenges/challenge-teams-segment";
+import {
+  boardQuery,
+  mineItemsInSport,
+  mineLiveCount,
+  NO_BOARD_FILTERS,
+  type BoardFilters,
+} from "~/components/challenges/challenges-sport-model";
 import { ConfirmDialog } from "~/components/common/confirm-dialog";
 import { DashboardShell } from "~/components/dashboard-shell";
 import { useLocale, useMessages } from "~/components/locale-provider";
+import { useSportContext } from "~/components/sport-context/sport-context-provider";
+import { SportPageEyebrow } from "~/components/sport-context/sport-page-eyebrow";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs";
-import {
-  challengeBoardQuery,
-  NO_CHALLENGE_BOARD_FILTERS,
-  type ChallengeBoardFilters,
-} from "@repo/domain/challenge-card";
 import {
   challengesSegments,
   challengesTabFromQuery,
   challengesTabQuery,
 } from "@repo/domain/challenges-tab";
+import { inSport } from "@repo/domain/sport-context";
 import { api } from "~/trpc/react";
 import { OWN_ERROR_UI } from "~/trpc/query-client";
 
@@ -50,19 +55,44 @@ export default function ChallengesPage({
     });
   }
 
-  const [filters, setFilters] = useState<ChallengeBoardFilters>(
-    NO_CHALLENGE_BOARD_FILTERS,
-  );
+  const { sport, ready } = useSportContext();
+  const [filters, setFilters] = useState<BoardFilters>(NO_BOARD_FILTERS);
   const challenges = api.challenges.listMine.useQuery();
-  const board = api.challenges.listOpen.useQuery(challengeBoardQuery(filters), {
-    enabled: tab === "open",
+  const board = api.challenges.listOpen.useQuery(boardQuery(filters, sport), {
+    enabled: tab === "open" && ready,
   });
+  // `listMine` counts the Open board across both sports, so the segment's
+  // count reads this sport's unfiltered board: the Open tab's own query until
+  // a filter is picked.
+  const openInSport = api.challenges.listOpen.useQuery(
+    boardQuery(NO_BOARD_FILTERS, sport),
+    { enabled: ready },
+  );
   const teams = api.teams.mine.useQuery();
   const pending = api.teams.pendingInvites.useQuery();
   const organized = api.games.listCreateGroups.useQuery(undefined, {
     enabled: tab === "teams",
   });
-  const noTeams = teams.data?.length === 0;
+  const mineItems = useMemo(
+    () =>
+      ready && challenges.data
+        ? mineItemsInSport(challenges.data.items, sport)
+        : undefined,
+    [ready, challenges.data, sport],
+  );
+  const teamsInSport = useMemo(
+    () => (ready && teams.data ? inSport(teams.data, sport) : undefined),
+    [ready, teams.data, sport],
+  );
+  const invitesInSport = useMemo(
+    () => (ready && pending.data ? inSport(pending.data, sport) : undefined),
+    [ready, pending.data, sport],
+  );
+  const organizedInSport = useMemo(
+    () => inSport(organized.data ?? [], sport),
+    [organized.data, sport],
+  );
+  const noTeams = teamsInSport?.length === 0;
   const viewer = api.users.profileDetails.useQuery(undefined, {
     enabled: tab === "teams" && noTeams,
   });
@@ -115,9 +145,9 @@ export default function ChallengesPage({
 
   const segments = challengesSegments(
     {
-      open: challenges.data?.counts.open ?? null,
-      mine: challenges.data?.counts.mine ?? null,
-      teams: teams.data?.length ?? null,
+      open: openInSport.data?.challenges.length ?? null,
+      mine: mineItems ? mineLiveCount(mineItems) : null,
+      teams: teamsInSport?.length ?? null,
     },
     locale,
   );
@@ -126,6 +156,7 @@ export default function ChallengesPage({
   return (
     <DashboardShell
       title={m.common.challenges}
+      eyebrow={<SportPageEyebrow />}
       action={
         <Link
           href="/dashboard/challenges/new"
@@ -159,7 +190,8 @@ export default function ChallengesPage({
         </TabsList>
         <TabsContent value="open">
           <ChallengeOpenSegment
-            board={board.data}
+            board={ready ? board.data : undefined}
+            sport={sport}
             loading={board.isLoading}
             error={board.error}
             filters={filters}
@@ -169,7 +201,7 @@ export default function ChallengesPage({
                 [key]: current[key] === value ? null : value,
               }))
             }
-            onClearFilters={() => setFilters(NO_CHALLENGE_BOARD_FILTERS)}
+            onClearFilters={() => setFilters(NO_BOARD_FILTERS)}
             onRetry={() => {
               void board.refetch();
             }}
@@ -178,8 +210,9 @@ export default function ChallengesPage({
         </TabsContent>
         <TabsContent value="mine">
           <ChallengeMineSegment
-            items={challenges.data?.items}
-            loading={challenges.isLoading}
+            items={mineItems}
+            sport={sport}
+            loading={challenges.isLoading || !ready}
             onConfirm={setConfirming}
             onDecline={setDeclining}
             onGoToTeams={goToTeams}
@@ -187,12 +220,13 @@ export default function ChallengesPage({
         </TabsContent>
         <TabsContent value="teams">
           <ChallengeTeamsSegment
-            teams={teams.data}
-            teamsLoading={teams.isLoading}
+            sport={sport}
+            teams={teamsInSport}
+            teamsLoading={teams.isLoading || !ready}
             teamsError={teams.error}
-            invites={pending.data}
+            invites={invitesInSport}
             invitesError={pending.error}
-            organizedGroups={organized.data ?? []}
+            organizedGroups={organizedInSport}
             viewerName={viewer.data?.name ?? null}
             acceptingId={
               accept.isPending ? (accept.variables?.inviteId ?? null) : null

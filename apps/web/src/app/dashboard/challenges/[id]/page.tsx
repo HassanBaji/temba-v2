@@ -22,6 +22,7 @@ import { ErrorState } from "~/components/common/error-state";
 import { DetailPageSkeleton } from "~/components/common/page-skeleton";
 import { DashboardShell } from "~/components/dashboard-shell";
 import { useLocale, useMessages } from "~/components/locale-provider";
+import { useEnterSport } from "~/components/sport-context/sport-context-provider";
 import { Button } from "~/components/ui/button";
 import { BackButton } from "~/components/ui/nav-icon-button";
 import { Surface } from "~/components/ui/surface";
@@ -153,6 +154,7 @@ export default function ChallengePage({
   const [confirming, setConfirming] = useState<string | null>(null);
   const openedFromLink = useRef(false);
   const challenge = api.challenges.byId.useQuery({ id });
+  useEnterSport(challenge.data?.sport);
   const withdraw = api.challenges.withdraw.useMutation({
     meta: OWN_ERROR_UI,
     onSuccess: async () => {

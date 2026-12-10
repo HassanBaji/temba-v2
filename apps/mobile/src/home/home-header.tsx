@@ -1,28 +1,97 @@
 import { radii, sizes } from "@repo/design-tokens";
-import { Bell } from "lucide-react-native";
-import { Pressable, View } from "react-native";
+import type { Sport } from "@repo/domain/sport";
+import { Bell, ChevronsUpDown } from "lucide-react-native";
+import { Pressable, View, type ViewStyle } from "react-native";
 
 import { useMessages } from "../i18n/locale-provider";
-import { Avatar } from "../primitives/avatar";
 import { hairline } from "../primitives/hairline-width";
 import { useTonePalette } from "../primitives/surface-context";
 import { Text } from "../primitives/text";
+import { SportCoin } from "../sport-context/sport-coin";
 
 const BADGE = 8;
+const SWITCH_SQUARE = 26;
+const SWITCH_ICON = 14;
 
-export function HomeHeader({
-  name,
+const SPORT_BLOCK: ViewStyle = {
+  flex: 1,
+  minWidth: 0,
+  minHeight: sizes.touchTarget,
+  flexDirection: "row",
+  alignItems: "center",
+  gap: 12,
+};
+
+function SportTitle({
+  sport,
   dateLine,
-  imageUri,
+  canSwitch,
+}: {
+  sport: Sport;
+  dateLine: string;
+  canSwitch: boolean;
+}) {
+  const m = useMessages();
+  const palette = useTonePalette();
+  return (
+    <>
+      <SportCoin sport={sport} size="header" />
+      <View style={{ flexShrink: 1, minWidth: 0 }}>
+        <Text size="eyebrow" tone="muted" numberOfLines={1}>
+          {dateLine}
+        </Text>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+          <Text
+            size="h2"
+            width="expanded"
+            weight="bold"
+            numberOfLines={1}
+            accessibilityRole={canSwitch ? undefined : "header"}
+            style={{ flexShrink: 1 }}
+          >
+            {m.common[sport]}
+          </Text>
+          {canSwitch ? (
+            <View
+              style={{
+                width: SWITCH_SQUARE,
+                height: SWITCH_SQUARE,
+                borderRadius: radii.sm,
+                borderWidth: hairline,
+                borderColor: palette.rule,
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <ChevronsUpDown size={SWITCH_ICON} color={palette.muted} />
+            </View>
+          ) : null}
+        </View>
+      </View>
+    </>
+  );
+}
+
+/**
+ * Home's header says which sport the App is in (ADR-0124). With two sports
+ * the whole sport block opens the "Your sports" sheet; with one it is a plain
+ * title and nothing to tap.
+ */
+export function HomeHeader({
+  sport,
+  dateLine,
+  canSwitch,
   pendingInviteCount,
   unreadNotificationCount,
+  onSwitchSport,
   onNotifications,
 }: {
-  name: string;
+  sport: Sport;
   dateLine: string;
-  imageUri: string | null;
+  canSwitch: boolean;
   pendingInviteCount: number;
   unreadNotificationCount: number;
+  onSwitchSport: () => void;
   onNotifications: () => void;
 }) {
   const m = useMessages();
@@ -31,24 +100,26 @@ export function HomeHeader({
   const label = showBadge
     ? m.mobileHome.header.notificationsUnread
     : m.common.notifications;
+  const title = (
+    <SportTitle sport={sport} dateLine={dateLine} canSwitch={canSwitch} />
+  );
 
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-      <Avatar name={name} uri={imageUri} size="lg" />
-      <View style={{ flex: 1, minWidth: 0 }}>
-        <Text size="eyebrow" tone="muted" numberOfLines={1}>
-          {dateLine}
-        </Text>
-        <Text
-          size="h2"
-          width="expanded"
-          weight="bold"
-          numberOfLines={1}
-          accessibilityRole="header"
+      {canSwitch ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={m.sportContext.header.switchSport(
+            m.common[sport],
+          )}
+          onPress={onSwitchSport}
+          style={({ pressed }) => [SPORT_BLOCK, { opacity: pressed ? 0.7 : 1 }]}
         >
-          {name}
-        </Text>
-      </View>
+          {title}
+        </Pressable>
+      ) : (
+        <View style={SPORT_BLOCK}>{title}</View>
+      )}
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={label}
