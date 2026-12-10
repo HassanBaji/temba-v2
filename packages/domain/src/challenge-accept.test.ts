@@ -301,18 +301,33 @@ describe("the Accept sheet of a Challenge Temba posted", () => {
       actionLabel: "Create a team",
       target: { kind: "team_new" },
     };
+    expect(
+      postedAcceptView(
+        postedChallenge({
+          viewer: { eligibleTeams: [], ineligibleReason: "no_team" },
+        }),
+        "en",
+      ),
+    ).toMatchObject({
+      teams: [],
+      defaultTeamId: null,
+      pickTeam: false,
+      blocked: null,
+      noTeam,
+    });
+  });
+
+  it("says a Challenge that closed is no longer open, and offers no Team to create", () => {
     for (const viewer of [
       { eligibleTeams: [] },
       { eligibleTeams: [], ineligibleReason: null },
-      { eligibleTeams: [], ineligibleReason: "no_team" as const },
     ]) {
       expect(postedAcceptView(postedChallenge({ viewer }), "en")).toMatchObject(
         {
           teams: [],
           defaultTeamId: null,
-          pickTeam: false,
-          blocked: null,
-          noTeam,
+          blocked: "This challenge is no longer open",
+          noTeam: null,
         },
       );
     }
@@ -368,7 +383,7 @@ describe("the Accept sheet of a Challenge Temba posted", () => {
           court: null,
           pricePerPlayerFils: null,
         },
-        viewer: { eligibleTeams: [] },
+        viewer: { eligibleTeams: [], ineligibleReason: "no_team" },
       }),
       "en",
     );

@@ -166,7 +166,8 @@ export function challengeMineWaitingView(
  * A posted row: "Gooz FC, football", "Fri, Sat evenings, Fantasy FC. Wants C
  * to B-", "0 proposals", "6 days left". A Challenge Temba posted takes no
  * Proposals: it reads its start and place, "Accept by Fri 8:00 PM" where the
- * count was, and "On the board. The first team to accept plays you."
+ * count was, and "On the board. The first team to accept plays you." That
+ * hour is when it closes, so it carries no days-left line beside it.
  */
 export function challengeMinePostedView(
   input: ChallengeCardInput,
@@ -195,9 +196,9 @@ export function challengeMinePostedView(
   const proposalsLine = input.posted
     ? copy.posted.acceptBy(challengeClosesLabel(input.posted, now, locale))
     : copy.tab.mine.proposalCount(input.proposalCount);
-  const daysLeftLine = copy.card.daysLeft(
-    challengeDaysLeft(input.expiresAt, now),
-  );
+  const daysLeftLine = input.posted
+    ? null
+    : copy.card.daysLeft(challengeDaysLeft(input.expiresAt, now));
   const onBoardLine = posted ? copy.posted.onBoard[input.sport] : null;
   const priceLine = posted?.priceLine ?? null;
   return {

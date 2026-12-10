@@ -235,9 +235,11 @@ function PostedCard({
       <Text size="meta" weight="semibold" style={{ flexShrink: 1 }}>
         {view.proposalsLine}
       </Text>
-      <Text size="eyebrow" tone="muted">
-        {view.daysLeftLine}
-      </Text>
+      {view.daysLeftLine ? (
+        <Text size="eyebrow" tone="muted">
+          {view.daysLeftLine}
+        </Text>
+      ) : null}
     </>
   );
   return (

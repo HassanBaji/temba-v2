@@ -1,3 +1,4 @@
+import { isolate } from "@repo/i18n/bidi";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -362,6 +363,21 @@ describe("posted line helpers", () => {
       formatLine: "7-a-side",
       priceLine: "1.500 BD each",
     });
+  });
+
+  it("keeps a Venue with no Court in its place in an Arabic line", () => {
+    const place = (locale: "en" | "ar") =>
+      challengePostedLines(
+        { sport: "padel" },
+        {
+          ...POSTED,
+          venue: { ...POSTED.venue, name: "360 Padel" },
+          court: null,
+        },
+        locale,
+      ).placeLine;
+    expect(place("en")).toBe("360 Padel");
+    expect(place("ar")).toBe(isolate("360 Padel"));
   });
 
   it("closes an hour before the start", () => {

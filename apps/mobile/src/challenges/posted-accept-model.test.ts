@@ -99,7 +99,10 @@ describe("postedAcceptEnd", () => {
     });
     expect(
       postedAcceptEnd(
-        view({ eligibleTeams: [] }, { sport: "padel", sideSize: null }),
+        view(
+          { eligibleTeams: [], ineligibleReason: "no_team" },
+          { sport: "padel", sideSize: null },
+        ),
         null,
       ),
     ).toMatchObject({

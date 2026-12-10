@@ -501,7 +501,8 @@ export type PostedAcceptTerm = {
  * picked, and "Accept, make it a game". When none may accept, the button
  * gives way to why: `blocked` for a viewer whose Team does not qualify,
  * `noTeam` with the way to create one for a viewer with no Team of the sport.
- * Null on a Challenge that takes Proposals.
+ * A Challenge that is no longer open names no Team and no reason, and is
+ * `blocked` as closed. Null on a Challenge that takes Proposals.
  */
 export function postedAcceptView(card: PostedAcceptInput, locale: Locale) {
   if (!card.posted) {
@@ -525,8 +526,8 @@ export function postedAcceptView(card: PostedAcceptInput, locale: Locale) {
     label: team.displayName,
   }));
   const createTeam: MaidanTarget = { kind: "team_new" };
-  const reason = card.viewer.ineligibleReason ?? "no_team";
-  const hasTeam = reason !== "no_team";
+  const reason = card.viewer.ineligibleReason ?? null;
+  const offered = teams.length > 0;
   return {
     title: copy.accept.title(card.team.displayName),
     description: copy.accept.description[card.sport],
@@ -538,11 +539,13 @@ export function postedAcceptView(card: PostedAcceptInput, locale: Locale) {
     confirmLabel: copy.accept.confirm,
     toast: m.challenge.proposal.confirmed,
     blocked:
-      teams.length === 0 && hasTeam
-        ? challengeIneligibleLine(reason, card, locale)
-        : null,
+      offered || reason === "no_team"
+        ? null
+        : reason == null
+          ? m.challenge.errors.notOpen
+          : challengeIneligibleLine(reason, card, locale),
     noTeam:
-      teams.length === 0 && !hasTeam
+      !offered && reason === "no_team"
         ? {
             line: copy.noTeam[card.sport],
             actionLabel: m.maidan.actions.create.title[card.sport],

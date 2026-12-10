@@ -194,12 +194,12 @@ describe("challengeMinePostedView", () => {
         title: "Gooz FC, football",
         line: "Fri 13 Nov, 9:00 PM, Arad Fort Pitch, Pitch 2. Wants OVR 64 to 80",
         proposalsLine: "Accept by Fri 8:00 PM",
-        daysLeftLine: "6 days left",
+        daysLeftLine: null,
         posted: true,
         onBoardLine: "On the board. The first team to accept plays you.",
         priceLine: "1.500 BD each",
         accessibilityLabel:
-          "Gooz FC, football, Fri 13 Nov, 9:00 PM, Arad Fort Pitch, Pitch 2. Wants OVR 64 to 80, 1.500 BD each, Accept by Fri 8:00 PM, 6 days left, On the board. The first team to accept plays you.",
+          "Gooz FC, football, Fri 13 Nov, 9:00 PM, Arad Fort Pitch, Pitch 2. Wants OVR 64 to 80, 1.500 BD each, Accept by Fri 8:00 PM, On the board. The first team to accept plays you.",
       });
     });
 
@@ -226,7 +226,7 @@ describe("challengeMinePostedView", () => {
         "On the board. The first pair to accept plays you.",
       );
       expect(view.accessibilityLabel).toBe(
-        "Riffa Rackets, padel, Fri 13 Nov, 9:00 PM, Arad Fort Pitch. Open to any level, Accept by Fri 8:00 PM, 6 days left, On the board. The first pair to accept plays you.",
+        "Riffa Rackets, padel, Fri 13 Nov, 9:00 PM, Arad Fort Pitch. Open to any level, Accept by Fri 8:00 PM, On the board. The first pair to accept plays you.",
       );
     });
 

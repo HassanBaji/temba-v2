@@ -341,14 +341,12 @@ export function challengePostedLines(
   posted: ChallengePostedTerms,
   locale: Locale,
 ) {
+  const m = messagesFor(locale);
   return {
     startLine: formatGameStart(posted.startsAt, locale),
     placeLine: posted.court
-      ? messagesFor(locale).challenge.proposal.at(
-          posted.venue.name,
-          posted.court.name,
-        )
-      : posted.venue.name,
+      ? m.challenge.proposal.at(posted.venue.name, posted.court.name)
+      : m.common.isolate(posted.venue.name),
     formatLine:
       challenge.sport === "football" && challenge.sideSize != null
         ? sideSizeLabel(challenge.sideSize, locale)
