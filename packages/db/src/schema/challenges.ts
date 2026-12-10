@@ -14,6 +14,8 @@ import { relations, sql } from "drizzle-orm";
 import { user } from "./user";
 import { teams } from "./teams";
 import { games } from "./games";
+import { venues } from "./venues";
+import { courts } from "./courts";
 import { groupSports } from "./group-enums";
 import {
   challengeStatuses,
@@ -23,7 +25,11 @@ import {
 import { challengeVenues } from "./challenge-venues";
 import { challengeProposals } from "./challenge-proposals";
 
-/** A Team's open request for an opponent. A request, never a Game. */
+/**
+ * A Team's open call for an opponent. Never a Game. An Operator posts it from
+ * a Challenge request with a set Venue and start (ADR-0125); the ones Teams
+ * posted before that carry preferences instead and take Proposals.
+ */
 export const challenges = pgTable(
   "challenges",
   {
@@ -62,6 +68,16 @@ export const challenges = pgTable(
       onDelete: "set null",
     }),
     expiresAt: timestamp("expires_at").notNull(),
+    /** Set, with `startsAt`, on a Challenge an Operator posted. */
+    venueId: uuid("venue_id").references(() => venues.id, {
+      onDelete: "restrict",
+    }),
+    courtId: uuid("court_id").references(() => courts.id, {
+      onDelete: "set null",
+    }),
+    startsAt: timestamp("starts_at"),
+    /** Optional, copied to the Challenge Game. */
+    pricePerPlayerFils: integer("price_per_player_fils"),
     confirmedProposalId: uuid("confirmed_proposal_id").references(
       (): AnyPgColumn => challengeProposals.id,
       { onDelete: "set null" },
@@ -81,13 +97,18 @@ export const challenges = pgTable(
       table.sport,
       table.expiresAt,
     ),
+    /** A Team may hold several posted Challenges, and one it posted itself. */
     teamOpenUnique: uniqueIndex("challenges_team_open_uq")
       .on(table.teamId)
-      .where(sql`${table.status} = 'open'`),
+      .where(sql`${table.status} = 'open' and ${table.startsAt} is null`),
     teamIdx: index("challenges_team_id_idx").on(table.teamId),
     sideSizeCheck: check(
       "challenges_side_size_check",
       sql`${table.sideSize} is null or ${table.sideSize} in (5, 6, 7)`,
+    ),
+    postedTermsCheck: check(
+      "challenges_posted_terms_check",
+      sql`(${table.startsAt} is null) = (${table.venueId} is null)`,
     ),
   }),
 );
@@ -99,6 +120,8 @@ export const challengeRelations = relations(challenges, ({ one, many }) => ({
     references: [user.id],
   }),
   game: one(games, { fields: [challenges.gameId], references: [games.id] }),
+  venue: one(venues, { fields: [challenges.venueId], references: [venues.id] }),
+  court: one(courts, { fields: [challenges.courtId], references: [courts.id] }),
   venues: many(challengeVenues),
   proposals: many(challengeProposals),
 }));

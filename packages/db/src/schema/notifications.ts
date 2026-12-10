@@ -18,6 +18,7 @@ import { games } from "./games";
 import { levelOverrides } from "./level-overrides";
 import { markKinds } from "./marks";
 import { challenges } from "./challenges";
+import { challengeRequests } from "./challenge-requests";
 import { groupTierEvents } from "./group-tiers";
 import { matchDisputes } from "./match-disputes";
 import { levelDisputes } from "./level-disputes";
@@ -80,6 +81,14 @@ export const NOTIFICATION_TYPE_VALUES = [
   "football_pick_room_opened",
   "football_pick_reminder",
   "football_pick_done",
+  "challenge_request_received",
+  "challenge_request_suggestion_accepted",
+  "challenge_request_withdrawn",
+  "challenge_request_agreed",
+  "challenge_request_suggested",
+  "challenge_request_posted",
+  "challenge_request_declined",
+  "challenge_request_expired",
 ] as const;
 
 export type NotificationType = (typeof NOTIFICATION_TYPE_VALUES)[number];
@@ -130,6 +139,10 @@ export const notifications = pgTable(
     challengeId: uuid("challenge_id").references(() => challenges.id, {
       onDelete: "cascade",
     }),
+    challengeRequestId: uuid("challenge_request_id").references(
+      () => challengeRequests.id,
+      { onDelete: "cascade" },
+    ),
     /** The Tier adjustment or band change a Tier Notification is about. */
     groupTierEventId: uuid("group_tier_event_id").references(
       () => groupTierEvents.id,
@@ -171,6 +184,9 @@ export const notifications = pgTable(
     groupIdx: index("notifications_group_id_idx").on(table.groupId),
     gameIdx: index("notifications_game_id_idx").on(table.gameId),
     challengeIdx: index("notifications_challenge_id_idx").on(table.challengeId),
+    challengeRequestIdx: index("notifications_challenge_request_id_idx").on(
+      table.challengeRequestId,
+    ),
     groupTierEventIdx: index("notifications_group_tier_event_id_idx").on(
       table.groupTierEventId,
     ),
@@ -218,6 +234,10 @@ export const notificationRelations = relations(notifications, ({ one }) => ({
   challenge: one(challenges, {
     fields: [notifications.challengeId],
     references: [challenges.id],
+  }),
+  challengeRequest: one(challengeRequests, {
+    fields: [notifications.challengeRequestId],
+    references: [challengeRequests.id],
   }),
   groupTierEvent: one(groupTierEvents, {
     fields: [notifications.groupTierEventId],

@@ -1,10 +1,12 @@
 import { bookingsRouter } from "#src/routers/bookings";
+import { challengeRequestsRouter } from "#src/routers/challengeRequests";
 import { challengesRouter } from "#src/routers/challenges";
 import { gameAlbumRouter } from "#src/routers/gameAlbum";
 import { gamePaymentsRouter } from "#src/routers/gamePayments";
 import { gamesRouter } from "#src/routers/games";
 import { groupsRouter } from "#src/routers/groups";
 import { liveBoardsRouter } from "#src/routers/liveBoards";
+import { maidanRouter } from "#src/routers/maidan";
 import { marksRouter } from "#src/routers/marks";
 import { notificationsRouter } from "#src/routers/notifications";
 import { ratingsRouter } from "#src/routers/ratings";
@@ -21,12 +23,14 @@ import { createCallerFactory, createTRPCRouter } from "#src/trpc";
  */
 export const appRouter = createTRPCRouter({
   bookings: bookingsRouter,
+  challengeRequests: challengeRequestsRouter,
   challenges: challengesRouter,
   gameAlbum: gameAlbumRouter,
   gamePayments: gamePaymentsRouter,
   games: gamesRouter,
   groups: groupsRouter,
   liveBoards: liveBoardsRouter,
+  maidan: maidanRouter,
   marks: marksRouter,
   notifications: notificationsRouter,
   ratings: ratingsRouter,

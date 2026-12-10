@@ -67,6 +67,7 @@ export * from "./challenge-enums";
 export * from "./challenges";
 export * from "./challenge-venues";
 export * from "./challenge-proposals";
+export * from "./challenge-requests";
 export * from "./group-member-invites";
 export * from "./group-email-invites";
 export * from "./group-invite-links";
