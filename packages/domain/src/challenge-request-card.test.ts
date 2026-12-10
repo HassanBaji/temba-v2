@@ -383,6 +383,22 @@ describe("challengeRequestCardView in Arabic", () => {
       "تمبا تقترح السبت 12 ديسمبر، 7:00 م",
     );
   });
+
+  it("isolates each name once, so a Venue keeps its place beside the Format and the Court", () => {
+    const name = (text: string) => `\u2068${text}\u2069`;
+    expect(challengeRequestCardView(request(), NOW, "ar").subline).toBe(
+      `${name("Arad Fort Pitch")}، 7 ضد 7، لـ ${name("Gooz FC")}`,
+    );
+    expect(challengeRequestCardView(posted(), NOW, "ar").subline).toBe(
+      `${name("Arad Fort Pitch")}، ${name("Pitch 2")}، 7 ضد 7، 1.500 د.ب للفرد، لـ ${name("Gooz FC")}`,
+    );
+    expect(operatorRequestRowView(request(), NOW, "ar").venueLine).toBe(
+      `${name("Arad Fort Pitch")}، ${name("Arad")}`,
+    );
+    expect(operatorRequestRowView(posted(), NOW, "ar").venueLine).toBe(
+      `${name("Arad Fort Pitch")}، ${name("Pitch 2")}، ${name("Arad")}`,
+    );
+  });
 });
 
 describe("groupMyRequests", () => {

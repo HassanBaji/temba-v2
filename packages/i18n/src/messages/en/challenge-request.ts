@@ -36,6 +36,7 @@ export const challengeRequest = {
     suggestsLine: (venue: string, asked: string) =>
       `At ${venue}. You asked for ${asked}.`,
     partSeparator: ", ",
+    venue: (name: string) => name,
     forTeam: (team: string) => `for ${team}`,
     asked: {
       today: "today",
@@ -181,7 +182,7 @@ export const challengeRequest = {
       posted: "Posted",
       closed: "Closed",
     },
-    venueIn: (venue: string, city: string) => `${venue}, ${city}`,
+    venueIn: (place: string, city: string) => `${place}, ${city}`,
     askedBy: (name: string) => `Asked by ${name}`,
     rematch: (team: string) => `Rematch with ${team}`,
     askedFor: (when: string, venue: string) => `Asked for ${when} at ${venue}`,

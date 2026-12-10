@@ -35,6 +35,7 @@ export const challengeRequest = {
     suggestsLine: (venue: string, asked: string) =>
       `في ${isolate(venue)}. طلبتَ ${isolate(asked)}.`,
     partSeparator: "، ",
+    venue: (name: string) => isolate(name),
     forTeam: (team: string) => `لـ ${isolate(team)}`,
     asked: {
       today: "اليوم",
@@ -191,8 +192,7 @@ export const challengeRequest = {
       posted: "منشورة",
       closed: "مغلقة",
     },
-    venueIn: (venue: string, city: string) =>
-      `${isolate(venue)}، ${isolate(city)}`,
+    venueIn: (place: string, city: string) => `${place}، ${isolate(city)}`,
     askedBy: (name: string) => `طلبه ${isolate(name)}`,
     rematch: (team: string) => `مباراة إعادة مع ${isolate(team)}`,
     askedFor: (when: string, venue: string) =>

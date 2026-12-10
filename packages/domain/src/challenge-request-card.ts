@@ -161,14 +161,17 @@ function stepsView(
 }
 
 /** The Venue, and the Court once the Challenge is posted on one. */
+/**
+ * The Venue, with the Court once it is posted. Each name comes back isolated
+ * where the language needs it, so the line it joins keeps its order beside
+ * digits; isolating the whole place again would turn it around.
+ */
 function placeLine(row: ChallengeRequestRowInput, locale: Locale) {
+  const m = messagesFor(locale);
   const court = row.state === "posted" ? row.challenge?.court : null;
   return court
-    ? messagesFor(locale).challenge.proposal.at(
-        row.terms.venue.name,
-        court.name,
-      )
-    : row.terms.venue.name;
+    ? m.challenge.proposal.at(row.terms.venue.name, court.name)
+    : m.challengeRequest.card.venue(row.terms.venue.name);
 }
 
 function formatLine(row: ChallengeRequestRowInput, locale: Locale) {
