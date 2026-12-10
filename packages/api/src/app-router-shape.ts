@@ -63,11 +63,23 @@ type ExpectedChallenges =
   | "changeProposal"
   | "withdrawProposal"
   | "declineProposal"
-  | "confirmProposal";
+  | "confirmProposal"
+  | "accept";
 
-type ExpectedChallengeRequests = never;
+type ExpectedChallengeRequests =
+  | "listCreateOptions"
+  | "create"
+  | "listMine"
+  | "withdraw"
+  | "acceptSuggestion"
+  | "declineSuggestion"
+  | "listForOperator"
+  | "agree"
+  | "suggest"
+  | "post"
+  | "decline";
 
-type ExpectedMaidan = never;
+type ExpectedMaidan = "hub" | "listRush";
 
 type ExpectedGames =
   | "listMyGames"

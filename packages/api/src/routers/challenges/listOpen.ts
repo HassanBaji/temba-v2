@@ -1,8 +1,9 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { challenges, WEEKDAY_VALUES } from "@repo/db";
 import { LEVEL_TENTHS_MAX, LEVEL_TENTHS_MIN } from "@repo/domain/level-range";
+import { zonedParts } from "@repo/domain/product-timezone";
 import { sportSchema } from "@repo/validators/sport";
 
 import { resolveAppUser } from "#src/auth/resolve-app-user";
@@ -58,15 +59,28 @@ function inArea(card: ChallengeCard, area: string | undefined) {
   );
 }
 
-/** Days are any day when empty. */
+function productWeekday(date: Date) {
+  const { year, month, day } = zonedParts(date);
+  const sundayFirst = new Date(Date.UTC(year, month - 1, day)).getUTCDay();
+  return WEEKDAY_VALUES[(sundayFirst + 6) % 7];
+}
+
+/** Days are any day when empty. A posted Challenge is on the day it starts. */
 function onDay(card: ChallengeCard, weekday: ListOpenFilters["weekday"]) {
-  return !weekday || card.days.length === 0 || card.days.includes(weekday);
+  if (!weekday) {
+    return true;
+  }
+  if (card.posted) {
+    return productWeekday(card.posted.startsAt) === weekday;
+  }
+  return card.days.length === 0 || card.days.includes(weekday);
 }
 
 /**
- * The Open board: every open Challenge, newest first, each with the poster
- * Team, its Team Level and record, and which of the viewer's Teams may
- * propose. `areas` lists the preferred Venues' cities for the Area filter.
+ * The Open board: every open Challenge, the posted ones first by soonest
+ * start, then the rest newest first, each with the poster Team, its Team
+ * Level and record, and which of the viewer's Teams may accept or propose.
+ * `areas` lists the Venues' cities for the Area filter.
  */
 export async function listOpen(
   database: DbClient,
@@ -79,7 +93,11 @@ export async function listOpen(
       eq(challenges.status, "open"),
       filters.sport ? eq(challenges.sport, filters.sport) : undefined,
     ),
-    orderBy: [desc(challenges.createdAt), desc(challenges.id)],
+    orderBy: [
+      sql`${challenges.startsAt} asc nulls last`,
+      desc(challenges.createdAt),
+      desc(challenges.id),
+    ],
   });
   const open = (
     await loadChallengeCards(database, rows, { userId: args.userId, now })

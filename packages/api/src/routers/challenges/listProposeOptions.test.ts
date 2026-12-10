@@ -3,10 +3,12 @@ import { describe, expect, it } from "vitest";
 import { courts } from "@repo/db/schema";
 
 import {
+  addPostedChallenge,
   makeTeam,
   makeUsers,
   makeVenue,
   padelMatchup,
+  refusal,
   withDb,
 } from "#src/challenges/challenges.test-support";
 
@@ -134,6 +136,31 @@ describe("challenges.listProposeOptions", () => {
           })
         ).teams,
       ).toEqual([]);
+    });
+  });
+
+  it("refuses a posted Challenge, which has nothing to propose", async () => {
+    await withDb(async ({ database, db }) => {
+      const match = await padelMatchup(database, now);
+      const posted = await addPostedChallenge(database, {
+        teamId: match.seef.id,
+        postedBy: match.poster.ali,
+        sport: "padel",
+        venueId: match.venue.id,
+        startsAt: new Date(now.getTime() + 48 * HOUR),
+        postedAt: now,
+      });
+
+      for (const userId of [match.proposer.rafi, match.poster.ali]) {
+        expect(
+          await refusal(
+            listProposeOptions(db, { challengeId: posted.id, userId, now }),
+          ),
+        ).toEqual({
+          code: "BAD_REQUEST",
+          message: "This challenge has a set time. Accept it instead.",
+        });
+      }
     });
   });
 });

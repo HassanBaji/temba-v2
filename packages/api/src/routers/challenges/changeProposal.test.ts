@@ -5,6 +5,8 @@ import { notifications } from "@repo/db/schema";
 import { messagesFor } from "@repo/i18n/messages";
 
 import {
+  addPendingProposal,
+  addPostedChallenge,
   courtOf,
   makeVenue,
   padelMatchup,
@@ -167,6 +169,50 @@ describe("challenges.changeProposal", () => {
           messagesFor("en").challenge.errors.changeLimit(PROPOSAL_MAX_CHANGES),
       });
       expect((await proposalRow(database, id)).expiresAt).toEqual(lastExpiry);
+    });
+  });
+
+  it("refuses a Proposal on a posted Challenge, whose time is set", async () => {
+    await withDb(async ({ database, db }) => {
+      const match = await padelMatchup(database, sentAt);
+      const startsAt = new Date(sentAt.getTime() + 48 * HOUR);
+      const posted = await addPostedChallenge(database, {
+        teamId: match.seef.id,
+        postedBy: match.poster.ali,
+        sport: "padel",
+        venueId: match.venue.id,
+        startsAt,
+        postedAt: sentAt,
+      });
+      const proposal = await addPendingProposal(database, {
+        challengeId: posted.id,
+        teamId: match.riffa.id,
+        proposedBy: match.proposer.rafi,
+        venueId: match.venue.id,
+        expiresAt: new Date(sentAt.getTime() + 24 * HOUR),
+      });
+      jobs.clear();
+
+      expect(
+        await refusal(
+          changeProposal(db, {
+            proposalId: proposal.id,
+            venueId: match.venue.id,
+            startsAt: new Date(sentAt.getTime() + 72 * HOUR),
+            userId: match.proposer.rafi,
+            now: sentAt,
+          }),
+        ),
+      ).toEqual({
+        code: "BAD_REQUEST",
+        message: "This challenge has a set time. Accept it instead.",
+      });
+      expect(await proposalRow(database, proposal.id)).toMatchObject({
+        changeCount: 0,
+        startsAt: proposal.startsAt,
+        expiresAt: proposal.expiresAt,
+      });
+      expect(jobs.added).toHaveLength(0);
     });
   });
 });

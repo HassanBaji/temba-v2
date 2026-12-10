@@ -1,3 +1,9 @@
 import { createTRPCRouter } from "#src/trpc";
 
-export const maidanRouter = createTRPCRouter({});
+import { hubProcedure as hub } from "./hub";
+import { listRushProcedure as listRush } from "./listRush";
+
+export const maidanRouter = createTRPCRouter({
+  hub,
+  listRush,
+});

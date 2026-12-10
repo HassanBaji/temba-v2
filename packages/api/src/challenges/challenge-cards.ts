@@ -3,9 +3,11 @@ import { and, eq, inArray } from "drizzle-orm";
 import {
   challengeProposals,
   challengeVenues,
+  courts,
   teamMembers,
   teams,
   user,
+  venues,
   type challenges,
 } from "@repo/db";
 import { CHALLENGE_CARD_TILES } from "@repo/domain/challenge-card";
@@ -32,8 +34,9 @@ export type ChallengeState = "open" | "confirmed" | "expired" | "withdrawn";
 /**
  * Everything a card and the detail's open state read: the poster Team, its
  * Team Level and record, preferred Venues, pending Proposals, the viewer's
- * eligible Teams, and the Team a Rematch was sent straight to. Read-time
- * expiry is applied here.
+ * eligible Teams, and the Team a Rematch was sent straight to. `posted` is
+ * the set Venue, Court, start and price of a Challenge an Operator posted,
+ * null on one that takes Proposals. Read-time expiry is applied here.
  */
 export async function loadChallengeCards(
   database: typeof db,
@@ -45,6 +48,12 @@ export async function loadChallengeCards(
   }
   const challengeIds = rows.map((row) => row.id);
   const teamIds = [...new Set(rows.map((row) => row.teamId))];
+  const postedVenueIds = [
+    ...new Set(rows.flatMap((row) => (row.venueId ? [row.venueId] : []))),
+  ];
+  const postedCourtIds = [
+    ...new Set(rows.flatMap((row) => (row.courtId ? [row.courtId] : []))),
+  ];
 
   const [venueRows, proposalRows, teamRows, memberRows, posters] =
     await Promise.all([
@@ -73,7 +82,14 @@ export async function loadChallengeCards(
       }),
     ]);
 
-  const [levels, matches, viewerTeams, nudgedNames] = await Promise.all([
+  const [
+    levels,
+    matches,
+    viewerTeams,
+    nudgedNames,
+    postedVenues,
+    postedCourts,
+  ] = await Promise.all([
     loadTeamLevels(database, teamRows),
     loadTeamMatches(database, teamIds),
     loadViewerTeams(database, args.userId),
@@ -81,6 +97,18 @@ export async function loadChallengeCards(
       database,
       rows.flatMap((row) => (row.nudgeTeamId ? [row.nudgeTeamId] : [])),
     ),
+    postedVenueIds.length === 0
+      ? []
+      : database.query.venues.findMany({
+          where: inArray(venues.id, postedVenueIds),
+          columns: { id: true, name: true, city: true },
+        }),
+    postedCourtIds.length === 0
+      ? []
+      : database.query.courts.findMany({
+          where: inArray(courts.id, postedCourtIds),
+          columns: { id: true, name: true },
+        }),
   ]);
 
   return rows.map((row) => {
@@ -95,6 +123,9 @@ export async function loadChallengeCards(
     const state: ChallengeState =
       row.status === "open" && !open ? "expired" : row.status;
     const poster = posters.find((candidate) => candidate.id === row.postedBy);
+    const postedVenue = postedVenues.find(
+      (candidate) => candidate.id === row.venueId,
+    );
     const viewer = viewerEligibility(
       row,
       roster.map((member) => member.userId),
@@ -129,6 +160,18 @@ export async function loadChallengeCards(
       venues: venueRows
         .filter((venue) => venue.challengeId === row.id)
         .map((venue) => venue.venue),
+      posted:
+        row.startsAt && postedVenue
+          ? {
+              venue: postedVenue,
+              court:
+                postedCourts.find(
+                  (candidate) => candidate.id === row.courtId,
+                ) ?? null,
+              startsAt: row.startsAt,
+              pricePerPlayerFils: row.pricePerPlayerFils,
+            }
+          : null,
       team: {
         id: row.teamId,
         displayName: teamDisplayName(

@@ -1,6 +1,10 @@
+import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 
+import { challenges } from "@repo/db/schema";
+
 import {
+  addPostedChallenge,
   footballMatchup,
   makeTeam,
   makeUsers,
@@ -10,6 +14,7 @@ import {
 } from "#src/challenges/challenges.test-support";
 import { recordJobs } from "#src/jobs/job-sink.test-support";
 
+import { acceptChallenge } from "./accept";
 import { challengeById } from "./byId";
 import { confirmProposal } from "./confirmProposal";
 import { postChallenge } from "./post";
@@ -248,6 +253,175 @@ describe("challenges.byId", () => {
         expect(detail.teamFaces.map((face) => face.id).sort()).toEqual(
           [match.hidd.id, match.arad.id].sort(),
         );
+      });
+    });
+  });
+
+  describe("posted", () => {
+    recordJobs();
+
+    it("reads the set terms open, past the last hour, accepted and withdrawn, with a Team to accept for and nothing to decide", async () => {
+      await withDb(async ({ database, db }) => {
+        const HOUR = 60 * 60 * 1000;
+        const kickOff = new Date("2026-11-12T17:00:00Z");
+        const lastHour = new Date(kickOff.getTime() - HOUR);
+        const match = await padelMatchup(database, now);
+        const post = () =>
+          addPostedChallenge(database, {
+            teamId: match.seef.id,
+            postedBy: match.poster.ali,
+            sport: "padel",
+            venueId: match.venue.id,
+            courtId: match.court.id,
+            startsAt: kickOff,
+            postedAt: now,
+            pricePerPlayerFils: 1500,
+          });
+        const posted = {
+          venue: { id: match.venue.id, name: "Padel Central", city: "Manama" },
+          court: { id: match.court.id, name: "Court 1" },
+          startsAt: kickOff,
+          pricePerPlayerFils: 1500,
+        };
+        const read = (challengeId: string, userId: string, at = now) =>
+          challengeById(db, { challengeId, userId, now: at });
+
+        const { id } = await post();
+        const forRiffa = await read(id, match.proposer.saad);
+        expect(forRiffa).toMatchObject({
+          state: "open",
+          posted,
+          expiresAt: lastHour,
+          venues: [posted.venue],
+          proposalCount: 0,
+          viewerEligibleTeams: [
+            { id: match.riffa.id, displayName: "Riffa Rackets" },
+          ],
+          viewerCanWithdraw: false,
+          viewerCanDecide: false,
+          viewerProposals: [],
+          proposalQueue: [],
+          game: null,
+        });
+        expect(forRiffa.teamFaces.map((face) => face.id)).toEqual([
+          match.seef.id,
+        ]);
+        const forSeef = await read(id, match.poster.omar);
+        expect(forSeef).toMatchObject({
+          state: "open",
+          posted,
+          viewerEligibleTeams: [],
+          viewerCanWithdraw: true,
+          viewerCanDecide: false,
+          proposalQueue: [],
+        });
+        expect(forSeef.viewer.ineligibleReason).toBe("own");
+
+        expect(
+          await read(
+            id,
+            match.proposer.saad,
+            new Date(lastHour.getTime() - 1000),
+          ),
+        ).toMatchObject({
+          state: "open",
+          viewerEligibleTeams: [
+            { id: match.riffa.id, displayName: "Riffa Rackets" },
+          ],
+        });
+        expect(await read(id, match.proposer.saad, lastHour)).toMatchObject({
+          state: "expired",
+          posted,
+          viewerEligibleTeams: [],
+          viewerCanDecide: false,
+          game: null,
+        });
+
+        const { gameId } = await acceptChallenge(db, {
+          challengeId: id,
+          teamId: match.riffa.id,
+          userId: match.proposer.saad,
+          now,
+        });
+        const accepted = await read(id, match.proposer.saad);
+        expect(accepted).toMatchObject({
+          state: "confirmed",
+          posted,
+          proposalCount: 0,
+          viewerEligibleTeams: [],
+          viewerCanWithdraw: false,
+          viewerCanDecide: false,
+          viewerProposals: [],
+          proposalQueue: [],
+        });
+        expect(accepted.game).toEqual({
+          id: gameId,
+          sport: "padel",
+          startsAt: kickOff,
+          endsAt: new Date(kickOff.getTime() + 90 * 60 * 1000),
+          cancelled: false,
+          venue: { name: "Padel Central", city: "Manama" },
+          court: { name: "Court 1" },
+          pricePerPlayerFils: 1500,
+          proposedBy: {
+            name: "Player 4",
+            teamId: match.riffa.id,
+            isViewer: true,
+          },
+          confirmedBy: { name: "Player 4" },
+          confirmedAt: now,
+          sides: [
+            {
+              teamId: match.seef.id,
+              displayName: "Seef Smashers",
+              sideSize: 2,
+              namedCount: 2,
+              squadState: "named",
+            },
+            {
+              teamId: match.riffa.id,
+              displayName: "Riffa Rackets",
+              sideSize: 2,
+              namedCount: 2,
+              squadState: "named",
+            },
+          ],
+        });
+        expect(accepted.teamFaces.map((face) => face.id).sort()).toEqual(
+          [match.seef.id, match.riffa.id].sort(),
+        );
+        expect((await read(id, match.poster.omar)).viewerCanWithdraw).toBe(
+          false,
+        );
+
+        const lapsed = await post();
+        await database
+          .update(challenges)
+          .set({ status: "expired", expiredAt: lastHour })
+          .where(eq(challenges.id, lapsed.id));
+        expect(await read(lapsed.id, match.poster.omar)).toMatchObject({
+          state: "expired",
+          posted,
+          viewerEligibleTeams: [],
+          viewerCanWithdraw: false,
+          viewerCanDecide: false,
+          game: null,
+        });
+
+        const second = await post();
+        await withdrawChallenge(db, {
+          challengeId: second.id,
+          userId: match.poster.ali,
+          now,
+        });
+        expect(await read(second.id, match.proposer.saad)).toMatchObject({
+          state: "withdrawn",
+          posted,
+          viewerEligibleTeams: [],
+          viewerCanWithdraw: false,
+          viewerCanDecide: false,
+          game: null,
+        });
       });
     });
   });

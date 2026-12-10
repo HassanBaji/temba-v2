@@ -111,7 +111,9 @@ async function confirmedGame(
  * viewer's Teams' Proposals, to change or withdraw. Who acts for the poster
  * also gets the Proposal queue, oldest first, to decide on. Confirmed: the
  * Challenge Game. `teamFaces` draws every Team on the screen: the poster,
- * each proposing Team and both sides of the Game.
+ * each proposing Team and both sides of the Game. A posted Challenge carries
+ * its set terms in `posted`; the viewer's Teams may accept it and there is
+ * no Proposal to decide on.
  */
 export async function challengeById(
   database: DbClient,
@@ -176,7 +178,7 @@ export async function challengeById(
       viewerTeamIds.has(proposal.team.id),
     ),
     proposalQueue: card.viewer.actsForPoster ? proposals : [],
-    viewerCanDecide: open && card.viewer.actsForPoster,
+    viewerCanDecide: open && card.viewer.actsForPoster && !card.posted,
     game,
     teamFaces,
   };

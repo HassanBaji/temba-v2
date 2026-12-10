@@ -13,6 +13,7 @@ export const JOB = {
   settleMvp: "marks.settle-mvp",
   challengeExpire: "challenge.expire",
   proposalExpire: "proposal.expire",
+  challengeRequestExpire: "challenge-request.expire",
   challengeSquadDue: "challenge.squad-due",
   scoreStands: "match.score-stands",
   ratingWindowSettle: "rating-window.settle",
@@ -32,6 +33,7 @@ export const MAX_ATTEMPTS = {
   settleMvp: 5,
   challengeExpire: 5,
   proposalExpire: 5,
+  challengeRequestExpire: 5,
   challengeSquadDue: 5,
   scoreStands: 5,
   ratingWindowSettle: 5,
@@ -86,6 +88,21 @@ export function proposalExpireJob(proposalId: string): JobSpec {
     key: proposalExpireJobKey(proposalId),
     payload: { proposalId },
     maxAttempts: MAX_ATTEMPTS.proposalExpire,
+    mode: "replace",
+  };
+}
+
+export function challengeRequestExpireJobKey(requestId: string) {
+  return `challenge-request:expire:${requestId}`;
+}
+
+/** Expires a Challenge request nobody posted; enqueued at its deadline, moved when a suggestion changes it. */
+export function challengeRequestExpireJob(requestId: string): JobSpec {
+  return {
+    name: JOB.challengeRequestExpire,
+    key: challengeRequestExpireJobKey(requestId),
+    payload: { requestId },
+    maxAttempts: MAX_ATTEMPTS.challengeRequestExpire,
     mode: "replace",
   };
 }

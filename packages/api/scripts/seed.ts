@@ -76,6 +76,11 @@ import { updateRatingSettings } from "#src/routers/groups/updateRatingSettings";
 import { settleRatingWindow } from "#src/ratings/settle-rating-window";
 import { selfDeclareRating } from "#src/routers/ratings/selfDeclare";
 import { setLevelAsOperator } from "#src/routers/ratings/setLevelAsOperator";
+import { agreeToChallengeRequest } from "#src/routers/challengeRequests/agree";
+import { createChallengeRequest } from "#src/routers/challengeRequests/create";
+import { declineChallengeRequest } from "#src/routers/challengeRequests/decline";
+import { postChallengeRequest } from "#src/routers/challengeRequests/post";
+import { suggestRequestTerms } from "#src/routers/challengeRequests/suggest";
 import { confirmProposal } from "#src/routers/challenges/confirmProposal";
 import { nameChallengeSquad } from "#src/routers/games/nameChallengeSquad";
 import { postChallenge } from "#src/routers/challenges/post";
@@ -1240,6 +1245,93 @@ async function seedChallenges(u: Users, v: Venues, t: Teams) {
     nudgeTeamId: t.smash.id,
     note: "One each. Decider?",
     userId: u.diego!.id,
+  });
+}
+
+/**
+ * Challenge requests in the states Sam meets, with room under the cap of
+ * three so he can ask again in either sport. Gooz FC has another time to
+ * answer and a request posted on a pitch with a price; an earlier one was
+ * declined. Smash Brothers has one still with Temba and a Rematch with Rally
+ * Kings that is being booked. Sunday Seven's request is on the board for
+ * Gooz FC to accept. Sam is the only seeded Operator, so every Operator move
+ * is his.
+ */
+async function seedChallengeRequests(u: Users, v: Venues, t: Teams) {
+  const operatorUserId = u.me!.id;
+  const goozAsks = {
+    teamId: t.gooz.id,
+    venueId: v.pitches.id,
+    userId: u.me!.id,
+  };
+
+  const declined = await createChallengeRequest(db, {
+    ...goozAsks,
+    sideSize: 7,
+    startsAt: at(3, 18),
+    now: at(-2, 9),
+  });
+  await declineChallengeRequest(db, {
+    requestId: declined.id,
+    reason: "Both pitches are closed for maintenance that evening.",
+    operatorUserId,
+    now: at(-1, 11),
+  });
+
+  const moved = await createChallengeRequest(db, {
+    ...goozAsks,
+    sideSize: 5,
+    startsAt: at(3, 21),
+  });
+  await suggestRequestTerms(db, {
+    requestId: moved.id,
+    startsAt: at(3, 19),
+    operatorUserId,
+  });
+
+  const goozPosted = await createChallengeRequest(db, {
+    ...goozAsks,
+    sideSize: 6,
+    startsAt: at(6, 20),
+  });
+  await postChallengeRequest(db, {
+    requestId: goozPosted.id,
+    courtId: v.pitches.courtIds[0],
+    pricePerPlayerFils: 1500,
+    operatorUserId,
+  });
+
+  const smashAsks = {
+    teamId: t.smash.id,
+    venueId: v.central.id,
+    userId: u.me!.id,
+  };
+  await createChallengeRequest(db, {
+    ...smashAsks,
+    levelMinTenths: 21,
+    levelMaxTenths: 48,
+    startsAt: at(8, 20),
+    note: "An indoor court if you have one.",
+  });
+  const rematch = await createChallengeRequest(db, {
+    ...smashAsks,
+    startsAt: at(5, 19),
+    nudgeTeamId: t.rally.id,
+  });
+  await agreeToChallengeRequest(db, { requestId: rematch.id, operatorUserId });
+
+  const sevenPosted = await createChallengeRequest(db, {
+    teamId: t.squad.id,
+    sideSize: 5,
+    venueId: v.pitches.id,
+    startsAt: at(7, 20),
+    userId: u.tom!.id,
+  });
+  await postChallengeRequest(db, {
+    requestId: sevenPosted.id,
+    courtId: v.pitches.courtIds[1],
+    pricePerPlayerFils: 1200,
+    operatorUserId,
   });
 }
 
@@ -2865,6 +2957,7 @@ async function main() {
   await step("public game", () => seedPublicGame(u, v));
   await step("public football game", () => seedPublicFootballGame(u, v));
   await step("challenges", () => seedChallenges(u, v, t));
+  await step("challenge requests", () => seedChallengeRequests(u, v, t));
   await step("bookings", () => seedBookings(u, v));
   await step("group links", () => seedGroupLinks(u, v, g));
   // Marco declared B before declarations stopped at B-; the Operator places him at B (ADR-0118).

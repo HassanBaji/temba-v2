@@ -28,7 +28,6 @@ import { LEVEL_TENTHS_MAX, LEVEL_TENTHS_MIN } from "@repo/domain/level-range";
 import { DEFAULT_LOCALE, type Locale } from "@repo/i18n/locale";
 import { messagesFor } from "@repo/i18n/messages";
 
-import { resolveAppUser } from "#src/auth/resolve-app-user";
 import { liveVenuesOfferingSport } from "#src/challenges/venues-for-sport";
 import { type db } from "#src/db";
 import { isUniqueViolation } from "#src/db/is-unique-violation";
@@ -258,13 +257,15 @@ export async function postChallenge(
   }
 }
 
+/**
+ * Closed to everyone: an Operator posts a Challenge from a Team's request
+ * (ADR-0125). `postChallenge` stays for the Challenges Teams posted before.
+ */
 export const postProcedure = protectedProcedure
   .input(postChallengeInput)
-  .mutation(async ({ ctx, input }) => {
-    const appUser = await resolveAppUser(ctx.userId);
-    return postChallenge(ctx.db, {
-      ...input,
-      userId: appUser.id,
-      locale: ctx.locale,
+  .mutation(({ ctx }): ReturnType<typeof postChallenge> => {
+    throw new TRPCError({
+      code: "PRECONDITION_FAILED",
+      message: messagesFor(ctx.locale).challenge.errors.postedByTemba,
     });
   });

@@ -1,5 +1,6 @@
 import { createTRPCRouter } from "#src/trpc";
 
+import { acceptProcedure as accept } from "./accept";
 import { byIdProcedure as byId } from "./byId";
 import { changeProposalProcedure as changeProposal } from "./changeProposal";
 import { confirmProposalProcedure as confirmProposal } from "./confirmProposal";
@@ -26,4 +27,5 @@ export const challengesRouter = createTRPCRouter({
   withdrawProposal,
   declineProposal,
   confirmProposal,
+  accept,
 });
