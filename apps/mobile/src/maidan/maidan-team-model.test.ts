@@ -2,7 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import { knownPrimary, primaryTeamRead } from "./maidan-team-model";
 
-const GOOZ = { id: "t1", displayName: "Gooz FC" };
+const GOOZ = {
+  id: "t1",
+  displayName: "Gooz FC",
+  rosterCount: 7,
+  otherMemberNames: ["a", "b", "c", "d", "e", "f"],
+};
 const NOTHING = { data: undefined, error: null };
 
 describe("knownPrimary", () => {
@@ -33,6 +38,14 @@ describe("knownPrimary", () => {
       knownPrimary({ primary: GOOZ, fetching: true }, ["t2"]),
     ).toBeUndefined();
     expect(knownPrimary({ primary: GOOZ, fetching: true }, [])).toBeUndefined();
+  });
+
+  it("keeps a Team the viewer acts for without being on its Roster", () => {
+    const acted = {
+      ...GOOZ,
+      otherMemberNames: [...GOOZ.otherMemberNames, "g"],
+    };
+    expect(knownPrimary({ primary: acted, fetching: true }, [])).toBe(acted);
   });
 
   it("waits for the hub's next read when the viewer now has a Team", () => {

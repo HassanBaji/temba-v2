@@ -1,4 +1,14 @@
-export type HubPrimary = { id: string; displayName: string };
+export type HubPrimary = {
+  id: string;
+  displayName: string;
+  rosterCount: number;
+  otherMemberNames: readonly string[];
+};
+
+/** Someone may act for a Team without being on its Roster: `teams.mine` lists Rosters only. */
+function onRoster(primary: HubPrimary) {
+  return primary.otherMemberNames.length < primary.rosterCount;
+}
 
 /**
  * The hub's primary Team once it can be trusted: `undefined` until the hub is
@@ -16,7 +26,9 @@ export function knownPrimary(
   }
   const { primary } = hub;
   if (hub.fetching && mineIds) {
-    const atOdds = primary ? !mineIds.includes(primary.id) : mineIds.length > 0;
+    const atOdds = primary
+      ? onRoster(primary) && !mineIds.includes(primary.id)
+      : mineIds.length > 0;
     if (atOdds) {
       return undefined;
     }

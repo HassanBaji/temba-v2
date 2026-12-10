@@ -16,6 +16,13 @@ export const MAIDAN_RUSH_PATH = `${MAIDAN_PLAY_PATH}/rush`;
 /** The Challenge requests of the Teams the viewer acts for. */
 export const MAIDAN_REQUESTS_PATH = `${MAIDAN_PATH}/requests`;
 
+/** Requests, opened for one request: the screen moves to that request's sport. */
+export function requestsPath(requestId?: string | null) {
+  return requestId
+    ? `${MAIDAN_REQUESTS_PATH}?request=${encodeURIComponent(requestId)}`
+    : MAIDAN_REQUESTS_PATH;
+}
+
 export const MAIDAN_NEW_REQUEST_PATH = `${MAIDAN_REQUESTS_PATH}/new`;
 
 /** The request form, with the Team chosen and, for a Rematch, the Team it played. */

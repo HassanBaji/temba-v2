@@ -9,7 +9,7 @@ import {
   gameRatePath,
 } from "../games/games-model";
 import { groupTierHistoryPath } from "../groups/groups-model";
-import { MAIDAN_REQUESTS_PATH } from "../maidan/maidan-model";
+import { requestsPath } from "../maidan/maidan-model";
 import { ratingHistoryPath, ratingsPath } from "../profile/ratings-path";
 import { TEAMS_PATH } from "../teams/teams-model";
 
@@ -93,6 +93,7 @@ export function notificationPath(item: {
   group: { id: string } | null;
   game?: { id: string; sport?: string | null } | null;
   challenge?: { id: string } | null;
+  challengeRequest?: { id: string } | null;
   levelSet?: { sport?: string | null } | null;
 }): string | null {
   const levelSport = item.levelSet?.sport;
@@ -138,12 +139,12 @@ export function notificationPath(item: {
     return MINE_PATH;
   }
   if (REQUEST_TYPES.has(item.type)) {
-    return MAIDAN_REQUESTS_PATH;
+    return requestsPath(item.challengeRequest?.id);
   }
   if (item.type === "challenge_request_posted") {
     return item.challenge
       ? challengePath(item.challenge.id)
-      : MAIDAN_REQUESTS_PATH;
+      : requestsPath(item.challengeRequest?.id);
   }
   if (item.type === "history_linked") {
     return `/games${gamesHubTabQuery("history")}`;

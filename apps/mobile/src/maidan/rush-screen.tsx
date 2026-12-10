@@ -1,6 +1,6 @@
 import type { HubGameRow } from "@repo/domain/hub-game-row";
 import { useRouter } from "expo-router";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 
 import {
   aloneJoinPath,
@@ -43,16 +43,6 @@ export function RushScreen() {
   useRefetchOnFocus(() => refetch({ cancelRefetch: false }));
 
   const { join, pendingGameId } = useGameJoin();
-  // `useGameJoin` refreshes the Games tab's lists and knows nothing of
-  // Maidan's, so a join that has settled reads them again from here.
-  const joining = pendingGameId != null;
-  const wasJoining = useRef(false);
-  useEffect(() => {
-    if (wasJoining.current && !joining) {
-      void utils.maidan.invalidate();
-    }
-    wasJoining.current = joining;
-  }, [joining, utils]);
 
   const confirmScore = api.games.confirmMatchResult.useMutation({
     onSuccess: () => toast.show(m.mobileTournament.games.scoreConfirmed),

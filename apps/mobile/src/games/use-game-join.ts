@@ -21,6 +21,7 @@ export function useGameJoin() {
         utils.users.home.invalidate(),
         utils.games.byId.invalidate(),
         utils.groups.byId.invalidate(),
+        utils.maidan.invalidate(),
       ]),
     [utils],
   );

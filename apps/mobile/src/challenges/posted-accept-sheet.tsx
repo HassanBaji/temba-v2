@@ -55,6 +55,7 @@ export function PostedAcceptSheet({
         utils.challenges.listMine.invalidate(),
         utils.maidan.hub.invalidate(),
         utils.games.invalidate(),
+        utils.users.home.invalidate(),
       ]);
       onClose();
       router.push(gamePath(gameId));

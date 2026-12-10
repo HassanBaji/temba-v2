@@ -95,6 +95,13 @@ describe("notificationPath", () => {
       expect(notificationPath({ type, group: null, challenge })).toBe(
         "/maidan/requests",
       );
+      expect(
+        notificationPath({
+          type,
+          group: null,
+          challengeRequest: { id: "r1" },
+        }),
+      ).toBe("/maidan/requests?request=r1");
     }
   });
 

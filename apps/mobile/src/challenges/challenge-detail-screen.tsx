@@ -253,7 +253,7 @@ export function ChallengeDetailScreen({
       </Screen>
     );
   }
-  if (challenge.error || !data) {
+  if (!data) {
     return (
       <Screen>
         {header}

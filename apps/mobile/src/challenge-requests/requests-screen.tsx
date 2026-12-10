@@ -5,23 +5,26 @@ import {
   type ChallengeRequestCardView,
 } from "@repo/domain/challenge-request-card";
 import { inSport } from "@repo/domain/sport-context";
-import { useRouter } from "expo-router";
-import { useCallback, useState } from "react";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { useCallback, useEffect, useState } from "react";
 
 import {
   ConfirmSheet,
   type ConfirmRequest,
 } from "../game-details/confirm-sheet";
+import { useNow } from "../games/use-now";
 import { useLocale, useMessages } from "../i18n/locale-provider";
 import {
   MAIDAN_NEW_REQUEST_PATH,
   MAIDAN_PATH,
   MAIDAN_TEAM_PATH,
 } from "../maidan/maidan-model";
+import { useRefetchOnFocus } from "../maidan/use-refetch-on-focus";
 import { useLeaveScreen } from "../primitives/screen-header";
 import { useToast } from "../primitives/toast";
 import { useSportContext } from "../sport-context/sport-context-provider";
 import { api } from "../trpc/react";
+import { listStatus, seenTerms } from "./requests-model";
 import { RequestsView } from "./requests-view";
 
 const REFETCH_ON_FOREGROUND = { refetchOnWindowFocus: "always" as const };
@@ -36,9 +39,11 @@ export function RequestsScreen() {
   const toast = useToast();
   const m = useMessages();
   const locale = useLocale();
-  const { sport } = useSportContext();
+  const { sport, enter } = useSportContext();
+  const params = useLocalSearchParams<{ request?: string }>();
   const utils = api.useUtils();
   const leave = useLeaveScreen(MAIDAN_PATH);
+  const now = useNow();
   const [refreshing, setRefreshing] = useState(false);
   const [confirm, setConfirm] = useState<ConfirmRequest | null>(null);
   const requests = api.challengeRequests.listMine.useQuery(
@@ -47,6 +52,14 @@ export function RequestsScreen() {
   );
   const hub = api.maidan.hub.useQuery({ sport }, REFETCH_ON_FOREGROUND);
   const copy = m.challengeRequest.card;
+
+  // A Notification names one request: its sport is the one to show.
+  const openedSport = requests.data?.requests.find(
+    (request) => request.id === params.request,
+  )?.sport;
+  useEffect(() => {
+    enter(openedSport);
+  }, [enter, openedSport]);
 
   const settle = async (message: string) => {
     toast.show(message);
@@ -85,15 +98,25 @@ export function RequestsScreen() {
       setRefreshing(false);
     }
   }, [refetchRequests, refetchHub]);
+  useRefetchOnFocus(() =>
+    Promise.all([
+      refetchRequests({ cancelRefetch: false }),
+      refetchHub({ cancelRefetch: false }),
+    ]),
+  );
 
   function act(
     view: ChallengeRequestCardView,
     action: ChallengeRequestTeamAction,
   ) {
     const requestId = view.id;
+    const row = requests.data?.requests.find(
+      (request) => request.id === requestId,
+    );
+    const seen = row ? seenTerms(row) : undefined;
     switch (action) {
       case "accept_suggestion":
-        accept.mutate({ requestId });
+        accept.mutate({ requestId, seen });
         return;
       case "decline_suggestion":
         setConfirm({
@@ -101,7 +124,7 @@ export function RequestsScreen() {
           description: copy.declineConfirm.description,
           confirmLabel: copy.declineConfirm.confirm,
           cancelLabel: m.common.cancel,
-          onConfirm: () => decline.mutate({ requestId }),
+          onConfirm: () => decline.mutate({ requestId, seen }),
         });
         return;
       case "withdraw":
@@ -114,17 +137,14 @@ export function RequestsScreen() {
     }
   }
 
-  const now = new Date();
   const grouped = groupMyRequests(
     inSport(requests.data?.requests ?? [], sport),
     now,
   );
-  const status =
-    requests.isLoading || hub.isLoading
-      ? "loading"
-      : requests.error || !requests.data
-        ? "error"
-        : "ready";
+  const status = listStatus({
+    hasData: requests.data != null && !hub.isLoading,
+    loading: requests.isLoading || hub.isLoading,
+  });
 
   return (
     <>

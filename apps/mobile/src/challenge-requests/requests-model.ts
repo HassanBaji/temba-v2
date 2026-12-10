@@ -9,11 +9,27 @@ import { challengePath } from "../challenges/challenges-model";
 import { gamePath } from "../games/games-model";
 import type { RouterOutputs } from "../trpc/react";
 
-export type MyRequest =
+type MyRequest =
   RouterOutputs["challengeRequests"]["listMine"]["requests"][number];
 
-export type RequestCreateOptions =
-  RouterOutputs["challengeRequests"]["listCreateOptions"];
+/**
+ * The start and the Venue a request showed when its answer was pressed. Sent
+ * with the answer, they let the API refuse terms that changed since.
+ */
+export function seenTerms(row: Pick<MyRequest, "terms">) {
+  return {
+    startsAt: new Date(row.terms.startsAt),
+    venueId: row.terms.venue.id,
+  };
+}
+
+/** A list keeps what it last showed when a later read fails. */
+export function listStatus(read: {
+  hasData: boolean;
+  loading: boolean;
+}): "loading" | "error" | "ready" {
+  return read.hasData ? "ready" : read.loading ? "loading" : "error";
+}
 
 type SegmentLook = {
   /** Solid ink once the step is reached; hatched while it is still ahead. */

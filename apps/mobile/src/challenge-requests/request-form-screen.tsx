@@ -103,7 +103,7 @@ export function RequestFormScreen({
     },
     onError: (error) => {
       setFormError(error.message);
-      toast.show(error.message);
+      void utils.challengeRequests.listCreateOptions.invalidate();
     },
   });
 
@@ -118,7 +118,7 @@ export function RequestFormScreen({
       </Screen>
     );
   }
-  if (options.error || !options.data || !state) {
+  if (!options.data || !state) {
     return (
       <Screen>
         {header}
@@ -147,7 +147,7 @@ export function RequestFormScreen({
         <RequestButton
           size="page"
           label={m.maidan.sections.team.title[current.sport]}
-          onPress={() => router.replace(MAIDAN_TEAM_PATH)}
+          onPress={() => router.dismissTo(MAIDAN_TEAM_PATH)}
         />
       </Screen>
     );
