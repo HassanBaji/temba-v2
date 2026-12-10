@@ -108,6 +108,15 @@ describe("MaidanPicture", () => {
 });
 
 describe("ModePicture", () => {
+  it("is drawn in the band's box, and cut to a square for a list row", () => {
+    expect(modePicture("versus")).toContain('viewBox="0 0 320 140"');
+    expect(
+      renderToStaticMarkup(
+        createElement(ModePicture, { mode: "versus", thumb: true }),
+      ),
+    ).toContain('viewBox="55 -35 210 210"');
+  });
+
   it.each(MODES)(
     "draws %s in Color roles, with no colour of its own",
     (mode) => {

@@ -887,4 +887,15 @@ export const maidanModePictures = {
   rush: rushPicture,
 } as const satisfies Record<string, ModePicture>;
 
+/**
+ * The square a mode picture is cut to in a list row: the middle of the pitch,
+ * with the ground showing above and below it.
+ */
+export const maidanModeThumbViewBox = {
+  x: 55,
+  y: -35,
+  width: 210,
+  height: 210,
+} as const;
+
 export type MaidanModeKey = keyof typeof maidanModePictures;

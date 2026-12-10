@@ -40,11 +40,13 @@ export function PictureShape({
 export function PictureBand({
   ground,
   height,
+  viewBox = PICTURE_VIEW_BOX,
   accessibilityLabel,
   children,
 }: {
   ground: string;
   height: number;
+  viewBox?: string;
   accessibilityLabel: string | undefined;
   children: React.ReactNode;
 }) {
@@ -56,7 +58,7 @@ export function PictureBand({
       <Svg
         width="100%"
         height={height}
-        viewBox={PICTURE_VIEW_BOX}
+        viewBox={viewBox}
         preserveAspectRatio="xMidYMid slice"
       >
         {children}

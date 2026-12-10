@@ -17,22 +17,29 @@ import { Notice } from "../groups/notice";
 import { pickGroupImage } from "../groups/pick-group-image";
 import { useLocale, useMessages } from "../i18n/locale-provider";
 import { InviteDoorSheet } from "../invites/invite-door-sheet";
+import { newRequestPath } from "../maidan/maidan-model";
 import { playerPath } from "../player-profile/player-path";
 import { Screen } from "../primitives/screen";
 import { ScreenHeader } from "../primitives/screen-header";
 import { Skeleton } from "../primitives/skeleton";
 import { useToast } from "../primitives/toast";
-import { rematchPath } from "../challenges/challenges-model";
 import { groupPath } from "../groups/groups-model";
 import { useEnterSport } from "../sport-context/sport-context-provider";
 import { api } from "../trpc/react";
-import { TEAMS_PATH, postChallengePath, teamPath } from "./teams-model";
+import { TEAMS_PATH, teamPath } from "./teams-model";
 import { TeamAddPlayersSheet } from "./team-add-players-sheet";
 import { TeamDetailBody, TeamHero, type TeamMenuItem } from "./team-home-view";
 
 const REFETCH_ON_FOREGROUND = { refetchOnWindowFocus: "always" as const };
 
-export function TeamHomeScreen({ teamId }: { teamId: string }) {
+export function TeamHomeScreen({
+  teamId,
+  inviteOnOpen = false,
+}: {
+  teamId: string;
+  /** Arrive with the invite sheet up: Maidan's "Add a player". */
+  inviteOnOpen?: boolean;
+}) {
   const router = useRouter();
   const segments = useSegments();
   const toast = useToast();
@@ -41,7 +48,7 @@ export function TeamHomeScreen({ teamId }: { teamId: string }) {
   const utils = api.useUtils();
   const [now] = useState(() => new Date());
   const [refreshing, setRefreshing] = useState(false);
-  const [inviteOpen, setInviteOpen] = useState(false);
+  const [inviteOpen, setInviteOpen] = useState(inviteOnOpen);
   const [addOpen, setAddOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -313,7 +320,7 @@ export function TeamHomeScreen({ teamId }: { teamId: string }) {
           hero={detail.hero}
           imagePending={uploadImage.isPending}
           onMenu={menuItems.length > 0 ? () => setMenuOpen(true) : null}
-          onPost={() => router.push(postChallengePath(teamId))}
+          onPost={() => router.push(newRequestPath({ teamId }))}
           onInvite={() => setInviteOpen(true)}
           onShare={() => {
             if (detail.hero.share) {
@@ -343,7 +350,7 @@ export function TeamHomeScreen({ teamId }: { teamId: string }) {
         }}
         onOpenTeam={(id) => router.push(teamPath(id))}
         onRematch={(opponentTeamId) =>
-          router.push(rematchPath(teamId, opponentTeamId))
+          router.push(newRequestPath({ teamId, rematchTeamId: opponentTeamId }))
         }
         onOpenPlayer={(userId) => router.push(playerPath(segments, userId))}
         onOpenGame={(gameId) => router.push(gamePath(gameId))}

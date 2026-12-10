@@ -1,6 +1,6 @@
 import { useLocalSearchParams } from "expo-router";
 
-import { PostChallengeScreen } from "../../../src/challenges/post-challenge-screen";
+import { PostChallengeScreen } from "../../../../src/challenges/post-challenge-screen";
 
 export default function NewChallenge() {
   const { team, rematch } = useLocalSearchParams<{

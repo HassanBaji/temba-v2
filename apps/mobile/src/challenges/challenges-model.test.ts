@@ -6,27 +6,70 @@ import {
   boardHasFilters,
   boardQuery,
   challengeAcceptPath,
+  challengeCardInput,
   challengePath,
   CHALLENGES_PATH,
   MINE_PATH,
   mineItemsInSport,
   mineLiveCount,
-  NEW_CHALLENGE_PATH,
   NO_BOARD_FILTERS,
-  rematchPath,
   setBoardFilter,
   toggleValue,
   type MineItem,
 } from "./challenges-model";
 
 describe("challenge paths", () => {
-  it("nest under the Maidan tab", () => {
-    expect(CHALLENGES_PATH).toBe("/maidan");
+  it("list the board under Versus, with Mine as its second segment", () => {
+    expect(CHALLENGES_PATH).toBe("/maidan/play/versus");
+    expect(MINE_PATH).toBe("/maidan/play/versus?tab=mine");
+  });
+
+  it("open a Challenge under the Maidan tab", () => {
     expect(challengePath("c1")).toBe("/maidan/challenges/c1");
     expect(challengeAcceptPath("c1")).toBe("/maidan/challenges/c1?accept=1");
-    expect(NEW_CHALLENGE_PATH).toBe("/maidan/new");
-    expect(MINE_PATH).toBe("/maidan?tab=mine");
-    expect(rematchPath("t1", "t2")).toBe("/maidan/new?team=t1&rematch=t2");
+  });
+});
+
+describe("challengeCardInput", () => {
+  const listed: Parameters<typeof challengeCardInput>[0] = {
+    id: "c1",
+    sport: "football",
+    sideSize: 7,
+    levelMinTenths: null,
+    levelMaxTenths: null,
+    days: [],
+    timings: [],
+    exactSlots: [],
+    venues: [{ id: "v1", name: "Arad Fort Pitch", city: "Arad" }],
+    note: null,
+    proposalCount: 0,
+    expiresAt: new Date("2026-12-11T17:00:00Z"),
+    team: {
+      id: "t1",
+      displayName: "Gooz FC",
+      rosterCount: 14,
+      members: [],
+      teamLevel: null,
+      record: { gamesPlayed: 0, wins: 0, draws: 0, losses: 0 },
+    },
+    viewer: { eligibleTeams: [], ineligibleReason: null, actsForPoster: false },
+    nudgedTeam: null,
+    viewerTeamIsNudged: false,
+    posted: null,
+  };
+
+  it("keeps the set terms of a Challenge Temba posted", () => {
+    const posted = {
+      venue: { id: "v1", name: "Arad Fort Pitch", city: "Arad" },
+      court: { id: "k1", name: "Pitch 2" },
+      startsAt: new Date("2026-12-11T18:00:00Z"),
+      pricePerPlayerFils: 1500,
+    };
+    expect(challengeCardInput({ ...listed, posted }).posted).toEqual(posted);
+  });
+
+  it("leaves a Challenge that takes Proposals without them", () => {
+    expect(challengeCardInput(listed).posted).toBeNull();
   });
 });
 

@@ -6,7 +6,12 @@ import {
 } from "@repo/design-tokens/maidan";
 import { Fragment, useId } from "react";
 
-import { PictureFrame, PictureShape, roleVariable } from "./picture-frame";
+import {
+  MODE_THUMB_VIEW_BOX,
+  PictureFrame,
+  PictureShape,
+  roleVariable,
+} from "./picture-frame";
 
 /**
  * The pattern is in the picture's units and shrinks with it. The stripe is
@@ -21,10 +26,13 @@ const HATCH_STRIPE = hatch.stroke * 1.5;
  */
 export function ModePicture({
   mode,
+  thumb = false,
   className,
   label,
 }: {
   mode: MaidanModeKey;
+  /** The square cut of a list row: give it a square box. */
+  thumb?: boolean;
   className?: string;
   /** Leave out beside a title that names the mode: the picture is then decorative. */
   label?: string;
@@ -36,6 +44,7 @@ export function ModePicture({
     <PictureFrame
       slot="mode-picture"
       ground={roleVariable[maidanModeToneRoles.wash]}
+      viewBox={thumb ? MODE_THUMB_VIEW_BOX : undefined}
       label={label}
       className={className}
     >

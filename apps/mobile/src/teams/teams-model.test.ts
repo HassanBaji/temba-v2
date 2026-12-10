@@ -4,19 +4,22 @@ import {
   NEW_TEAM_PATH,
   TEAMS_PATH,
   newTeamPath,
-  postChallengePath,
+  teamInvitePath,
   teamPath,
 } from "./teams-model";
 
 describe("team paths", () => {
-  it("nests every Team route under the Maidan tab", () => {
-    expect(TEAMS_PATH).toBe("/maidan?tab=teams");
+  it("lists the viewer's Teams on My team", () => {
+    expect(TEAMS_PATH).toBe("/maidan/team");
+  });
+
+  it("nests a Team's own routes under the Maidan tab", () => {
     expect(NEW_TEAM_PATH).toBe("/maidan/teams/new");
     expect(teamPath("t1")).toBe("/maidan/teams/t1");
   });
 
-  it("opens the post form with the Team chosen", () => {
-    expect(postChallengePath("t1")).toBe("/maidan/new?team=t1");
+  it("opens a Team with its invite sheet up", () => {
+    expect(teamInvitePath("t1")).toBe("/maidan/teams/t1?invite=1");
   });
 
   it("tags a new Team to a Group when one is given", () => {

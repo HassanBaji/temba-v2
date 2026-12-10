@@ -28,7 +28,7 @@ import { TeamRosterList } from "~/components/teams/team-roster-list";
 import { Button } from "~/components/ui/button";
 import { YouSection } from "~/components/you/you-section";
 import { toastGlobalFormError } from "~/lib/form-mutation-error";
-import { MAIDAN_NEW_REQUEST_HREF, MAIDAN_TEAM_HREF } from "~/lib/maidan-paths";
+import { MAIDAN_TEAM_HREF, newRequestHref } from "~/lib/maidan-paths";
 import { shareLinkWithFeedback } from "~/lib/share-link";
 import {
   ENTITY_IMAGE_ACCEPT,
@@ -53,10 +53,13 @@ const MENU_ON_INK =
 
 export default function TeamHomePage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ invite?: string | string[] }>;
 }) {
   const { id } = use(params);
+  const { invite } = use(searchParams);
   const m = useMessages();
   const locale = useLocale();
   const router = useRouter();
@@ -67,7 +70,8 @@ export default function TeamHomePage({
   const [dissolveOpen, setDissolveOpen] = useState(false);
   const [leaveOpen, setLeaveOpen] = useState(false);
   const [removeImageOpen, setRemoveImageOpen] = useState(false);
-  const [inviteOpen, setInviteOpen] = useState(false);
+  // Maidan's "Add a player" lands here with the invite dialog already open.
+  const [inviteOpen, setInviteOpen] = useState(invite === "1");
   const [addOpen, setAddOpen] = useState(false);
   const [removing, setRemoving] = useState<{
     userId: string;
@@ -315,7 +319,7 @@ export default function TeamHomePage({
           <div className="flex min-w-0 flex-col gap-[26px]">
             <TeamDetailHero
               hero={detail.hero}
-              postHref={`${MAIDAN_NEW_REQUEST_HREF}?${new URLSearchParams({ team: id }).toString()}`}
+              postHref={newRequestHref({ teamId: id })}
               onInvite={() => setInviteOpen(true)}
               onShare={() => {
                 const share = detail.hero.share;

@@ -6,14 +6,9 @@ import Link from "next/link";
 
 import { YouCard } from "~/components/you/you-section";
 import { Button } from "~/components/ui/button";
-import { MAIDAN_NEW_REQUEST_HREF } from "~/lib/maidan-paths";
+import { newRequestHref } from "~/lib/maidan-paths";
 
 import { TeamTile } from "./team-detail-tile";
-
-/** Rematch opens the post form for this Team, pre-filled from the Rival. */
-function rematchHref(teamId: string, rivalTeamId: string) {
-  return `${MAIDAN_NEW_REQUEST_HREF}?${new URLSearchParams({ team: teamId, rematch: rivalTeamId }).toString()}`;
-}
 
 function NoRivals({
   empty,
@@ -93,7 +88,10 @@ export function TeamRivalsList({
                 className="text-meta h-[34px] min-h-[34px] shrink-0 gap-1.5 rounded-[9px] px-3 font-semibold"
               >
                 <Link
-                  href={rematchHref(teamId, rival.teamId)}
+                  href={newRequestHref({
+                    teamId,
+                    rematchTeamId: rival.teamId,
+                  })}
                   aria-label={rival.rematch.accessibilityLabel}
                 >
                   <Swords aria-hidden="true" className="size-[13px]" />

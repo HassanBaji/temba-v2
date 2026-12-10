@@ -11,6 +11,7 @@ import {
 import { describe, expect, it } from "vitest";
 
 import {
+  MODE_THUMB_VIEW_BOX,
   modeTones,
   PICTURE_VIEW_BOX,
   pictureAccessibilityProps,
@@ -31,6 +32,12 @@ function paintOf(props: ReturnType<typeof pictureShapeProps>) {
 describe("PICTURE_VIEW_BOX", () => {
   it("is the 320 by 140 box every picture is drawn in", () => {
     expect(PICTURE_VIEW_BOX).toBe("0 0 320 140");
+  });
+});
+
+describe("MODE_THUMB_VIEW_BOX", () => {
+  it("cuts a square around the middle of a mode picture", () => {
+    expect(MODE_THUMB_VIEW_BOX).toBe("55 -35 210 210");
   });
 });
 

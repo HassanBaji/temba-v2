@@ -78,9 +78,9 @@ describe("notificationPath", () => {
     ).toBe("/maidan/challenges/c1");
     expect(
       notificationPath({ type: "team_invite_received", group: null }),
-    ).toBe("/maidan?tab=teams");
+    ).toBe("/maidan/team");
     expect(notificationPath({ type: "challenge_expired", group: null })).toBe(
-      "/maidan?tab=mine",
+      "/maidan/play/versus?tab=mine",
     );
   });
 

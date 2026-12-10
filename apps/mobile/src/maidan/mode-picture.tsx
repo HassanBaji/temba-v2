@@ -9,11 +9,13 @@ import { Defs, Pattern, Rect } from "react-native-svg";
 import { hatchPatternId } from "../primitives/hatch-pattern-id";
 import { useColorSchemeName } from "../theme/theme-provider";
 import { PictureBand, PictureShape } from "./maidan-picture";
-import { modeTones } from "./maidan-picture-model";
+import { MODE_THUMB_VIEW_BOX, modeTones } from "./maidan-picture-model";
 
 export type ModePictureProps = {
   mode: MaidanModeKey;
   height: number;
+  /** The square cut of a list row, in a parent as wide as `height`. */
+  thumb?: boolean;
   /** Leave out where a title beside the picture names the mode. */
   accessibilityLabel?: string;
 };
@@ -25,6 +27,7 @@ export type ModePictureProps = {
 export function ModePicture({
   mode,
   height,
+  thumb = false,
   accessibilityLabel,
 }: ModePictureProps) {
   const patternId = hatchPatternId(useId());
@@ -34,6 +37,7 @@ export function ModePicture({
     <PictureBand
       ground={tones.ground}
       height={height}
+      viewBox={thumb ? MODE_THUMB_VIEW_BOX : undefined}
       accessibilityLabel={accessibilityLabel}
     >
       <Defs>

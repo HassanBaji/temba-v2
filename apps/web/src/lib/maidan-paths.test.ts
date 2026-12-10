@@ -11,7 +11,11 @@ import {
   MAIDAN_TEAM_HREF,
   MAIDAN_VERSUS_HREF,
   maidanChallengeHref,
+  NEW_TEAM_HREF,
+  newRequestHref,
   OPERATOR_REQUESTS_HREF,
+  teamHref,
+  teamInviteHref,
 } from "./maidan-paths";
 
 describe("Maidan paths", () => {
@@ -37,6 +41,36 @@ describe("Maidan paths", () => {
 
   it("keeps the Operator queue outside Maidan", () => {
     assert.equal(OPERATOR_REQUESTS_HREF, "/dashboard/operator/requests");
+  });
+
+  it("keeps a Team's own pages where they were", () => {
+    assert.equal(teamHref("t1"), "/dashboard/teams/t1");
+    assert.equal(teamInviteHref("t1"), "/dashboard/teams/t1?invite=1");
+    assert.equal(NEW_TEAM_HREF, "/dashboard/teams/new");
+  });
+});
+
+describe("newRequestHref", () => {
+  it("opens the bare form when nothing is chosen", () => {
+    assert.equal(newRequestHref(), "/dashboard/maidan/requests/new");
+    assert.equal(
+      newRequestHref({ teamId: null, rematchTeamId: null }),
+      "/dashboard/maidan/requests/new",
+    );
+  });
+
+  it("chooses the Team", () => {
+    assert.equal(
+      newRequestHref({ teamId: "t1" }),
+      "/dashboard/maidan/requests/new?team=t1",
+    );
+  });
+
+  it("names the Team to play again for a Rematch", () => {
+    assert.equal(
+      newRequestHref({ teamId: "t1", rematchTeamId: "t2" }),
+      "/dashboard/maidan/requests/new?team=t1&rematch=t2",
+    );
   });
 });
 

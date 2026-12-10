@@ -5,16 +5,16 @@ import {
   type ChallengeBoardFilters,
   type ChallengeCardInput,
 } from "@repo/domain/challenge-card";
-import { challengesTabQuery } from "@repo/domain/challenges-tab";
+import { versusTabQuery } from "@repo/domain/challenges-tab";
 import { sportOrDefault, type Sport } from "@repo/domain/sport";
 import type { Locale } from "@repo/i18n/locale";
 
-import { MAIDAN_PATH } from "../maidan/maidan-model";
+import { MAIDAN_PATH, MAIDAN_VERSUS_PATH } from "../maidan/maidan-model";
 import type { RouterOutputs } from "../trpc/react";
 
-export const CHALLENGES_PATH = MAIDAN_PATH;
-export const NEW_CHALLENGE_PATH = `${MAIDAN_PATH}/new`;
-export const MINE_PATH = `${MAIDAN_PATH}${challengesTabQuery("mine")}`;
+/** The board of posted Challenges: Versus. */
+export const CHALLENGES_PATH = MAIDAN_VERSUS_PATH;
+export const MINE_PATH = `${MAIDAN_VERSUS_PATH}${versusTabQuery("mine")}`;
 
 export function challengePath(challengeId: string) {
   return `${MAIDAN_PATH}/challenges/${challengeId}`;
@@ -23,11 +23,6 @@ export function challengePath(challengeId: string) {
 /** The detail with the Accept sheet already up. */
 export function challengeAcceptPath(challengeId: string) {
   return `${challengePath(challengeId)}?accept=1`;
-}
-
-/** Rematch: the post form for this Team, pre-filled from the Team it played. */
-export function rematchPath(teamId: string, opponentTeamId: string) {
-  return `${NEW_CHALLENGE_PATH}?${new URLSearchParams({ team: teamId, rematch: opponentTeamId }).toString()}`;
 }
 
 export type OpenChallenge =
@@ -64,6 +59,7 @@ export function challengeCardInput(
     | "viewer"
     | "nudgedTeam"
     | "viewerTeamIsNudged"
+    | "posted"
   >,
 ): ChallengeCardInput {
   return {
@@ -83,6 +79,7 @@ export function challengeCardInput(
     viewer: { ineligibleReason: challenge.viewer.ineligibleReason },
     nudgedTeam: challenge.nudgedTeam,
     viewerTeamIsNudged: challenge.viewerTeamIsNudged,
+    posted: challenge.posted,
   };
 }
 

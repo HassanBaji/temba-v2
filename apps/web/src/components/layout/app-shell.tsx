@@ -73,7 +73,7 @@ export function AppShell({
             id="main"
             tabIndex={-1}
             className={cn(
-              "mx-auto w-full min-w-0 flex-1 outline-none md:py-6",
+              "mx-auto w-full min-w-0 flex-1 outline-none md:pt-6",
               pageGutterX,
               hideNav
                 ? "pb-[calc(var(--bottom-nav-height)+env(safe-area-inset-bottom,0px)+1rem)]"

@@ -12,6 +12,7 @@ import {
 } from "../game-details/confirm-sheet";
 import { useMessages } from "../i18n/locale-provider";
 import { slotOf } from "../lib/slot-of";
+import { MAIDAN_NEW_REQUEST_PATH } from "../maidan/maidan-model";
 import { Screen } from "../primitives/screen";
 import { useToast } from "../primitives/toast";
 import { useSportContext } from "../sport-context/sport-context-provider";
@@ -26,7 +27,6 @@ import {
   challengePath,
   mineItemsInSport,
   mineLiveCount,
-  NEW_CHALLENGE_PATH,
   NO_BOARD_FILTERS,
   setBoardFilter,
   type BoardFilterState,
@@ -232,7 +232,7 @@ export function ChallengesScreen() {
           onClearFilters: () => setFilterState(null),
           onOpenChallenge: (id) => router.push(challengePath(id)),
           onAcceptChallenge: (id) => router.push(challengeAcceptPath(id)),
-          onPost: () => router.push(NEW_CHALLENGE_PATH),
+          onPost: () => router.push(MAIDAN_NEW_REQUEST_PATH),
           onRetry: () => void board.refetch(),
         }}
       />

@@ -98,7 +98,6 @@ describe("tabBarHidden", () => {
 
   it("hides the tab bar on a Challenge's own screens and the request form", () => {
     expect(tabBarHidden(["(app)", "maidan", "challenges", "[id]"])).toBe(true);
-    expect(tabBarHidden(["(app)", "maidan", "new"])).toBe(true);
     expect(tabBarHidden(["(app)", "maidan", "requests", "new"])).toBe(true);
   });
 

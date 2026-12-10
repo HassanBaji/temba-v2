@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   maidanModePictures,
+  maidanModeThumbViewBox,
   maidanModeToneRoles,
   maidanPictureLightRole,
   maidanPictureViewBox,
@@ -125,5 +126,13 @@ describe("maidanModePictures", () => {
         .length;
     expect(open("versus")).toBe(0);
     expect(open("rush")).toBeGreaterThan(0);
+  });
+
+  it("cuts a list row's square around the middle of the picture", () => {
+    const { x, y, width, height } = maidanModeThumbViewBox;
+    expect(width).toBe(height);
+    expect(x + width / 2).toBe(maidanPictureViewBox.width / 2);
+    expect(y + height / 2).toBe(maidanPictureViewBox.height / 2);
+    expect(height).toBeGreaterThan(maidanPictureViewBox.height);
   });
 });

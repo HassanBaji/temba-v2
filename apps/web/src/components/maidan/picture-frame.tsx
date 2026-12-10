@@ -1,5 +1,6 @@
 import type { ColorRole } from "@repo/design-tokens";
 import {
+  maidanModeThumbViewBox,
   maidanPictureViewBox,
   type MaidanPictureElement,
 } from "@repo/design-tokens/maidan";
@@ -23,6 +24,9 @@ export const roleVariable = {
 
 const VIEW_BOX = `0 0 ${maidanPictureViewBox.width} ${maidanPictureViewBox.height}`;
 
+/** The square a mode picture is cut to in a list row. */
+export const MODE_THUMB_VIEW_BOX = `${maidanModeThumbViewBox.x} ${maidanModeThumbViewBox.y} ${maidanModeThumbViewBox.width} ${maidanModeThumbViewBox.height}`;
+
 /**
  * The frame of a Maidan picture. The drawing covers the box it is given and is
  * cropped around its centre. It is decorative unless `label` names it.
@@ -30,12 +34,14 @@ const VIEW_BOX = `0 0 ${maidanPictureViewBox.width} ${maidanPictureViewBox.heigh
 export function PictureFrame({
   slot,
   ground,
+  viewBox = VIEW_BOX,
   label,
   className,
   children,
 }: {
   slot: string;
   ground: string;
+  viewBox?: string;
   label?: string;
   className?: string;
   children: ReactNode;
@@ -43,7 +49,7 @@ export function PictureFrame({
   return (
     <svg
       data-slot={slot}
-      viewBox={VIEW_BOX}
+      viewBox={viewBox}
       preserveAspectRatio="xMidYMid slice"
       className={cn("block w-full", className)}
       style={{ backgroundColor: ground }}

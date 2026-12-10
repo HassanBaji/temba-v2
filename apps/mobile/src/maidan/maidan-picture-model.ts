@@ -1,5 +1,6 @@
 import { palettes, type ColorScheme, type Palette } from "@repo/design-tokens";
 import {
+  maidanModeThumbViewBox,
   maidanModeToneRoles,
   maidanPictureLightRole,
   maidanPictureViewBox,
@@ -11,6 +12,9 @@ import {
 } from "@repo/design-tokens/maidan";
 
 export const PICTURE_VIEW_BOX = `0 0 ${maidanPictureViewBox.width} ${maidanPictureViewBox.height}`;
+
+/** The square a mode picture is cut to in a list row. */
+export const MODE_THUMB_VIEW_BOX = `${maidanModeThumbViewBox.x} ${maidanModeThumbViewBox.y} ${maidanModeThumbViewBox.width} ${maidanModeThumbViewBox.height}`;
 
 /** A section picture keeps its two colours in both schemes; only `light` moves. */
 export function sectionToneColours(
