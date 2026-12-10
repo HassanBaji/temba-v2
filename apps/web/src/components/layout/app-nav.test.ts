@@ -67,10 +67,17 @@ describe("isNavItemActive", () => {
     },
   );
 
-  it("lights no tab on a Team page, as it did before Maidan", () => {
-    expect(
-      items.filter((tab) => isNavItemActive("/dashboard/teams/t1", tab)),
-    ).toEqual([]);
+  it.each(["/dashboard/teams/t1", "/dashboard/teams/new", "/dashboard/teams"])(
+    "lights Maidan on %s: Teams live in Maidan",
+    (pathname) => {
+      expect(items.filter((tab) => isNavItemActive(pathname, tab))).toEqual([
+        item("maidan"),
+      ]);
+    },
+  );
+
+  it("leaves Maidan unlit on a path that only starts like Teams", () => {
+    expect(isNavItemActive("/dashboard/teamsheet", item("maidan"))).toBe(false);
   });
 
   it("lights Home on the dashboard itself only", () => {

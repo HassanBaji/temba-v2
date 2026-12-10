@@ -14,6 +14,8 @@ export type AppNavItem = {
   slot: AppNavSlot;
   /** Drawn as a solid block on every page, whichever item is active (ADR-0126). */
   marked?: boolean;
+  /** Other parts of the site that belong to this item: a page under one lights it too. */
+  alsoUnder?: readonly string[];
 };
 
 export function appNavItems(m: Messages): AppNavItem[] {
@@ -46,6 +48,7 @@ export function appNavItems(m: Messages): AppNavItem[] {
       match: "prefix",
       slot: "maidan",
       marked: true,
+      alsoUnder: ["/dashboard/teams"],
     },
     {
       title: m.common.groups,
@@ -68,5 +71,7 @@ export function isNavItemActive(pathname: string, item: AppNavItem) {
   if (item.match === "exact") {
     return pathname === item.href;
   }
-  return pathname === item.href || pathname.startsWith(`${item.href}/`);
+  return [item.href, ...(item.alsoUnder ?? [])].some(
+    (href) => pathname === href || pathname.startsWith(`${href}/`),
+  );
 }

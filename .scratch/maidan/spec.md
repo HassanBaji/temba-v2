@@ -277,6 +277,8 @@ Web routes, all under `/dashboard`:
 
 Old links redirect: `/dashboard/challenges` → `/dashboard/maidan/play/versus` (`?tab=mine` kept, `?tab=teams` → `/dashboard/maidan/team`), `/dashboard/challenges/new` → `/dashboard/maidan/requests/new`, `/dashboard/challenges/:id` → `/dashboard/maidan/challenges/:id`.
 
+Team pages keep their paths (`/dashboard/teams/new`, `/dashboard/teams/:id`) and light the Maidan item, as on mobile where they sit inside the Maidan tab. `/dashboard/teams` itself opens My team.
+
 ## 9. Screens
 
 Copy is the design's unless marked. Padel says "pair" where football says "team".
