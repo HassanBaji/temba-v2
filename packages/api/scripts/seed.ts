@@ -81,6 +81,7 @@ import { createChallengeRequest } from "#src/routers/challengeRequests/create";
 import { declineChallengeRequest } from "#src/routers/challengeRequests/decline";
 import { postChallengeRequest } from "#src/routers/challengeRequests/post";
 import { suggestRequestTerms } from "#src/routers/challengeRequests/suggest";
+import { acceptChallenge } from "#src/routers/challenges/accept";
 import { confirmProposal } from "#src/routers/challenges/confirmProposal";
 import { nameChallengeSquad } from "#src/routers/games/nameChallengeSquad";
 import { postChallenge } from "#src/routers/challenges/post";
@@ -957,15 +958,11 @@ async function seedTeams(u: Users) {
 type Teams = Awaited<ReturnType<typeof seedTeams>>;
 
 /**
- * One open Challenge per sport. Lina & Priya want a padel opponent at
- * weekends, and Smash Brothers (Sam and Omar) have a Proposal pending on it;
- * Gooz FC (Sam's twelve) wants a 6-a-side on Friday evenings, which Sunday
- * Seven can answer. Two confirmed: Sunday Seven play Gooz FC at 5-a-side in
- * four days, Gooz FC's squad named in full (five and three Reserves) and
- * Sunday Seven's four short of the side, and Smash Brothers beat Rally Kings
- * at padel two days ago. Smash Brothers then sent a Rematch straight to Rally
- * Kings, who won it yesterday, so the two are Rivals at one each; Rally Kings
- * have an open Rematch nudging Smash Brothers for the decider.
+ * Every open Challenge was asked for by a Team and posted by Temba
+ * (`seedChallengeRequests`). What is left here is history from before that:
+ * Smash Brothers (Sam and Omar) beat Rally Kings at padel two days ago on a
+ * Challenge Rally Kings posted themselves, then sent a Rematch straight to
+ * them and lost it yesterday, so the two are Rivals at one each.
  */
 /**
  * A Public Game at the partner Venue, organized by Omar, with three seats
@@ -1091,79 +1088,6 @@ async function seedPublicFootballGame(u: Users, v: Venues) {
 }
 
 async function seedChallenges(u: Users, v: Venues, t: Teams) {
-  const padel = await postChallenge(db, {
-    teamId: t.duo.id,
-    levelMinTenths: 25,
-    levelMaxTenths: 55,
-    venueIds: [v.riverside.id, v.central.id],
-    days: ["sat", "sun"],
-    timings: ["evening"],
-    note: "Friendly pair, we book the court if you can't.",
-    userId: u.lina!.id,
-  });
-  await proposeOnChallenge(db, {
-    challengeId: padel.id,
-    teamId: t.smash.id,
-    venueId: v.riverside.id,
-    startsAt: at(6, 19),
-    pricePerPlayerFils: 1500,
-    userId: u.omar!.id,
-  });
-  await postChallenge(db, {
-    teamId: t.gooz.id,
-    sideSize: 6,
-    levelMinTenths: 21,
-    levelMaxTenths: 48,
-    venueIds: [v.pitches.id],
-    days: ["fri"],
-    timings: ["evening"],
-    exactSlots: [at(5, 20)],
-    note: "On time, bibs in the bag.",
-    userId: u.me!.id,
-  });
-
-  const fiveASide = await postChallenge(db, {
-    teamId: t.squad.id,
-    sideSize: 5,
-    venueIds: [v.pitches.id],
-    days: ["wed", "thu"],
-    timings: ["evening"],
-    userId: u.tom!.id,
-  });
-  const goozProposal = await proposeOnChallenge(db, {
-    challengeId: fiveASide.id,
-    teamId: t.gooz.id,
-    venueId: v.pitches.id,
-    startsAt: at(4, 20),
-    pricePerPlayerFils: 1500,
-    userId: u.me!.id,
-  });
-  const fiveASideGame = await confirmProposal(db, {
-    proposalId: goozProposal.id,
-    userId: u.tom!.id,
-  });
-  await nameChallengeSquad(db, {
-    gameId: fiveASideGame.gameId,
-    teamId: t.gooz.id,
-    userIds: [
-      "me",
-      "lina",
-      "omar",
-      "maya",
-      "diego",
-      "priya",
-      "sofia",
-      "yusuf",
-    ].map((key) => u[key]!.id),
-    userId: u.me!.id,
-  });
-  await nameChallengeSquad(db, {
-    gameId: fiveASideGame.gameId,
-    teamId: t.squad.id,
-    userIds: ["tom", "emma", "jonas", "aisha"].map((key) => u[key]!.id),
-    userId: u.tom!.id,
-  });
-
   const postedAt = at(-4, 10);
   const rematch = await postChallenge(db, {
     teamId: t.rally.id,
@@ -1236,29 +1160,68 @@ async function seedChallenges(u: Users, v: Venues, t: Teams) {
     ],
     ["yusuf", "me", "omar"],
   );
-
-  await postChallenge(db, {
-    teamId: t.rally.id,
-    venueIds: [v.central.id],
-    days: ["fri", "sat"],
-    timings: ["evening"],
-    nudgeTeamId: t.smash.id,
-    note: "One each. Decider?",
-    userId: u.diego!.id,
-  });
 }
 
 /**
- * Challenge requests in the states Sam meets, with room under the cap of
- * three so he can ask again in either sport. Gooz FC has another time to
- * answer and a request posted on a pitch with a price; an earlier one was
- * declined. Smash Brothers has one still with Temba and a Rematch with Rally
- * Kings that is being booked. Sunday Seven's request is on the board for
- * Gooz FC to accept. Sam is the only seeded Operator, so every Operator move
- * is his.
+ * The Maidan as Sam meets it, every game on it asked for by a Team and posted
+ * by Temba, with room under the cap of three so he can ask again in either
+ * sport. Sam is the only seeded Operator, so every Operator move is his.
+ *
+ * Football: Sunday Seven asked for a 5-a-side that Gooz FC (Sam's twelve)
+ * accepted, on in four days with Gooz FC's squad named in full (five and
+ * three Reserves) and Sunday Seven's four short of the side. Sunday Seven
+ * has another on the board for Gooz FC to accept. Gooz FC has a 6-a-side of
+ * its own on the board, another time to answer, and an earlier request that
+ * was declined.
+ *
+ * Padel: Lina & Priya's game is on the board for Smash Brothers (Sam and
+ * Omar) to accept, and so is the decider Rally Kings asked for as a Rematch
+ * with them. Smash Brothers has one request still with Temba and one being
+ * booked.
  */
 async function seedChallengeRequests(u: Users, v: Venues, t: Teams) {
   const operatorUserId = u.me!.id;
+
+  const fiveASide = await createChallengeRequest(db, {
+    teamId: t.squad.id,
+    sideSize: 5,
+    venueId: v.pitches.id,
+    startsAt: at(4, 20),
+    userId: u.tom!.id,
+  });
+  const fiveASidePosted = await postChallengeRequest(db, {
+    requestId: fiveASide.id,
+    courtId: v.pitches.courtIds[0],
+    pricePerPlayerFils: 1500,
+    operatorUserId,
+  });
+  const fiveASideGame = await acceptChallenge(db, {
+    challengeId: fiveASidePosted.challengeId,
+    teamId: t.gooz.id,
+    userId: u.me!.id,
+  });
+  await nameChallengeSquad(db, {
+    gameId: fiveASideGame.gameId,
+    teamId: t.gooz.id,
+    userIds: [
+      "me",
+      "lina",
+      "omar",
+      "maya",
+      "diego",
+      "priya",
+      "sofia",
+      "yusuf",
+    ].map((key) => u[key]!.id),
+    userId: u.me!.id,
+  });
+  await nameChallengeSquad(db, {
+    gameId: fiveASideGame.gameId,
+    teamId: t.squad.id,
+    userIds: ["tom", "emma", "jonas", "aisha"].map((key) => u[key]!.id),
+    userId: u.tom!.id,
+  });
+
   const goozAsks = {
     teamId: t.gooz.id,
     venueId: v.pitches.id,
@@ -1293,6 +1256,7 @@ async function seedChallengeRequests(u: Users, v: Venues, t: Teams) {
     ...goozAsks,
     sideSize: 6,
     startsAt: at(6, 20),
+    note: "On time, bibs in the bag.",
   });
   await postChallengeRequest(db, {
     requestId: goozPosted.id,
@@ -1313,12 +1277,42 @@ async function seedChallengeRequests(u: Users, v: Venues, t: Teams) {
     startsAt: at(8, 20),
     note: "An indoor court if you have one.",
   });
-  const rematch = await createChallengeRequest(db, {
+  const booking = await createChallengeRequest(db, {
     ...smashAsks,
     startsAt: at(5, 19),
-    nudgeTeamId: t.rally.id,
   });
-  await agreeToChallengeRequest(db, { requestId: rematch.id, operatorUserId });
+  await agreeToChallengeRequest(db, { requestId: booking.id, operatorUserId });
+
+  const duoPosted = await createChallengeRequest(db, {
+    teamId: t.duo.id,
+    levelMinTenths: 25,
+    levelMaxTenths: 55,
+    venueId: v.riverside.id,
+    startsAt: at(6, 19),
+    note: "Friendly pair, up for a close one.",
+    userId: u.lina!.id,
+  });
+  await postChallengeRequest(db, {
+    requestId: duoPosted.id,
+    courtId: v.riverside.courtIds[0],
+    pricePerPlayerFils: 1500,
+    operatorUserId,
+  });
+
+  const decider = await createChallengeRequest(db, {
+    teamId: t.rally.id,
+    venueId: v.central.id,
+    startsAt: at(9, 19),
+    nudgeTeamId: t.smash.id,
+    note: "One each. Decider?",
+    userId: u.diego!.id,
+  });
+  await postChallengeRequest(db, {
+    requestId: decider.id,
+    courtId: v.central.courtIds[1],
+    pricePerPlayerFils: 2000,
+    operatorUserId,
+  });
 
   const sevenPosted = await createChallengeRequest(db, {
     teamId: t.squad.id,
