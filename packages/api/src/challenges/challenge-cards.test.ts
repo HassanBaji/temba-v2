@@ -1,11 +1,14 @@
+import { inArray } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 
+import { groups, teams } from "@repo/db/schema";
 import { postedChallengeClosesAt } from "@repo/domain/challenge-request";
 
 import {
   addOpenChallenge,
   addPostedChallenge,
   courtOf,
+  footballMatchup,
   makeTeam,
   makeUsers,
   makeVenue,
@@ -171,6 +174,47 @@ describe("loadChallengeCards", () => {
         viewer: { eligibleTeams: [], ineligibleReason: null },
       });
       expect(closed.posted?.startsAt).toEqual(kickOff);
+    });
+  });
+
+  it("offers a posted Challenge to no Team of someone who acts for the posting Team, though they may still propose on one that takes Proposals", async () => {
+    await withDb(async ({ database, db }) => {
+      const match = await footballMatchup(database, now, { sideSize: 5 });
+      const [organizer] = await makeUsers(database, "Organizer", 1);
+      const [group] = await database
+        .insert(groups)
+        .values({ name: "Gooz", sport: "football", createdBy: organizer! })
+        .returning({ id: groups.id });
+      await database
+        .update(teams)
+        .set({ groupId: group!.id })
+        .where(inArray(teams.id, [match.hidd.id, match.arad.id]));
+      const posted = await addPostedChallenge(database, {
+        teamId: match.hidd.id,
+        postedBy: match.hiddIds[0]!,
+        sport: "football",
+        sideSize: 5,
+        venueId: match.venue.id,
+        startsAt: kickOff,
+        postedAt: now,
+      });
+      const arad = [{ id: match.arad.id, displayName: "Arad Athletic" }];
+      const cardsOf = async (userId: string) => {
+        const cards = await loadChallengeCards(db, [posted, match.challenge], {
+          userId,
+          now,
+        });
+        return cards.map((card) => card.viewer);
+      };
+
+      expect(await cardsOf(organizer!)).toEqual([
+        { eligibleTeams: [], ineligibleReason: "own", actsForPoster: true },
+        { eligibleTeams: arad, ineligibleReason: null, actsForPoster: true },
+      ]);
+      expect(await cardsOf(match.aradIds[0]!)).toEqual([
+        { eligibleTeams: arad, ineligibleReason: null, actsForPoster: false },
+        { eligibleTeams: arad, ineligibleReason: null, actsForPoster: false },
+      ]);
     });
   });
 });

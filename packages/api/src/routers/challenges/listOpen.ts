@@ -2,8 +2,8 @@ import { and, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { challenges, WEEKDAY_VALUES } from "@repo/db";
+import { productWeekday } from "@repo/domain/challenge-slots";
 import { LEVEL_TENTHS_MAX, LEVEL_TENTHS_MIN } from "@repo/domain/level-range";
-import { zonedParts } from "@repo/domain/product-timezone";
 import { sportSchema } from "@repo/validators/sport";
 
 import { resolveAppUser } from "#src/auth/resolve-app-user";
@@ -57,12 +57,6 @@ function inArea(card: ChallengeCard, area: string | undefined) {
     card.venues.length === 0 ||
     card.venues.some((venue) => sameCity(venue.city, area))
   );
-}
-
-function productWeekday(date: Date) {
-  const { year, month, day } = zonedParts(date);
-  const sundayFirst = new Date(Date.UTC(year, month - 1, day)).getUTCDay();
-  return WEEKDAY_VALUES[(sundayFirst + 6) % 7];
 }
 
 /** Days are any day when empty. A posted Challenge is on the day it starts. */

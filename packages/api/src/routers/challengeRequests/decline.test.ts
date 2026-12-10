@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { CHALLENGE_REQUEST_DECLINE_REASON_MAX } from "@repo/domain/challenge-request";
 import { messagesFor } from "@repo/i18n/messages";
 
 import {
@@ -15,7 +16,7 @@ import { refusal, withDb } from "#src/challenges/challenges.test-support";
 import { recordJobs } from "#src/jobs/job-sink.test-support";
 import { challengeRequestExpireJobKey } from "#src/jobs/specs";
 
-import { DECLINE_REASON_MAX, declineChallengeRequest } from "./decline";
+import { declineChallengeRequest } from "./decline";
 
 const en = messagesFor("en");
 const later = new Date(now.getTime() + HOUR);
@@ -83,7 +84,7 @@ describe("challengeRequests.decline", () => {
       });
       await declineChallengeRequest(db, {
         requestId: requested.id,
-        reason: "x".repeat(DECLINE_REASON_MAX),
+        reason: "x".repeat(CHALLENGE_REQUEST_DECLINE_REASON_MAX),
         operatorUserId: setup.operator.id,
         now,
       });
@@ -97,7 +98,7 @@ describe("challengeRequests.decline", () => {
         declineReason: null,
       });
       expect((await requestRow(database, requested.id)).declineReason).toBe(
-        "x".repeat(DECLINE_REASON_MAX),
+        "x".repeat(CHALLENGE_REQUEST_DECLINE_REASON_MAX),
       );
     });
   });
@@ -118,7 +119,10 @@ describe("challengeRequests.decline", () => {
         );
 
       expect(
-        await decline(state.requested.id, "x".repeat(DECLINE_REASON_MAX + 1)),
+        await decline(
+          state.requested.id,
+          "x".repeat(CHALLENGE_REQUEST_DECLINE_REASON_MAX + 1),
+        ),
       ).toEqual({
         code: "BAD_REQUEST",
         message: en.challengeRequest.errors.reasonTooLong(280),

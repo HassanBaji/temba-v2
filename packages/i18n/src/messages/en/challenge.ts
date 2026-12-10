@@ -341,6 +341,8 @@ export const challenge = {
     proposalNotPending: "This proposal is no longer pending",
     confirmOwnProposal:
       "You act for both Teams, so the other Team has to confirm this proposal",
+    acceptOwnChallenge:
+      "You act for both Teams, so someone else has to accept this challenge",
     changeLimit: (max: number) =>
       plural("en", max, {
         one: "A proposal can be changed once. Withdraw it and send a new one.",

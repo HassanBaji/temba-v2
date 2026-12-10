@@ -401,6 +401,8 @@ export const challenge = {
     proposalNotPending: "هذا العرض لم يعد معلّقًا",
     confirmOwnProposal:
       "أنت تمثّل الفريقين، لذا على الفريق الآخر تأكيد هذا العرض",
+    acceptOwnChallenge:
+      "أنت تمثّل الفريقين، لذا على شخص آخر قبول هذا التحدي",
     changeLimit: (max: number) =>
       plural("ar", max, {
         zero: "لا يمكن تغيير العرض. اسحبه وأرسل عرضًا جديدًا.",

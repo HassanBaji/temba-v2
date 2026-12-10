@@ -28,6 +28,9 @@ export const POSTED_CHALLENGE_CLOSES_MINUTES = 60;
 /** Live requests and open posted Challenges a Team may hold together. */
 export const CHALLENGE_REQUEST_LIVE_CAP = 3;
 
+/** Why Temba said no is a line the Team reads on its card, not a letter. */
+export const CHALLENGE_REQUEST_DECLINE_REASON_MAX = 280;
+
 const MS_PER_MINUTE = 60 * 1000;
 const MS_PER_HOUR = 60 * MS_PER_MINUTE;
 const MS_PER_DAY = 24 * MS_PER_HOUR;

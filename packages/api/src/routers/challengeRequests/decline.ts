@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 
 import { challengeRequests } from "@repo/db";
+import { CHALLENGE_REQUEST_DECLINE_REASON_MAX } from "@repo/domain/challenge-request";
 import { DEFAULT_LOCALE, type Locale } from "@repo/i18n/locale";
 import { messagesFor } from "@repo/i18n/messages";
 
@@ -15,8 +16,6 @@ import { notifyRequestDeclined } from "#src/notifications/notify-challenge-reque
 import { operatorProcedure } from "#src/trpc";
 
 type DbClient = typeof db;
-
-export const DECLINE_REASON_MAX = 280;
 
 export const declineChallengeRequestInput = z.object({
   requestId: z.string().uuid(),
@@ -44,13 +43,12 @@ export async function declineChallengeRequest(
   const now = args.now ?? new Date();
   const locale = args.locale ?? DEFAULT_LOCALE;
   const reason = input.reason?.trim() ?? "";
-  if (reason.length > DECLINE_REASON_MAX) {
+  if (reason.length > CHALLENGE_REQUEST_DECLINE_REASON_MAX) {
     throw new TRPCError({
       code: "BAD_REQUEST",
-      message:
-        messagesFor(locale).challengeRequest.errors.reasonTooLong(
-          DECLINE_REASON_MAX,
-        ),
+      message: messagesFor(locale).challengeRequest.errors.reasonTooLong(
+        CHALLENGE_REQUEST_DECLINE_REASON_MAX,
+      ),
     });
   }
   return database.transaction(async (tx) => {

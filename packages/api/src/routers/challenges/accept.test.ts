@@ -569,6 +569,37 @@ describe("challenges.accept", () => {
     });
   });
 
+  it("refuses an Organizer who acts for both tagged Teams, and lets the other Team's Captain accept", async () => {
+    await withDb(async ({ database, db }) => {
+      const match = await postedFootball(database, { sideSize: 5 });
+      const [organizer] = await makeUsers(database, "Organizer", 1);
+      const [group] = await database
+        .insert(groups)
+        .values({ name: "Gooz", sport: "football", createdBy: organizer! })
+        .returning({ id: groups.id });
+      await database
+        .update(teams)
+        .set({ groupId: group!.id })
+        .where(inArray(teams.id, [match.hidd.id, match.arad.id]));
+      const accept = (userId: string) =>
+        acceptChallenge(db, {
+          challengeId: match.posted.id,
+          teamId: match.arad.id,
+          userId,
+          now: acceptedAt,
+        });
+
+      expect(await refusal(accept(organizer!))).toEqual({
+        code: "FORBIDDEN",
+        message: errors.acceptOwnChallenge,
+      });
+      await expectNothingWritten(database, match.posted.id);
+
+      await accept(match.aradIds[0]!);
+      expect(await database.query.games.findMany()).toHaveLength(1);
+    });
+  });
+
   it("refuses the posting Team, a Team of another sport, a Team sharing a player and a padel Team short of a player", async () => {
     await withDb(async ({ database, db }) => {
       const match = await postedPadel(database);

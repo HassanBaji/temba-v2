@@ -26,8 +26,10 @@ function refuse(message: string): never {
  * inside the Level wanted). In one transaction a Proposal carrying the
  * Challenge's Venue, Court, start and price is written for the Team and
  * becomes the Challenge Game as a confirmed one does; both Teams are told.
- * Two Teams accepting at once: the row lock lets one through and the other
- * reads "no longer open".
+ * Accepting is final, so a User who also acts for the posting Team is
+ * refused, as `confirmProposal` refuses one who acts for both: nobody settles
+ * a Challenge for both sides. Two Teams accepting at once: the row lock lets
+ * one through and the other reads "no longer open".
  */
 export async function acceptChallenge(
   database: DbClient,
@@ -69,6 +71,15 @@ export async function acceptChallenge(
     }
     if (!posterTeam || acceptingTeam.sport !== challenge.sport) {
       refuse(m.errors.notActing);
+    }
+    if (
+      acceptingTeam.id !== posterTeam.id &&
+      (await userActsForTeam(tx, posterTeam, args.userId))
+    ) {
+      throw new TRPCError({
+        code: "FORBIDDEN",
+        message: m.errors.acceptOwnChallenge,
+      });
     }
 
     const [proposal] = await tx

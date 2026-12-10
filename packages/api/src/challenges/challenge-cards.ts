@@ -27,6 +27,29 @@ import { loadTeamMatches, teamRecordFromMatches } from "#src/teams/team-record";
 import { type db } from "#src/db";
 
 type ChallengeRow = typeof challenges.$inferSelect;
+type Viewer = ReturnType<typeof viewerEligibility>;
+
+/**
+ * What the viewer may do from the card. A closed Challenge offers nothing.
+ * Accepting a posted one is final, so whoever acts for the posting Team is
+ * offered none of their other Teams: `challenges.accept` refuses them.
+ */
+function viewerOnCard(
+  viewer: Viewer,
+  card: {
+    open: boolean;
+    posted: boolean;
+    eligibleTeams: Viewer["eligibleTeams"];
+  },
+): Viewer {
+  if (!card.open) {
+    return { ...viewer, eligibleTeams: [], ineligibleReason: null };
+  }
+  if (card.posted && viewer.actsForPoster) {
+    return { ...viewer, eligibleTeams: [], ineligibleReason: "own" };
+  }
+  return { ...viewer, eligibleTeams: card.eligibleTeams };
+}
 
 /** The board's state of a Challenge: `open` past expiry reads `expired` until the job stamps it. */
 export type ChallengeState = "open" | "confirmed" | "expired" | "withdrawn";
@@ -193,9 +216,11 @@ export async function loadChallengeCards(
           ? { id: row.nudgeTeamId, displayName: nudgedName }
           : null,
       viewerTeamIsNudged,
-      viewer: open
-        ? { ...viewer, eligibleTeams }
-        : { ...viewer, eligibleTeams: [], ineligibleReason: null },
+      viewer: viewerOnCard(viewer, {
+        open,
+        posted: row.startsAt !== null && postedVenue !== undefined,
+        eligibleTeams,
+      }),
     };
   });
 }
