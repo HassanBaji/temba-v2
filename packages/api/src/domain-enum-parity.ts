@@ -1,4 +1,5 @@
 import type {
+  CHALLENGE_REQUEST_STATUS_VALUES,
   CHALLENGE_TIMING_VALUES,
   GAME_PAYMENT_RETURN_REASON_VALUES,
   GAME_PAYMENT_STATUS_VALUES,
@@ -17,6 +18,7 @@ import type {
   CHALLENGE_TIMINGS,
   CHALLENGE_WEEKDAYS,
 } from "@repo/domain/challenge-form";
+import type { CHALLENGE_REQUEST_STATUSES } from "@repo/domain/challenge-request";
 
 import type {
   GAME_PAYMENT_RETURN_REASONS,
@@ -73,6 +75,12 @@ export type DomainEnumParity = [
   >,
   AssertTrue<
     Equal<(typeof MARK_KINDS)[number], (typeof MARK_KIND_VALUES)[number]>
+  >,
+  AssertTrue<
+    Equal<
+      (typeof CHALLENGE_REQUEST_STATUSES)[number],
+      (typeof CHALLENGE_REQUEST_STATUS_VALUES)[number]
+    >
   >,
   AssertTrue<
     Equal<(typeof CHALLENGE_WEEKDAYS)[number], (typeof WEEKDAY_VALUES)[number]>

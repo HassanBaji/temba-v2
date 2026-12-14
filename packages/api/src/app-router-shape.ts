@@ -13,12 +13,14 @@ type AssertTrue<T extends true> = T;
 
 type ExpectedTopLevel =
   | "bookings"
+  | "challengeRequests"
   | "challenges"
   | "gameAlbum"
   | "gamePayments"
   | "games"
   | "groups"
   | "liveBoards"
+  | "maidan"
   | "marks"
   | "notifications"
   | "ratings"
@@ -61,7 +63,23 @@ type ExpectedChallenges =
   | "changeProposal"
   | "withdrawProposal"
   | "declineProposal"
-  | "confirmProposal";
+  | "confirmProposal"
+  | "accept";
+
+type ExpectedChallengeRequests =
+  | "listCreateOptions"
+  | "create"
+  | "listMine"
+  | "withdraw"
+  | "acceptSuggestion"
+  | "declineSuggestion"
+  | "listForOperator"
+  | "agree"
+  | "suggest"
+  | "post"
+  | "decline";
+
+type ExpectedMaidan = "hub" | "listRush";
 
 type ExpectedGames =
   | "listMyGames"
@@ -407,6 +425,10 @@ type _Bookings = AssertTrue<
 type _Challenges = AssertTrue<
   Equal<keyof RouterInputs["challenges"], ExpectedChallenges>
 >;
+type _ChallengeRequests = AssertTrue<
+  Equal<keyof RouterInputs["challengeRequests"], ExpectedChallengeRequests>
+>;
+type _Maidan = AssertTrue<Equal<keyof RouterInputs["maidan"], ExpectedMaidan>>;
 type _Games = AssertTrue<Equal<keyof RouterInputs["games"], ExpectedGames>>;
 type _LiveBoards = AssertTrue<
   Equal<keyof RouterInputs["liveBoards"], ExpectedLiveBoards>
@@ -434,6 +456,8 @@ export type AppRouterShapeChecks = [
   _Bookings,
   _TopLevel,
   _Challenges,
+  _ChallengeRequests,
+  _Maidan,
   _Games,
   _Groups,
   _GameAlbum,

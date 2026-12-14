@@ -12,25 +12,29 @@ const CREST = 40;
 
 /**
  * Open and Mine with nothing in the active sport: a hatched card where its
- * Challenges will list. A player with both sports is told the other may have some.
+ * Challenges will list, and the way to My team. A player with both sports is
+ * told the other may have some.
  */
 export function SegmentEmpty({
   segment,
   sport,
   canSwitch,
-  onGoToTeams,
+  onOpenTeam,
 }: {
   segment: "open" | "mine";
   sport: Sport;
   canSwitch: boolean;
-  onGoToTeams: () => void;
+  onOpenTeam: () => void;
 }) {
   const m = useMessages();
-  const copy = m.challenge[segment];
   const title =
     segment === "open"
-      ? m.sportContext.noChallenges[sport]
+      ? m.maidan.versus.emptyTitle
       : m.sportContext.hubs.noChallengesOfYours[sport];
+  const copy =
+    segment === "open"
+      ? m.maidan.versus.emptyCopy[sport]
+      : m.challenge.mine.emptyCopy;
   return (
     <View style={{ gap: spacing.compact }}>
       <Surface style={{ gap: spacing.compact }}>
@@ -55,8 +59,8 @@ export function SegmentEmpty({
           <Text size="title" weight="semibold" accessibilityRole="header">
             {title}
           </Text>
-          <Text tone="muted">{copy.emptyCopy}</Text>
-          <Text tone="muted">{copy.untilThen}</Text>
+          <Text tone="muted">{copy}</Text>
+          <Text tone="muted">{m.challenge[segment].untilThen}</Text>
           {canSwitch ? (
             <Text size="meta" tone="muted">
               {m.sportContext.otherSportMayHave[sport]}
@@ -65,10 +69,10 @@ export function SegmentEmpty({
         </View>
       </Surface>
       <Button
-        label={m.challenge.goToTeams}
+        label={m.maidan.sections.team.title[sport]}
         size="lg"
         variant="outline"
-        onPress={onGoToTeams}
+        onPress={onOpenTeam}
       />
     </View>
   );

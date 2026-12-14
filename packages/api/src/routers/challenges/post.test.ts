@@ -5,6 +5,8 @@ import { describe, expect, it } from "vitest";
 import { type Db } from "@repo/db";
 import { challengeVenues, notifications } from "@repo/db/schema";
 import type { TestDatabase } from "@repo/db/testing";
+import type { Locale } from "@repo/i18n/locale";
+import { messagesFor } from "@repo/i18n/messages";
 
 import {
   addPendingProposal,
@@ -18,6 +20,8 @@ import {
 import { handle as expireChallenge } from "#src/jobs/handlers/challenge.expire";
 import { recordJobs } from "#src/jobs/job-sink.test-support";
 import { challengeExpireJobKey } from "#src/jobs/specs";
+import { createCaller } from "#src/root";
+import { createTRPCContext } from "#src/trpc";
 
 import { postChallenge } from "./post";
 import { withdrawChallenge } from "./withdraw";
@@ -583,6 +587,47 @@ describe("challenges.post with a Rematch nudge", () => {
         where: eq(notifications.type, "challenge_rematch_nudge"),
       });
       expect(rows.map((row) => row.recipientUserId)).toEqual([aradIds[0]]);
+    });
+  });
+});
+
+function callerFor(
+  metadata: Record<string, unknown> | undefined,
+  locale: Locale = "en",
+) {
+  return createCaller(() =>
+    createTRPCContext({
+      db: {} as Parameters<typeof createTRPCContext>[0]["db"],
+      userId: "user_clerk",
+      getPublicMetadata: async () => metadata,
+      headers: new Headers(),
+      webOrigin: "https://temba.example",
+      locale,
+    }),
+  );
+}
+
+describe("the challenges.post procedure", () => {
+  it.each([undefined, {}, { operator: true }])(
+    "is closed to everyone, Operators included (%j)",
+    async (metadata) => {
+      await expect(
+        callerFor(metadata).challenges.post({ teamId: crypto.randomUUID() }),
+      ).rejects.toMatchObject({
+        code: "PRECONDITION_FAILED",
+        message: "Temba posts challenges now. Request one in Maidan.",
+      });
+    },
+  );
+
+  it("refuses in the caller's language", async () => {
+    await expect(
+      callerFor(undefined, "ar").challenges.post({
+        teamId: crypto.randomUUID(),
+      }),
+    ).rejects.toMatchObject({
+      code: "PRECONDITION_FAILED",
+      message: messagesFor("ar").challenge.errors.postedByTemba,
     });
   });
 });

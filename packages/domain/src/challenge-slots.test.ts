@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   challengeSlotDays,
   challengeSuggestedSlots,
+  productWeekday,
   proposalSlotMessage,
   proposalSlotProblem,
 } from "./challenge-slots";
@@ -30,6 +31,14 @@ describe("proposalSlotProblem", () => {
     expect(proposalSlotMessage("too_far", "en")).toBe(
       "Pick a time within 30 days",
     );
+  });
+});
+
+describe("productWeekday", () => {
+  it("reads the day in Bahrain, which is ahead of UTC", () => {
+    expect(productWeekday(now)).toBe("sun");
+    expect(productWeekday(new Date("2026-11-08T20:59:00Z"))).toBe("sun");
+    expect(productWeekday(new Date("2026-11-08T21:00:00Z"))).toBe("mon");
   });
 });
 

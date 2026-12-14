@@ -12,7 +12,7 @@ export const sportContext = {
   },
   sheet: {
     title: "Your sports",
-    lead: "Home, Games, Groups and Challenges follow the one you pick.",
+    lead: "Home, Games, Groups and Maidan follow the one you pick.",
     footer:
       "Your profile, marks, notifications and payments are the same in both.",
     groups: (n: number) =>

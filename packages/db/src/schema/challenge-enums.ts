@@ -57,3 +57,21 @@ export const proposalStatuses = pgEnum(
   "proposal_status",
   PROPOSAL_STATUS_VALUES,
 );
+
+export const CHALLENGE_REQUEST_STATUS_VALUES = [
+  "requested",
+  "suggested",
+  "booking",
+  "posted",
+  "declined",
+  "withdrawn",
+  "expired",
+] as const;
+
+export type ChallengeRequestStatus =
+  (typeof CHALLENGE_REQUEST_STATUS_VALUES)[number];
+
+export const challengeRequestStatuses = pgEnum(
+  "challenge_request_status",
+  CHALLENGE_REQUEST_STATUS_VALUES,
+);

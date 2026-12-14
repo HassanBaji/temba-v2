@@ -27,9 +27,12 @@ describe("playerPath", () => {
     expect(playerPath(["(app)", "(home)"], USER)).toBe(`/players/${USER}`);
   });
 
-  it("stays in the Challenges tab from a Team", () => {
-    expect(playerPath(["(app)", "challenges", "teams", "[id]"], USER)).toBe(
-      `/challenges/players/${USER}`,
+  it("stays in the Maidan tab from a Team and from a Challenge", () => {
+    expect(playerPath(["(app)", "maidan", "teams", "[id]"], USER)).toBe(
+      `/maidan/players/${USER}`,
+    );
+    expect(playerPath(["(app)", "maidan", "challenges", "[id]"], USER)).toBe(
+      `/maidan/players/${USER}`,
     );
   });
 

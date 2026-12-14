@@ -1,6 +1,11 @@
 import type { Locale } from "@repo/i18n/locale";
 import { messagesFor } from "@repo/i18n/messages";
 
+import {
+  challengeClosesLabel,
+  challengePostedLines,
+  type ChallengePostedTerms,
+} from "./challenge-card";
 import { challengeDaysLeft, proposalHoursLeft } from "./challenge-clock";
 import {
   CHALLENGE_TIMINGS,
@@ -112,7 +117,11 @@ export function challengeTeamFaceView(face: ChallengeTeamFace, locale: Locale) {
 
 export type ChallengeTeamFaceView = ReturnType<typeof challengeTeamFaceView>;
 
-/** "Open challenge, 5 days left", "Proposal sent, waiting for Riffa Rackets", "Confirmed, now a game". */
+/**
+ * "Open challenge, 5 days left", "Proposal sent, waiting for Riffa Rackets",
+ * "Confirmed, now a game". A posted Challenge reads "Open challenge, accept by
+ * Fri 8:00 PM".
+ */
 export function challengeDetailStatusLine(
   input: {
     state: "open" | "confirmed" | "expired" | "withdrawn";
@@ -120,6 +129,7 @@ export function challengeDetailStatusLine(
     posterName: string;
     hasViewerProposal: boolean;
     gameCancelled: boolean;
+    posted?: ChallengePostedTerms | null;
   },
   now: Date,
   locale: Locale,
@@ -133,8 +143,11 @@ export function challengeDetailStatusLine(
     case "withdrawn":
       return m.detail.closed[input.state];
     case "open":
-      return input.hasViewerProposal
-        ? copy.proposalSent(input.posterName)
+      if (input.hasViewerProposal) {
+        return copy.proposalSent(input.posterName);
+      }
+      return input.posted
+        ? m.posted.status(challengeClosesLabel(input.posted, now, locale))
         : copy.open(challengeDaysLeft(input.expiresAt, now));
   }
 }
@@ -209,29 +222,92 @@ export type ChallengeDetailRow = {
     | "timings"
     | "exactTimes"
     | "record"
-    | "posted";
+    | "posted"
+    | "when"
+    | "venue"
+    | "format"
+    | "price";
   label: string;
   value: string;
 };
 
-/** The open detail's list: Level wanted, Preferred venues, Days, Timings, Record, Posted. */
-export function challengeDetailRows(
-  input: {
-    sport: string;
-    levelMinTenths: number | null;
-    levelMaxTenths: number | null;
-    venues: readonly { name: string }[];
-    days: readonly string[];
-    timings: readonly string[];
-    exactSlots: readonly Instant[];
-    team: { displayName: string; record: HeadToHead };
-    postedBy: { name: string | null };
-    createdAt: Instant;
-  },
+type ChallengeDetailRowsInput = {
+  sport: string;
+  sideSize?: number | null;
+  levelMinTenths: number | null;
+  levelMaxTenths: number | null;
+  venues: readonly { name: string }[];
+  days: readonly string[];
+  timings: readonly string[];
+  exactSlots: readonly Instant[];
+  team: { displayName: string; record: HeadToHead };
+  postedBy: { name: string | null };
+  createdAt: Instant;
+  /** Set on a Challenge an Operator posted. */
+  posted?: ChallengePostedTerms | null;
+};
+
+/** A posted Challenge's list: When, Venue, Format, Price, Level wanted, Record, and "by Temba". */
+function postedDetailRows(
+  input: ChallengeDetailRowsInput,
+  posted: ChallengePostedTerms,
   locale: Locale,
 ): ChallengeDetailRow[] {
   const m = messagesFor(locale);
   const copy = m.challenge.detailScreen;
+  const labels = m.challenge.posted.rows;
+  const lines = challengePostedLines(input, posted, locale);
+  const rows: (ChallengeDetailRow | null)[] = [
+    { key: "when", label: labels.when, value: lines.startLine },
+    { key: "venue", label: labels.venue, value: lines.placeLine },
+    lines.formatLine
+      ? { key: "format", label: labels.format, value: lines.formatLine }
+      : null,
+    lines.priceLine
+      ? { key: "price", label: labels.price, value: lines.priceLine }
+      : null,
+    {
+      key: "level",
+      label: copy.rows.level,
+      value: challengeLevelValue(
+        input.levelMinTenths,
+        input.levelMaxTenths,
+        locale,
+        input.sport,
+      ),
+    },
+    {
+      key: "record",
+      label: copy.rows.record,
+      value: copy.recordValue(
+        input.team.displayName,
+        headToHeadLine(input.team.record, input.sport, locale),
+      ),
+    },
+    {
+      key: "posted",
+      label: copy.rows.posted,
+      value: m.challenge.posted.byTemba(
+        formatGameDay(input.createdAt, locale, { weekday: "short" }),
+      ),
+    },
+  ];
+  return rows.filter((row): row is ChallengeDetailRow => row != null);
+}
+
+/**
+ * The open detail's list: Level wanted, Preferred venues, Days, Timings,
+ * Record, Posted. A posted Challenge lists its set terms instead.
+ */
+export function challengeDetailRows(
+  input: ChallengeDetailRowsInput,
+  locale: Locale,
+): ChallengeDetailRow[] {
+  const m = messagesFor(locale);
+  const copy = m.challenge.detailScreen;
+  if (input.posted) {
+    return postedDetailRows(input, input.posted, locale);
+  }
   const exactSlots = [...input.exactSlots]
     .map(instant)
     .sort((a, b) => a.getTime() - b.getTime());
@@ -299,6 +375,26 @@ export function challengeDetailRows(
 export function challengeDetailFooter(proposalCount: number, locale: Locale) {
   const m = messagesFor(locale).challenge.detailScreen.footer;
   return { title: m.proposals(proposalCount), hint: m.hint };
+}
+
+/** A posted Challenge's footer: "Accept by Fri 8:00 PM" over "The first team to accept plays". */
+export function challengePostedFooter(
+  input: { sport: string; posted: ChallengePostedTerms },
+  now: Date,
+  locale: Locale,
+) {
+  const m = messagesFor(locale).challenge.posted;
+  return {
+    title: m.acceptBy(challengeClosesLabel(input.posted, now, locale)),
+    hint: m.firstToAccept[input.sport === "football" ? "football" : "padel"],
+  };
+}
+
+/** What the Team that owns a posted Challenge reads where the Proposals were: "On the board. The first team to accept plays you." */
+export function challengePostedOwnerLine(sport: string, locale: Locale) {
+  return messagesFor(locale).challenge.posted.onBoard[
+    sport === "football" ? "football" : "padel"
+  ];
 }
 
 /** "just now", "12m ago", "2h ago", "3 days ago". */
@@ -409,11 +505,18 @@ export type ChallengeConfirmedInput = {
   proposedBy: { name: string | null; isViewer: boolean };
   confirmedBy: { name: string | null };
   confirmedAt: Instant | null;
+  /**
+   * Set on a Challenge Temba posted: who asked for it. `proposedBy` is then
+   * whoever accepted, and nobody confirmed.
+   */
+  posted?: { requestedBy: { name: string | null; isViewer: boolean } } | null;
 };
 
 /**
  * The confirmed head and rows: "8:00" and "PM", "Thu 12 Nov, Padel Point
- * Riffa", "Court 2, 90 min"; Proposed by, Confirmed by, Court and Cost.
+ * Riffa", "Court 2, 90 min"; Proposed by, Confirmed by, Court and Cost. A
+ * Challenge Temba posted lists who requested it and who accepted, and says
+ * Temba booked the place.
  */
 export function challengeConfirmedView(
   game: ChallengeConfirmedInput,
@@ -440,15 +543,52 @@ export function challengeConfirmedView(
       : (game.court?.name ?? duration);
   const place = game.court
     ? m.challenge.detail.game.place(game.venue.name, game.court.name)
-    : game.venue.name;
-  const proposer = game.proposedBy.isViewer
-    ? copy.you
-    : shortPlayerName(game.proposedBy.name ?? fallback);
-  const confirmer = shortPlayerName(game.confirmedBy.name ?? fallback);
+    : m.common.isolate(game.venue.name);
+  const personLine = (person: { name: string | null; isViewer: boolean }) =>
+    person.isViewer ? copy.you : shortPlayerName(person.name ?? fallback);
+  const decided = (name: string, team: string) =>
+    game.confirmedAt
+      ? copy.byTeamAgo(
+          name,
+          team,
+          challengeAgoLine(game.confirmedAt, now, locale),
+        )
+      : copy.byTeam(name, team);
+  const people = game.posted
+    ? [
+        {
+          key: "requested",
+          label: copy.requestedBy,
+          value: copy.byTeam(personLine(game.posted.requestedBy), teams.poster),
+        },
+        {
+          key: "accepted",
+          label: copy.acceptedBy,
+          value: decided(personLine(game.proposedBy), teams.proposer),
+        },
+      ]
+    : [
+        {
+          key: "proposed",
+          label: copy.proposedBy,
+          value: copy.byTeam(personLine(game.proposedBy), teams.proposer),
+        },
+        {
+          key: "confirmed",
+          label: copy.confirmedBy,
+          value: decided(
+            shortPlayerName(game.confirmedBy.name ?? fallback),
+            teams.poster,
+          ),
+        },
+      ];
+  const accepted = game.posted != null;
   return {
     statusLine: game.cancelled
       ? m.challenge.detail.game.cancelled
-      : m.challenge.detailScreen.status.confirmed,
+      : accepted
+        ? m.challenge.detailScreen.status.accepted
+        : m.challenge.detailScreen.status.confirmed,
     time,
     meridiem: meridiem.length > 0 ? meridiem : null,
     dayLine: copy.dayAt(
@@ -457,29 +597,19 @@ export function challengeConfirmedView(
     ),
     placeLine,
     rows: [
-      {
-        key: "proposed",
-        label: copy.proposedBy,
-        value: copy.byTeam(proposer, teams.proposer),
-      },
-      {
-        key: "confirmed",
-        label: copy.confirmedBy,
-        value: game.confirmedAt
-          ? copy.byTeamAgo(
-              confirmer,
-              teams.poster,
-              challengeAgoLine(game.confirmedAt, now, locale),
-            )
-          : copy.byTeam(confirmer, teams.poster),
-      },
+      ...people,
       {
         key: "place",
         label:
           game.sport === "football"
             ? m.challenge.detail.game.pitch
             : m.challenge.detail.game.court,
-        value: copy.bookIt(place),
+        value: accepted
+          ? m.challenge.gameDetails.placeBook(
+              place,
+              m.challenge.detail.game.bookedByTemba,
+            )
+          : copy.bookIt(place),
       },
       {
         key: "cost",

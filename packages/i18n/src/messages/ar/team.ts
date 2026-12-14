@@ -66,6 +66,7 @@ export const team = {
     pendingProposal: "اسحب العروض المعلّقة لهذا الفريق قبل حلّه",
     challengeGame:
       "لهذا الفريق مباراة تحدٍّ لم تُلعب بعد. ألغها أو أكملها قبل حلّ الفريق.",
+    challengeRequest: "اسحب طلبات التحدي لهذا الفريق قبل حلّه",
   },
   leaveConfirm: {
     title: (name: string) => `مغادرة ${name}؟`,
@@ -226,7 +227,7 @@ export const team = {
       invite: "دعوة",
       inviteA11y: (name: string) => `دعوة ${isolate(name)}`,
       inviteNote: (name: string) =>
-        `تصل الدعوة إلى ${isolate(name)} في التطبيق. يظهر المقعد بانتظار القبول حتى يقبل؛ ويمكنك نشر التحديات في الأثناء.`,
+        `تصل الدعوة إلى ${isolate(name)} في التطبيق. يظهر المقعد بانتظار القبول حتى يقبل.`,
       newTitle: "ليس على Temba بعد",
       newLine: "أضفه على أي حال. لا يحتاج إلى التطبيق ليكون في الفريق.",
       unclaimedLine: "ليس على Temba بعد. سبقت إضافته برقم الهاتف",
@@ -257,7 +258,7 @@ export const team = {
     },
     addMore: "أضف المزيد. برقم الهاتف، أو على Temba، أو من مجموعة",
     enough: (count: number, side: number) =>
-      `${count} لاعبين يكفون لنشر تحدٍّ ${side} ضد ${side}؛ وتُختار تشكيلة المباراة لكل مباراة بعد تأكيدها.`,
+      `${count} لاعبين يكفون لطلب تحدٍّ ${side} ضد ${side}؛ وتُختار تشكيلة المباراة لكل مباراة بعد تأكيدها.`,
     addedNote:
       "اللاعبون المضافون يُحسبون في القائمة ويظهرون في التحديات بأسمائهم. وإن انضموا إلى Temba بالرقم نفسه لاحقًا، يصبح المقعد لهم: بالسجل والنتائج والعلامات.",
     submit: "أنشئ الفريق",
@@ -298,7 +299,7 @@ export const team = {
       tag: (group: string) => ({
         before: "وسم كفريق ",
         strong: isolate(group),
-        after: ". يظهر في صفحة المجموعة؛ ويمكن للمنظمين نشر تحديات باسمه.",
+        after: ". يظهر في صفحة المجموعة؛ ويمكن للمنظمين طلب تحديات باسمه.",
       }),
     },
   },
@@ -387,7 +388,7 @@ export const team = {
       wonDrawnLost: "فوز، تعادل، خسارة",
     },
     membersSpoken: (names: string) => `الأعضاء: ${names}`,
-    postChallenge: "انشر تحديًا",
+    postChallenge: "اطلب تحديًا",
     share: "مشاركة",
     shareText: (team: string, url: string) =>
       `${isolate(team)} على Temba: ${url}`,
@@ -405,7 +406,7 @@ export const team = {
       lastNoScore: (day: string) => `الأخيرة: لُعبت في ${day}، بلا نتيجة`,
       next: (last: string, day: string) => `${last}. القادمة ${day}`,
       footnote:
-        "مباراة الإعادة تملأ تحديًا لذلك الفريق مسبقًا وترسله إليه مباشرة.",
+        "مباراة الإعادة تملأ طلبًا مع ذلك الفريق مسبقًا. ويصله تنبيه بعد أن ينشره تمبا.",
       emptyTitle: "لا منافسين بعد",
       emptyBody:
         "العب ضد الفريق نفسه مرتين ليظهر هنا مع نتائج المواجهات المباشرة.",

@@ -6,15 +6,12 @@ import { MapPinIcon } from "lucide-react";
 import { EntityMonogram } from "~/components/common/entity-monogram";
 import { useMessages } from "~/components/locale-provider";
 import { Hatch } from "~/components/ui/hatch";
+import { maidanChallengeHref } from "~/lib/maidan-paths";
 import { cn } from "~/lib/utils";
 import type { ChallengeCardView } from "@repo/domain/challenge-card";
 
-export function challengeHref(challengeId: string) {
-  return `/dashboard/challenges/${challengeId}`;
-}
-
 function challengeAcceptHref(challengeId: string) {
-  return `${challengeHref(challengeId)}?accept=1`;
+  return `${maidanChallengeHref(challengeId)}?accept=1`;
 }
 
 const acceptClassName =
@@ -61,11 +58,35 @@ export function ChallengeSeats({
   );
 }
 
+/** The Format and the price Temba set on a posted Challenge, as small outlined tags. */
+function PostedTerms({ card }: { card: ChallengeCardView }) {
+  const terms = [card.formatLine, card.priceLine].filter(
+    (term): term is string => term != null,
+  );
+  if (terms.length === 0) {
+    return null;
+  }
+  return (
+    <ul data-slot="posted-terms" className="flex flex-wrap gap-1.5">
+      {terms.map((term) => (
+        <li
+          key={term}
+          className="border-rule text-eyebrow rounded-[6px] border px-[7px] py-1 leading-none"
+        >
+          {term}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /**
  * The design card's body: the Team Level letter beside the Team, the seats,
  * days, note, venues with Accept, and the proposals line. Accept is drawn,
  * not a control: the whole card opens the detail, where Accept lives. In a
- * preview (`card.preview`) it is drawn the same and does nothing.
+ * preview (`card.preview`) it is drawn the same and does nothing. A posted
+ * Challenge reads its set start, Format, price and place where the others
+ * read what the Team prefers, and ends on the hour it closes.
  */
 export function ChallengeCardBody({
   card,
@@ -97,8 +118,12 @@ export function ChallengeCardBody({
       </div>
       <ChallengeSeats card={card} />
       <div className="flex flex-col gap-1.5">
-        <p className="text-body font-medium">{card.daysLine}</p>
-        {card.slotsLine ? (
+        <p className="text-body font-medium">
+          {card.startLine ?? card.daysLine}
+        </p>
+        {card.posted ? (
+          <PostedTerms card={card} />
+        ) : card.slotsLine ? (
           <p className="text-meta text-muted-foreground">{card.slotsLine}</p>
         ) : null}
         {card.note ? (
@@ -110,7 +135,7 @@ export function ChallengeCardBody({
       <div className="flex items-center justify-between gap-2.5">
         <span className="text-meta text-muted-foreground flex min-w-0 items-center gap-1.5">
           <MapPinIcon aria-hidden="true" className="size-3.5 shrink-0" />
-          <span className="truncate">{card.venuesLine}</span>
+          <span className="truncate">{card.placeLine ?? card.venuesLine}</span>
         </span>
         {acceptHref && card.canAccept && !card.preview ? (
           <Link
@@ -126,7 +151,7 @@ export function ChallengeCardBody({
         ) : null}
       </div>
       <p className="text-eyebrow text-muted-foreground -mt-1.5">
-        {card.footerLine}
+        {card.acceptByLine ?? card.footerLine}
       </p>
       {card.nudgeLine ? (
         <p className="text-meta font-medium">{card.nudgeLine}</p>
@@ -138,18 +163,10 @@ export function ChallengeCardBody({
   );
 }
 
-/** The card on its own hairline frame, for the post form's review. */
-export function ChallengeCardPreview({ card }: { card: ChallengeCardView }) {
-  return (
-    <div className="border-rule bg-paper p-4.5 flex flex-col gap-3.5 rounded-xl border">
-      <ChallengeCardBody card={card} />
-    </div>
-  );
-}
-
 /**
  * One Challenge in the Open feed; greyed when the viewer has no Team that may
- * propose. The whole card opens the detail; Accept opens it with the sheet up.
+ * propose, or accept a posted one. The whole card opens the detail; Accept
+ * opens it with the sheet up.
  */
 export function ChallengeCard({ card }: { card: ChallengeCardView }) {
   return (
@@ -160,7 +177,7 @@ export function ChallengeCard({ card }: { card: ChallengeCardView }) {
       )}
     >
       <Link
-        href={challengeHref(card.id)}
+        href={maidanChallengeHref(card.id)}
         aria-label={card.accessibilityLabel}
         className="absolute inset-0 outline-none"
       />

@@ -4,23 +4,26 @@ import {
   NEW_TEAM_PATH,
   TEAMS_PATH,
   newTeamPath,
-  postChallengePath,
+  teamInvitePath,
   teamPath,
 } from "./teams-model";
 
 describe("team paths", () => {
-  it("nests every Team route under the Challenges tab", () => {
-    expect(TEAMS_PATH).toBe("/challenges?tab=teams");
-    expect(NEW_TEAM_PATH).toBe("/challenges/teams/new");
-    expect(teamPath("t1")).toBe("/challenges/teams/t1");
+  it("lists the viewer's Teams on My team", () => {
+    expect(TEAMS_PATH).toBe("/maidan/team");
   });
 
-  it("opens the post form with the Team chosen", () => {
-    expect(postChallengePath("t1")).toBe("/challenges/new?team=t1");
+  it("nests a Team's own routes under the Maidan tab", () => {
+    expect(NEW_TEAM_PATH).toBe("/maidan/teams/new");
+    expect(teamPath("t1")).toBe("/maidan/teams/t1");
+  });
+
+  it("opens a Team with its invite sheet up", () => {
+    expect(teamInvitePath("t1")).toBe("/maidan/teams/t1?invite=1");
   });
 
   it("tags a new Team to a Group when one is given", () => {
-    expect(newTeamPath()).toBe("/challenges/teams/new");
-    expect(newTeamPath("g 1")).toBe("/challenges/teams/new?groupId=g%201");
+    expect(newTeamPath()).toBe("/maidan/teams/new");
+    expect(newTeamPath("g 1")).toBe("/maidan/teams/new?groupId=g%201");
   });
 });

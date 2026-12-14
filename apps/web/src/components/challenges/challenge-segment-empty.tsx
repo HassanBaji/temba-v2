@@ -1,27 +1,31 @@
 "use client";
 
+import Link from "next/link";
+
 import { useMessages } from "~/components/locale-provider";
 import { OtherSportMayHave } from "~/components/sport-context/other-sport-may-have";
 import { Button } from "~/components/ui/button";
 import { Hatch } from "~/components/ui/hatch";
+import { MAIDAN_TEAM_HREF } from "~/lib/maidan-paths";
 import type { Sport } from "@repo/domain/sport";
 
 /** Open and Mine with nothing in the active sport: a hatched row where its Challenges will list. */
 export function ChallengeSegmentEmpty({
   segment,
   sport,
-  onGoToTeams,
 }: {
   segment: "open" | "mine";
   sport: Sport;
-  onGoToTeams: () => void;
 }) {
   const m = useMessages();
-  const copy = m.challenge[segment];
   const title =
     segment === "open"
-      ? m.sportContext.noChallenges[sport]
+      ? m.maidan.versus.emptyTitle
       : m.sportContext.hubs.noChallengesOfYours[sport];
+  const copy =
+    segment === "open"
+      ? m.maidan.versus.emptyCopy[sport]
+      : m.challenge.mine.emptyCopy;
   return (
     <div className="border-rule p-4.5 space-y-4 rounded-xl border">
       <div className="flex items-center gap-3">
@@ -33,12 +37,16 @@ export function ChallengeSegmentEmpty({
       </div>
       <div className="space-y-2">
         <h2 className="text-title font-semibold">{title}</h2>
-        <p className="text-body text-muted-foreground">{copy.emptyCopy}</p>
-        <p className="text-body text-muted-foreground">{copy.untilThen}</p>
+        <p className="text-body text-muted-foreground">{copy}</p>
+        <p className="text-body text-muted-foreground">
+          {m.challenge[segment].untilThen}
+        </p>
         <OtherSportMayHave />
       </div>
-      <Button type="button" variant="outline" onClick={onGoToTeams}>
-        {m.challenge.goToTeams}
+      <Button asChild variant="outline" className="border-rule shadow-none">
+        <Link href={MAIDAN_TEAM_HREF}>
+          {m.maidan.sections.team.title[sport]}
+        </Link>
       </Button>
     </div>
   );

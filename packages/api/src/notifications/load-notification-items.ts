@@ -40,7 +40,10 @@ export type NotificationItem = {
   partner: NotificationPerson | null;
   team: { id: string; name: string | null; sport: string | null } | null;
   group: { id: string; name: string | null; sport: string | null } | null;
-  challenge: { id: string } | null;
+  /** `posted` when an Operator posted it with a set start (ADR-0125). */
+  challenge: { id: string; posted: boolean } | null;
+  /** The Challenge request a request Notification is about. */
+  challengeRequest: { id: string } | null;
   game: {
     id: string;
     name: string | null;
@@ -292,7 +295,8 @@ export async function loadNotificationItems(
       partner: { columns: { id: true, name: true, image: true } },
       team: { columns: { id: true, name: true, sport: true } },
       group: { columns: { id: true, name: true, sport: true } },
-      challenge: { columns: { id: true } },
+      challenge: { columns: { id: true, startsAt: true } },
+      challengeRequest: { columns: { id: true } },
       game: {
         columns: {
           id: true,
@@ -361,6 +365,7 @@ export async function loadNotificationItems(
       groupTierEvent,
       matchDispute,
       levelDispute,
+      challenge,
       game,
       recipientUserId,
       emailedAt,
@@ -372,6 +377,9 @@ export async function loadNotificationItems(
         ...item,
         actor: ANONYMOUS_ACTOR_TYPES.has(item.type) ? null : item.actor,
         actorIsRecipient: item.actor?.id === recipientUserId,
+        challenge: challenge
+          ? { id: challenge.id, posted: challenge.startsAt != null }
+          : null,
         game: game
           ? {
               id: game.id,

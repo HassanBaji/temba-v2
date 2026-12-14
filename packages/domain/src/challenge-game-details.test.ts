@@ -204,4 +204,92 @@ describe("challenge game details", () => {
       ),
     ).toBe("Confirmed by both teams");
   });
+
+  describe("a Challenge Temba posted", () => {
+    const input = {
+      sport: "football",
+      rated: true,
+      posted: true,
+      postedByTeamName: "Gooz FC",
+      postedAt: "2026-11-04T09:00:00.000Z",
+      proposedByTeamName: "Hidd United",
+      confirmedByName: "Hassan Haji",
+      confirmedByViewer: false,
+      venueName: "Fantasy FC",
+      courtName: "Pitch 1",
+      costLine: "1.500 BD each, pay at the venue",
+    };
+
+    it("says Temba posted it for the Team that asked, who accepted, and that Temba booked the pitch", () => {
+      expect(
+        challengeGameDetailsRows(input, "en")
+          .slice(0, 3)
+          .map((row) => [row.key, row.label, row.value]),
+      ).toEqual([
+        ["from", "From challenge", "Posted by Temba for Gooz FC, 4 Nov"],
+        ["accepted", "Accepted by", "Hassan Haji, Hidd United"],
+        ["place", "Pitch", "Fantasy FC, Pitch 1. Booked by Temba"],
+      ]);
+      expect(
+        challengeGameDetailsRows(
+          {
+            ...input,
+            postedAt: null,
+            confirmedByViewer: true,
+            venueName: null,
+            courtName: null,
+          },
+          "en",
+        )
+          .slice(0, 3)
+          .map((row) => row.value),
+      ).toEqual([
+        "Posted by Temba for Gooz FC",
+        "You, Hidd United",
+        "Booked by Temba",
+      ]);
+      expect(
+        challengeGameDetailsRows(input, "en").map((row) => row.key),
+      ).toEqual(["from", "accepted", "place", "cost", "counts"]);
+    });
+
+    it("writes the same rows in Arabic", () => {
+      expect(
+        challengeGameDetailsRows({ ...input, courtName: null }, "ar")
+          .slice(0, 3)
+          .map((row) => [row.label, row.value]),
+      ).toEqual([
+        ["من التحدي", `نشره تمبا بطلب من ${isolate("Gooz FC")}، 4 نوفمبر`],
+        ["قبله", `${isolate("Hassan Haji")}، ${isolate("Hidd United")}`],
+        ["الملعب", "Fantasy FC. حجزه تمبا"],
+      ]);
+    });
+
+    it("ends the hero line with the booking, not a confirmation nobody gave", () => {
+      expect(
+        challengeHeroSubLine(
+          {
+            pitchName: "Pitch 1",
+            sideSize: 6,
+            windowStart: "2026-11-14T16:00:00.000Z",
+            windowEnd: "2026-11-14T17:30:00.000Z",
+            posted: true,
+          },
+          "en",
+        ),
+      ).toBe("Pitch 1, 6-a-side, 90 min. Booked by Temba");
+      expect(
+        challengeHeroSubLine(
+          {
+            pitchName: null,
+            sideSize: null,
+            windowStart: null,
+            windowEnd: null,
+            posted: true,
+          },
+          "ar",
+        ),
+      ).toBe("حجزه تمبا");
+    });
+  });
 });

@@ -70,7 +70,8 @@ function productDayKey(date: Date) {
   return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 }
 
-function productWeekday(date: Date) {
+/** The weekday a moment falls on where the Games are played, not where the server runs. */
+export function productWeekday(date: Date) {
   const { year, month, day } = zonedParts(date);
   const sundayFirst = new Date(Date.UTC(year, month - 1, day)).getUTCDay();
   return CHALLENGE_WEEKDAYS[(sundayFirst + 6) % 7];

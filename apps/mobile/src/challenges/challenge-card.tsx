@@ -6,7 +6,6 @@ import { Pressable, View } from "react-native";
 import { useMessages } from "../i18n/locale-provider";
 import { Hatch } from "../primitives/hatch";
 import { InitialsTile } from "../primitives/initials-tile";
-import { Surface } from "../primitives/surface";
 import { useTonePalette } from "../primitives/surface-context";
 import { Text } from "../primitives/text";
 
@@ -82,59 +81,44 @@ export function ChallengeLines({ card }: { card: ChallengeCardView }) {
   );
 }
 
-/**
- * Accept beside the venues. With `onPress` it opens the detail with the
- * Accept sheet up; without (the review preview) it is drawn only.
- */
-function AcceptMark({ onPress }: { onPress?: () => void }) {
+/** Accept beside the venues: it opens the detail with the Accept sheet up. */
+function AcceptMark({ onPress }: { onPress: () => void }) {
   const m = useMessages();
   const palette = useTonePalette();
-  const style = {
-    height: 36,
-    paddingHorizontal: 16,
-    borderRadius: radii.md,
-    backgroundColor: palette.control,
-    justifyContent: "center" as const,
-  };
-  const label = (
-    <Text size="meta" weight="semibold" style={{ color: palette.onControl }}>
-      {m.challenge.accept.cta}
-    </Text>
-  );
-  if (!onPress) {
-    return (
-      <View
-        accessibilityElementsHidden
-        importantForAccessibility="no-hide-descendants"
-        style={style}
-      >
-        {label}
-      </View>
-    );
-  }
   return (
     <Pressable
       accessibilityRole="button"
       hitSlop={6}
       onPress={onPress}
-      style={({ pressed }) => [style, { opacity: pressed ? 0.8 : 1 }]}
+      style={({ pressed }) => ({
+        height: 36,
+        paddingHorizontal: 16,
+        borderRadius: radii.md,
+        backgroundColor: palette.control,
+        justifyContent: "center",
+        opacity: pressed ? 0.8 : 1,
+      })}
     >
-      {label}
+      <Text size="meta" weight="semibold" style={{ color: palette.onControl }}>
+        {m.challenge.accept.cta}
+      </Text>
     </Pressable>
   );
 }
 
 /**
  * The design card's body: the Team Level letter beside the Team, the seats,
- * days, note, venues with Accept, and the proposals line. In a preview
- * (`card.preview`) Accept is drawn the same and does nothing.
+ * days, note, venues with Accept, and the proposals line. On a Challenge
+ * Temba posted the view puts the set terms on the same lines: the start for
+ * the days, the Venue and Court for the venues, the price and the hour it
+ * closes for the proposals; the Format stays on the sport line.
  */
-export function ChallengeCardBody({
+function ChallengeCardBody({
   card,
   onAccept,
 }: {
   card: ChallengeCardView;
-  onAccept?: () => void;
+  onAccept: () => void;
 }) {
   const palette = useTonePalette();
   return (
@@ -199,11 +183,7 @@ export function ChallengeCardBody({
             {card.venuesLine}
           </Text>
         </View>
-        {card.canAccept || card.preview ? (
-          <AcceptMark
-            onPress={card.canAccept && !card.preview ? onAccept : undefined}
-          />
-        ) : null}
+        {card.canAccept ? <AcceptMark onPress={onAccept} /> : null}
       </View>
       <Text size="eyebrow" tone="muted" style={{ marginTop: -6 }}>
         {card.footerLine}
@@ -219,15 +199,6 @@ export function ChallengeCardBody({
         </Text>
       ) : null}
     </View>
-  );
-}
-
-/** The card on its own hairline frame, for the post form's review. */
-export function ChallengeCardPreview({ card }: { card: ChallengeCardView }) {
-  return (
-    <Surface padded={false} style={{ padding: spacing.compact }}>
-      <ChallengeCardBody card={card} />
-    </Surface>
   );
 }
 

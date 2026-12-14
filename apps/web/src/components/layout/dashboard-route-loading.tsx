@@ -15,12 +15,14 @@ import {
   pageHidesMobileTopBar,
   titleFromPath,
 } from "~/lib/dashboard-paths";
+import { MAIDAN_HREF, MAIDAN_VERSUS_HREF } from "~/lib/maidan-paths";
 
 /** The pages whose header carries the Sport context's sport above the title. */
 const SPORT_HUB_PATHS = [
   "/dashboard/games",
   "/dashboard/groups",
-  "/dashboard/challenges",
+  MAIDAN_HREF,
+  MAIDAN_VERSUS_HREF,
 ];
 
 function isGameDetailPath(pathname: string) {

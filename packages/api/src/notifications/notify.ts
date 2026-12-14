@@ -33,6 +33,7 @@ export type NotifyArgs = {
   gameId?: string | null;
   levelOverrideId?: string | null;
   challengeId?: string | null;
+  challengeRequestId?: string | null;
   groupTierEventId?: string | null;
   matchDisputeId?: string | null;
   levelDisputeId?: string | null;
@@ -104,6 +105,7 @@ export async function notify(
     gameId: args.gameId ?? null,
     levelOverrideId: args.levelOverrideId ?? null,
     challengeId: args.challengeId ?? null,
+    challengeRequestId: args.challengeRequestId ?? null,
     groupTierEventId: args.groupTierEventId ?? null,
     matchDisputeId: args.matchDisputeId ?? null,
     levelDisputeId: args.levelDisputeId ?? null,

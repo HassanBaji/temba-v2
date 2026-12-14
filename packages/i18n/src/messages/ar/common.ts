@@ -58,6 +58,7 @@ export const common = {
   home: "الرئيسية",
   games: "المباريات",
   challenges: "التحديات",
+  maidan: "الميدان",
   book: "حجز",
   groups: "المجموعات",
   profile: "الملف الشخصي",

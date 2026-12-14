@@ -21,6 +21,7 @@ import {
   venues,
 } from "@repo/db/schema";
 import { createPgliteDb, type TestDatabase } from "@repo/db/testing";
+import { postedChallengeClosesAt } from "@repo/domain/challenge-request";
 
 import { type db } from "#src/db";
 
@@ -228,6 +229,52 @@ export async function addOpenChallenge(
       })),
     );
   }
+  return challenge!;
+}
+
+/**
+ * A Challenge an Operator posted, written straight to the table: a set Venue
+ * and start, its one Venue row, open until an hour before the start.
+ */
+export async function addPostedChallenge(
+  database: TestDatabase,
+  args: {
+    teamId: string;
+    postedBy: string;
+    sport: "padel" | "football";
+    venueId: string;
+    courtId?: string | null;
+    startsAt: Date;
+    postedAt?: Date;
+    sideSize?: number | null;
+    levelMinTenths?: number | null;
+    levelMaxTenths?: number | null;
+    pricePerPlayerFils?: number | null;
+  },
+) {
+  const postedAt = args.postedAt ?? new Date();
+  const [challenge] = await database
+    .insert(challenges)
+    .values({
+      teamId: args.teamId,
+      sport: args.sport,
+      postedBy: args.postedBy,
+      sideSize: args.sideSize ?? null,
+      levelMinTenths: args.levelMinTenths ?? null,
+      levelMaxTenths: args.levelMaxTenths ?? null,
+      durationMinutes: args.sport === "padel" ? 90 : 60,
+      venueId: args.venueId,
+      courtId: args.courtId ?? null,
+      startsAt: args.startsAt,
+      pricePerPlayerFils: args.pricePerPlayerFils ?? null,
+      expiresAt: postedChallengeClosesAt(args.startsAt),
+      createdAt: postedAt,
+      updatedAt: postedAt,
+    })
+    .returning();
+  await database
+    .insert(challengeVenues)
+    .values({ challengeId: challenge!.id, venueId: args.venueId, rank: 0 });
   return challenge!;
 }
 

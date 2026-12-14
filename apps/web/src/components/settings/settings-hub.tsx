@@ -7,6 +7,7 @@ import {
   CalendarClock,
   FileText,
   Flag,
+  Inbox,
   KeyRound,
   Mail,
   MailCheck,
@@ -46,6 +47,7 @@ import { bandInText, displayBand } from "~/components/you/you-format";
 import { usePendingInviteCount } from "~/hooks/use-pending-invite-count";
 import { toastGlobalFormError } from "~/lib/form-mutation-error";
 import { OPERATOR_DISPUTES_HREF } from "~/lib/dashboard-paths";
+import { MAIDAN_TEAM_HREF, OPERATOR_REQUESTS_HREF } from "~/lib/maidan-paths";
 import { profileTaskHref } from "~/lib/onboarding-step";
 import { cn } from "~/lib/utils";
 import { activeVenueCountLabel } from "@repo/domain/active-venue-count";
@@ -485,7 +487,7 @@ export function SettingsHub() {
           <div className="flex min-w-0 flex-col gap-7">
             <SettingsSection eyebrow={copy.peopleAndBookings}>
               <SettingsLinkRow
-                href="/dashboard/teams"
+                href={MAIDAN_TEAM_HREF}
                 icon={<Users {...iconProps} />}
                 title={copy.teams}
                 subtitle={copy.teamsSub}
@@ -537,6 +539,12 @@ export function SettingsHub() {
                   icon={<Flag {...iconProps} />}
                   title={m.rating.dispute.operator.title}
                   subtitle={m.rating.dispute.operator.settingsSubtitle}
+                />
+                <SettingsLinkRow
+                  href={OPERATOR_REQUESTS_HREF}
+                  icon={<Inbox {...iconProps} />}
+                  title={m.challengeRequest.operator.title}
+                  subtitle={m.maidan.needsYou.operatorLine}
                 />
               </SettingsSection>
             ) : null}

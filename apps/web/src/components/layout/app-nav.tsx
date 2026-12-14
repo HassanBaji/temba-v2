@@ -1,9 +1,10 @@
 import { CircleUser, House, Swords, Users } from "lucide-react";
 
 import type { Messages } from "@repo/i18n/messages";
+import { MAIDAN_HREF } from "~/lib/maidan-paths";
 import { Field } from "../ui/icons/field";
 
-export type AppNavSlot = "home" | "games" | "groups" | "challenges" | "you";
+export type AppNavSlot = "home" | "games" | "maidan" | "groups" | "you";
 
 export type AppNavItem = {
   title: string;
@@ -11,6 +12,10 @@ export type AppNavItem = {
   icon: React.ReactNode;
   match: "exact" | "prefix";
   slot: AppNavSlot;
+  /** Drawn as a solid block on every page, whichever item is active (ADR-0126). */
+  marked?: boolean;
+  /** Other parts of the site that belong to this item: a page under one lights it too. */
+  alsoUnder?: readonly string[];
 };
 
 export function appNavItems(m: Messages): AppNavItem[] {
@@ -37,18 +42,20 @@ export function appNavItems(m: Messages): AppNavItem[] {
       slot: "games",
     },
     {
+      title: m.common.maidan,
+      href: MAIDAN_HREF,
+      icon: <Swords className="size-[21px]" aria-hidden="true" />,
+      match: "prefix",
+      slot: "maidan",
+      marked: true,
+      alsoUnder: ["/dashboard/teams"],
+    },
+    {
       title: m.common.groups,
       href: "/dashboard/groups",
       icon: <Users className="size-[21px]" aria-hidden="true" />,
       match: "prefix",
       slot: "groups",
-    },
-    {
-      title: m.common.challenges,
-      href: "/dashboard/challenges",
-      icon: <Swords className="size-[21px]" aria-hidden="true" />,
-      match: "prefix",
-      slot: "challenges",
     },
     {
       title: m.common.profile,
@@ -64,5 +71,7 @@ export function isNavItemActive(pathname: string, item: AppNavItem) {
   if (item.match === "exact") {
     return pathname === item.href;
   }
-  return pathname === item.href || pathname.startsWith(`${item.href}/`);
+  return [item.href, ...(item.alsoUnder ?? [])].some(
+    (href) => pathname === href || pathname.startsWith(`${href}/`),
+  );
 }

@@ -1,7 +1,7 @@
-import { challengesTabQuery } from "@repo/domain/challenges-tab";
 import { gamesHubTabQuery } from "@repo/domain/games-hub-tab";
 import { isSport } from "@repo/domain/sport";
 
+import { challengePath, MINE_PATH } from "../challenges/challenges-model";
 import {
   footballPickRoomPath,
   gamePath,
@@ -9,7 +9,9 @@ import {
   gameRatePath,
 } from "../games/games-model";
 import { groupTierHistoryPath } from "../groups/groups-model";
+import { requestsPath } from "../maidan/maidan-model";
 import { ratingHistoryPath, ratingsPath } from "../profile/ratings-path";
+import { TEAMS_PATH } from "../teams/teams-model";
 
 const GROUP_TYPES = new Set(["group_member_joined", "tier_band_changed"]);
 
@@ -74,12 +76,24 @@ const CHALLENGE_TYPES = new Set([
   "challenge_rematch_nudge",
 ]);
 
-/** Where a Notification opens in the App; the web mapping, on mobile routes. */
+const REQUEST_TYPES = new Set([
+  "challenge_request_agreed",
+  "challenge_request_suggested",
+  "challenge_request_declined",
+  "challenge_request_expired",
+]);
+
+/**
+ * Where a Notification opens in the App; the web mapping, on mobile routes.
+ * What an Operator is told about a Challenge request opens nothing here: the
+ * queue is on the web.
+ */
 export function notificationPath(item: {
   type: string;
   group: { id: string } | null;
   game?: { id: string; sport?: string | null } | null;
   challenge?: { id: string } | null;
+  challengeRequest?: { id: string } | null;
   levelSet?: { sport?: string | null } | null;
 }): string | null {
   const levelSport = item.levelSet?.sport;
@@ -116,13 +130,21 @@ export function notificationPath(item: {
     return gamePath(item.game.id);
   }
   if (item.type === "team_invite_received") {
-    return `/challenges${challengesTabQuery("teams")}`;
+    return TEAMS_PATH;
   }
   if (item.challenge && CHALLENGE_TYPES.has(item.type)) {
-    return `/challenges/${item.challenge.id}`;
+    return challengePath(item.challenge.id);
   }
   if (item.type === "challenge_expired") {
-    return `/challenges${challengesTabQuery("mine")}`;
+    return MINE_PATH;
+  }
+  if (REQUEST_TYPES.has(item.type)) {
+    return requestsPath(item.challengeRequest?.id);
+  }
+  if (item.type === "challenge_request_posted") {
+    return item.challenge
+      ? challengePath(item.challenge.id)
+      : requestsPath(item.challengeRequest?.id);
   }
   if (item.type === "history_linked") {
     return `/games${gamesHubTabQuery("history")}`;

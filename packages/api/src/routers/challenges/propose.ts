@@ -55,7 +55,8 @@ function refuse(message: string): never {
  * Format's side (padel: both players), Team Level inside the Level wanted,
  * one pending per Team; a start an hour to 30 days ahead at a Venue with the
  * sport, and a Court on that Venue if one is named. Pending for 48 hours; the
- * posting Team is told.
+ * posting Team is told. A posted Challenge has a set time and is accepted
+ * instead.
  */
 export async function proposeOnChallenge(
   database: DbClient,
@@ -85,6 +86,9 @@ export async function proposeOnChallenge(
       const pending = pendingRows.filter((row) => isProposalPending(row, now));
       if (!isChallengeOpen(challenge, now, pending.length > 0)) {
         refuse(m.errors.notOpen);
+      }
+      if (challenge.startsAt) {
+        refuse(m.errors.postedHasSetTime);
       }
 
       const team = (await loadViewerTeams(tx, args.userId)).find(

@@ -22,21 +22,25 @@ type DbClient = typeof db;
  * Proposal each already has here, for Change proposal), Venues with the sport
  * (the Challenge's preferred ones first) and their Courts, and the suggested
  * slots from the Challenge's days and timings plus its exact slots. Each
- * Team carries its face (sport, Team Level, Roster) for the Team cards.
+ * Team carries its face (sport, Team Level, Roster) for the Team cards. A
+ * posted Challenge has nothing to propose and is refused.
  */
 export async function listProposeOptions(
   database: DbClient,
   args: { challengeId: string; userId: string; now?: Date; locale?: Locale },
 ) {
   const now = args.now ?? new Date();
+  const m = messagesFor(args.locale ?? DEFAULT_LOCALE).challenge;
   const row = await database.query.challenges.findFirst({
     where: eq(challenges.id, args.challengeId),
   });
   if (!row) {
+    throw new TRPCError({ code: "NOT_FOUND", message: m.detail.notFound });
+  }
+  if (row.startsAt) {
     throw new TRPCError({
-      code: "NOT_FOUND",
-      message: messagesFor(args.locale ?? DEFAULT_LOCALE).challenge.detail
-        .notFound,
+      code: "BAD_REQUEST",
+      message: m.errors.postedHasSetTime,
     });
   }
   const [card] = await loadChallengeCards(database, [row], {

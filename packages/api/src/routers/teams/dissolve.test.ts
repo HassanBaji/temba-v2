@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 
-import { games, matches, teams } from "@repo/db/schema";
+import { challengeRequests, games, matches, teams } from "@repo/db/schema";
 import { messagesFor } from "@repo/i18n/messages";
 
 import {
@@ -74,6 +74,74 @@ describe("teams.dissolve with Challenges", () => {
       });
       await dissolve(db, { teamId: match.seef.id, userId: match.poster.ali });
       expect(await teamExists(database, match.seef.id)).toBe(false);
+    });
+  });
+
+  it("refuses while the Team has a Challenge request with Temba, and dissolves once it is withdrawn or out of time", async () => {
+    await withDb(async ({ database, db }) => {
+      const now = new Date();
+      const match = await padelMatchup(database, now);
+      const [request] = await database
+        .insert(challengeRequests)
+        .values({
+          teamId: match.riffa.id,
+          sport: "padel",
+          status: "booking",
+          requestedBy: match.proposer.rafi,
+          venueId: match.venue.id,
+          startsAt: new Date(now.getTime() + 72 * HOUR),
+          durationMinutes: 90,
+        })
+        .returning({ id: challengeRequests.id });
+
+      const attempt = (at: Date) =>
+        refusal(
+          dissolve(db, {
+            teamId: match.riffa.id,
+            userId: match.proposer.rafi,
+            now: at,
+          }),
+        );
+      expect(await attempt(now)).toEqual({
+        code: "BAD_REQUEST",
+        message: blocked.challengeRequest,
+      });
+
+      await dissolve(db, {
+        teamId: match.riffa.id,
+        userId: match.proposer.rafi,
+        now: new Date(now.getTime() + 71 * HOUR + 30 * 60 * 1000),
+      });
+      expect(await teamExists(database, match.riffa.id)).toBe(false);
+      expect(
+        await database.query.challengeRequests.findFirst({
+          where: eq(challengeRequests.id, request!.id),
+          columns: { id: true },
+        }),
+      ).toBeUndefined();
+    });
+  });
+
+  it("dissolves a Team whose Challenge request is closed", async () => {
+    await withDb(async ({ database, db }) => {
+      const now = new Date();
+      const match = await padelMatchup(database, now);
+      await database.insert(challengeRequests).values({
+        teamId: match.riffa.id,
+        sport: "padel",
+        status: "withdrawn",
+        requestedBy: match.proposer.rafi,
+        venueId: match.venue.id,
+        startsAt: new Date(now.getTime() + 72 * HOUR),
+        durationMinutes: 90,
+        withdrawnAt: now,
+      });
+
+      await dissolve(db, {
+        teamId: match.riffa.id,
+        userId: match.proposer.rafi,
+      });
+      expect(await teamExists(database, match.riffa.id)).toBe(false);
     });
   });
 

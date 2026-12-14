@@ -113,7 +113,6 @@ export function ChallengeOpenSegment({
   onFilter,
   onClearFilters,
   onRetry,
-  onGoToTeams,
 }: {
   board: Board | undefined;
   sport: Sport;
@@ -123,7 +122,6 @@ export function ChallengeOpenSegment({
   onFilter: (key: BoardFilterKey, value: string | null) => void;
   onClearFilters: () => void;
   onRetry: () => void;
-  onGoToTeams: () => void;
 }) {
   const m = useMessages();
   const locale = useLocale();
@@ -142,13 +140,7 @@ export function ChallengeOpenSegment({
   }
   const filtered = boardHasFilters(filters);
   if (board.challenges.length === 0 && !filtered) {
-    return (
-      <ChallengeSegmentEmpty
-        segment="open"
-        sport={sport}
-        onGoToTeams={onGoToTeams}
-      />
-    );
+    return <ChallengeSegmentEmpty segment="open" sport={sport} />;
   }
   const now = new Date();
   return (
@@ -190,7 +182,7 @@ export function ChallengeOpenSegment({
             ))}
           </ul>
           <p className="text-eyebrow text-muted-foreground mt-2.5 leading-normal">
-            {m.challenge.tab.openFootnote}
+            {m.maidan.versus.footnote[sport]}
           </p>
         </div>
       )}

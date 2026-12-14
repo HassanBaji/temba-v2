@@ -44,6 +44,35 @@ export function challengesSegments(counts: ChallengesCounts, locale: Locale) {
   });
 }
 
+/** Versus (ADR-0125) keeps the board and Mine; Teams moved to My team. */
+export const VERSUS_TABS = ["open", "mine"] as const;
+
+export type VersusTab = (typeof VERSUS_TABS)[number];
+
+export function versusTabFromQuery(tab: string | null | undefined): VersusTab {
+  return tab === "mine" ? "mine" : "open";
+}
+
+export function versusTabQuery(tab: VersusTab) {
+  return tab === "open" ? "" : `?tab=${tab}`;
+}
+
+export type VersusCounts = Record<VersusTab, number | null>;
+
+/** Open and Mine in order; a count shows once it is known, zero included. */
+export function versusSegments(counts: VersusCounts, locale: Locale) {
+  const m = messagesFor(locale).challenge.segments;
+  return VERSUS_TABS.map((key) => {
+    const count = counts[key];
+    return {
+      key,
+      label: m[key],
+      count,
+      accessibilityLabel: count == null ? m[key] : m.withCount(m[key], count),
+    };
+  });
+}
+
 export type ChallengeTeamRowInput = TeamCardInput & {
   members: { name: string; image?: string | null; you?: boolean }[];
   rivalCount?: number;

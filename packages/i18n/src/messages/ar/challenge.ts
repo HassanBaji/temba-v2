@@ -108,7 +108,7 @@ export const challenge = {
         "الفرق لك، لا للمجموعة. يمكن أن يكون للمجموعة فريق، لكن الفريق يحتفظ بسجله وخصومه.",
       emptyTitle: "ليس لديك فريق بعد",
       emptyCopy:
-        "الفريق ينشر التحديات ويقبلها، ويحتفظ بسجل، ويجمع الخصوم. فرق البادل لاعبان؛ وفرق كرة القدم من خمسة إلى سبعة.",
+        "الفريق يطلب التحديات من تمبا ويقبلها، ويحتفظ بسجل، ويجمع الخصوم. فرق البادل لاعبان؛ وفرق كرة القدم من خمسة إلى سبعة.",
       untilThen: "حتى ذلك الحين",
       browse:
         "يمكنك تصفّح التحديات المفتوحة. قبول أحدها يطلب منك إنشاء فريق أولًا.",
@@ -118,7 +118,7 @@ export const challenge = {
   open: {
     emptyTitle: "لا تحديات مفتوحة بعد",
     emptyCopy:
-      "تنشر الفرق تحديًا هنا عندما تبحث عن منافس: المستوى المطلوب، وأين ومتى تحب أن تلعب.",
+      "ينشر تمبا تحديًا هنا بعد أن يطلبه فريق: اليوم والوقت والملعب والمستوى المطلوب.",
     untilThen: "حتى ذلك الحين، جهّز فريقك.",
     filteredEmptyTitle: "لا تحديات مطابقة",
     filteredEmptyCopy: "جرّب رياضة أو مستوى أو منطقة أو يومًا آخر.",
@@ -152,7 +152,7 @@ export const challenge = {
     joinA11y: (team: string) => `انضم إلى ${isolate(team)}`,
     createTeam: "إنشاء فريق",
     emptyTitle: "لا فريق بعد",
-    emptyCopy: "الفرق لك، لا للمجموعة. أنشئ فريقًا لتنشر التحديات وتحتفظ بسجل.",
+    emptyCopy: "الفرق لك، لا للمجموعة. أنشئ فريقًا لتطلب التحديات وتحتفظ بسجل.",
     createFirst: "أنشئ فريقًا",
     createFromGroup: (group: string) => `أنشئ من ${isolate(group)}`,
     lineSeparator: ". ",
@@ -234,6 +234,7 @@ export const challenge = {
       padel: "تحتاج إلى فريق بادل لتقدّم عرضًا",
       football: "تحتاج إلى فريق كرة قدم لتقدّم عرضًا",
     },
+    notActing: "قائد فريقك هو من يقدّم العرض",
     rosterShort: (side: string) => `قائمة فريقك لا تكفي لمباراة ${side}`,
     padelIncomplete: "فريق البادل يحتاج إلى اللاعبَين",
     levelOutside: "مستوى فريقك خارج المستوى المطلوب",
@@ -252,7 +253,7 @@ export const challenge = {
     chip: (name: string, value: string) => `${name}: ${value}`,
   },
   post: {
-    cta: "انشر تحديًا",
+    cta: "اطلب تحديًا",
     title: "تحدٍّ جديد",
     noTeamsTitle: "لا يمكن لأي من فرقك النشر الآن",
     noTeamsCopy:
@@ -388,6 +389,9 @@ export const challenge = {
     nudgeSport: "أرسله إلى فريق من الرياضة نفسها",
     nudgeNotPlayed: "يمكنك إرساله مباشرة فقط إلى فريق لعبتم ضده",
     notOpen: "هذا التحدي لم يعد مفتوحًا",
+    postedByTemba: "تمبا ينشر التحديات الآن. اطلب تحديًا من الميدان.",
+    postedHasSetTime: "لهذا التحدي وقت محدد. اقبله مباشرة.",
+    notPosted: "هذا التحدي يستقبل العروض. اقترح وقتًا.",
     pickVenue: "اختر ملعبًا",
     pickSlot: "اختر وقتًا",
     slotTooSoon: "اختر وقتًا بعد ساعة على الأقل",
@@ -398,6 +402,7 @@ export const challenge = {
     proposalNotPending: "هذا العرض لم يعد معلّقًا",
     confirmOwnProposal:
       "أنت تمثّل الفريقين، لذا على الفريق الآخر تأكيد هذا العرض",
+    acceptOwnChallenge: "أنت تمثّل الفريقين، لذا على شخص آخر قبول هذا التحدي",
     changeLimit: (max: number) =>
       plural("ar", max, {
         zero: "لا يمكن تغيير العرض. اسحبه وأرسل عرضًا جديدًا.",
@@ -487,7 +492,7 @@ export const challenge = {
     day: "اليوم",
     time: "البداية",
     noSlots:
-      "لم يبقَ وقت مقترح خلال الأسبوعين القادمين. اطلب من الفريق النشر من جديد.",
+      "لم يبقَ وقت مقترح خلال الأسبوعين القادمين. اطلب من الفريق أن يطلب تحديًا جديدًا.",
     price: "السعر للفرد",
     priceHint: "اختياري. يظهر في المباراة كتكلفة على كل لاعب.",
     pricePlaceholder: "1.500",
@@ -497,6 +502,40 @@ export const challenge = {
     footer: "لديهم 48 ساعة للتأكيد.",
     errorTitle: "تعذّر تحميل خياراتك",
     noTeams: "لا يمكن لأي من فرقك تقديم عرض على هذا التحدي",
+  },
+  posted: {
+    acceptBy: (when: string) => `القبول حتى ${when}`,
+    status: (when: string) => `تحدٍّ مفتوح، القبول حتى ${when}`,
+    onBoard: {
+      football: "على اللوحة. أول فريق يقبله يلعب ضدكم.",
+      padel: "على اللوحة. أول ثنائي يقبله يلعب ضدكما.",
+    },
+    firstToAccept: {
+      football: "أول فريق يقبل يلعب",
+      padel: "أول ثنائي يقبل يلعب",
+    },
+    byTemba: (day: string) => `${day}، نشره تمبا`,
+    rows: {
+      when: "الموعد",
+      venue: "الملعب",
+      format: "الصيغة",
+      price: "السعر",
+    },
+    noTeam: {
+      football: "تحتاج إلى فريق كرة قدم لتقبل",
+      padel: "تحتاج إلى ثنائي بادل لتقبل",
+    },
+    notActing: "قائد فريقك هو من يقبل التحدي",
+    accept: {
+      title: (team: string) => `تلعبون ضد ${isolate(team)}؟`,
+      description: {
+        football:
+          "تُنشأ المباراة والفريقان فيها. وتُحتسب لمستوى Temba بعد أن يؤكّد أحدٌ من كل فريق النتيجة.",
+        padel: "تُنشأ المباراة والثنائيان فيها.",
+      },
+      team: { football: "فريقك", padel: "ثنائيك" },
+      confirm: "اقبل، واجعلها مباراة",
+    },
   },
   detail: {
     title: "التحدي",
@@ -516,7 +555,7 @@ export const challenge = {
     withdrawConfirm: {
       title: "تسحب هذا التحدي؟",
       description:
-        "سيغادر لوحة التحديات المفتوحة. يمكنك نشر تحدٍّ جديد في أي وقت.",
+        "سيغادر لوحة التحديات المفتوحة. يمكنك أن تطلب من تمبا تحديًا آخر في أي وقت.",
       confirm: "اسحب",
     },
     withdrawn: "سُحب التحدي",
@@ -530,6 +569,7 @@ export const challenge = {
       place: (venue: string, court: string) =>
         `${isolate(venue)}، ${isolate(court)}`,
       bookYourselves: "احجزوه بأنفسكم",
+      bookedByTemba: "حجزه تمبا",
       cost: "التكلفة",
       costEach: (amount: string) => `${amount} للفرد، الدفع في الملعب`,
       costSplit: "تُقسم على أربعة، الدفع في الملعب",
@@ -629,6 +669,10 @@ export const challenge = {
     fromChallenge: "من التحدي",
     postedBy: (team: string) => `نشره ${isolate(team)}`,
     postedByOn: (team: string, day: string) => `نشره ${isolate(team)}، ${day}`,
+    postedByTembaFor: (team: string) => `نشره تمبا بطلب من ${isolate(team)}`,
+    postedByTembaForOn: (team: string, day: string) =>
+      `نشره تمبا بطلب من ${isolate(team)}، ${day}`,
+    acceptedBy: "قبله",
     proposedBy: "اقترحه",
     proposedConfirmed: (team: string, confirmer: string) =>
       `${isolate(team)}، وأكّده ${isolate(confirmer)}`,
@@ -660,6 +704,7 @@ export const challenge = {
             }),
       proposalSent: (team: string) => `أُرسل العرض، بانتظار ${isolate(team)}`,
       confirmed: "تأكّد، وصار مباراة",
+      accepted: "قُبل، وصار مباراة",
     },
     versus: "ضد",
     opponentName: "فريقك؟",
@@ -770,6 +815,8 @@ export const challenge = {
       viewGame: "اعرض المباراة",
       proposedBy: "اقترحه",
       confirmedBy: "أكّده",
+      requestedBy: "طلبه",
+      acceptedBy: "قبله",
       you: "أنت",
       byTeam: (name: string, team: string) =>
         `${isolate(name)}، ${isolate(team)}`,

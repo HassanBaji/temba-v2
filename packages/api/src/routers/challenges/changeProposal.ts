@@ -52,7 +52,8 @@ const TEAM_COLUMNS = {
 /**
  * Replace a pending Proposal's Venue, Court, start and price in place, up to
  * `PROPOSAL_MAX_CHANGES` times. The 48 hours start again, the expiry job
- * moves with them, and the posting Team is told again.
+ * moves with them, and the posting Team is told again. Never on a posted
+ * Challenge, whose time is set.
  */
 export async function changeProposal(
   database: DbClient,
@@ -90,6 +91,12 @@ export async function changeProposal(
     }
     if (challenge?.status !== "open") {
       throw new TRPCError({ code: "BAD_REQUEST", message: m.errors.notOpen });
+    }
+    if (challenge.startsAt) {
+      throw new TRPCError({
+        code: "BAD_REQUEST",
+        message: m.errors.postedHasSetTime,
+      });
     }
     if (proposal.changeCount >= PROPOSAL_MAX_CHANGES) {
       throw new TRPCError({

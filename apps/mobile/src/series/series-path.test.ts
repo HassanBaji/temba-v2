@@ -17,10 +17,10 @@ describe("seriesPath", () => {
     );
   });
 
-  it("stays in the Challenges tab from a Player profile", () => {
-    expect(
-      seriesPath(["(app)", "challenges", "players", "[userId]"], SERIES),
-    ).toBe(`/challenges/series/${SERIES}`);
+  it("stays in the Maidan tab from a Player profile", () => {
+    expect(seriesPath(["(app)", "maidan", "players", "[userId]"], SERIES)).toBe(
+      `/maidan/series/${SERIES}`,
+    );
   });
 
   it("stays in the Profile tab from the player's own profile", () => {

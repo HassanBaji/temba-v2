@@ -199,6 +199,7 @@ async function challengeGameDetails(
       teamId: true,
       createdAt: true,
       confirmedProposalId: true,
+      startsAt: true,
     },
   });
   if (!challenge) {
@@ -314,6 +315,7 @@ async function challengeGameDetails(
 
   return {
     id: challenge.id,
+    posted: challenge.startsAt != null,
     postedByTeamId: challenge.teamId,
     postedByTeamName: names.get(challenge.teamId) ?? null,
     postedAt: challenge.createdAt,

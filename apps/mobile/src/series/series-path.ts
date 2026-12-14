@@ -1,7 +1,7 @@
 const TAB_PREFIX: Record<string, string> = {
   "(home)": "",
   games: "/games",
-  challenges: "/challenges",
+  maidan: "/maidan",
   groups: "/groups",
   profile: "/profile",
 };

@@ -12,8 +12,6 @@ import {
   Swords,
   Users,
 } from "lucide-react-native";
-import type { ComponentType } from "react";
-import type { ColorValue } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useMessages } from "../i18n/locale-provider";
@@ -22,22 +20,18 @@ import { Text } from "../primitives/text";
 import { useColors } from "../theme/theme-provider";
 import { FieldIcon } from "./field-icon";
 import {
+  MARKED_TAB,
   stackMissingRoot,
   tabBarHidden,
   type TabSlot,
   visibleTabs,
 } from "./tab-list";
-
-type TabIcon = ComponentType<{
-  size: number;
-  color: ColorValue;
-  strokeWidth?: number;
-}>;
+import { TabMark, type TabIcon } from "./tab-mark";
 
 const ICONS: Record<TabSlot, TabIcon> = {
   home: House,
   games: FieldIcon,
-  challenges: Swords,
+  maidan: Swords,
   book: CalendarCheck,
   groups: Users,
   profile: CircleUser,
@@ -46,7 +40,7 @@ const ICONS: Record<TabSlot, TabIcon> = {
 const ROUTES: Record<TabSlot, string> = {
   home: "(home)",
   games: "games",
-  challenges: "challenges",
+  maidan: "maidan",
   book: "book",
   groups: "groups",
   profile: "profile",
@@ -66,6 +60,9 @@ export function AppTabs() {
         headerShown: false,
         tabBarActiveTintColor: colors.ink,
         tabBarInactiveTintColor: colors.muted,
+        // The marked tab's block stands on its label, so the label stays under
+        // the icon on wide screens too, where it would move beside it.
+        tabBarLabelPosition: "below-icon",
         tabBarStyle: tabBarHidden(segments)
           ? { display: "none" }
           : {
@@ -74,6 +71,8 @@ export function AppTabs() {
               borderTopColor: colors.rule,
               height: sizes.bottomTabs + insets.bottom,
               paddingBottom: insets.bottom,
+              // The marked tab's block stands over the bar's top edge.
+              overflow: "visible",
             },
       }}
     >
@@ -123,13 +122,16 @@ export function AppTabs() {
                   {entry?.title}
                 </Text>
               ),
-              tabBarIcon: ({ color, focused }) => (
-                <Icon
-                  size={sizes.iconTab}
-                  color={color}
-                  strokeWidth={focused ? 2.5 : 2}
-                />
-              ),
+              tabBarIcon: ({ color, focused }) =>
+                slot === MARKED_TAB ? (
+                  <TabMark icon={Icon} />
+                ) : (
+                  <Icon
+                    size={sizes.iconTab}
+                    color={color}
+                    strokeWidth={focused ? 2.5 : 2}
+                  />
+                ),
             }}
           />
         );
