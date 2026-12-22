@@ -105,7 +105,7 @@ export function GroupAddPlayerDialog({
         onOpenChange(next);
       }}
     >
-      <ResponsiveDialogContent>
+      <ResponsiveDialogContent className="md:flex md:flex-col">
         <ResponsiveDialogHeader>
           <ResponsiveDialogTitle>
             {m.group.addPlayer.action}
@@ -117,7 +117,7 @@ export function GroupAddPlayerDialog({
 
         <form
           onSubmit={submit}
-          className="max-h-[70vh] space-y-6 overflow-y-auto px-4 pb-4 md:max-h-none md:overflow-visible md:px-0 md:pb-0"
+          className="max-h-[70vh] space-y-6 overflow-y-auto px-4 pb-4 md:-m-1 md:max-h-none md:min-h-0 md:p-1"
         >
           <AddPlayerIdentityFields
             countryIso={countryIso}
