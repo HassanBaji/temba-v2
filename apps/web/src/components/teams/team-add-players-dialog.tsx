@@ -67,7 +67,7 @@ const SEARCH_MIN_LENGTH = 2;
 const TRIGGER_CLASS =
   "text-muted-foreground text-meta data-[state=active]:bg-paper data-[state=active]:text-ink h-[38px] flex-1 border-none font-semibold";
 const BODY_CLASS =
-  "max-h-[70vh] space-y-6 overflow-y-auto px-4 pb-4 md:max-h-none md:overflow-visible md:px-0 md:pb-0";
+  "max-h-[70vh] space-y-6 overflow-y-auto px-4 pb-4 md:-m-1 md:max-h-none md:min-h-0 md:p-1";
 
 /** Adds to an existing Team through its own doors. */
 export type TeamAddPlayersTarget = {
@@ -285,7 +285,7 @@ export function TeamAddPlayersDialog({
         onOpenChange(next);
       }}
     >
-      <ResponsiveDialogContent>
+      <ResponsiveDialogContent className="md:flex md:flex-col">
         <ResponsiveDialogHeader>
           <ResponsiveDialogTitle>
             {m.team.addPlayers.title}
