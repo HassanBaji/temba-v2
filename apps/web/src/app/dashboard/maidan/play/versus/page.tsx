@@ -9,11 +9,12 @@ import { toast } from "sonner";
 import { ChallengeOpenSegment } from "~/components/challenges/challenge-open-segment";
 import { ChallengeMineSegment } from "~/components/challenges/challenge-mine-segment";
 import {
+  boardFiltersIn,
   boardQuery,
   mineItemsInSport,
   mineLiveCount,
   NO_BOARD_FILTERS,
-  type BoardFilters,
+  type BoardFilterState,
 } from "~/components/challenges/challenges-sport-model";
 import { ConfirmDialog } from "~/components/common/confirm-dialog";
 import { DashboardShell } from "~/components/dashboard-shell";
@@ -62,7 +63,8 @@ export default function VersusPage({
   }
 
   const { sport, ready } = useSportContext();
-  const [filters, setFilters] = useState<BoardFilters>(NO_BOARD_FILTERS);
+  const [filterState, setFilterState] = useState<BoardFilterState | null>(null);
+  const filters = boardFiltersIn(filterState, sport);
   const hub = api.maidan.hub.useQuery({ sport }, { enabled: ready });
   const challenges = api.challenges.listMine.useQuery();
   const board = api.challenges.listOpen.useQuery(boardQuery(filters, sport), {
@@ -175,12 +177,15 @@ export default function VersusPage({
               error={board.error}
               filters={filters}
               onFilter={(key, value) =>
-                setFilters((current) => ({
-                  ...current,
-                  [key]: current[key] === value ? null : value,
-                }))
+                setFilterState({
+                  sport,
+                  filters: {
+                    ...filters,
+                    [key]: filters[key] === value ? null : value,
+                  },
+                })
               }
-              onClearFilters={() => setFilters(NO_BOARD_FILTERS)}
+              onClearFilters={() => setFilterState(null)}
               onRetry={() => {
                 void board.refetch();
               }}

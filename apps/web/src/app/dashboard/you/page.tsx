@@ -1,7 +1,6 @@
 "use client";
 
 import { useUser } from "@clerk/nextjs";
-import { useState } from "react";
 
 import { ErrorState } from "~/components/common/error-state";
 import { DashboardShell } from "~/components/dashboard-shell";
@@ -24,7 +23,6 @@ import {
 } from "~/components/you/you-header";
 import { youSportControl } from "~/components/you/you-sport-model";
 import { usePendingInviteCount } from "~/hooks/use-pending-invite-count";
-import { type Sport } from "@repo/domain/sport";
 import { playerMarksPath } from "~/lib/dashboard-paths";
 import { api } from "~/trpc/react";
 
@@ -35,12 +33,10 @@ export default function YouPage() {
   const invites = usePendingInviteCount();
   const details = api.users.profileDetails.useQuery();
   const context = useSportContext();
-  const [chosen, setChosen] = useState<Sport | null>(null);
 
   const { sports, addable, sport, segmented } = youSportControl({
     setUp: details.data?.sports ?? [],
     active: context.sport,
-    chosen,
   });
   const userId = details.data?.id;
   const cabinet = api.marks.cabinet.useQuery(
@@ -100,7 +96,7 @@ export default function YouPage() {
                     <SportSegments
                       sports={sports}
                       value={sport}
-                      onSelect={setChosen}
+                      onSelect={context.select}
                     />
                   ) : null}
                   {sport === "padel" ? (

@@ -8,10 +8,14 @@ import type { ReactNode } from "react";
 import { BottomNavBar } from "~/components/layout/bottom-nav";
 import { useLocale, useMessages } from "~/components/locale-provider";
 import { MaidanActionList } from "~/components/maidan/maidan-action-list";
-import { MaidanHubView } from "~/components/maidan/maidan-hub-view";
+import {
+  MaidanHubFrame,
+  MaidanHubView,
+} from "~/components/maidan/maidan-hub-view";
 import { MaidanPlayView } from "~/components/maidan/maidan-play-view";
 import { MaidanTeamView } from "~/components/maidan/maidan-team-view";
 import { TeamInvites, type TeamInvite } from "~/components/maidan/team-invites";
+import { SportEyebrowView } from "~/components/sport-context/sport-eyebrow";
 import { MAIDAN_HREF } from "~/lib/maidan-paths";
 import { cn } from "~/lib/utils";
 
@@ -96,10 +100,14 @@ function HubScreen({
         )}
       >
         <div className="px-4 pb-[calc(var(--bottom-nav-height)+var(--bottom-nav-mark-rise)+0.5rem)] md:pt-6 lg:pb-6">
-          <MaidanHubView
-            view={maidanHubView(hub, MAIDAN_PREVIEW_NOW, locale)}
-            sport={hub.sport}
-          />
+          <MaidanHubFrame
+            eyebrow={<SportEyebrowView sport={hub.sport} onSwitch={noop} />}
+          >
+            <MaidanHubView
+              view={maidanHubView(hub, MAIDAN_PREVIEW_NOW, locale)}
+              sport={hub.sport}
+            />
+          </MaidanHubFrame>
         </div>
         <div inert className="absolute inset-x-0 bottom-0 z-50 lg:hidden">
           <BottomNavBar

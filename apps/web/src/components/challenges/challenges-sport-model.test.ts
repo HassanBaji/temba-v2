@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   boardFilterGroups,
+  boardFiltersIn,
   boardHasFilters,
   boardQuery,
   mineItemsInSport,
@@ -46,6 +47,14 @@ describe("the Open board's filters", () => {
     expect(
       boardQuery({ ...NO_BOARD_FILTERS, area: "Riffa", day: "sat" }, "padel"),
     ).toEqual({ sport: "padel", area: "Riffa", weekday: "sat" });
+  });
+
+  it("drops the filters picked in one sport once the App is in the other", () => {
+    const filters = { ...NO_BOARD_FILTERS, area: "Riffa" };
+    const state = { sport: "football", filters } as const;
+    expect(boardFiltersIn(state, "football")).toBe(filters);
+    expect(boardFiltersIn(state, "padel")).toEqual(NO_BOARD_FILTERS);
+    expect(boardFiltersIn(null, "padel")).toEqual(NO_BOARD_FILTERS);
   });
 
   it("offers Level, Area and Day, never the sport", () => {

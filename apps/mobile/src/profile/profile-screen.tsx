@@ -38,7 +38,6 @@ import {
   sportProfilePath,
   tilesView,
   type MyProfile,
-  type ProfileSportChoice,
 } from "./profile-model";
 import { AddSportRow } from "./profile-parts";
 import {
@@ -128,10 +127,7 @@ export function ProfileScreen() {
   const { user } = useUser();
   const router = useRouter();
   const [refreshing, setRefreshing] = useState(false);
-  const { sport: activeSport } = useSportContext();
-  const [sportChoice, setSportChoice] = useState<ProfileSportChoice | null>(
-    null,
-  );
+  const { sport: activeSport, select: selectSport } = useSportContext();
 
   const details = api.users.profileDetails.useQuery(
     undefined,
@@ -140,7 +136,6 @@ export function ProfileScreen() {
   const sportControl = profileSportControl({
     setUp: details.data?.sports ?? [],
     active: activeSport,
-    choice: sportChoice,
   });
   const sport = sportControl.sport;
 
@@ -259,9 +254,7 @@ export function ProfileScreen() {
                 <SportSegments
                   value={sport}
                   order={sportControl.sports}
-                  onSelect={(picked) =>
-                    setSportChoice({ sport: picked, under: activeSport })
-                  }
+                  onSelect={selectSport}
                 />
               ) : null}
               {sport === "padel" ? (

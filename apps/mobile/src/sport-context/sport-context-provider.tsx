@@ -35,7 +35,7 @@ type SportContextValue = {
   canSwitch: boolean;
   /** The sport of each of the User's Groups, for the sheet's counts. */
   groupSports: (string | null)[];
-  /** The player's own pick, from the "Your sports" sheet. */
+  /** The player's own pick, from the "Your sports" sheet or the Profile segment. */
   select: (sport: Sport) => void;
   /** Something of this sport was opened: move there and say so once. */
   enter: (sport: string | null | undefined) => void;

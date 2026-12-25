@@ -18,6 +18,17 @@ export const NO_BOARD_FILTERS: BoardFilters = {
   day: null,
 };
 
+/** The player's filters, held with the sport they were picked in. */
+export type BoardFilterState = { sport: Sport; filters: BoardFilters };
+
+/** Filters picked in one sport do not follow the App into the other: its areas differ. */
+export function boardFiltersIn(
+  state: BoardFilterState | null,
+  sport: Sport,
+): BoardFilters {
+  return state?.sport === sport ? state.filters : NO_BOARD_FILTERS;
+}
+
 /** The `challenges.listOpen` input: the active sport and the picked filters. */
 export function boardQuery(filters: BoardFilters, sport: Sport) {
   return challengeBoardQuery({ ...filters, sport });

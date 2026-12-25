@@ -4,7 +4,7 @@ import { useSportContext } from "./sport-context-provider";
 import { SportEyebrow } from "./sport-eyebrow";
 
 /**
- * The eyebrow of Games, Groups and Challenges. It holds its line empty until
+ * The eyebrow of Games, Groups, Maidan, Versus and Rush. It holds its line empty until
  * this browser's sport is read, so a padel player never sees "Football" first.
  */
 export function SportPageEyebrow() {

@@ -5,7 +5,8 @@ notifications and payments are shared. The **Sport context**, the one sport the 
 device, reshapes Home, Games, Groups, Challenges and standings. Football comes first.
 
 Design: the owner's "Sport context" canvas (sections 01 to 07), December 2026. Decision:
-[ADR-0124](../../docs/adr/0124-the-app-is-in-one-sport-at-a-time.md).
+[ADR-0124](../../docs/adr/0124-the-app-is-in-one-sport-at-a-time.md), amended by
+[ADR-0127](../../docs/adr/0127-the-player-switches-sport-from-every-main-screen.md).
 
 ## 1. The rule
 
@@ -20,12 +21,13 @@ Pure in `@repo/domain/sport-context`; copy in the `sportContext` catalog of `@re
   the first of them (`activeSport`). It no longer opens on the sport of the next Game.
 - **One sport, no affordance.** A User with one sport sees its name as a plain title: no switch
   square, no sheet, no Profile segment.
-- **Switching by hand.** Only from the Home header, through the "Your sports" sheet. The tab bar
-  does not move.
+- **Switching by hand.** From every main screen (ADR-0127). The sport name in the header of Home,
+  Games, Groups and Maidan opens the "Your sports" sheet, and so does the one on Versus and Rush. The
+  Profile segment switches directly. The tab bar does not move.
 - **Switching automatically.** Opening something that belongs to the other sport (a Game, a Group, a
   Team, a Challenge, or an Invite link to one) puts the App in that sport and says so once:
   "Switched to Football", a toast with no button, gone after a few seconds (`sportOnOpen`). Reading
-  Notifications or looking at the other Profile segment does not switch.
+  Notifications does not switch.
 - **Per device.** The active sport is stored on the device, like Appearance. It is not on the
   account.
 
@@ -62,7 +64,9 @@ payments are the same in both."
 
 ### Games, Groups, Challenges
 
-- The header carries the sport above the title: the glyph and the name, muted.
+- The header carries the sport above the title: the glyph and the name, muted. With two sports it
+  also carries a small switch chevron and opens the "Your sports" sheet; the player stays on the
+  screen, which redraws in the other sport.
 - **Games.** My games, Public and History list only the active sport. The All, Padel, Football
   filter row is removed. The empty state names the sport ("No padel games coming up.").
 - **Groups.** Your groups and Public groups list only the active sport. The public sport filter is
@@ -73,8 +77,10 @@ payments are the same in both."
 ### Profile
 
 - The header, the marks cabinet and Latest are the player's and mix both sports.
-- With two sports, a Football and Padel segment (football first) swaps the rating layers. It opens
-  on the active sport, and choosing the other changes only this screen.
+- With two sports, a Football and Padel segment (football first) swaps the rating layers. It shows
+  the active sport, and choosing the other switches the App. It needs both sports set up: a sport the
+  User has only through a Group has nothing on the Profile yet, so there the switch is on the other
+  tabs.
 - Opening a Group from the other segment switches the App, as any Group does.
 - Official rank stays the hatched slot: it is reserved (ADR-0065).
 
