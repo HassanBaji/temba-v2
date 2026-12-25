@@ -1215,6 +1215,19 @@ describe("request notifications", () => {
       )?.subline,
       "Approve or decline on the Game.",
     );
+    assert.equal(
+      notificationCopy(
+        {
+          type: "game_join_requested",
+          audience: "player",
+          actor: { name: "Omar T" },
+          group: null,
+          game,
+        },
+        "en",
+      )?.subline,
+      "Every player has to approve. Answer on the Game.",
+    );
   });
 
   it("tells the player who decided", () => {

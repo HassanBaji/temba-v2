@@ -16,6 +16,7 @@ import {
 } from "@repo/domain/friendly-game-cta";
 import { editTeamsSpotLabel } from "@repo/domain/edit-teams";
 import type { FriendlyGameOrganizerPlan } from "@repo/domain/friendly-game-organizer";
+import type { OrganizerRequest } from "@repo/domain/game-requests";
 import {
   friendlyGameVacantSeatAction,
   friendlyGameVacantSeatLabel,
@@ -55,6 +56,7 @@ import {
   RequestsSection,
   type OrganizerHandlers,
 } from "./organizer-card";
+import type { RequestDecisions } from "./use-request-decisions";
 import { RatingImpactCard, RatingScopeCard } from "./rating-impact-card";
 import { ScoreCard } from "./score-card";
 import type { ScoreReview } from "./use-score-review";
@@ -147,12 +149,18 @@ export function GameDetailsContent({
   series = null,
   handlers,
   organizer = null,
+  playerRequests = null,
   review = null,
 }: {
   game: FriendlyGameDetails;
   series?: SeriesHeroLineSeries | null;
   handlers: DetailsHandlers;
   organizer?: DetailsOrganizer | null;
+  /** The Game join requests a registered player votes on (ADR-0127). */
+  playerRequests?: {
+    requests: readonly OrganizerRequest[];
+    decisions: RequestDecisions;
+  } | null;
   review?: ScoreReview | null;
 }) {
   const m = useMessages();
@@ -179,9 +187,18 @@ export function GameDetailsContent({
         <RequestsSection
           gameId={game.id}
           groupName={game.groupName}
+          viewerDecides
           requests={organizer.plan.requests}
           decisions={organizer.handlers}
           game={game}
+        />
+      ) : playerRequests ? (
+        <RequestsSection
+          gameId={game.id}
+          groupName={game.groupName}
+          viewerDecides={false}
+          requests={playerRequests.requests}
+          decisions={playerRequests.decisions}
         />
       ) : null}
       {game.booking ? (

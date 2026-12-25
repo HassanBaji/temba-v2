@@ -11,6 +11,7 @@ import { Surface } from "~/components/ui/surface";
 import { useNow } from "~/hooks/use-now";
 import { cn } from "~/lib/utils";
 import { publicRequestLine } from "@repo/domain/game-audience";
+import type { OrganizerRequest } from "@repo/domain/game-requests";
 import {
   waitingRequestCard,
   waitingRequestDoneText,
@@ -221,6 +222,35 @@ export function RequestDoneLine({
           {m.requests.undo}
         </Button>
       ) : null}
+    </div>
+  );
+}
+
+/** Where a Game join request stands for a player who voted on it or has no vote. */
+export function RequestStandingLine({
+  standing,
+}: {
+  standing: OrganizerRequest;
+}) {
+  return (
+    <div className="flex items-start gap-3 p-4">
+      <UserAvatar
+        name={standing.name}
+        image={standing.image}
+        size="lg"
+        className={MONOGRAM}
+      />
+      <div className="min-w-0 flex-1">
+        <p dir="auto" className="text-body truncate font-semibold">
+          {standing.name}
+        </p>
+        <p
+          dir="auto"
+          className="text-eyebrow text-muted-foreground mt-1 leading-[1.45]"
+        >
+          {standing.detail}
+        </p>
+      </div>
     </div>
   );
 }

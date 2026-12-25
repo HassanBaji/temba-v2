@@ -11,13 +11,17 @@ import {
   RequestList,
   RequestRowItem,
   RequestsFootnote,
+  RequestStandingLine,
 } from "~/components/requests/request-card";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { Card } from "~/components/ui/card";
 import { publicGameSettingsRows } from "@repo/domain/game-audience";
 import { joinApprovalNotice } from "@repo/domain/game-join-settings";
-import { gameRequestsVisible } from "@repo/domain/game-requests";
+import {
+  gameRequestsVisible,
+  playerJoinStandings,
+} from "@repo/domain/game-requests";
 import { levelRangeRequestCard } from "@repo/domain/level-range-request";
 import { requestsQueueHeading } from "@repo/domain/seat-hold-request";
 import { useLocale, useMessages } from "~/components/locale-provider";
@@ -31,7 +35,7 @@ import {
 } from "@repo/domain/request-answers";
 import { isSeatRequest } from "@repo/domain/waiting-requests";
 
-/** The Game fields the player's Level card, their join standing and the Organizer's Requests queue read. */
+/** The Game fields the player's Level card, their join standing and the Requests queue read. */
 type GameDetail = Pick<
   TournamentDetails,
   | "id"
@@ -55,6 +59,8 @@ type GameDetail = Pick<
   | "isPublic"
   | "groupId"
   | "publicDoor"
+  | "pendingLevelRangeRequests"
+  | "pendingJoinRequests"
   | "newPlayersAsk"
 >;
 
@@ -73,9 +79,18 @@ export function GameLevelRangePanel({ game }: { game: GameDetail }) {
   });
   const requestCard = levelRangeRequestCard(game, locale);
   const { rows } = useRequestAnswers();
-  const gameRows = game.isOrganizer ? gameRequestRows(rows, game.id) : [];
-  const showOrganizerQueue = gameRequestsVisible(game) || gameRows.length > 0;
-  const queueCounts = waitingQueueCounts(gameRows);
+  const gameRows = gameRequestRows(rows, game.id);
+  const standings = playerJoinStandings(
+    game,
+    new Set(gameRows.map((row) => row.request.id)),
+    locale,
+  );
+  const showQueue = gameRequestsVisible(game) || gameRows.length > 0;
+  const waitingCounts = waitingQueueCounts(gameRows);
+  const queueCounts = {
+    ...waitingCounts,
+    levelRange: waitingCounts.levelRange + standings.length,
+  };
   const queueHeading = requestsQueueHeading(queueCounts, locale);
   const first = gameRows[0]?.request;
   const groupName = first && isSeatRequest(first) ? first.game.groupName : null;
@@ -91,7 +106,7 @@ export function GameLevelRangePanel({ game }: { game: GameDetail }) {
 
   if (
     !requestCard &&
-    !showOrganizerQueue &&
+    !showQueue &&
     !showJoinNotice &&
     !door &&
     publicSettings.length === 0
@@ -137,7 +152,7 @@ export function GameLevelRangePanel({ game }: { game: GameDetail }) {
         </Card>
       ) : null}
 
-      {showOrganizerQueue ? (
+      {showQueue ? (
         <section
           className="space-y-2.5"
           aria-labelledby="game-requests-heading"
@@ -151,11 +166,14 @@ export function GameLevelRangePanel({ game }: { game: GameDetail }) {
             </h2>
             <p className="text-meta text-muted-foreground">{queueHeading}</p>
           </div>
-          {gameRows.length > 0 ? (
+          {gameRows.length + standings.length > 0 ? (
             <>
               <RequestList>
                 {gameRows.map((row) => (
                   <RequestRowItem key={row.request.id} row={row} />
+                ))}
+                {standings.map((standing) => (
+                  <RequestStandingLine key={standing.id} standing={standing} />
                 ))}
               </RequestList>
               {seatHeldFromPublic ? (
@@ -164,9 +182,11 @@ export function GameLevelRangePanel({ game }: { game: GameDetail }) {
                 </RequestsFootnote>
               ) : null}
               <RequestsFootnote>
-                {groupName
-                  ? m.requests.gameNote(groupName)
-                  : m.requests.gamesNote}
+                {!game.isOrganizer
+                  ? m.requests.playersNote
+                  : groupName
+                    ? m.requests.gameNote(groupName)
+                    : m.requests.gamesNote}
               </RequestsFootnote>
             </>
           ) : null}

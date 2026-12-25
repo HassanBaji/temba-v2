@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   gameOrganizerRequests,
   gameRequestsVisible,
+  playerJoinStandings,
   requestsQueueCounts,
 } from "./game-requests";
 
@@ -127,6 +128,50 @@ describe("Game join requests in the queue", () => {
     });
   });
 
+  it("tells a registered player where a request stands once they voted", () => {
+    const voted = {
+      ...join,
+      partner: null,
+      invitedBy: null,
+      heldSeat: null,
+      vote: {
+        approvedCount: 1,
+        voterCount: 2,
+        declined: false,
+        waitingFor: ["Lin"],
+        viewerVote: "approved" as const,
+      },
+    };
+    const game = {
+      isOrganizer: false,
+      pendingLevelRangeRequests: [],
+      pendingJoinRequests: [
+        voted,
+        {
+          ...voted,
+          id: "join-2",
+          vote: { ...voted.vote, viewerVote: "waiting" as const },
+        },
+        { ...voted, id: "join-3", vote: null },
+      ],
+    };
+    expect(
+      gameOrganizerRequests(game, "en", NOW).map((row) => row.canAnswer),
+    ).toEqual([false, true, false]);
+    expect(
+      playerJoinStandings(game, new Set(), "en").map((row) => row.detail),
+    ).toEqual([
+      "Asked to join. 1 of 2 players approved. Waiting for Lin.",
+      "Asked to join. An organizer decides.",
+    ]);
+    expect(playerJoinStandings(game, new Set(["join-1"]), "en")).toHaveLength(
+      1,
+    );
+    expect(
+      playerJoinStandings({ ...game, isOrganizer: true }, new Set(), "en"),
+    ).toEqual([]);
+  });
+
   it("opens the queue on a Game that requires approval, empty or not", () => {
     const game = {
       isOrganizer: true,
@@ -145,5 +190,12 @@ describe("Game join requests in the queue", () => {
         requiresApproval: true,
       }),
     ).toBe(false);
+    expect(
+      gameRequestsVisible({
+        ...game,
+        isOrganizer: false,
+        pendingJoinRequests: [join],
+      }),
+    ).toBe(true);
   });
 });

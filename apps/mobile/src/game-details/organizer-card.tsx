@@ -134,24 +134,26 @@ function RequestRow({
           </Text>
         ) : null}
       </View>
-      <View style={{ flexDirection: "row", gap: 8 }}>
-        <View style={{ flex: 1 }}>
+      {request.canAnswer ? (
+        <View style={{ flexDirection: "row", gap: 8 }}>
+          <View style={{ flex: 1 }}>
+            <Button
+              label={copy.approve}
+              accessibilityLabel={copy.approveName(request.name)}
+              disabled={deciding}
+              pending={deciding}
+              onPress={() => handlers.onApprove(request)}
+            />
+          </View>
           <Button
-            label={copy.approve}
-            accessibilityLabel={copy.approveName(request.name)}
+            label={m.game.requests.decline}
+            accessibilityLabel={copy.rejectName(request.name)}
+            variant="outline"
             disabled={deciding}
-            pending={deciding}
-            onPress={() => handlers.onApprove(request)}
+            onPress={() => handlers.onReject(request)}
           />
         </View>
-        <Button
-          label={m.game.requests.decline}
-          accessibilityLabel={copy.rejectName(request.name)}
-          variant="outline"
-          disabled={deciding}
-          onPress={() => handlers.onReject(request)}
-        />
-      </View>
+      ) : null}
     </View>
   );
 }
@@ -159,17 +161,21 @@ function RequestRow({
 /**
  * The Game's Requests queue (design "Requests" 3a): the same card as Home and
  * Notifications, answered through the shared answers. A request the waiting
- * list does not carry, such as one on a Challenge Game, keeps its own row.
+ * list does not carry, such as one on a Challenge Game or one the player has
+ * voted on, keeps its own row.
  */
 export function RequestsSection({
   gameId,
   groupName,
+  viewerDecides,
   requests,
   decisions,
   game,
 }: {
   gameId: string;
   groupName: string | null;
+  /** False for a registered player, whose answer is a vote (ADR-0127). */
+  viewerDecides: boolean;
   requests: readonly OrganizerRequest[];
   decisions: RequestDecisions;
   /** Given on a Game's own screen, so a Game shown in Public says how new players get in. */
@@ -233,7 +239,11 @@ export function RequestsSection({
             ))}
           </Surface>
           <Text size="eyebrow" tone="muted">
-            {groupName ? m.requests.gameNote(groupName) : m.requests.gamesNote}
+            {!viewerDecides
+              ? m.requests.playersNote
+              : groupName
+                ? m.requests.gameNote(groupName)
+                : m.requests.gamesNote}
           </Text>
         </>
       ) : null}

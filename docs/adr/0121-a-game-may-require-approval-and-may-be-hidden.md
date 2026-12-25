@@ -1,6 +1,6 @@
 # A Game may require approval, and a Group's Game may be hidden
 
-**Status:** accepted. Extends ADR-0057 (the Requests queue and the seat a request carries) and ADR-0087 (Waiting requests). Amends one line of ADR-0057: `games.acceptInviteLink` may now answer `requested`.
+**Status:** accepted. Extends ADR-0057 (the Requests queue and the seat a request carries) and ADR-0087 (Waiting requests). Amends one line of ADR-0057: `games.acceptInviteLink` may now answer `requested`. Amended by ADR-0127: the registered players may approve a Game join request together.
 
 An Organizer had two ways to shape who plays a Game: the Game Level range and the Group's own door. Neither covers the two things Organizers ask for most. One is to say yes or no to each player before they take a seat. The other is to run a Game for a few people in a larger Group without the rest of the Group seeing it and joining.
 

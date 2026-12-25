@@ -102,7 +102,10 @@ import {
   kickedToast,
 } from "@repo/domain/game-copy";
 import { occupiedFriendlyPositions } from "@repo/domain/game-invite-open-graph";
-import { gameInviteClipboardText } from "@repo/domain/game-invite-share-message";
+import {
+  gameInviteClipboardText,
+  waitingForApprovalNames,
+} from "@repo/domain/game-invite-share-message";
 import { gameInviteAccess } from "@repo/domain/invites";
 import {
   gameKickConfirmCopy,
@@ -685,6 +688,9 @@ function GameHome({ params, searchParams }: GameHomePageProps) {
             levelMinTenths: row.levelMinTenths,
             levelMaxTenths: row.levelMaxTenths,
             waitlist: row.waitlist,
+            waitingForApproval: waitingForApprovalNames(
+              row.pendingJoinRequests,
+            ),
             locale,
           }
         : null,

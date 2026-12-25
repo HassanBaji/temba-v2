@@ -2,6 +2,7 @@ import type { Locale } from "@repo/i18n/locale";
 import { messagesFor } from "@repo/i18n/messages";
 
 import { formatOvrFromTenths } from "./football-ovr";
+import { joinRequestVoteLine, type JoinRequestVote } from "./join-request-vote";
 import { displayLabelFromStoredBand } from "./level-bands";
 import { tenthsToLevelBand } from "./level-range";
 import { levelRangeRequestRowMeta } from "./level-range-request";
@@ -29,9 +30,13 @@ export type OrganizerRequest = {
   detail: string;
   /** `held 21h` while a Seat hold runs. */
   held: string | null;
+  /** False for a player who gave their vote or has none: the row only tells where the request stands. */
+  canAnswer: boolean;
 };
 
 export type GameRequestsInput = {
+  /** False when the viewer is a registered player, who votes on Game join requests only. */
+  isOrganizer?: boolean;
   pendingLevelRangeRequests: {
     id: string;
     levelTenths: number | null;
@@ -51,6 +56,7 @@ export type GameRequestsInput = {
     partner: { id: string; name: string | null } | null;
     invitedBy: { id: string; name: string | null } | null;
     heldSeat?: HeldSeat | null;
+    vote?: JoinRequestVote | null;
   }[];
   sport?: string | null;
 };
@@ -58,11 +64,12 @@ export type GameRequestsInput = {
 /** `Asked to join (Team B, Left). With Sara. Came through Yousif's link.` */
 function joinRequestDetail(
   request: NonNullable<GameRequestsInput["pendingJoinRequests"]>[number],
+  organizes: boolean,
   locale: Locale,
 ) {
   const m = messagesFor(locale).game.requests;
   const seat = heldSeatLabel(request.heldSeat, locale);
-  return [
+  const ask = [
     seat ? `${m.asksToJoin} (${seat})` : m.asksToJoin,
     request.partner?.name ? m.withPartner(request.partner.name) : null,
     request.invitedBy
@@ -72,8 +79,13 @@ function joinRequestDetail(
       : null,
   ]
     .filter((sentence) => sentence != null)
-    .map((sentence) => m.sentence(sentence))
-    .join(" ");
+    .map((sentence) => m.sentence(sentence));
+  const standing = request.vote
+    ? joinRequestVoteLine(request.vote, locale)
+    : organizes
+      ? null
+      : messagesFor(locale).requests.vote.organizerDecides;
+  return [...ask, ...(standing ? [standing] : [])].join(" ");
 }
 
 /** The requester's Level beside their name: a band, or the bare OVR on football. */
@@ -102,6 +114,7 @@ export function gameOrganizerRequests(
 ): OrganizerRequest[] {
   const m = messagesFor(locale);
   const fallback = m.game.organizer.userFallback;
+  const organizes = game.isOrganizer !== false;
   return [
     ...(game.pendingSeatHolds ?? []).map(
       (request): OrganizerRequest => ({
@@ -113,6 +126,7 @@ export function gameOrganizerRequests(
         level: organizerRequestLevel(request.levelTenths, game.sport),
         detail: seatHoldRequestDetail(request, locale),
         held: seatHoldRemainingLabel(request.seatHeldUntil, locale, now),
+        canAnswer: true,
       }),
     ),
     ...(game.pendingJoinRequests ?? []).map(
@@ -123,8 +137,9 @@ export function gameOrganizerRequests(
         image: request.user.image,
         meta: levelRangeRequestRowMeta(request, locale, now, game.sport),
         level: organizerRequestLevel(request.levelTenths, game.sport),
-        detail: joinRequestDetail(request, locale),
+        detail: joinRequestDetail(request, organizes, locale),
         held: null,
+        canAnswer: organizes || request.vote?.viewerVote === "waiting",
       }),
     ),
     ...game.pendingLevelRangeRequests.map(
@@ -141,9 +156,25 @@ export function gameOrganizerRequests(
             : m.game.requests.outsideRange,
         ),
         held: null,
+        canAnswer: true,
       }),
     ),
   ];
+}
+
+/**
+ * The Game join requests a registered player cannot answer, or answered
+ * already, with where each stands (ADR-0127); `shownIds` are the ones the
+ * waiting list shows. Empty for an Organizer, who answers them all.
+ */
+export function playerJoinStandings(
+  game: GameRequestsInput,
+  shownIds: ReadonlySet<string>,
+  locale: Locale,
+): OrganizerRequest[] {
+  return gameOrganizerRequests(game, locale).filter(
+    (request) => !request.canAnswer && !shownIds.has(request.id),
+  );
 }
 
 /** What the queue heading counts: rows, and how many of them hold a seat. */
@@ -152,7 +183,10 @@ export function requestsQueueCounts(requests: readonly OrganizerRequest[]) {
   return { levelRange: requests.length - seatHolds, seatHolds };
 }
 
-/** Whether a Game shows its Requests queue to this Organizer at all. */
+/**
+ * Whether a Game shows its Requests queue to this viewer at all. A registered
+ * player sees it only while a Game join request waits (ADR-0127).
+ */
 export function gameRequestsVisible(game: {
   isOrganizer: boolean;
   levelMinTenths: number | null;
@@ -164,13 +198,16 @@ export function gameRequestsVisible(game: {
   pendingSeatHolds?: readonly unknown[];
   pendingJoinRequests?: readonly unknown[];
 }) {
+  const joinRequestsWait = (game.pendingJoinRequests ?? []).length > 0;
+  if (!game.isOrganizer) {
+    return joinRequestsWait;
+  }
   return (
-    game.isOrganizer &&
-    (game.levelMinTenths != null ||
-      game.levelMaxTenths != null ||
-      game.requiresApproval === true ||
-      (game.isPublic === true && game.groupId != null) ||
-      (game.pendingSeatHolds ?? []).length > 0 ||
-      (game.pendingJoinRequests ?? []).length > 0)
+    game.levelMinTenths != null ||
+    game.levelMaxTenths != null ||
+    game.requiresApproval === true ||
+    (game.isPublic === true && game.groupId != null) ||
+    (game.pendingSeatHolds ?? []).length > 0 ||
+    joinRequestsWait
   );
 }

@@ -25,6 +25,7 @@ export const mobileGameDetails = {
     matchCompleted: "Match completed",
     scoreReopened: "Score reopened",
     requestApproved: "Request approved",
+    voteSaved: "Approved. The other players still have to answer.",
     requestRejected: "Request rejected",
     matchUpdated: "Match updated",
     completeFailed: "Could not complete the Match",

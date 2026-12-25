@@ -41,6 +41,8 @@ export type GameInviteShareMessageInput = {
   levelMinTenths?: number | null;
   levelMaxTenths?: number | null;
   waitlist?: readonly { name: string }[];
+  /** Who asked to join a Game that requires approval and is still waiting (ADR-0127). */
+  waitingForApproval?: readonly string[];
   locale: Locale;
 };
 
@@ -114,21 +116,36 @@ function whereAndWhenLines(
   return lines;
 }
 
-function waitlistLines(input: GameInviteShareMessageInput) {
-  const names = (input.waitlist ?? [])
-    .map((entry) => entry.name.trim())
-    .filter(Boolean);
-  if (names.length === 0) {
-    return [];
-  }
+function waitingLines(input: GameInviteShareMessageInput) {
+  const m = messagesFor(input.locale).createGame.share;
   return [
-    ...numberedSlots(
-      messagesFor(input.locale).createGame.share.waitlist,
-      names,
-      null,
+    ...namedList(
+      m.waitlist,
+      (input.waitlist ?? []).map((entry) => entry.name),
     ),
-    "",
+    ...namedList(m.waitingForApproval, input.waitingForApproval ?? []),
   ];
+}
+
+function namedList(title: string, names: readonly string[]) {
+  const named = names.map((name) => name.trim()).filter(Boolean);
+  return named.length > 0 ? [...numberedSlots(title, named, null), ""] : [];
+}
+
+/** The names a share lists as waiting for approval: each requester, then the partner they asked with. */
+export function waitingForApprovalNames(
+  requests:
+    | readonly {
+        user: { name: string | null };
+        partner: { name: string | null } | null;
+      }[]
+    | undefined,
+): string[] {
+  return (requests ?? []).flatMap((request) =>
+    [request.user.name, request.partner?.name].filter((name): name is string =>
+      Boolean(name),
+    ),
+  );
 }
 
 export function formatGameInviteShareMessage(
@@ -164,7 +181,7 @@ function padelRosterMessage(
     lines.push(m.right(seats.right));
     lines.push("");
   });
-  lines.push(...waitlistLines(input));
+  lines.push(...waitingLines(input));
   lines.push(m.join);
   lines.push(input.shortUrl);
   return lines.join("\n");
@@ -216,7 +233,7 @@ export function formatFootballInviteShareMessage(
   lines.push("");
   lines.push(...numberedSlots(m.keepers, keepers, KEEPERS_PER_GAME));
   lines.push("");
-  lines.push(...waitlistLines(input));
+  lines.push(...waitingLines(input));
   lines.push(m.join);
   lines.push(input.shortUrl);
   return lines.join("\n");
@@ -239,7 +256,7 @@ export function formatAmericanoInviteShareMessage(
   lines.push("");
   lines.push(...numberedSlots(m.players, names, americano.playersAllowed));
   lines.push("");
-  lines.push(...waitlistLines(input));
+  lines.push(...waitingLines(input));
   lines.push(m.join);
   lines.push(input.shortUrl);
   return lines.join("\n");

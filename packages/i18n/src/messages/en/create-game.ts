@@ -121,7 +121,7 @@ export const createGame = {
     title: "Joining",
     approval: {
       label: "Require approval",
-      help: "An organizer approves each player who asks to join. Anyone an organizer invites or adds is in straight away.",
+      help: "An organizer, or all the players already in, approve each player who asks to join. Anyone an organizer invites or adds is in straight away.",
     },
     hidden: {
       label: "Hide from the games list",
@@ -170,6 +170,7 @@ export const createGame = {
     keepers: "🧤 Keepers",
     level: (range: string) => `📊 Level: ${range}`,
     waitlist: "⏳ Waiting list",
+    waitingForApproval: "🙋 Waiting for approval",
   },
   openGraph: {
     genericTitle: "Temba - the future of competitive sports",

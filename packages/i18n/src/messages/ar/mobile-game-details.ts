@@ -27,6 +27,7 @@ export const mobileGameDetails = {
     matchCompleted: "اكتملت المباراة",
     scoreReopened: "أُعيد فتح النتيجة",
     requestApproved: "تمت الموافقة على الطلب",
+    voteSaved: "سُجّلت موافقتك. بقي رد اللاعبين الآخرين.",
     requestRejected: "رُفض الطلب",
     matchUpdated: "تم تحديث المباراة",
     completeFailed: "تعذّر إكمال المباراة",

@@ -202,20 +202,21 @@ export const game = {
     userFallback: "User",
   },
   joinApproval: {
-    aloneNote: "An organizer approves you first",
-    partnerNote: "An organizer approves you both first",
+    aloneNote: "You need approval first",
+    partnerNote: "You both need approval first",
     partnerAccessibleName:
-      "Join with a partner. Both seats. You play as a team. An organizer approves you both first.",
+      "Join with a partner. Both seats. You play as a team. You both need approval first.",
     partnerPickerDescription:
-      "You ask for both seats. An organizer approves you both first.",
+      "You ask for both seats. You both need approval first.",
     requestToJoin: "Request to join",
-    note: "An organizer approves who joins this game.",
+    note: "An organizer, or all the players together, approve who joins this game.",
     pendingTitle: "Request sent",
-    pendingBody: "Waiting for an organizer to approve you.",
+    pendingBody:
+      "Waiting for an organizer, or all the players, to approve you.",
     withdraw: "Withdraw request",
     withdrawn: "Request withdrawn",
     declined: "An organizer declined your request. You can ask again.",
-    sentToast: "Request sent. An organizer will approve you.",
+    sentToast: "Request sent. An organizer or the players will answer it.",
     tag: "Approval needed",
     hiddenTag: "Hidden",
     hiddenNote: "Invite only. Ask an organizer for an invite.",

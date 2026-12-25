@@ -3,6 +3,11 @@ import { messagesFor } from "@repo/i18n/messages";
 
 import { formatGameClock, formatWeekday } from "./format-game-start";
 import { organizerRequestLevel } from "./game-requests";
+import {
+  joinRequestVoteLine,
+  viewerVotePasses,
+  type JoinRequestVote,
+} from "./join-request-vote";
 import type { Sport } from "./sport";
 
 export type WaitingRequestUser = {
@@ -31,7 +36,8 @@ type WaitingRequestBase = {
 };
 
 /**
- * A request waiting on the viewer as an Organizer or Group approver: a Game
+ * A request waiting on the viewer as an Organizer or Group approver, or as a
+ * registered player with a vote on a Game join request (ADR-0127): a Game
  * Level range request, a Game join request, a Group join request with a live
  * Seat hold, or a Group join request without one. Home, Notifications and All
  * requests read it as one card.
@@ -50,6 +56,8 @@ export type WaitingRequest =
       requesterInGroup: boolean;
       /** Partner registration: who they asked to play with. */
       partnerName: string | null;
+      /** The registered players' vote; null when only an Organizer decides. */
+      vote?: JoinRequestVote | null;
       /** Set when the request came through the Game's Invite link. */
       invitedBy: { id: string; name: string | null } | null;
       invitedByViewer: boolean;
@@ -265,7 +273,12 @@ function gameJoinSentence(
   const parts = [membership, partner ? m.withPartner(partner) : null].filter(
     (part) => part != null,
   );
-  return parts.length > 0 ? parts.join(" ") : m.asksToJoin;
+  return [
+    parts.length > 0 ? parts.join(" ") : m.asksToJoin,
+    request.vote ? joinRequestVoteLine(request.vote, locale) : null,
+  ]
+    .filter((part) => part != null)
+    .join(" ");
 }
 
 /** Why it reached the viewer, and what Approve does beyond the obvious. */
@@ -408,8 +421,18 @@ export function waitingRequestCard(
   };
 }
 
-/** What approving did, or will do, about a seat: null when it seats nobody. */
-export type SeatOutcome = "registered" | "waitlisted" | "lapsed" | null;
+/** What approving did, or will do, about a seat: null when it seats nobody, `voting` while other players still have to approve. */
+export type SeatOutcome =
+  | "registered"
+  | "waitlisted"
+  | "lapsed"
+  | "voting"
+  | null;
+
+/** The viewer answers with a vote, not a decision. */
+export function viewerVotes(request: WaitingRequest) {
+  return request.kind === "game_join" && request.vote?.viewerVote != null;
+}
 
 /** Approval seats the requester: a Seat hold, a Game join request, or a Level range request whose asker picked a seat. */
 export function approvalSeats(request: WaitingRequest) {
@@ -425,6 +448,13 @@ export function expectedSeatOutcome(request: WaitingRequest): SeatOutcome {
   if (!isSeatRequest(request) || !approvalSeats(request)) {
     return null;
   }
+  if (
+    request.kind === "game_join" &&
+    request.vote?.viewerVote != null &&
+    !viewerVotePasses(request.vote)
+  ) {
+    return "voting";
+  }
   return request.game.registeredCount >= request.game.capacity
     ? "waitlisted"
     : "registered";
@@ -436,6 +466,9 @@ function approvedSeatText(
   locale: Locale,
 ) {
   const m = messagesFor(locale).requests.done;
+  if (outcome === "voting") {
+    return m.voting;
+  }
   const { startsAt } = request.game;
   const weekday = startsAt ? formatWeekday(startsAt, "long", locale) : null;
   const seated = outcome === "registered" || outcome === "waitlisted";
@@ -469,6 +502,9 @@ export function waitingRequestDoneText(
 ) {
   const m = messagesFor(locale).requests.done;
   if (decision === "decline") {
+    if (viewerVotes(request)) {
+      return m.votedNo;
+    }
     return request.kind === "seat_hold" ? m.declinedSeatFreed : m.declined;
   }
   if (!isSeatRequest(request)) {

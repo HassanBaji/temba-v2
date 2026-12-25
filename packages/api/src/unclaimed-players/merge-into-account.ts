@@ -17,6 +17,7 @@ import {
   gameInviteLinks,
   liveBoards,
   gameJoinRequests,
+  gameJoinRequestVotes,
   gameLevelRangeRequests,
   gameMemberInvites,
   gameMvpVotes,
@@ -164,6 +165,10 @@ const uniqueUserReferences: UniqueUserReference[] = [
   {
     column: gameJoinRequests.userId,
     sameKeys: [gameJoinRequests.gameId],
+  },
+  {
+    column: gameJoinRequestVotes.userId,
+    sameKeys: [gameJoinRequestVotes.requestId],
   },
   {
     column: notifications.recipientUserId,

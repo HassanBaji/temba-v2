@@ -38,6 +38,8 @@ export const requests = {
     "A held seat frees itself when the hold runs out or when you decline.",
   gameNote: (group: string) =>
     `Any organizer of ${group} can decide. A held seat frees itself when the hold runs out or when you decline.`,
+  playersNote:
+    "A player joins when every player approves, or when an organizer does.",
   groupNote: "Any organizer of the group can decide.",
   blockName: (name: string) => `Reject and block ${name}`,
   loadFailed: "Requests could not be loaded",
@@ -90,6 +92,21 @@ export const requests = {
     noGamesWithMembers: "No games with your members yet.",
     note: (note: string) => `“${note}”`,
   },
+  vote: {
+    progress: (approved: number, total: number) =>
+      plural("en", total, {
+        one: `${approved} of 1 player approved.`,
+        other: `${approved} of {n} players approved.`,
+      }),
+    everyPlayer: "It takes every player, or an organizer.",
+    waitingForOne: (name: string) => `Waiting for ${name}.`,
+    waitingForTwo: (first: string, second: string) =>
+      `Waiting for ${first} and ${second}.`,
+    waitingForMany: (first: string, second: string, more: number) =>
+      `Waiting for ${first}, ${second} and ${more} more.`,
+    declined: "A player said no, so an organizer decides.",
+    organizerDecides: "An organizer decides.",
+  },
   time: {
     seatHeld: "seat held",
     starts: "starts",
@@ -119,6 +136,8 @@ export const requests = {
     inGroup: (group: string) => `is now in ${group}`,
     declinedSeatFreed: "declined, seat freed",
     declined: "declined",
+    voting: "has your approval, the other players still have to answer",
+    votedNo: "has your no, an organizer decides",
   },
   failed: (name: string) =>
     `Couldn’t answer ${name}’s request. It may already be answered.`,

@@ -89,15 +89,25 @@ export async function notifyLevelRangeDecided(
   });
 }
 
-/** Game admins hear that someone asked to join a Game that requires approval. */
+/** Game admins, and the registered players who vote on it, hear that someone asked to join a Game that requires approval. */
 export async function notifyGameJoinRequested(
   database: DbOrTx,
-  args: { game: GameForNotice; requesterUserId: string },
+  args: {
+    game: GameForNotice;
+    requesterUserId: string;
+    voterUserIds: readonly string[];
+  },
 ) {
   const adminIds = await gameAdminUserIds(database, args.game);
   return notify(database, {
     type: "game_join_requested",
-    recipients: adminIds.map((userId) => ({ userId, audience: "admin" })),
+    recipients: [
+      ...adminIds.map((userId) => ({ userId, audience: "admin" as const })),
+      ...args.voterUserIds.map((userId) => ({
+        userId,
+        audience: "player" as const,
+      })),
+    ],
     excludeUserIds: [args.requesterUserId],
     actorUserId: args.requesterUserId,
     groupId: args.game.groupId,
