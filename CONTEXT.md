@@ -853,7 +853,7 @@ The Locale the API keeps for a User, written by the clients whenever the languag
 _Avoid_: language preference, user language, locale setting, Accept-Language
 
 **Waiting request**:
-A request that waits on the viewer as an Organizer or Group approver, or as a registered player with a vote on a Game join request (ADR-0127): a Game Level range request or a Game join request on an upcoming Game they organize, a Group join request with a live Seat hold on an upcoming Game, or any other pending Group join request in a Group they approve for. Listed most urgent first (seats before Group join requests, then whichever hold or Game start runs out first, then the oldest ask) on Home, in the Requests section of Notifications and on All requests, as one card. An answer waits a few seconds with Undo before it is sent (ADR-0087).
+A request that waits on the viewer as an Organizer or Group approver, or as a registered player with a vote on a Game join request (ADR-0127): a Game Level range request or a Game join request on an upcoming Game they organize, a Group join request with a live Seat hold on an upcoming Game, or any other pending Group join request in a Group they approve for. Listed most urgent first (seats before Group join requests, then whichever hold or Game start runs out first, then the oldest ask) on Home, in the Requests section of Notifications and on All requests, as one card. An answer is sent as it is given and has no Undo (ADR-0128).
 _Avoid_: inbox item, pending action, notification (a Notification only tells; a Waiting request needs an answer)
 
 **Notifications page**:

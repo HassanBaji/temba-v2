@@ -13,6 +13,7 @@ import { toast } from "sonner";
 import { messagesFor } from "@repo/i18n/messages";
 import {
   createRequestAnswerQueue,
+  hasUnsentAnswer,
   requestDoor,
   requestRows,
   requestTouches,
@@ -37,12 +38,11 @@ type RequestAnswersValue = {
   rows: RequestRow[];
   answer: (request: WaitingRequest, decision: RequestDecision) => void;
   approveMany: (requests: readonly WaitingRequest[]) => void;
-  undo: (requestId: string) => void;
 };
 
 const RequestAnswersContext = createContext<RequestAnswersValue | null>(null);
 
-/** An answer still has to arrive when it is sent as the page is being left. */
+/** An answer still has to arrive when the page is left while it is on its way. */
 const OUTLIVES_PAGE = { context: { keepalive: true } };
 
 async function sendAnswer(
@@ -114,8 +114,8 @@ function refreshAfterAnswer(utils: Utils, request: WaitingRequest) {
 
 /**
  * Answers to waiting requests, shared by every screen that shows one. An
- * answer waits out its Undo window before it is sent, and is sent at once
- * when the page is hidden or the provider unmounts (ADR-0087).
+ * answer is sent as it is given, and the browser asks before the page closes
+ * while one is not confirmed (ADR-0128).
  */
 export function RequestAnswersProvider({
   children,
@@ -131,40 +131,34 @@ export function RequestAnswersProvider({
   latest.current = { locale, utils };
 
   const [queue] = useState(() =>
-    createRequestAnswerQueue<ReturnType<typeof setTimeout>>({
+    createRequestAnswerQueue({
       send: (request, decision) =>
         sendAnswer(latest.current.utils, request, decision),
       refresh: (request) => refreshAfterAnswer(latest.current.utils, request),
       onChange: setAnswered,
-      onFailed: (request) => {
+      onFailed: (request, failure) => {
         const { locale: current } = latest.current;
+        const m = messagesFor(current).requests;
+        const { name } = waitingRequestCard(request, current);
         toast.error(
-          messagesFor(current).requests.failed(
-            waitingRequestCard(request, current).name,
-          ),
+          failure === "unreachable" ? m.unsent(name) : m.failed(name),
         );
       },
       setTimer: (run, ms) => setTimeout(run, ms),
-      clearTimer: clearTimeout,
       now: Date.now,
     }),
   );
 
+  const unsent = hasUnsentAnswer(answered);
   useEffect(() => {
-    const flush = () => queue.flush();
-    const flushWhenHidden = () => {
-      if (document.visibilityState === "hidden") {
-        flush();
-      }
-    };
-    window.addEventListener("pagehide", flush);
-    document.addEventListener("visibilitychange", flushWhenHidden);
-    return () => {
-      window.removeEventListener("pagehide", flush);
-      document.removeEventListener("visibilitychange", flushWhenHidden);
-      flush();
-    };
-  }, [queue]);
+    if (!unsent) {
+      return;
+    }
+    const askBeforeClosing = (event: BeforeUnloadEvent) =>
+      event.preventDefault();
+    window.addEventListener("beforeunload", askBeforeClosing);
+    return () => window.removeEventListener("beforeunload", askBeforeClosing);
+  }, [unsent]);
 
   const { data, isLoading, error, refetch } = waiting;
   const value = useMemo<RequestAnswersValue>(
@@ -175,7 +169,6 @@ export function RequestAnswersProvider({
       rows: requestRows(data ?? [], answered),
       answer: (request, decision) => queue.answer([request], decision),
       approveMany: (requests) => queue.answer(requests, "approve"),
-      undo: (requestId) => queue.undo(requestId),
     }),
     [data, isLoading, error, refetch, answered, queue],
   );
