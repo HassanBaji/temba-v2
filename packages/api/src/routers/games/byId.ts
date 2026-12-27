@@ -49,6 +49,7 @@ import { type db } from "#src/db";
 import {
   getRegistrationStatus,
   isGameOrganizer,
+  isRegistrationOpen,
   isGroupMember,
   registeredGameTeamCount,
   registeredUserCount,
@@ -1019,9 +1020,10 @@ export async function gameById(
     game,
     args.userId,
   );
-  const pendingJoinRequests = organizer
-    ? await listGameJoinRequests(database, game)
-    : [];
+  const pendingJoinRequests =
+    organizer || (alreadyOnGame && isRegistrationOpen(game, now))
+      ? await listGameJoinRequests(database, game, args.userId)
+      : [];
   // A Hidden Game shows no join action to a viewer no Invite door brought,
   // and a request still waiting is answered before another seat is asked for.
   const mayAskForSeat =

@@ -6,6 +6,7 @@ import {
   formatFootballInviteShareMessage,
   formatGameInviteShareMessage,
   gameInviteClipboardText,
+  waitingForApprovalNames,
 } from "./game-invite-share-message";
 import { formatLevelRangeLabel } from "./level-range";
 
@@ -161,6 +162,53 @@ describe("Level range and waiting list", () => {
     expect(message).toContain(
       "- Right: Open\n\n⏳ Waiting list\n1- Noor\n2- Omar\n\n🔗 Join:",
     );
+  });
+
+  it("lists who is waiting for approval after the waiting list, on every roster", () => {
+    const windowStart = bahrainDayFromToday(0, 19);
+    const base = {
+      venueName: "Padel Club",
+      courtName: null,
+      windowStart,
+      windowEnd: windowStart,
+      sides: [],
+      shortUrl,
+      waitlist: [{ name: "Noor" }],
+      waitingForApproval: waitingForApprovalNames([
+        { user: { name: "Sami" }, partner: null },
+        { user: { name: "Sara" }, partner: { name: "Maha" } },
+        { user: { name: null }, partner: null },
+      ]),
+    };
+    const block =
+      "⏳ Waiting list\n1- Noor\n\n🙋 Waiting for approval\n1- Sami\n2- Sara\n3- Maha\n\n🔗 Join:";
+    expect(formatGameInviteShareMessage({ ...base, locale: "en" })).toContain(
+      block,
+    );
+    expect(
+      formatFootballInviteShareMessage(
+        { ...base, locale: "en" },
+        { sideSize: 5, playersAllowed: 10, players: [] },
+      ),
+    ).toContain(block);
+    expect(formatGameInviteShareMessage({ ...base, locale: "ar" })).toContain(
+      "🙋 بانتظار الموافقة\n1- Sami\n",
+    );
+  });
+
+  it("leaves out who is waiting for approval when nobody is", () => {
+    expect(waitingForApprovalNames(undefined)).toEqual([]);
+    const message = formatGameInviteShareMessage({
+      venueName: "Padel Club",
+      courtName: null,
+      windowStart: new Date(),
+      windowEnd: new Date(),
+      sides: [],
+      shortUrl,
+      waitingForApproval: [],
+      locale: "en",
+    });
+    expect(message).not.toContain("🙋");
   });
 
   it("leaves out the Level and waiting list when the Game has neither", () => {

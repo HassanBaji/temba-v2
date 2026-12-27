@@ -36,6 +36,7 @@ import {
   gameOrganizerRequests,
   gameRequestsVisible,
 } from "@repo/domain/game-requests";
+import { waitingForApprovalNames } from "@repo/domain/game-invite-share-message";
 import type { ScoreChangeReason } from "@repo/domain/score-review";
 import { isNotFoundError } from "@repo/domain/is-not-found-error";
 import { isDrawnTournamentDetails } from "@repo/domain/tournament-details";
@@ -551,6 +552,7 @@ export function GameDetailsScreen({
         levelMinTenths: data.levelMinTenths,
         levelMaxTenths: data.levelMaxTenths,
         waitlist: data.waitlist,
+        waitingForApproval: waitingForApprovalNames(data.pendingJoinRequests),
       }
     : null;
   const shareLink = data
@@ -778,6 +780,7 @@ export function GameDetailsScreen({
             <RequestsSection
               gameId={gameId}
               groupName={details.groupName}
+              viewerDecides={details.isOrganizer}
               requests={gameOrganizerRequests(details, locale, now)}
               decisions={organizer.handlers}
               game={details}
@@ -1161,6 +1164,16 @@ export function GameDetailsScreen({
             ) : null}
             <GameDetailsContent
               game={details}
+              playerRequests={
+                !organizer.plan &&
+                !details.cancelledAt &&
+                gameRequestsVisible(data)
+                  ? {
+                      requests: gameOrganizerRequests(data, locale, now),
+                      decisions: organizer.handlers,
+                    }
+                  : null
+              }
               series={data.series}
               handlers={handlers}
               review={scoreReview}

@@ -476,6 +476,7 @@ export const notification = {
     seeYourResults: "اطّلع على نتائجك.",
     marksOpen: (when: string) => `امنح أوسمتك قبل ${when}.`,
     decideOnGame: "وافق أو ارفض من صفحة المباراة.",
+    voteOnGame: "تلزم موافقة كل اللاعبين. أجب من صفحة المباراة.",
     decideOnGroup: "وافق أو ارفض من صفحة المجموعة.",
     takeYourSeat: "يمكنك الانضمام إلى المباراة الآن.",
     acceptInTeams: "اقبلها أو ارفضها من الميدان.",

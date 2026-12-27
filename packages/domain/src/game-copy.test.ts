@@ -88,7 +88,7 @@ describe("Game action copy", () => {
     assert.equal(gameJoinToast(true, "en"), "Joined waitlist");
     assert.equal(
       gameJoinResultToast({ waitlisted: false, requested: true }, "en"),
-      "Request sent. An organizer will approve you.",
+      "Request sent. An organizer or the players will answer it.",
     );
     assert.equal(
       gameJoinResultToast({ waitlisted: true, requested: false }, "en"),

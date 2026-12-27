@@ -18,6 +18,7 @@ import {
   requireNotChallengeGame,
 } from "#src/games/access";
 import { assertPoolDrawNotPosted } from "#src/games/assert-pool-draw-not-posted";
+import { recountJoinRequestVotes } from "#src/games/approve-game-join";
 import { leaveRegisteredSeat } from "#src/games/leave-registered-seat";
 import { notify } from "#src/notifications/notify";
 
@@ -80,6 +81,7 @@ export async function leaveGame(
   args: { gameId: string; userId: string; now?: Date; locale?: Locale },
 ) {
   const locale = args.locale ?? DEFAULT_LOCALE;
+  const now = args.now ?? new Date();
   const game = await requireGame(database, args.gameId, locale);
   requireNotChallengeGame(game, args.locale);
   assertPoolDrawNotPosted(game, locale);
@@ -88,7 +90,7 @@ export async function leaveGame(
   await assertGameNotFrozen(
     database,
     game,
-    args.now ?? new Date(),
+    now,
     args.locale,
     messagesFor(locale).game.errors.playedLeave,
   );
@@ -96,6 +98,7 @@ export async function leaveGame(
     const partnerUserId = await partnerRemovedWithLeaver(tx, game, args.userId);
     await leaveRegisteredSeat(tx, game, args.userId, undefined, locale);
     await notifyGameLeft(tx, game, args.userId, partnerUserId);
+    await recountJoinRequestVotes(tx, { game, locale, now });
   });
   return { ok: true as const };
 }

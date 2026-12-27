@@ -67,6 +67,7 @@ export const requests = {
   gamesNote: "يتحرّر المكان المحجوز عند انتهاء الحجز أو عند الرفض.",
   gameNote: (group: string) =>
     `يمكن لأي منظّم في ${group} أن يقرّر. يتحرّر المكان المحجوز عند انتهاء الحجز أو عند الرفض.`,
+  playersNote: "ينضم اللاعب عندما يوافق كل اللاعبين أو عندما يوافق المنظّم.",
   groupNote: "يمكن لأي منظّم في المجموعة أن يقرّر.",
   blockName: (name: string) => `رفض وحظر ${isolate(name)}`,
   loadFailed: "تعذّر تحميل الطلبات",
@@ -126,6 +127,30 @@ export const requests = {
     noGamesWithMembers: "لا مباريات مع أعضائك بعد.",
     note: (note: string) => `«${note}»`,
   },
+  vote: {
+    progress: (approved: number, total: number) =>
+      plural("ar", total, {
+        one: `وافق ${approved} من لاعب واحد.`,
+        two: `وافق ${approved} من لاعبَين.`,
+        few: `وافق ${approved} من {n} لاعبين.`,
+        many: `وافق ${approved} من {n} لاعبًا.`,
+        other: `وافق ${approved} من {n} لاعب.`,
+      }),
+    everyPlayer: "تلزم موافقة كل اللاعبين أو موافقة المنظّم.",
+    waitingForOne: (name: string) => `بانتظار ${name}.`,
+    waitingForTwo: (first: string, second: string) =>
+      `بانتظار ${first} و${second}.`,
+    waitingForMany: (first: string, second: string, more: number) =>
+      plural("ar", more, {
+        one: `بانتظار ${first}، ${second} وواحد آخر.`,
+        two: `بانتظار ${first}، ${second} واثنين آخرين.`,
+        few: `بانتظار ${first}، ${second} و{n} آخرين.`,
+        many: `بانتظار ${first}، ${second} و{n} آخرين.`,
+        other: `بانتظار ${first}، ${second} و{n} آخرين.`,
+      }),
+    declined: "رفض أحد اللاعبين، والقرار للمنظّم.",
+    organizerDecides: "القرار للمنظّم.",
+  },
   time: {
     seatHeld: "المكان محجوز",
     starts: "تبدأ",
@@ -154,6 +179,8 @@ export const requests = {
     inGroup: (group: string) => `صار في ${group}`,
     declinedSeatFreed: "رُفض، وتحرّر المكان",
     declined: "رُفض",
+    voting: "نال موافقتك، وبقي رد اللاعبين الآخرين",
+    votedNo: "رفضته، والقرار للمنظّم",
   },
   failed: (name: string) =>
     `تعذّر الرد على طلب ${name}. ربما تمّ الرد عليه بالفعل.`,

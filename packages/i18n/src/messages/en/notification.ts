@@ -431,6 +431,7 @@ export const notification = {
     seeYourResults: "See your results.",
     marksOpen: (when: string) => `Give your marks before ${when}.`,
     decideOnGame: "Approve or decline on the Game.",
+    voteOnGame: "Every player has to approve. Answer on the Game.",
     decideOnGroup: "Approve or decline on the Group.",
     takeYourSeat: "You can join the Game now.",
     acceptInTeams: "Accept or decline it in Maidan.",

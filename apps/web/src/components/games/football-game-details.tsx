@@ -140,7 +140,10 @@ import {
   type GameKickTarget,
 } from "@repo/domain/game-kick-confirm";
 import { gameCanShareInviteLink } from "@repo/domain/friendly-game-cta";
-import { gameInviteClipboardText } from "@repo/domain/game-invite-share-message";
+import {
+  gameInviteClipboardText,
+  waitingForApprovalNames,
+} from "@repo/domain/game-invite-share-message";
 import { gameInviteAccess } from "@repo/domain/invites";
 import { gameIsPlayed, playedFootballModel } from "@repo/domain/played-game";
 import { formatPricePerPlayerFils } from "@repo/domain/price-per-player";
@@ -459,6 +462,7 @@ export function FootballGameDetails({
         levelMinTenths: game.levelMinTenths,
         levelMaxTenths: game.levelMaxTenths,
         waitlist: game.waitlist,
+        waitingForApproval: waitingForApprovalNames(game.pendingJoinRequests),
         locale,
       },
     });

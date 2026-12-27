@@ -44,7 +44,10 @@ export function useRequestDecisions({
     onSettled: refresh,
   });
   const approveJoin = api.games.approveJoinRequest.useMutation({
-    onSuccess: () => toast.show(copy.toast.requestApproved),
+    onSuccess: ({ seated }) =>
+      toast.show(
+        seated === "voting" ? copy.toast.voteSaved : copy.toast.requestApproved,
+      ),
     onError: failure,
     onSettled: refresh,
   });

@@ -804,17 +804,13 @@ export function notificationCopy(
       subline: null,
     };
   }
-  if (
-    item.type === "game_join_requested" &&
-    item.audience === "admin" &&
-    item.game
-  ) {
+  if (item.type === "game_join_requested" && item.game) {
     return {
       title: m.gameJoinRequested(
         actorName(item.actor, locale),
         notificationGameName(item.game, locale),
       ),
-      subline: sub.decideOnGame,
+      subline: item.audience === "admin" ? sub.decideOnGame : sub.voteOnGame,
     };
   }
   if (

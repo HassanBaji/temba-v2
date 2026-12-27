@@ -39,6 +39,10 @@ import {
   isGroupMember,
   registeredUserCount,
 } from "#src/games/access";
+import {
+  joinRequestTally,
+  joinRequestVoteFor,
+} from "#src/games/join-request-votes";
 import { displayedLevelTenthsForUser } from "#src/games/user-allowed-by-level-range";
 import { appointedOrganizerGroupIds } from "#src/groups/helpers/appointed-organizers";
 
@@ -96,9 +100,10 @@ async function gamesWithMembers(
 
 /**
  * Every request waiting on the viewer, most urgent first: Level range requests
- * and Game join requests on upcoming Games they organize, Group join requests
+ * and Game join requests on upcoming Games they organize, Game join requests
+ * waiting for their vote on Games they are registered on (ADR-0127), Group join requests
  * with a live Seat hold on an upcoming Game, then Group join requests in
- * Groups they approve for. Empty for anyone who organizes nothing.
+ * Groups they approve for.
  */
 export async function listWaitingRequests(
   database: DbClient,
@@ -164,14 +169,25 @@ export async function listWaitingRequests(
         })
       : [];
 
+  const playedGames = await database
+    .select({ id: games.id })
+    .from(gamePlayers)
+    .innerJoin(games, eq(games.id, gamePlayers.gameId))
+    .where(
+      and(
+        eq(gamePlayers.userId, viewerId),
+        isNull(games.cancelledAt),
+        or(isNull(games.windowStart), gt(games.windowStart, now)),
+      ),
+    );
+  const joinGameIds = [
+    ...new Set([...candidateGames, ...playedGames].map((game) => game.id)),
+  ];
   const gameJoinRows =
-    candidateGames.length > 0
+    joinGameIds.length > 0
       ? await database.query.gameJoinRequests.findMany({
           where: and(
-            inArray(
-              gameJoinRequests.gameId,
-              candidateGames.map((game) => game.id),
-            ),
+            inArray(gameJoinRequests.gameId, joinGameIds),
             eq(gameJoinRequests.status, GameJoinRequestStatusEnum.PENDING),
           ),
           with: {
@@ -252,7 +268,11 @@ export async function listWaitingRequests(
 
   for (const request of gameJoinRows) {
     const { game } = request;
-    if (!(await organizes(game))) {
+    const vote = joinRequestVoteFor(
+      await joinRequestTally(database, game, request),
+      viewerId,
+    );
+    if (!(await organizes(game)) && vote?.viewerVote !== "waiting") {
       continue;
     }
     const invitedBy = request.inviteLink?.createdBy ?? null;
@@ -271,6 +291,7 @@ export async function listWaitingRequests(
         ? await isGroupMember(database, game.groupId, request.userId)
         : false,
       partnerName: request.partner?.name ?? null,
+      vote,
       invitedBy,
       invitedByViewer: invitedBy?.id === viewerId,
     });
