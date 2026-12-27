@@ -79,8 +79,9 @@ function SportRow({
 }
 
 /**
- * "Your sports": the one place the player switches the Sport context by hand
- * (ADR-0124). Picking a row says nothing: the toast is for automatic switches.
+ * "Your sports": where the player switches the Sport context by hand, from the
+ * header of every main screen but the Profile, which has its own segment
+ * (ADR-0127). Picking a row says nothing: the toast is for automatic switches.
  */
 export function SportSheet({
   visible,

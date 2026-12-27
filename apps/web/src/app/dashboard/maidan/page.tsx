@@ -11,6 +11,7 @@ import {
   MaidanHubView,
 } from "~/components/maidan/maidan-hub-view";
 import { useSportContext } from "~/components/sport-context/sport-context-provider";
+import { SportPageEyebrow } from "~/components/sport-context/sport-page-eyebrow";
 import { maidanHubView } from "@repo/domain/maidan";
 import { api } from "~/trpc/react";
 
@@ -24,26 +25,24 @@ export default function MaidanPage() {
 
   return (
     <DashboardShell hidePageHeader hideMobileTopBar>
-      {hub.data ? (
-        <MaidanHubView
-          view={maidanHubView(hub.data, now, locale)}
-          sport={hub.data.sport}
-        />
-      ) : (
-        <MaidanHubFrame sport={ready ? sport : null}>
-          {hub.error ? (
-            <ErrorState
-              title={m.maidan.hub.errorTitle}
-              error={hub.error}
-              onRetry={() => {
-                void hub.refetch();
-              }}
-            />
-          ) : (
-            <MaidanHubSkeleton />
-          )}
-        </MaidanHubFrame>
-      )}
+      <MaidanHubFrame eyebrow={<SportPageEyebrow />}>
+        {hub.data ? (
+          <MaidanHubView
+            view={maidanHubView(hub.data, now, locale)}
+            sport={hub.data.sport}
+          />
+        ) : hub.error ? (
+          <ErrorState
+            title={m.maidan.hub.errorTitle}
+            error={hub.error}
+            onRetry={() => {
+              void hub.refetch();
+            }}
+          />
+        ) : (
+          <MaidanHubSkeleton />
+        )}
+      </MaidanHubFrame>
     </DashboardShell>
   );
 }

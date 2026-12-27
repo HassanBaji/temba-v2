@@ -1,6 +1,8 @@
 # The App is in one sport at a time
 
-**Status:** accepted. Spec: `.scratch/sport-context/spec.md`. Amends
+**Status:** accepted. Amended by
+[ADR-0127](./0127-the-player-switches-sport-from-every-main-screen.md): the player switches from every
+main screen, not Home only. Spec: `.scratch/sport-context/spec.md`. Amends
 [ADR-0085](./0085-home-up-next-is-a-lifted-card-and-shows-only-your-sports.md): Home no longer opens
 on the sport of the next Game and has no inline sport switch.
 

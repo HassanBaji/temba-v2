@@ -1,8 +1,8 @@
 import { plural } from "../../plural";
 
 /**
- * The Sport context (ADR-0124): the Home header, the "Your sports" sheet, the
- * switch toast and the sport-named lines of Games, Groups, Challenges and
+ * The Sport context (ADR-0124): the switch in the headers, the "Your sports" sheet,
+ * the switch toast and the sport-named lines of Games, Groups, Challenges and
  * Profile.
  */
 export const sportContext = {
@@ -54,8 +54,8 @@ export const sportContext = {
     padel: "You’re in no padel team yet.",
   },
   otherSportMayHave: {
-    football: "Padel may still have some. Switch from Home.",
-    padel: "Football may still have some. Switch from Home.",
+    football: "Padel may still have some. Switch sport at the top.",
+    padel: "Football may still have some. Switch sport at the top.",
   },
   hubs: {
     noPublicGames: {
