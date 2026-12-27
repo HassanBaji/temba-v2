@@ -6,7 +6,11 @@ import { describe, expect, it, vi } from "vitest";
 
 import { LocaleProvider } from "~/components/locale-provider";
 
-import { MaidanHubView, sectionCardTakesRow } from "./maidan-hub-view";
+import {
+  MaidanHubFrame,
+  MaidanHubView,
+  sectionCardTakesRow,
+} from "./maidan-hub-view";
 
 vi.mock("next/navigation", () => ({
   usePathname: () => "/dashboard/maidan",
@@ -71,7 +75,10 @@ function render(input: MaidanHubInput, locale: Locale = "en") {
   const html = renderToStaticMarkup(
     createElement(LocaleProvider, {
       locale,
-      children: createElement(MaidanHubView, { view, sport: input.sport }),
+      children: createElement(MaidanHubFrame, {
+        eyebrow: createElement("p", null, "The sport"),
+        children: createElement(MaidanHubView, { view, sport: input.sport }),
+      }),
     }),
   );
   return { view, html };
@@ -214,12 +221,13 @@ describe("MaidanHubView", () => {
     expect(html).toMatch(/<button[^>]*aria-haspopup="dialog"/);
   });
 
-  it("is headed Maidan with the Arabic name beside it in English", () => {
+  it("is headed Maidan under its eyebrow, with the Arabic name beside it in English", () => {
     const { html } = render(hub());
     expect(html.match(/<h1/g)).toHaveLength(1);
     expect(html).toMatch(/<h1[^>]*>Maidan<\/h1>/);
     expect(html).toMatch(/<span lang="ar"[^>]*>الميدان<\/span>/);
-    expect(html).toContain("Football");
+    expect(html.indexOf("The sport")).toBeGreaterThan(-1);
+    expect(html.indexOf("The sport")).toBeLessThan(html.indexOf("<h1"));
   });
 
   it("is headed with the title alone in Arabic", () => {

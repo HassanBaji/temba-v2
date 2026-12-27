@@ -789,7 +789,7 @@ The sports a User told the Onboarding questionnaire they play: padel, football o
 _Avoid_: favourite sports, interests
 
 **Sport context**:
-The one sport the App is in on a device: football or padel (ADR-0124). Home, Games, Groups, Maidan and the standings on them show only that sport; the account, the Profile header, marks, Notifications and payments are shared. A User's sports are their Sports played and the sport of every Group they belong to, football first; with one sport there is no switch. The player switches from the Home header, through the "Your sports" sheet. Opening a Game, a Group, a Team, a Challenge or an Invite link of the other sport switches the App and says so once ("Switched to Football"); reading Notifications or the other Profile segment does not. Stored on the device, never on the account. Pure in `@repo/domain/sport-context`.
+The one sport the App is in on a device: football or padel (ADR-0124). Home, Games, Groups, Maidan and the standings on them show only that sport; the account, the Profile header, marks, Notifications and payments are shared. A User's sports are their Sports played and the sport of every Group they belong to, football first; with one sport there is no switch. The player switches from every main screen (ADR-0127): the sport name in the header of Home, Games, Groups and Maidan opens the "Your sports" sheet, and the Profile's Football and Padel segment switches the App itself. Opening a Game, a Group, a Team, a Challenge or an Invite link of the other sport switches the App and says so once ("Switched to Football"); reading Notifications does not. Stored on the device, never on the account. Pure in `@repo/domain/sport-context`.
 _Avoid_: sport filter, sport mode, active tab
 
 **Sport coin**:
