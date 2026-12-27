@@ -18,10 +18,8 @@ export const requests = {
   nothingWaitingNote: "New requests show up here.",
   approve: "Approve",
   decline: "Decline",
-  undo: "Undo",
   approveName: (name: string) => `Approve ${name}`,
   declineName: (name: string) => `Decline ${name}`,
-  undoName: (name: string) => `Undo the answer for ${name}`,
   approveBoth: "Approve both",
   approveAll: (n: number) => `Approve all ${n}`,
   moreRequests: (n: number) =>
@@ -122,6 +120,8 @@ export const requests = {
     hoursAgo: (n: number) => `${n}h ago`,
     daysAgo: (n: number) => `${n}d ago`,
   },
+  /** Follows the requester's name until the server confirms the answer. */
+  sending: "is getting your answer…",
   done: {
     inGame: (weekday: string) => `is in ${weekday}’s game`,
     inGameAndGroup: (weekday: string) =>
@@ -141,4 +141,6 @@ export const requests = {
   },
   failed: (name: string) =>
     `Couldn’t answer ${name}’s request. It may already be answered.`,
+  unsent: (name: string) =>
+    `Your answer to ${name} was not sent. Check your connection and answer again.`,
 };

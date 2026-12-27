@@ -14,12 +14,15 @@ import { publicRequestLine } from "@repo/domain/game-audience";
 import type { OrganizerRequest } from "@repo/domain/game-requests";
 import {
   waitingRequestCard,
-  waitingRequestDoneText,
   type WaitingRequest,
 } from "@repo/domain/waiting-requests";
 
 import { useRequestAnswers } from "./request-answers-provider";
-import { canUndoAnswer, type RequestRow } from "@repo/domain/request-answers";
+import {
+  requestAnswerText,
+  type RequestAnswer,
+  type RequestRow,
+} from "@repo/domain/request-answers";
 
 const MONOGRAM =
   "border-rule rounded-lg border text-meta font-semibold [&_[data-slot=avatar-fallback]]:rounded-[inherit] [&_[data-slot=avatar-fallback]]:bg-paper [&_[data-slot=avatar-fallback]]:text-ink";
@@ -178,17 +181,16 @@ export function RequestCard({
   );
 }
 
-/** What an answered request leaves behind, with Undo until the answer is sent. */
+/** What an answered request leaves behind. */
 export function RequestDoneLine({
-  row,
-  onUndo,
+  request,
+  answer,
 }: {
-  row: RequestRow & { answer: NonNullable<RequestRow["answer"]> };
-  onUndo: () => void;
+  request: WaitingRequest;
+  answer: RequestAnswer;
 }) {
-  const m = useMessages();
   const locale = useLocale();
-  const name = waitingRequestCard(row.request, locale).name;
+  const { name } = waitingRequestCard(request, locale);
   return (
     <div className="flex min-h-[50px] items-center gap-2.5 px-4 py-2">
       <span
@@ -202,26 +204,9 @@ export function RequestDoneLine({
           {name}
         </span>{" "}
         <span className="text-muted-foreground">
-          {waitingRequestDoneText(
-            row.request,
-            row.answer.decision,
-            locale,
-            row.answer.outcome,
-          )}
+          {requestAnswerText(request, answer, locale)}
         </span>
       </p>
-      {canUndoAnswer(row.answer) ? (
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          className="-me-2 shrink-0 font-semibold"
-          aria-label={m.requests.undoName(name)}
-          onClick={onUndo}
-        >
-          {m.requests.undo}
-        </Button>
-      ) : null}
     </div>
   );
 }
@@ -265,15 +250,10 @@ export function RequestRowItem({
   nameHref?: string;
   extra?: React.ReactNode;
 }) {
-  const { answer, undo } = useRequestAnswers();
+  const { answer } = useRequestAnswers();
   const { request } = row;
   if (row.answer) {
-    return (
-      <RequestDoneLine
-        row={{ request, answer: row.answer }}
-        onUndo={() => undo(request.id)}
-      />
-    );
+    return <RequestDoneLine request={request} answer={row.answer} />;
   }
   return (
     <RequestCard

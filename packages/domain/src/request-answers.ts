@@ -1,31 +1,40 @@
+import type { Locale } from "@repo/i18n/locale";
+import { messagesFor } from "@repo/i18n/messages";
+
 import {
   approvalSeats,
   compareWaitingRequests,
   expectedSeatOutcome,
   isSeatRequest,
+  waitingRequestDoneText,
   type RequestDecision,
   type SeatOutcome,
   type WaitingRequest,
   type WaitingRequestGame,
 } from "./waiting-requests";
 
-/** How long an answer waits, with Undo, before it is sent (ADR-0087). */
-export const REQUEST_UNDO_WINDOW_MS = 6000;
+/** How long the line an answer left stays on Home once the server took it. */
+export const ANSWER_LINE_MS = 6000;
+
+/** The waits between tries when an answer could not reach the server (ADR-0128). */
+export const ANSWER_RETRY_DELAYS_MS = [1000, 2000, 4000, 8000] as const;
 
 /** How many waiting requests Notifications shows before its `N more requests` row. */
 export const NOTIFICATIONS_REQUEST_LIMIT = 3;
 
 /**
- * Where an answer given in this session stands: `held` while Undo is open,
- * `sending` on its way to the door, `sent` once the door took it, and
- * `settled` once the waiting list was read again after that.
+ * Where an answer given in this session stands: `sending` on its way to the
+ * door, `sent` once the door took it, and `settled` once the waiting list was
+ * read again after that.
  */
-export type RequestAnswerPhase = "held" | "sending" | "sent" | "settled";
+export type RequestAnswerPhase = "sending" | "sent" | "settled";
 
 export type RequestAnswer = {
   decision: RequestDecision;
   phase: RequestAnswerPhase;
   answeredAt: number;
+  /** Until `ANSWER_LINE_MS` after the door took it, so its line can be read. */
+  recent: boolean;
   /** What the door did about a seat; unknown until the answer is sent. */
   outcome?: SeatOutcome;
 };
@@ -43,12 +52,28 @@ export type RequestRow = {
   answer: RequestAnswer | null;
 };
 
-export function canUndoAnswer(answer: RequestAnswer | null) {
-  return answer?.phase === "held";
+/** An answer the server has not confirmed, which closing the page could lose. */
+export function hasUnsentAnswer(answered: AnsweredRequests) {
+  return [...answered.values()].some(
+    (entry) => entry.answer.phase === "sending",
+  );
 }
 
-function isUnsent(answer: RequestAnswer | null) {
-  return answer?.phase === "held" || answer?.phase === "sending";
+/** The line an answer leaves behind, which claims nothing the server has not confirmed. */
+export function requestAnswerText(
+  request: WaitingRequest,
+  answer: RequestAnswer,
+  locale: Locale,
+) {
+  if (answer.phase === "sending") {
+    return messagesFor(locale).requests.sending;
+  }
+  return waitingRequestDoneText(
+    request,
+    answer.decision,
+    locale,
+    answer.outcome,
+  );
 }
 
 /** A settled answer whose request the list shows again: the requester asked again. */
@@ -86,13 +111,13 @@ export function waitingRequestsOf(rows: readonly RequestRow[]) {
 
 /**
  * Home: one full request, the most urgent, under the line the last answer
- * left while it is not sent yet. The section leaves Home once nothing waits
- * and every answer is sent.
+ * left while it is recent. The section leaves Home once nothing waits and no
+ * answer is recent.
  */
 export function homeRequestsView(rows: readonly RequestRow[]) {
   const [current, ...rest] = waitingRequestsOf(rows);
   const last = rows
-    .filter((row) => isUnsent(row.answer))
+    .filter((row) => row.answer?.recent)
     .sort(
       (a, b) => (b.answer?.answeredAt ?? 0) - (a.answer?.answeredAt ?? 0),
     )[0];
@@ -107,7 +132,7 @@ export function homeRequestsView(rows: readonly RequestRow[]) {
 
 /**
  * Notifications: every answer stays as a line beside the most urgent requests
- * still waiting. The section goes once nothing waits and every answer is sent.
+ * still waiting. The section goes once nothing waits and no answer is recent.
  */
 export function notificationsRequestsView(rows: readonly RequestRow[]) {
   let shown = 0;
@@ -116,7 +141,7 @@ export function notificationsRequestsView(rows: readonly RequestRow[]) {
   );
   const waitingCount = waitingRequestsOf(rows).length;
   return {
-    visible: waitingCount > 0 || rows.some((row) => isUnsent(row.answer)),
+    visible: waitingCount > 0 || rows.some((row) => row.answer?.recent),
     waitingCount,
     rows: visibleRows,
     moreCount: Math.max(0, waitingCount - NOTIFICATIONS_REQUEST_LIMIT),
@@ -275,7 +300,10 @@ export function requestTouches(request: WaitingRequest): {
   return { gameId: null, groupId: request.group.id };
 }
 
-export type RequestAnswerQueueDeps<Timer> = {
+/** `unreachable` when every try failed to reach the server, `refused` when the server said no. */
+export type RequestAnswerFailure = "unreachable" | "refused";
+
+export type RequestAnswerQueueDeps = {
   /** Calls the door; resolves with what it did about a seat. */
   send: (
     request: WaitingRequest,
@@ -284,41 +312,40 @@ export type RequestAnswerQueueDeps<Timer> = {
   /** Reads the waiting list, and what else the answer changed, again. */
   refresh: (request: WaitingRequest) => Promise<unknown>;
   onChange: (answered: AnsweredRequests) => void;
-  onFailed: (request: WaitingRequest) => void;
-  setTimer: (run: () => void, ms: number) => Timer;
-  clearTimer: (timer: Timer) => void;
+  onFailed: (request: WaitingRequest, failure: RequestAnswerFailure) => void;
+  setTimer: (run: () => void, ms: number) => unknown;
   now: () => number;
 };
 
+/** The tRPC client sets `data` on an error the server answered with, and leaves it out when none came. */
+function isUnreachable(error: unknown) {
+  return (
+    typeof error !== "object" ||
+    error === null ||
+    !("data" in error) ||
+    error.data == null
+  );
+}
+
 /**
- * This session's answers and their Undo windows (ADR-0087). An answer is held
- * for `REQUEST_UNDO_WINDOW_MS`, then sent; `flush` sends what is held at once.
- * A failed send drops the answer, so the request waits again.
+ * This session's answers. An answer is sent the moment it is given and tried
+ * again while the server cannot be reached (ADR-0128). A failed send drops
+ * the answer, so the request waits again.
  */
-export function createRequestAnswerQueue<Timer>(
-  deps: RequestAnswerQueueDeps<Timer>,
-) {
+export function createRequestAnswerQueue(deps: RequestAnswerQueueDeps) {
   let answered: AnsweredRequests = new Map();
-  const timers = new Map<string, Timer>();
 
   function set(next: Map<string, AnsweredRequest>) {
     answered = next;
     deps.onChange(answered);
   }
 
-  function setPhase(
-    requestId: string,
-    phase: RequestAnswerPhase,
-    outcome?: SeatOutcome,
-  ) {
+  function update(requestId: string, change: Partial<RequestAnswer>) {
     const entry = answered.get(requestId);
     if (!entry) {
       return;
     }
-    const answer =
-      outcome === undefined
-        ? { ...entry.answer, phase }
-        : { ...entry.answer, phase, outcome };
+    const answer = { ...entry.answer, ...change };
     set(new Map(answered).set(requestId, { ...entry, answer }));
   }
 
@@ -328,86 +355,80 @@ export function createRequestAnswerQueue<Timer>(
     set(next);
   }
 
-  function stopTimer(requestId: string) {
-    const timer = timers.get(requestId);
-    if (timer !== undefined) {
-      deps.clearTimer(timer);
-      timers.delete(requestId);
-    }
+  function wait(ms: number) {
+    return new Promise<void>((resolve) => deps.setTimer(resolve, ms));
   }
 
-  async function send(requestId: string) {
-    const entry = answered.get(requestId);
-    if (entry?.answer.phase !== "held") {
-      return;
+  async function sendUntilReached(
+    request: WaitingRequest,
+    decision: RequestDecision,
+  ) {
+    for (const delay of ANSWER_RETRY_DELAYS_MS) {
+      try {
+        return await deps.send(request, decision);
+      } catch (error) {
+        if (!isUnreachable(error)) {
+          throw error;
+        }
+      }
+      await wait(delay);
     }
-    stopTimer(requestId);
-    setPhase(requestId, "sending");
-    const { request } = entry;
+    return deps.send(request, decision);
+  }
+
+  async function send({ request, answer }: AnsweredRequest) {
+    const { id } = request;
     let outcome: SeatOutcome;
     try {
-      outcome = await deps.send(request, entry.answer.decision);
-    } catch {
-      drop(requestId);
-      deps.onFailed(request);
+      outcome = await sendUntilReached(request, answer.decision);
+    } catch (error) {
+      drop(id);
+      deps.onFailed(request, isUnreachable(error) ? "unreachable" : "refused");
       void deps.refresh(request).catch(() => undefined);
       return;
     }
-    setPhase(requestId, "sent", outcome);
+    update(id, { phase: "sent", outcome });
+    deps.setTimer(() => {
+      if (answered.get(id)?.answer.answeredAt === answer.answeredAt) {
+        update(id, { recent: false });
+      }
+    }, ANSWER_LINE_MS);
     try {
       await deps.refresh(request);
     } catch {
       return;
     }
-    if (answered.get(requestId)?.answer.phase === "sent") {
-      setPhase(requestId, "settled");
+    if (answered.get(id)?.answer.phase === "sent") {
+      update(id, { phase: "settled" });
     }
   }
 
   return {
     answered: () => answered,
     answer(requests: readonly WaitingRequest[], decision: RequestDecision) {
-      const next = new Map(answered);
-      const fresh = requests.filter((request) => {
-        const phase = next.get(request.id)?.answer.phase;
-        return phase === undefined || phase === "settled";
-      });
+      const answeredAt = deps.now();
+      const fresh = requests
+        .filter((request) => {
+          const phase = answered.get(request.id)?.answer.phase;
+          return phase === undefined || phase === "settled";
+        })
+        .map(
+          (request): AnsweredRequest => ({
+            request,
+            answer: { decision, phase: "sending", answeredAt, recent: true },
+          }),
+        );
       if (fresh.length === 0) {
         return;
       }
-      const answeredAt = deps.now();
-      for (const request of fresh) {
-        next.set(request.id, {
-          request,
-          answer: { decision, phase: "held", answeredAt },
-        });
-        timers.set(
-          request.id,
-          deps.setTimer(() => {
-            timers.delete(request.id);
-            void send(request.id);
-          }, REQUEST_UNDO_WINDOW_MS),
-        );
+      const next = new Map(answered);
+      for (const entry of fresh) {
+        next.set(entry.request.id, entry);
       }
       set(next);
-    },
-    undo(requestId: string) {
-      if (!canUndoAnswer(answered.get(requestId)?.answer ?? null)) {
-        return;
-      }
-      stopTimer(requestId);
-      drop(requestId);
-    },
-    flush() {
-      for (const entry of [...answered.values()]) {
-        if (entry.answer.phase === "held") {
-          void send(entry.request.id);
-        }
+      for (const entry of fresh) {
+        void send(entry);
       }
     },
   };
 }
-
-export type RequestAnswerQueue = ReturnType<
-  typeof createRequestAnswerQueue<unknown>
->;

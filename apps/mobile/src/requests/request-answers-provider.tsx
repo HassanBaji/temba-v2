@@ -1,5 +1,4 @@
 import {
-  canUndoAnswer,
   createRequestAnswerQueue,
   requestDoor,
   requestRows,
@@ -14,15 +13,7 @@ import {
   type WaitingRequest,
 } from "@repo/domain/waiting-requests";
 import { messagesFor } from "@repo/i18n/messages";
-import {
-  createContext,
-  useContext,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
-import { AppState } from "react-native";
+import { createContext, useContext, useMemo, useRef, useState } from "react";
 
 import { useLocale } from "../i18n/locale-provider";
 import { useToast } from "../primitives/toast";
@@ -42,8 +33,6 @@ export type RequestAnswers = {
   rows: RequestRow[];
   answer: (request: WaitingRequest, decision: RequestDecision) => void;
   approveMany: (requests: readonly WaitingRequest[]) => void;
-  undo: (requestId: string) => void;
-  canUndo: (row: RequestRow) => boolean;
   refetch: () => Promise<unknown>;
 };
 
@@ -114,8 +103,7 @@ function refreshAfterAnswer(utils: Utils, request: WaitingRequest) {
 
 /**
  * Requests answered in this session, shared by every screen that shows them.
- * An answer waits out its Undo window before it is sent, and is sent at once
- * when the App goes to the background or the provider unmounts (ADR-0087).
+ * An answer is sent as it is given (ADR-0128).
  */
 export function RequestAnswersProvider({
   children,
@@ -135,36 +123,23 @@ export function RequestAnswersProvider({
   latest.current = { locale, toast, utils };
 
   const [queue] = useState(() =>
-    createRequestAnswerQueue<ReturnType<typeof setTimeout>>({
+    createRequestAnswerQueue({
       send: (request, decision) =>
         sendAnswer(latest.current.utils, request, decision),
       refresh: (request) => refreshAfterAnswer(latest.current.utils, request),
       onChange: setAnswered,
-      onFailed: (request) => {
+      onFailed: (request, failure) => {
         const current = latest.current;
+        const m = messagesFor(current.locale).requests;
+        const { name } = waitingRequestCard(request, current.locale);
         current.toast.show(
-          messagesFor(current.locale).requests.failed(
-            waitingRequestCard(request, current.locale).name,
-          ),
+          failure === "unreachable" ? m.unsent(name) : m.failed(name),
         );
       },
       setTimer: (run, ms) => setTimeout(run, ms),
-      clearTimer: clearTimeout,
       now: Date.now,
     }),
   );
-
-  useEffect(() => {
-    const subscription = AppState.addEventListener("change", (status) => {
-      if (status === "background") {
-        queue.flush();
-      }
-    });
-    return () => {
-      subscription.remove();
-      queue.flush();
-    };
-  }, [queue]);
 
   const serverList = query.data;
   const rows = useMemo(
@@ -190,8 +165,6 @@ export function RequestAnswersProvider({
       rows,
       answer: (request, decision) => queue.answer([request], decision),
       approveMany: (requests) => queue.answer(requests, "approve"),
-      undo: (requestId) => queue.undo(requestId),
-      canUndo: (row) => canUndoAnswer(row.answer),
       refetch,
     }),
     [status, rows, queue, refetch],

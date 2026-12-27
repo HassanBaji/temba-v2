@@ -2,13 +2,15 @@ import { describe, expect, it } from "vitest";
 
 import {
   allRequestsView,
-  canUndoAnswer,
+  ANSWER_LINE_MS,
+  ANSWER_RETRY_DELAYS_MS,
   createRequestAnswerQueue,
   gameRequestRows,
   groupRequestRows,
+  hasUnsentAnswer,
   homeRequestsView,
   notificationsRequestsView,
-  REQUEST_UNDO_WINDOW_MS,
+  requestAnswerText,
   requestDoor,
   requestRows,
   requestTouches,
@@ -126,10 +128,13 @@ function answered(
       request.id,
       {
         request,
-        answer:
-          outcome === undefined
-            ? { decision, phase, answeredAt }
-            : { decision, phase, answeredAt, outcome },
+        answer: {
+          decision,
+          phase,
+          answeredAt,
+          recent: phase === "sending",
+          ...(outcome === undefined ? {} : { outcome }),
+        },
       },
     ]),
   );
@@ -171,12 +176,12 @@ describe("requestRows", () => {
 });
 
 describe("homeRequestsView", () => {
-  it("shows one request under the last answer that is not sent", () => {
+  it("shows one request under the last recent answer", () => {
     const view = homeRequestsView(
       requestRows(
         ALL,
         answered([
-          [jassim, "approve", "held", 1],
+          [jassim, "approve", "sending", 1],
           [omar, "decline", "sending", 2],
         ]),
       ),
@@ -188,7 +193,7 @@ describe("homeRequestsView", () => {
     expect(view.last?.request.id).toBe("ot");
   });
 
-  it("leaves Home once nothing waits and every answer is sent", () => {
+  it("leaves Home once nothing waits and no answer is recent", () => {
     const sent = answered(
       ALL.map((request, index) => [request, "approve", "sent", index]),
     );
@@ -201,7 +206,7 @@ describe("homeRequestsView", () => {
 describe("notificationsRequestsView", () => {
   it("shows every answer and the three most urgent waiting", () => {
     const view = notificationsRequestsView(
-      requestRows(ALL, answered([[jassim, "approve", "held", 1]])),
+      requestRows(ALL, answered([[jassim, "approve", "sending", 1]])),
     );
     expect(ids(view.rows)).toEqual(["ja", "ot", "fj", "ms"]);
     expect(view.waitingCount).toBe(4);
@@ -209,7 +214,7 @@ describe("notificationsRequestsView", () => {
     expect(view.visible).toBe(true);
   });
 
-  it("goes once nothing waits and every answer is sent", () => {
+  it("goes once nothing waits and no answer is recent", () => {
     const view = notificationsRequestsView(
       requestRows([], answered([[jassim, "approve", "settled", 1]])),
     );
@@ -227,7 +232,7 @@ describe("rows by Game and by Group", () => {
   it("counts a Game's waiting Level range requests and Seat holds apart", () => {
     const answeredRows = requestRows(
       ALL,
-      answered([[omar, "approve", "held", 1]]),
+      answered([[omar, "approve", "sending", 1]]),
     );
     expect(waitingQueueCounts(gameRequestRows(rows, "game-fri"))).toEqual({
       levelRange: 1,
@@ -283,7 +288,7 @@ describe("allRequestsView", () => {
       requestRows(
         [],
         answered([
-          [faisal, "approve", "held", 1],
+          [faisal, "approve", "sending", 1],
           [omar, "approve", "sent", 2, "waitlisted"],
           [jassim, "decline", "sent", 3],
         ]),
@@ -342,29 +347,55 @@ describe("requestDoor and requestTouches", () => {
   });
 });
 
+describe("requestAnswerText", () => {
+  it("claims nothing until the server confirms", () => {
+    const answer = {
+      decision: "approve",
+      answeredAt: 1,
+      recent: true,
+    } as const;
+    expect(
+      requestAnswerText(jawad, { ...answer, phase: "sending" }, "en"),
+    ).toBe("is getting your answer…");
+    expect(requestAnswerText(jawad, { ...answer, phase: "sent" }, "en")).toBe(
+      "is now in Tuesday Night Padel",
+    );
+  });
+});
+
 type Sent = {
   request: WaitingRequest;
   decision: RequestDecision;
   resolve: (outcome: SeatOutcome) => void;
-  reject: () => void;
+  refuse: () => void;
+  lose: () => void;
 };
 
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
 function harness() {
-  const timers = new Map<number, { run: () => void; ms: number }>();
-  let nextTimer = 1;
+  let timers: { run: () => void; ms: number }[] = [];
   const sent: Sent[] = [];
-  const failed: string[] = [];
+  const failed: [string, string][] = [];
   const refreshes: { id: string; resolve: () => void; reject: () => void }[] =
     [];
-  let changes = 0;
-  const queue = createRequestAnswerQueue<number>({
+  const queue = createRequestAnswerQueue({
     send: (request, decision) =>
       new Promise<SeatOutcome>((resolve, reject) => {
         sent.push({
           request,
           decision,
           resolve,
-          reject: () => reject(new Error("refused")),
+          refuse: () =>
+            reject(
+              Object.assign(new Error("refused"), {
+                data: { code: "CONFLICT" },
+              }),
+            ),
+          lose: () =>
+            reject(
+              Object.assign(new Error("Failed to fetch"), { data: undefined }),
+            ),
         });
       }),
     refresh: (request) =>
@@ -375,18 +406,9 @@ function harness() {
           reject: () => reject(new Error("offline")),
         });
       }),
-    onChange: () => {
-      changes += 1;
-    },
-    onFailed: (request) => failed.push(request.id),
-    setTimer: (run, ms) => {
-      const id = nextTimer++;
-      timers.set(id, { run, ms });
-      return id;
-    },
-    clearTimer: (id) => {
-      timers.delete(id);
-    },
+    onChange: () => undefined,
+    onFailed: (request, failure) => failed.push([request.id, failure]),
+    setTimer: (run, ms) => timers.push({ run, ms }),
     now: () => NOW,
   });
   return {
@@ -394,117 +416,130 @@ function harness() {
     sent,
     failed,
     refreshes,
-    timers,
-    changes: () => changes,
-    fireTimers() {
-      for (const [id, timer] of [...timers]) {
-        timers.delete(id);
-        timer.run();
-      }
+    waits: () => timers.map((timer) => timer.ms),
+    async fireTimers() {
+      const due = timers;
+      timers = [];
+      due.forEach((timer) => timer.run());
+      await settle();
     },
-    phaseOf: (id: string) => queue.answered().get(id)?.answer.phase ?? null,
+    answerOf: (id: string) => queue.answered().get(id)?.answer ?? null,
   };
 }
 
-const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
-
 describe("createRequestAnswerQueue", () => {
-  it("holds an answer for the Undo window before sending it", async () => {
+  it("sends an answer the moment it is given", async () => {
     const h = harness();
     h.queue.answer([omar], "approve");
-    expect(h.phaseOf("ot")).toBe("held");
-    expect(canUndoAnswer(h.queue.answered().get("ot")?.answer ?? null)).toBe(
-      true,
-    );
-    expect([...h.timers.values()].map((timer) => timer.ms)).toEqual([
-      REQUEST_UNDO_WINDOW_MS,
-    ]);
-    expect(h.sent).toHaveLength(0);
-
-    h.fireTimers();
-    expect(h.phaseOf("ot")).toBe("sending");
     expect(h.sent.map((entry) => [entry.request.id, entry.decision])).toEqual([
       ["ot", "approve"],
     ]);
+    expect(h.answerOf("ot")?.phase).toBe("sending");
+    expect(hasUnsentAnswer(h.queue.answered())).toBe(true);
 
     h.sent[0]?.resolve("waitlisted");
     await settle();
-    expect(h.queue.answered().get("ot")?.answer).toMatchObject({
+    expect(h.answerOf("ot")).toMatchObject({
       phase: "sent",
       outcome: "waitlisted",
     });
+    expect(hasUnsentAnswer(h.queue.answered())).toBe(false);
 
     h.refreshes[0]?.resolve();
     await settle();
-    expect(h.phaseOf("ot")).toBe("settled");
+    expect(h.answerOf("ot")?.phase).toBe("settled");
   });
 
-  it("undoes a held answer and never sends it", () => {
-    const h = harness();
-    h.queue.answer([omar], "decline");
-    h.queue.undo("ot");
-    expect(h.phaseOf("ot")).toBeNull();
-    expect(h.timers.size).toBe(0);
-    h.fireTimers();
-    expect(h.sent).toHaveLength(0);
-  });
-
-  it("cannot undo once the answer is on its way", () => {
-    const h = harness();
-    h.queue.answer([omar], "approve");
-    h.fireTimers();
-    h.queue.undo("ot");
-    expect(h.phaseOf("ot")).toBe("sending");
-  });
-
-  it("sends every held answer at once on flush, each once", () => {
+  it("sends every request answered together, each once", () => {
     const h = harness();
     h.queue.answer([omar, jassim], "approve");
-    h.queue.flush();
-    h.queue.flush();
-    h.fireTimers();
     expect(h.sent.map((entry) => entry.request.id)).toEqual(["ot", "ja"]);
-    expect(h.timers.size).toBe(0);
   });
 
-  it("drops a refused answer so the request waits again, and says so", async () => {
+  it("keeps the line on Home a while after the server took the answer", async () => {
+    const h = harness();
+    h.queue.answer([omar], "approve");
+    h.sent[0]?.resolve("registered");
+    await settle();
+    h.refreshes[0]?.resolve();
+    await settle();
+    const home = () => homeRequestsView(requestRows([], h.queue.answered()));
+    expect(home().last?.request.id).toBe("ot");
+    expect(h.waits()).toEqual([ANSWER_LINE_MS]);
+
+    await h.fireTimers();
+    expect(home().visible).toBe(false);
+  });
+
+  it("sends again when the server could not be reached", async () => {
+    const h = harness();
+    h.queue.answer([omar], "approve");
+    h.sent[0]?.lose();
+    await settle();
+    expect(h.answerOf("ot")?.phase).toBe("sending");
+    expect(h.waits()).toEqual([ANSWER_RETRY_DELAYS_MS[0]]);
+
+    await h.fireTimers();
+    expect(h.sent).toHaveLength(2);
+    h.sent[1]?.resolve("registered");
+    await settle();
+    expect(h.answerOf("ot")?.phase).toBe("sent");
+    expect(h.failed).toEqual([]);
+  });
+
+  it("gives the request back and says so when no try reaches the server", async () => {
+    const h = harness();
+    h.queue.answer([omar], "approve");
+    for (const delay of ANSWER_RETRY_DELAYS_MS) {
+      h.sent.at(-1)?.lose();
+      await settle();
+      expect(h.waits()).toEqual([delay]);
+      await h.fireTimers();
+    }
+    h.sent.at(-1)?.lose();
+    await settle();
+    expect(h.sent).toHaveLength(ANSWER_RETRY_DELAYS_MS.length + 1);
+    expect(h.answerOf("ot")).toBeNull();
+    expect(h.failed).toEqual([["ot", "unreachable"]]);
+  });
+
+  it("drops a refused answer at once so the request waits again", async () => {
     const h = harness();
     h.queue.answer([jawad], "approve");
-    h.queue.flush();
-    h.sent[0]?.reject();
+    h.sent[0]?.refuse();
     await settle();
-    expect(h.phaseOf("jr")).toBeNull();
-    expect(h.failed).toEqual(["jr"]);
+    expect(h.sent).toHaveLength(1);
+    expect(h.answerOf("jr")).toBeNull();
+    expect(h.failed).toEqual([["jr", "refused"]]);
     expect(h.refreshes.map((entry) => entry.id)).toEqual(["jr"]);
   });
 
   it("stays sent when the list cannot be read again", async () => {
     const h = harness();
     h.queue.answer([jawad], "decline");
-    h.queue.flush();
     h.sent[0]?.resolve(null);
     await settle();
     h.refreshes[0]?.reject();
     await settle();
-    expect(h.phaseOf("jr")).toBe("sent");
+    expect(h.answerOf("jr")?.phase).toBe("sent");
   });
 
   it("ignores a second answer until the first settles, then takes a new one", async () => {
     const h = harness();
     h.queue.answer([jawad], "decline");
     h.queue.answer([jawad], "approve");
-    expect(h.queue.answered().get("jr")?.answer.decision).toBe("decline");
+    expect(h.sent).toHaveLength(1);
+    expect(h.answerOf("jr")?.decision).toBe("decline");
 
-    h.queue.flush();
     h.sent[0]?.resolve(null);
     await settle();
     h.refreshes[0]?.resolve();
     await settle();
 
     h.queue.answer([jawad], "approve");
-    expect(h.queue.answered().get("jr")?.answer).toMatchObject({
+    expect(h.answerOf("jr")).toMatchObject({
       decision: "approve",
-      phase: "held",
+      phase: "sending",
     });
   });
 });

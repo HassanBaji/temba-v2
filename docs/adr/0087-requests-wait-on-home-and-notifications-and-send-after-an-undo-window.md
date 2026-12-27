@@ -1,6 +1,6 @@
 # Requests wait on Home and Notifications, and an answer is sent after an Undo window
 
-**Status:** accepted.
+**Status:** accepted. Amended by ADR-0128: an answer is sent as it is given, with no Undo window.
 
 Organizers and Group approvers met requests in three places that each read differently: a Game's
 Requests queue (Level range requests and Seat holds), a Group's join requests on its Members tab, and

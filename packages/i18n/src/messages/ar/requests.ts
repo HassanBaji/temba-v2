@@ -29,10 +29,8 @@ export const requests = {
   nothingWaitingNote: "تظهر الطلبات الجديدة هنا.",
   approve: "موافقة",
   decline: "رفض",
-  undo: "تراجع",
   approveName: (name: string) => `الموافقة على ${name}`,
   declineName: (name: string) => `رفض ${name}`,
-  undoName: (name: string) => `التراجع عن الرد على ${name}`,
   approveBoth: "الموافقة على الاثنين",
   approveAll: (n: number) =>
     plural("ar", n, {
@@ -166,6 +164,7 @@ export const requests = {
     hoursAgo: (n: number) => `قبل ${n} س`,
     daysAgo: (n: number) => `قبل ${n} ي`,
   },
+  sending: "جارٍ إرسال ردّك…",
   done: {
     inGame: (weekday: string) => `في مباراة ${weekday}`,
     inGameAndGroup: (weekday: string) => `في مباراة ${weekday} وفي المجموعة`,
@@ -184,4 +183,6 @@ export const requests = {
   },
   failed: (name: string) =>
     `تعذّر الرد على طلب ${name}. ربما تمّ الرد عليه بالفعل.`,
+  unsent: (name: string) =>
+    `لم يُرسل ردّك على ${name}. تحقّق من اتصالك ثم أعد الرد.`,
 } satisfies typeof source;

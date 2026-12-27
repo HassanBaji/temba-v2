@@ -24,4 +24,4 @@ On a Game that requires approval, a request waited until an Organizer answered i
 - On a Game with one player besides the Organizer, that player's approval is enough.
 - `games.byId` returns `pendingJoinRequests` to registered players while registration is open, each with its `vote`.
 - An Organizer who lowers players allowed moves players to the Waitlist without counting the votes again; the Organizer or the next vote settles what waits.
-- Not built: changing a vote once it is sent. The Undo window (ADR-0087) covers a slip, and an Organizer can always decide.
+- Not built: changing a vote once it is sent. An answer is sent as it is given (ADR-0128), and an Organizer can always decide.
