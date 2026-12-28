@@ -1,7 +1,9 @@
 import { messagesFor } from "@repo/i18n/messages";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { appNavItems, isNavItemActive, type AppNavItem } from "./app-nav";
+
+vi.mock("~/lib/maidan-in-nav", () => ({ MAIDAN_IN_NAV: true }));
 
 const items = appNavItems(messagesFor("en"));
 

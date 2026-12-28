@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { BottomNavBar } from "./bottom-nav";
 
+vi.mock("~/lib/maidan-in-nav", () => ({ MAIDAN_IN_NAV: true }));
 vi.mock("next/navigation", () => ({
   usePathname: () => "/dashboard",
   useRouter: () => ({ refresh: () => undefined }),
