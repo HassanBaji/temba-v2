@@ -8,6 +8,7 @@ import { AppRail } from "./app-rail";
 
 let pathname = "/dashboard";
 
+vi.mock("~/lib/maidan-in-nav", () => ({ MAIDAN_IN_NAV: true }));
 vi.mock("next/navigation", () => ({
   usePathname: () => pathname,
   useRouter: () => ({ refresh: () => undefined }),

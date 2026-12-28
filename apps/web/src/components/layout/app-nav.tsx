@@ -1,6 +1,7 @@
 import { CircleUser, House, Swords, Users } from "lucide-react";
 
 import type { Messages } from "@repo/i18n/messages";
+import { MAIDAN_IN_NAV } from "~/lib/maidan-in-nav";
 import { MAIDAN_HREF } from "~/lib/maidan-paths";
 import { Field } from "../ui/icons/field";
 
@@ -19,7 +20,7 @@ export type AppNavItem = {
 };
 
 export function appNavItems(m: Messages): AppNavItem[] {
-  return [
+  const items: AppNavItem[] = [
     {
       title: m.common.home,
       href: "/dashboard",
@@ -65,6 +66,7 @@ export function appNavItems(m: Messages): AppNavItem[] {
       slot: "you",
     },
   ];
+  return items.filter((item) => item.slot !== "maidan" || MAIDAN_IN_NAV);
 }
 
 export function isNavItemActive(pathname: string, item: AppNavItem) {
