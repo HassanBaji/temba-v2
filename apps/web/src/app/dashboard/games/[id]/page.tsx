@@ -195,6 +195,7 @@ import { gamePlayersLink } from "~/lib/game-player-links";
 import { shareLinkWithFeedback } from "~/lib/share-link";
 import { cn } from "~/lib/utils";
 import { invalidateRatingReads } from "~/trpc/invalidate-rating-reads";
+import { invalidateScoreReminders } from "~/trpc/invalidate-score-reminders";
 import { api } from "~/trpc/react";
 
 const EMPTY_EDIT_SOURCE = {
@@ -528,7 +529,7 @@ function GameHome({ params, searchParams }: GameHomePageProps) {
   async function refreshGame() {
     await utils.games.byId.invalidate({ id });
     await utils.series.edition.invalidate({ gameId: id });
-    await utils.users.home.invalidate();
+    await invalidateScoreReminders(utils);
     await utils.games.listPublicPickup.invalidate();
     await utils.games.listMyGames.invalidate();
     await utils.games.listMyMatchHistory.invalidate();

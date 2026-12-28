@@ -65,6 +65,7 @@ import { addRoundProcedure as addRound } from "./addRound";
 import { cancelRoundProcedure as cancelRound } from "./cancelRound";
 import { generateRoundsProcedure as generateRounds } from "./generateRounds";
 import { markMatchNotFinishedProcedure as markMatchNotFinished } from "./markMatchNotFinished";
+import { markMatchNotPlayedProcedure as markMatchNotPlayed } from "./markMatchNotPlayed";
 import { postRoundsProcedure as postRounds } from "./postRounds";
 import { saveRoundPairingsProcedure as saveRoundPairings } from "./saveRoundPairings";
 import { swapRoundPairingProcedure as swapRoundPairing } from "./swapRoundPairing";
@@ -150,6 +151,7 @@ export const gamesRouter = createTRPCRouter({
   cancelRound,
   enterTournamentScore,
   markMatchNotFinished,
+  markMatchNotPlayed,
   byId,
   poolTables,
   register,

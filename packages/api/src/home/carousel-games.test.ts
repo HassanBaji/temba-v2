@@ -13,6 +13,8 @@ import {
   courts,
   groups,
   matches,
+  matchResultConfirmations,
+  matchSets,
   user,
   venues,
 } from "@repo/db/schema";
@@ -28,11 +30,11 @@ import { createPgliteDb, type TestDatabase } from "@repo/db/testing";
 import {
   filterAndSortHomeCarouselGames,
   homeCarouselPhase,
+  homeCarouselViewerPhase,
   isHomeCarouselAtCap,
-  isHomeCarouselGame,
   isHomeCarouselNeedsResults,
   listHomeCarouselGames,
-  type HomeCarouselCandidate,
+  type HomeCarouselViewerCandidate,
 } from "./carousel-games";
 import {
   isGameLive,
@@ -61,8 +63,9 @@ function candidate(
 }
 
 function carouselCandidate(
-  overrides: Partial<HomeCarouselCandidate> & Pick<HomeCarouselCandidate, "id">,
-): HomeCarouselCandidate {
+  overrides: Partial<HomeCarouselViewerCandidate> &
+    Pick<HomeCarouselViewerCandidate, "id">,
+): HomeCarouselViewerCandidate {
   return {
     ...candidate(overrides),
     createdBy: OTHER_USER,
@@ -73,23 +76,30 @@ function carouselCandidate(
     teamsAllowed: 2,
     registeredUserCount: 0,
     registeredTeamCount: 0,
+    viewerScoreStep: null,
     ...overrides,
   };
 }
 
+function isOnHome(game: HomeCarouselViewerCandidate, now: Date) {
+  return homeCarouselViewerPhase(game, now) != null;
+}
+
 function finishedUncompleted(
-  overrides: Partial<HomeCarouselCandidate> & Pick<HomeCarouselCandidate, "id">,
-): HomeCarouselCandidate {
+  overrides: Partial<HomeCarouselViewerCandidate> &
+    Pick<HomeCarouselViewerCandidate, "id">,
+): HomeCarouselViewerCandidate {
   return carouselCandidate({
-    windowStart: new Date("2026-08-01T18:00:00.000Z"),
-    windowEnd: new Date("2026-08-01T20:00:00.000Z"),
+    windowStart: new Date("2026-08-30T18:00:00.000Z"),
+    windowEnd: new Date("2026-08-30T20:00:00.000Z"),
     matches: [
       {
-        startTime: new Date("2026-08-01T18:00:00.000Z"),
+        startTime: new Date("2026-08-30T18:00:00.000Z"),
         status: "pending",
       },
     ],
     registeredUserCount: 4,
+    viewerScoreStep: "enter",
     viewerHasGameAdmit: true,
     ...overrides,
   });
@@ -101,7 +111,7 @@ describe("Home carousel audience and live window", () => {
       id: "admitted",
       viewerHasGameAdmit: true,
     });
-    expect(isHomeCarouselGame(game, NOW)).toBe(true);
+    expect(isOnHome(game, NOW)).toBe(true);
     expect(homeCarouselPhase(game, NOW)).toBe("upcoming");
   });
 
@@ -111,17 +121,17 @@ describe("Home carousel audience and live window", () => {
       groupId: null,
       viewerHasGameAdmit: true,
     });
-    expect(isHomeCarouselGame(game, NOW)).toBe(true);
+    expect(isOnHome(game, NOW)).toBe(true);
   });
 
-  it("includes Organizer Games they did not sit on", () => {
+  it("leaves out Games the User organizes and does not play", () => {
     const game = carouselCandidate({
       id: "organizer-empty",
       createdBy: VIEWER_ID,
       viewerIsOrganizer: true,
       viewerHasGameAdmit: false,
     });
-    expect(isHomeCarouselGame(game, NOW)).toBe(true);
+    expect(isOnHome(game, NOW)).toBe(false);
   });
 
   it("excludes waitlisted-only Users", () => {
@@ -130,7 +140,7 @@ describe("Home carousel audience and live window", () => {
       viewerHasGameAdmit: false,
       viewerIsOrganizer: false,
     });
-    expect(isHomeCarouselGame(game, NOW)).toBe(false);
+    expect(isOnHome(game, NOW)).toBe(false);
   });
 
   it("excludes unjoined Group members", () => {
@@ -138,7 +148,7 @@ describe("Home carousel audience and live window", () => {
       id: "group-spectator",
       groupId: MEMBER_GROUP,
     });
-    expect(isHomeCarouselGame(game, NOW)).toBe(false);
+    expect(isOnHome(game, NOW)).toBe(false);
   });
 
   it("excludes cancelled Games", () => {
@@ -147,7 +157,7 @@ describe("Home carousel audience and live window", () => {
       cancelledAt: NOW,
       viewerHasGameAdmit: true,
     });
-    expect(isHomeCarouselGame(game, NOW)).toBe(false);
+    expect(isOnHome(game, NOW)).toBe(false);
     expect(isGameLive(game, NOW)).toBe(false);
   });
 
@@ -159,7 +169,7 @@ describe("Home carousel audience and live window", () => {
       windowEnd: new Date("2026-09-01T20:00:00.000Z"),
     });
     expect(homeCarouselPhase(game, NOW)).toBe("upcoming");
-    expect(isHomeCarouselGame(game, NOW)).toBe(true);
+    expect(isOnHome(game, NOW)).toBe(true);
   });
 
   it("treats in-window Games as ongoing", () => {
@@ -170,7 +180,7 @@ describe("Home carousel audience and live window", () => {
       windowEnd: new Date("2026-08-31T18:00:00.000Z"),
     });
     expect(homeCarouselPhase(game, NOW)).toBe("ongoing");
-    expect(isHomeCarouselGame(game, NOW)).toBe(true);
+    expect(isOnHome(game, NOW)).toBe(true);
   });
 
   it("excludes Games after the live window when they are not needs-results", () => {
@@ -187,7 +197,7 @@ describe("Home carousel audience and live window", () => {
       ],
     });
     expect(isGameLive(game, NOW)).toBe(false);
-    expect(isHomeCarouselGame(game, NOW)).toBe(false);
+    expect(isOnHome(game, NOW)).toBe(false);
     expect(homeCarouselPhase(game, NOW)).toBeNull();
   });
 
@@ -240,41 +250,34 @@ describe("Home carousel audience and live window", () => {
     const game = finishedUncompleted({ id: "needs-results" });
     expect(isGameLive(game, NOW)).toBe(false);
     expect(homeCarouselPhase(game, NOW)).toBe("needs_results");
-    expect(isHomeCarouselGame(game, NOW)).toBe(true);
+    expect(isOnHome(game, NOW)).toBe(true);
   });
 
-  it("drops finished at-cap Games once every remaining Match is completed", () => {
-    const game = finishedUncompleted({
-      id: "completed",
-      matches: [
-        {
-          startTime: new Date("2026-08-01T18:00:00.000Z"),
-          status: "completed",
-        },
-      ],
-    });
-    expect(isHomeCarouselGame(game, NOW)).toBe(false);
+  it("keeps an ended Game for 24 hours after its window, then drops it", () => {
+    const endedAt = new Date("2026-08-30T20:00:00.000Z").getTime();
+    const hoursAfter = (hours: number) =>
+      new Date(endedAt + hours * 60 * 60 * 1000);
+    const game = finishedUncompleted({ id: "one-day" });
+    expect(homeCarouselViewerPhase(game, hoursAfter(1))).toBe("needs_results");
+    expect(homeCarouselViewerPhase(game, hoursAfter(23))).toBe("needs_results");
+    expect(homeCarouselViewerPhase(game, hoursAfter(24))).toBeNull();
+    expect(homeCarouselPhase(game, hoursAfter(24))).toBe("needs_results");
   });
 
-  it("drops finished at-cap Games when the remaining Match is cancelled", () => {
+  it("keeps an ended Game while the other side's score waits on the viewer", () => {
     const game = finishedUncompleted({
-      id: "match-cancelled",
-      matches: [
-        {
-          startTime: new Date("2026-08-01T18:00:00.000Z"),
-          status: "cancelled",
-        },
-      ],
+      id: "to-confirm",
+      viewerScoreStep: "confirm",
     });
-    expect(isHomeCarouselGame(game, NOW)).toBe(false);
+    expect(homeCarouselViewerPhase(game, NOW)).toBe("needs_results");
   });
 
-  it("drops finished Games under cap even with an uncompleted Match", () => {
+  it("drops an ended Game that asks nothing of the viewer", () => {
     const game = finishedUncompleted({
-      id: "under-cap",
-      registeredUserCount: 3,
+      id: "nothing-to-do",
+      viewerScoreStep: null,
     });
-    expect(isHomeCarouselGame(game, NOW)).toBe(false);
+    expect(isOnHome(game, NOW)).toBe(false);
   });
 
   it("uses occupancy at cap, not registration status full", () => {
@@ -299,19 +302,19 @@ describe("Home carousel audience and live window", () => {
       registeredUserCount: 2,
       registeredTeamCount: 2,
     });
-    expect(isHomeCarouselGame(under, NOW)).toBe(false);
+    expect(isHomeCarouselNeedsResults(under, NOW)).toBe(false);
     expect(homeCarouselPhase(atCap, NOW)).toBe("needs_results");
   });
 
-  it("does not retain Americano after the window", () => {
+  it("never needs results for the retired Americano format", () => {
     const game = finishedUncompleted({
       id: "americano",
       format: "americano",
     });
-    expect(isHomeCarouselGame(game, NOW)).toBe(false);
+    expect(isHomeCarouselNeedsResults(game, NOW)).toBe(false);
   });
 
-  it("retains a Friendly tournament until every remaining Match is completed", () => {
+  it("counts a Friendly tournament as needing results until every remaining Match is completed", () => {
     const game = finishedUncompleted({
       id: "tournament",
       format: "friendly_tournament",
@@ -341,19 +344,19 @@ describe("Home carousel audience and live window", () => {
         },
       ],
     });
-    expect(isHomeCarouselGame(done, NOW)).toBe(false);
+    expect(isHomeCarouselNeedsResults(done, NOW)).toBe(false);
   });
 
   it("orders needs-results (oldest first), then ongoing, then upcoming", () => {
     const olderNeeds = finishedUncompleted({
       id: "older-needs",
-      windowStart: new Date("2026-07-01T18:00:00.000Z"),
-      windowEnd: new Date("2026-07-01T20:00:00.000Z"),
+      windowStart: new Date("2026-08-30T17:00:00.000Z"),
+      windowEnd: new Date("2026-08-30T19:00:00.000Z"),
     });
     const newerNeeds = finishedUncompleted({
       id: "newer-needs",
-      windowStart: new Date("2026-08-01T18:00:00.000Z"),
-      windowEnd: new Date("2026-08-01T20:00:00.000Z"),
+      windowStart: new Date("2026-08-30T18:00:00.000Z"),
+      windowEnd: new Date("2026-08-30T20:00:00.000Z"),
     });
     const ongoing = carouselCandidate({
       id: "ongoing",
@@ -392,9 +395,9 @@ describe("Home carousel audience and live window", () => {
         NOW,
       ),
     ).toBe(true);
-    expect(
-      isHomeCarouselGame(carouselCandidate({ id: "member-unjoined" }), NOW),
-    ).toBe(false);
+    expect(isOnHome(carouselCandidate({ id: "member-unjoined" }), NOW)).toBe(
+      false,
+    );
   });
 });
 
@@ -479,15 +482,6 @@ async function insertGame(
   return row;
 }
 
-async function expireInsertedMatch(database: TestDatabase, gameId: string) {
-  await database
-    .update(matches)
-    .set({
-      startTime: new Date("2026-08-01T18:00:00.000Z"),
-    })
-    .where(eq(matches.gameId, gameId));
-}
-
 async function completeInsertedMatch(database: TestDatabase, gameId: string) {
   await database
     .update(matches)
@@ -498,31 +492,8 @@ async function completeInsertedMatch(database: TestDatabase, gameId: string) {
     .where(eq(matches.gameId, gameId));
 }
 
-const PAST_WINDOW = {
-  windowStart: new Date("2026-08-01T18:00:00.000Z"),
-  windowEnd: new Date("2026-08-01T20:00:00.000Z"),
-};
-
-async function insertFinishedGame(
-  database: TestDatabase,
-  args: {
-    createdBy: string;
-    venueId: string;
-    isPublic?: boolean;
-    groupId?: string | null;
-    format?: (typeof GameFormatEnum)[keyof typeof GameFormatEnum];
-  },
-) {
-  const game = await insertGame(database, {
-    ...args,
-    ...PAST_WINDOW,
-  });
-  await expireInsertedMatch(database, game.id);
-  return game;
-}
-
 describe("Home carousel list", () => {
-  it("lists admitted and organizer Games and drops waitlisted, spectators, cancelled, and finished", async () => {
+  it("lists the Games the User is on and drops organized-only, waitlisted, spectators, cancelled, and finished", async () => {
     const { db, close } = await createPgliteDb();
     try {
       const viewer = await insertUser(db, "carousel-viewer@example.com");
@@ -591,12 +562,9 @@ describe("Home carousel list", () => {
       const ids = rows.map((row) => row.id);
 
       expect(ids).toEqual(
-        expect.arrayContaining([
-          admitted.id,
-          publicJoined.id,
-          organizerEmpty.id,
-        ]),
+        expect.arrayContaining([admitted.id, publicJoined.id]),
       );
+      expect(ids).not.toContain(organizerEmpty.id);
       expect(ids).not.toContain(waitlisted.id);
       expect(ids).not.toContain(spectatorGroupGame.id);
       expect(ids).not.toContain(cancelled.id);
@@ -613,7 +581,7 @@ describe("Home carousel list", () => {
     }
   });
 
-  it("includes Club Group Games an Appointed Organizer organizes but did not sit on", async () => {
+  it("shows an Organizer a Club Group Game only once they take a seat", async () => {
     const { db, close } = await createPgliteDb();
     try {
       const organizer = await insertUser(db, "club-organizer@example.com");
@@ -636,10 +604,18 @@ describe("Home carousel list", () => {
       });
 
       const organizerRows = await listHomeCarouselGames(db, organizer.id, NOW);
-      expect(organizerRows.map((row) => row.id)).toEqual([game.id]);
+      expect(organizerRows).toEqual([]);
 
       const creatorRows = await listHomeCarouselGames(db, creator.id, NOW);
-      expect(creatorRows.map((row) => row.id)).toEqual([game.id]);
+      expect(creatorRows).toEqual([]);
+
+      await db
+        .insert(gamePlayers)
+        .values({ gameId: game.id, userId: organizer.id });
+      const playingRows = await listHomeCarouselGames(db, organizer.id, NOW);
+      expect(playingRows).toEqual([
+        expect.objectContaining({ id: game.id, viewerIsOrganizer: true }),
+      ]);
 
       const memberRows = await listHomeCarouselGames(db, member.id, NOW);
       expect(memberRows).toEqual([]);
@@ -655,14 +631,16 @@ describe("Home carousel list", () => {
       const venue = await insertVenue(db);
       const created = [];
       for (let index = 0; index < 5; index += 1) {
-        created.push(
-          await insertGame(db, {
-            createdBy: viewer.id,
-            venueId: venue.id,
-            windowStart: new Date(`2026-09-0${index + 1}T18:00:00.000Z`),
-            windowEnd: new Date(`2026-09-0${index + 1}T20:00:00.000Z`),
-          }),
-        );
+        const game = await insertGame(db, {
+          createdBy: viewer.id,
+          venueId: venue.id,
+          windowStart: new Date(`2026-09-0${index + 1}T18:00:00.000Z`),
+          windowEnd: new Date(`2026-09-0${index + 1}T20:00:00.000Z`),
+        });
+        await db
+          .insert(gamePlayers)
+          .values({ gameId: game.id, userId: viewer.id });
+        created.push(game);
       }
 
       const rows = await listHomeCarouselGames(db, viewer.id, NOW);
@@ -721,150 +699,7 @@ describe("Home carousel list", () => {
     }
   });
 
-  it("retains finished at-cap Games and drops completed, under-cap, Americano, waitlisted, and spectators", async () => {
-    const { db, close } = await createPgliteDb();
-    try {
-      const viewer = await insertUser(db, "needs-viewer@example.com");
-      const other = await insertUser(db, "needs-other@example.com");
-      const extras = await Promise.all([
-        insertUser(db, "needs-p2@example.com"),
-        insertUser(db, "needs-p3@example.com"),
-        insertUser(db, "needs-p4@example.com"),
-      ]);
-      const venue = await insertVenue(db);
-      const memberGroup = await insertGroup(db, other.id);
-      await db.insert(groupMembers).values({
-        groupId: memberGroup.id,
-        userId: viewer.id,
-      });
-
-      const atCap = await insertFinishedGame(db, {
-        createdBy: other.id,
-        venueId: venue.id,
-        isPublic: true,
-      });
-      await db.insert(gamePlayers).values(
-        [viewer.id, other.id, extras[0]!.id, extras[1]!.id].map((userId) => ({
-          gameId: atCap.id,
-          userId,
-        })),
-      );
-
-      const completed = await insertFinishedGame(db, {
-        createdBy: viewer.id,
-        venueId: venue.id,
-      });
-      await db.insert(gamePlayers).values(
-        [viewer.id, other.id, extras[0]!.id, extras[1]!.id].map((userId) => ({
-          gameId: completed.id,
-          userId,
-        })),
-      );
-      await completeInsertedMatch(db, completed.id);
-
-      const underCap = await insertFinishedGame(db, {
-        createdBy: viewer.id,
-        venueId: venue.id,
-      });
-      await db.insert(gamePlayers).values({
-        gameId: underCap.id,
-        userId: viewer.id,
-      });
-
-      const americano = await insertFinishedGame(db, {
-        createdBy: viewer.id,
-        venueId: venue.id,
-        format: GameFormatEnum.AMERICANO,
-      });
-      await db.insert(gamePlayers).values(
-        [viewer.id, other.id, extras[0]!.id, extras[1]!.id].map((userId) => ({
-          gameId: americano.id,
-          userId,
-        })),
-      );
-
-      const waitlisted = await insertFinishedGame(db, {
-        createdBy: other.id,
-        venueId: venue.id,
-      });
-      await db.insert(gameWaitlist).values({
-        gameId: waitlisted.id,
-        userId: viewer.id,
-      });
-      await db.insert(gamePlayers).values(
-        [other.id, extras[0]!.id, extras[1]!.id, extras[2]!.id].map(
-          (userId) => ({
-            gameId: waitlisted.id,
-            userId,
-          }),
-        ),
-      );
-
-      const spectator = await insertFinishedGame(db, {
-        createdBy: other.id,
-        venueId: venue.id,
-        groupId: memberGroup.id,
-      });
-      await db.insert(gamePlayers).values(
-        [other.id, extras[0]!.id, extras[1]!.id, extras[2]!.id].map(
-          (userId) => ({
-            gameId: spectator.id,
-            userId,
-          }),
-        ),
-      );
-
-      const tournament = await insertFinishedGame(db, {
-        createdBy: viewer.id,
-        venueId: venue.id,
-        format: GameFormatEnum.FRIENDLY_TOURNAMENT,
-      });
-      await db.insert(gamePlayers).values(
-        [viewer.id, other.id, extras[0]!.id, extras[1]!.id].map((userId) => ({
-          gameId: tournament.id,
-          userId,
-        })),
-      );
-      await db.insert(matches).values({
-        gameId: tournament.id,
-        startTime: new Date("2026-08-01T19:00:00.000Z"),
-        status: MatchStatusEnum.PENDING,
-      });
-      await completeInsertedMatch(db, tournament.id);
-      await db
-        .update(matches)
-        .set({
-          status: MatchStatusEnum.PENDING,
-          startTime: new Date("2026-08-01T19:00:00.000Z"),
-        })
-        .where(eq(matches.gameId, tournament.id));
-
-      const rows = await listHomeCarouselGames(db, viewer.id, NOW);
-      const ids = rows.map((row) => row.id);
-      expect(ids).toContain(atCap.id);
-      expect(ids).toContain(tournament.id);
-      expect(ids).not.toContain(completed.id);
-      expect(ids).not.toContain(underCap.id);
-      expect(ids).not.toContain(americano.id);
-      expect(ids).not.toContain(waitlisted.id);
-      expect(ids).not.toContain(spectator.id);
-      expect(rows.find((row) => row.id === atCap.id)?.phase).toBe(
-        "needs_results",
-      );
-      expect(rows.find((row) => row.id === atCap.id)?.canAddResults).toBe(
-        false,
-      );
-
-      const hubIds = (await listMyGamesHubRows(db, viewer.id, NOW)).map(
-        (row) => row.id,
-      );
-      expect(hubIds).not.toContain(atCap.id);
-    } finally {
-      await close();
-    }
-  });
-
-  it("sets canAddResults when the viewer could score Sets today", async () => {
+  it("keeps an ended Game on Home for its players until their side has answered the score", async () => {
     const { db, close } = await createPgliteDb();
     try {
       const organizer = await insertUser(db, "score-org@example.com");
@@ -902,25 +737,48 @@ describe("Home carousel list", () => {
         });
         expect(result).toMatchObject({ ok: true });
       }
-      await db.update(games).set(PAST_WINDOW).where(eq(games.id, game.id));
-      await expireInsertedMatch(db, game.id);
+      const endedAt = new Date("2026-08-31T10:00:00.000Z");
+      await db
+        .update(games)
+        .set({
+          windowStart: new Date("2026-08-31T08:30:00.000Z"),
+          windowEnd: endedAt,
+        })
+        .where(eq(games.id, game.id));
+      await db
+        .update(matches)
+        .set({ startTime: new Date("2026-08-31T08:30:00.000Z") })
+        .where(eq(matches.gameId, game.id));
 
-      const organizerRows = await listHomeCarouselGames(db, organizer.id, NOW);
-      expect(organizerRows).toEqual([
+      expect(await listHomeCarouselGames(db, organizer.id, NOW)).toEqual([]);
+      const homeOf = (index: number, now = NOW) =>
+        listHomeCarouselGames(db, seated[index]!.id, now);
+      expect(await homeOf(0)).toEqual([
         expect.objectContaining({
           id: game.id,
           phase: "needs_results",
           canAddResults: true,
+          viewerScoreStep: "enter",
         }),
       ]);
+      expect(await homeOf(0, new Date("2026-09-01T10:00:00.000Z"))).toEqual([]);
 
-      const seatedRows = await listHomeCarouselGames(db, seated[0]!.id, NOW);
-      expect(seatedRows).toEqual([
-        expect.objectContaining({
-          id: game.id,
-          phase: "needs_results",
-          canAddResults: true,
-        }),
+      const match = await db.query.matches.findFirst({
+        where: eq(matches.gameId, game.id),
+      });
+      await db.insert(matchSets).values({
+        matchId: match!.id,
+        setNumber: 1,
+        slot1GamesWon: 6,
+        slot2GamesWon: 3,
+      });
+      await db
+        .insert(matchResultConfirmations)
+        .values({ matchId: match!.id, userId: seated[0]!.id });
+      expect(await homeOf(0)).toEqual([]);
+      expect(await homeOf(1)).toEqual([]);
+      expect(await homeOf(2)).toEqual([
+        expect.objectContaining({ id: game.id, viewerScoreStep: "confirm" }),
       ]);
     } finally {
       await close();

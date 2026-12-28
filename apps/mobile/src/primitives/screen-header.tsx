@@ -31,6 +31,8 @@ export type ScreenHeaderProps = HeaderNav & {
   /** A quiet line above the `title` of a tab's own screen, like its sport. */
   eyebrow?: React.ReactNode;
   title?: string;
+  /** A quiet word at the end of the title's own line, like a count. */
+  titleEnd?: React.ReactNode;
   actions?: React.ReactNode;
   children?: React.ReactNode;
 };
@@ -40,6 +42,7 @@ export function ScreenHeader({
   barLeading,
   eyebrow,
   title,
+  titleEnd,
   nav,
   fallback,
   onNav,
@@ -125,7 +128,21 @@ export function ScreenHeader({
         ) : null}
         {actionRow}
       </View>
-      {heading}
+      {titleEnd ? (
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 12,
+          }}
+        >
+          {heading}
+          {titleEnd}
+        </View>
+      ) : (
+        heading
+      )}
       {children}
     </View>
   );

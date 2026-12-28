@@ -3,6 +3,7 @@
 import { toast } from "sonner";
 
 import { invalidateRatingReads } from "~/trpc/invalidate-rating-reads";
+import { invalidateScoreReminders } from "~/trpc/invalidate-score-reminders";
 import { api, type RouterInputs, type RouterOutputs } from "~/trpc/react";
 
 type Door<Name extends keyof RouterInputs["games"]> = {
@@ -38,6 +39,7 @@ export function useTournamentRounds(gameId: string, enabled: boolean) {
       utils.games.tournamentRounds.invalidate({ gameId }),
       utils.games.byId.invalidate({ id: gameId }),
       utils.series.edition.invalidate({ gameId }),
+      invalidateScoreReminders(utils),
     ]);
   }
   const options = {

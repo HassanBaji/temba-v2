@@ -5,6 +5,7 @@ import Link from "next/link";
 
 import { useMessages } from "~/components/locale-provider";
 import { useInviteInboxCount } from "~/hooks/use-invite-inbox-count";
+import { useScoreReminders } from "~/hooks/use-score-reminders";
 import { cn } from "~/lib/utils";
 import { api } from "~/trpc/react";
 
@@ -17,8 +18,12 @@ export function NotificationBell({ className }: { className?: string }) {
     refetchOnWindowFocus: true,
   });
   const inviteCount = useInviteInboxCount();
+  const reminders = useScoreReminders();
   const m = useMessages();
-  const showDot = (unread.data?.count ?? 0) > 0 || inviteCount > 0;
+  const showDot =
+    (unread.data?.count ?? 0) > 0 ||
+    inviteCount > 0 ||
+    (reminders.data?.length ?? 0) > 0;
 
   return (
     <Link

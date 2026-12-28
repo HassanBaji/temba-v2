@@ -67,6 +67,7 @@ const STEP_TILE = 32;
 const STEP_ICON = 16;
 const PIN_ICON = 15;
 const ACTION_ICON = 16;
+const FOOTNOTE_ICON = 13;
 const ACTION_HEIGHT = 48;
 const SWATCH = 12;
 const BAR_HEIGHT = 8;
@@ -612,6 +613,35 @@ function ActionButton({
   );
 }
 
+/** The strip under the buttons that says how long Home keeps asking (ADR-0129). */
+function Footnote({ children }: { children: string }) {
+  const colors = useColors();
+  const lifted = useLifted();
+  return (
+    <View
+      style={{
+        flexDirection: "row",
+        gap: 8,
+        marginTop: 14,
+        marginHorizontal: -spacing.compact,
+        marginBottom: -spacing.compact,
+        paddingHorizontal: spacing.compact,
+        paddingTop: 11,
+        paddingBottom: 13,
+        borderTopWidth: hairline,
+        borderColor: lifted.rule,
+      }}
+    >
+      <View style={{ marginTop: 2 }}>
+        <Clock size={FOOTNOTE_ICON} color={colors.muted} />
+      </View>
+      <Text size="eyebrow" tone="muted" style={{ flex: 1 }}>
+        {children}
+      </Text>
+    </View>
+  );
+}
+
 export function UpNextCard({
   item,
   onNavigate,
@@ -779,6 +809,7 @@ export function UpNextCard({
           onPress={() => run(view.primary.target)}
         />
       </View>
+      {view.footnote ? <Footnote>{view.footnote}</Footnote> : null}
     </LiftedCard>
   );
 }

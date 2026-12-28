@@ -1083,6 +1083,7 @@ export async function groupById(
           startTime: true,
           completedAt: true,
           status: true,
+          notFinishedAt: true,
           createdAt: true,
           slot1GameTeamId: true,
           slot2GameTeamId: true,
@@ -1309,7 +1310,7 @@ export async function groupById(
       windowEnd: game.windowEnd,
       createdAt: game.createdAt,
       format: game.format,
-      matches: game.matches,
+      matches: game.matches.filter((match) => match.notFinishedAt == null),
       createdBy: game.createdBy,
 
       viewerHasGameAdmit: false,

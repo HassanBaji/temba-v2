@@ -54,6 +54,7 @@ export type HomeRating =
 export type HomeModel = {
   pendingInviteCount: number;
   unreadNotificationCount: number;
+  reminderCount: number;
   checklist: HomeChecklist | null;
   upNext: Slot<UpNextItem[]>;
   noGamesAction: HomeNoGamesCreateAction;

@@ -15,6 +15,7 @@ import {
 const HOME_TAB = ["(home)"];
 
 export const REQUESTS_PATH = "/requests";
+export const REMINDERS_PATH = "/reminders";
 
 export type HomeNavTarget =
   | HomeTarget

@@ -33,6 +33,7 @@ import { useLocale, useMessages } from "~/components/locale-provider";
 import { Button } from "~/components/ui/button";
 import { Skeleton } from "~/components/ui/skeleton";
 import { invalidateRatingReads } from "~/trpc/invalidate-rating-reads";
+import { invalidateScoreReminders } from "~/trpc/invalidate-score-reminders";
 import { api } from "~/trpc/react";
 import { OWN_ERROR_UI } from "~/trpc/query-client";
 
@@ -156,6 +157,7 @@ export function FootballScoreEntry({ gameId }: { gameId: string }) {
         utils.series.edition.invalidate({ gameId }),
         utils.games.listMyGames.invalidate(),
         invalidateRatingReads(utils),
+        invalidateScoreReminders(utils),
       ]);
       router.push(gameHref);
     },

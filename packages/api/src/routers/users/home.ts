@@ -18,8 +18,8 @@ import { loadGroupStandings } from "#src/standing/load-group-standing";
  * Home metrics, carousel Games, and per-Group standing for the signed-in User.
  * Stats (Played / Won / Lost) are completed Matches the User sat on, including
  * zeros when they have not played. Drawn Matches count as played only. The
- * Home carousel is a dedicated live-Game list (Game admit or Organizer), not
- * the My Games hub filter. Standing position is among that Group's
+ * Home carousel is a dedicated list of the Games they are on, not the My Games
+ * hub filter. Standing position is among that Group's
  * members only — not a global rank, and not a heading on the Level surface.
  */
 export async function loadHome(

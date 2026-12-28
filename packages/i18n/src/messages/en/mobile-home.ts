@@ -175,7 +175,7 @@ export const mobileHome = {
       description:
         "When someone joins a Group or Game you run, it shows up here.",
     },
-    markAllRead: "Mark all as read",
+    markAllRead: "Mark all read",
     unread: "Unread",
   },
   upNext: {

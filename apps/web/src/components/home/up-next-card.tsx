@@ -475,6 +475,12 @@ export function UpNextCardView({
           primary
         />
       </div>
+      {view.footnote ? (
+        <p className="text-eyebrow text-dim border-dimrule -mx-[18px] -mb-[18px] mt-3.5 flex gap-2 border-t px-[18px] pb-[13px] pt-[11px] leading-[1.45]">
+          <Clock aria-hidden="true" className="mt-0.5 size-[13px] shrink-0" />
+          {view.footnote}
+        </p>
+      ) : null}
     </Surface>
   );
 }

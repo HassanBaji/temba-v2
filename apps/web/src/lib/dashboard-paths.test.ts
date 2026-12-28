@@ -30,6 +30,7 @@ describe("titleFromPath", () => {
 
   it("titles the All requests page", () => {
     assert.equal(titleFromPath("/dashboard/requests", en), "Requests");
+    assert.equal(titleFromPath("/dashboard/reminders", en), "Reminders");
   });
 
   it("titles Settings for the Profile settings route", () => {
@@ -97,6 +98,10 @@ describe("detailBackHref", () => {
 
   it("returns Home for the All requests page", () => {
     assert.equal(detailBackHref("/dashboard/requests"), "/dashboard");
+    assert.equal(
+      detailBackHref("/dashboard/reminders"),
+      "/dashboard/notifications",
+    );
   });
 
   it("leaves the Invites page without a back target", () => {

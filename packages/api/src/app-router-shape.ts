@@ -109,6 +109,7 @@ type ExpectedGames =
   | "cancelRound"
   | "enterTournamentScore"
   | "markMatchNotFinished"
+  | "markMatchNotPlayed"
   | "byId"
   | "poolTables"
   | "register"
@@ -294,7 +295,8 @@ type ExpectedNotifications =
   | "unreadCount"
   | "markRead"
   | "markAllRead"
-  | "waitingRequests";
+  | "waitingRequests"
+  | "scoreReminders";
 
 type ExpectedRatings =
   | "me"

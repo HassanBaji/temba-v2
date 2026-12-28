@@ -1,10 +1,12 @@
 import type { DbClient } from "@repo/db";
-import { and, eq, inArray, type SQL } from "drizzle-orm";
+import { and, asc, eq, inArray, type SQL } from "drizzle-orm";
 
 import {
   kingPlaceAwards,
   levelCheckResults,
+  MatchStatusEnum,
   ratingEvents,
+  user,
   type LevelDisputeStatus,
   type MatchDisputeStatus,
   type NotificationAudience,
@@ -24,6 +26,12 @@ import {
 import { type LevelOverrideReason } from "@repo/domain/level-slider";
 import { marksWindow, type MarkKind } from "@repo/domain/marks";
 import { type TierBand } from "@repo/domain/tier-bands";
+
+import {
+  matchSideSeats,
+  matchSlotsConfirmed,
+} from "#src/games/match-result-confirmations";
+import { type MatchRow } from "#src/games/utils";
 
 type NotificationPerson = { id: string; name: string; image: string | null };
 
@@ -105,6 +113,14 @@ export type NotificationItem = {
   dispute: { status: MatchDisputeStatus; note: string } | null;
   /** The Level dispute a raised or decided Notification is about. */
   levelDispute: { status: LevelDisputeStatus; note: string } | null;
+  /** The Match a score-added or not-played Notification is about (ADR-0129). */
+  scoreNote: {
+    venueName: string | null;
+    /** The players who can confirm the added score; empty once none has to. */
+    waitingOn: string[];
+    /** How many other players were told the Match was marked as not played. */
+    othersTold: number;
+  } | null;
 };
 
 /**
@@ -226,6 +242,37 @@ async function levelCheckMovesOf(
     moves.get(key(userId, matchId)) ?? null;
 }
 
+/**
+ * What a score-added or not-played Notification says of its Match: who else
+ * played it and has an account, and who still has to confirm its score.
+ */
+async function scoreNoteOf(
+  database: DbClient,
+  match: MatchRow,
+  recipientUserId: string,
+): Promise<Omit<NonNullable<NotificationItem["scoreNote"]>, "venueName">> {
+  const sides = await matchSideSeats(database, match);
+  const othersTold = sides
+    .flatMap((side) => side.accountHolderIds)
+    .filter((userId) => userId !== recipientUserId).length;
+  if (match.status !== MatchStatusEnum.PENDING) {
+    return { waitingOn: [], othersTold };
+  }
+  const confirmed = await matchSlotsConfirmed(database, match);
+  const waitingIds = sides
+    .filter((side) => !(side.slot === 1 ? confirmed.slot1 : confirmed.slot2))
+    .flatMap((side) => side.accountHolderIds);
+  const waiting =
+    waitingIds.length === 0 || waitingIds.includes(recipientUserId)
+      ? []
+      : await database.query.user.findMany({
+          where: inArray(user.id, waitingIds),
+          columns: { name: true },
+          orderBy: asc(user.name),
+        });
+  return { waitingOn: waiting.map((row) => row.name), othersTold };
+}
+
 /** Each User's Place award on each King of the court Game. */
 async function placeAwardsOf(
   database: DbClient,
@@ -306,8 +353,12 @@ export async function loadNotificationItems(
           windowStart: true,
           cancelledAt: true,
         },
-        with: { matches: { columns: { id: true, completedAt: true } } },
+        with: {
+          matches: { columns: { id: true, completedAt: true } },
+          venue: { columns: { name: true } },
+        },
       },
+      match: true,
       levelOverride: {
         columns: { sport: true, muAfter: true, levelBandAfter: true },
       },
@@ -359,6 +410,19 @@ export async function loadNotificationItems(
     ),
   );
 
+  const scoreNotes = new Map<
+    string,
+    NonNullable<NotificationItem["scoreNote"]>
+  >();
+  for (const row of rows) {
+    if (row.match) {
+      scoreNotes.set(row.id, {
+        venueName: row.game?.venue?.name ?? null,
+        ...(await scoreNoteOf(database, row.match, row.recipientUserId)),
+      });
+    }
+  }
+
   return rows.map(
     ({
       levelOverride,
@@ -367,6 +431,7 @@ export async function loadNotificationItems(
       levelDispute,
       challenge,
       game,
+      match: _match,
       recipientUserId,
       emailedAt,
       ...item
@@ -421,6 +486,7 @@ export async function loadNotificationItems(
             : null,
         dispute: matchDispute ?? null,
         levelDispute: levelDispute ?? null,
+        scoreNote: scoreNotes.get(item.id) ?? null,
       },
     }),
   );

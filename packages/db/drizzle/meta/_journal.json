@@ -1065,6 +1065,13 @@
       "when": 1798193925188,
       "tag": "0151_game_join_request_votes",
       "breakpoints": true
+    },
+    {
+      "idx": 152,
+      "version": "7",
+      "when": 1798473483062,
+      "tag": "0152_talented_firelord",
+      "breakpoints": true
     }
   ]
 }

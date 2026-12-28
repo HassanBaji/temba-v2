@@ -86,6 +86,8 @@ async function updateGameWindowOnGame(
         endTime: windowEnd,
         durationInMinutes,
         updatedAt: now,
+        // Moved to a later time, a Game marked as not played is on again.
+        ...(windowEnd > now ? { notFinishedAt: null } : {}),
       })
       .where(eq(matches.gameId, game.id));
   }

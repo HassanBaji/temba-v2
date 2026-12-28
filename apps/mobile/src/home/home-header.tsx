@@ -83,6 +83,7 @@ export function HomeHeader({
   canSwitch,
   pendingInviteCount,
   unreadNotificationCount,
+  reminderCount,
   onSwitchSport,
   onNotifications,
 }: {
@@ -91,12 +92,14 @@ export function HomeHeader({
   canSwitch: boolean;
   pendingInviteCount: number;
   unreadNotificationCount: number;
+  reminderCount: number;
   onSwitchSport: () => void;
   onNotifications: () => void;
 }) {
   const m = useMessages();
   const palette = useTonePalette();
-  const showBadge = pendingInviteCount > 0 || unreadNotificationCount > 0;
+  const showBadge =
+    pendingInviteCount > 0 || unreadNotificationCount > 0 || reminderCount > 0;
   const label = showBadge
     ? m.mobileHome.header.notificationsUnread
     : m.common.notifications;

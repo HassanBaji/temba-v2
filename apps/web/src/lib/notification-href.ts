@@ -88,6 +88,8 @@ export function notificationHref(item: {
       item.type === "king_final_order_posted" ||
       item.type === "king_place_awarded" ||
       item.type === "match_score_to_confirm" ||
+      item.type === "score_added" ||
+      item.type === "match_not_played" ||
       item.type === "game_finished" ||
       item.type === "mark_received" ||
       item.type === "mvp_decided" ||

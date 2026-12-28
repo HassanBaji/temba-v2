@@ -37,6 +37,8 @@ const GAME_TYPES = new Set([
   "king_final_order_posted",
   "king_place_awarded",
   "match_score_to_confirm",
+  "score_added",
+  "match_not_played",
   "game_finished",
   "mark_received",
   "mvp_decided",

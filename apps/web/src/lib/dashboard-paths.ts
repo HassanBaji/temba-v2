@@ -15,6 +15,9 @@ const YOU_RATINGS_HREF = "/dashboard/you/ratings";
 
 /** All requests: every request waiting on the viewer as an Organizer or Group approver. */
 export const REQUESTS_HREF = "/dashboard/requests";
+
+/** All reminders: every Match the viewer played that still has no score. */
+export const REMINDERS_HREF = "/dashboard/reminders";
 const YOU_RATING_HISTORY_HREF = `${YOU_RATINGS_HREF}/history`;
 
 export function youRatingsHref(sport: Sport) {
@@ -94,6 +97,9 @@ export function titleFromPath(pathname: string, m: Messages) {
   }
   if (pathname.startsWith(REQUESTS_HREF)) {
     return m.requests.title;
+  }
+  if (pathname.startsWith(REMINDERS_HREF)) {
+    return m.reminders.title;
   }
   if (pathname.startsWith("/dashboard/operator/groups")) {
     return m.webUi.nav.verifyGroups;
@@ -190,6 +196,9 @@ export function detailBackHref(pathname: string | null): string | undefined {
     pathname.startsWith(YOU_RATINGS_HREF)
   ) {
     return "/dashboard/you";
+  }
+  if (pathname.startsWith(REMINDERS_HREF)) {
+    return "/dashboard/notifications";
   }
   if (
     pathname.startsWith("/dashboard/notifications") ||

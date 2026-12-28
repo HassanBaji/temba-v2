@@ -318,13 +318,27 @@ describe("gameCardView", () => {
       windowEnd: new Date("2026-11-11T08:30:00.000Z"),
     });
     const view = gameCardView(item(ended), NOW, "en");
-    assert.equal(view.countdown, "Ended");
+    assert.equal(view.countdown, "Ended 30 minutes ago");
     assert.equal(view.step.title, "How did it go?");
+    assert.match(view.footnote ?? "", /After that it waits in Reminders\.$/);
     assert.deepEqual(view.primary.target, {
       kind: "game",
       gameId: "game-1",
       intent: "results",
     });
+  });
+
+  it("asks to check a score the other side entered, with no reminder to wait in", () => {
+    const entered = game({
+      phase: "needs_results",
+      viewerScoreStep: "confirm",
+      startTime: new Date("2026-11-11T07:00:00.000Z"),
+      windowEnd: new Date("2026-11-11T08:30:00.000Z"),
+    });
+    const view = gameCardView(item(entered), NOW, "en");
+    assert.equal(view.step.title, "The score is in");
+    assert.equal(view.primary.label, "Check the score");
+    assert.equal(view.footnote, null);
   });
 
   it("puts Unrated and the level range in the players header", () => {

@@ -1,3 +1,4 @@
+import { useScoreReminders } from "../reminders/use-score-reminders";
 import { useUser } from "@clerk/expo";
 import { formatDayMonth } from "@repo/domain/format-game-start";
 import { RECENT_FORM_MATCH_COUNT } from "@repo/domain/home-recent-form";
@@ -87,6 +88,8 @@ export function HomeScreen() {
     REFETCH_ON_FOREGROUND,
   );
 
+  const reminders = useScoreReminders();
+
   const upNextSource = {
     data:
       home.data && bookings.data
@@ -142,6 +145,7 @@ export function HomeScreen() {
   const model: HomeModel = {
     pendingInviteCount: home.data?.pendingInviteCount ?? 0,
     unreadNotificationCount: unread.data?.count ?? 0,
+    reminderCount: reminders.data?.length ?? 0,
     checklist: homeChecklist(
       checklistFrom(user, onboarding.data, locale),
       skipped,
@@ -184,6 +188,7 @@ export function HomeScreen() {
         onboarding.refetch(),
         details.refetch(),
         unread.refetch(),
+        reminders.refetch(),
         refetchRequests(),
         user?.reload(),
       ]),
@@ -201,6 +206,7 @@ export function HomeScreen() {
       onboarding,
       details,
       unread,
+      reminders,
       refetchRequests,
       user,
     ],
