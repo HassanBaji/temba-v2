@@ -5,8 +5,11 @@
 # The target is wiped and restored in one transaction, so a failed restore
 # leaves it as it was. Contact details are scrubbed in that same transaction,
 # because the dev API has an email provider and a worker that would otherwise
-# email real players before anyone notices. Dev's newer migrations are
-# applied afterwards.
+# email real players before anyone notices.
+#
+# The source can be behind the target's code, so migrations are applied
+# afterwards and checked: origin/dev's for the Railway dev database, whatever
+# branch is checked out here, and this checkout's for any other target.
 #
 # Usage:
 #   scripts/sync-database.sh [--from prod|dev] [--to dev|local|<postgres url>]
@@ -25,7 +28,7 @@
 #   --yes            Skips the confirmation prompt.
 #
 # Needs Docker (pg_dump must match Railway's Postgres 18), the Railway CLI
-# linked to the Temba project, and pnpm. The target can never be prod.
+# linked to the Temba project, git, Node and pnpm. The target can never be prod.
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -49,14 +52,14 @@ while [ $# -gt 0 ]; do
     --clerk-id) clerk_pairs+=("${2:?--clerk-id needs <prod>=<dev>}"); shift 2 ;;
     --keep-contacts) keep_contacts=1; shift ;;
     --yes | -y) assume_yes=1; shift ;;
-    -h | --help) sed -n '2,30p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h | --help) sed -n '2,31p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) die "unknown argument: $1" ;;
   esac
 done
 
 case "$from_env" in prod | dev) ;; *) die "--from must be prod or dev" ;; esac
 
-for tool in docker railway pnpm; do
+for tool in docker git node pnpm railway; do
   command -v "$tool" >/dev/null || die "$tool is not installed"
 done
 
@@ -156,6 +159,57 @@ UPDATE account SET access_token = NULL, refresh_token = NULL, id_token = NULL, p
 DELETE FROM session;
 DELETE FROM verification;"
 
+work_dir=$(mktemp -d "${TMPDIR:-/tmp}/temba-sync.XXXXXX")
+chmod 700 "$work_dir"
+trap 'rm -rf "$work_dir"' EXIT
+
+# Fetched before the target is touched, so a failure here changes nothing.
+if [ "$to" = "dev" ]; then
+  git -C "$REPO_ROOT" fetch --quiet origin dev || die "could not fetch origin/dev for its migrations"
+  migrations_commit=$(git -C "$REPO_ROOT" rev-parse FETCH_HEAD)
+  git -C "$REPO_ROOT" archive "$migrations_commit" packages/db/drizzle | tar -x -C "$work_dir"
+  migrations_dir="$work_dir/packages/db/drizzle"
+  migrations_label="origin/dev (${migrations_commit:0:8})"
+else
+  migrations_dir="$REPO_ROOT/packages/db/drizzle"
+  migrations_label="this checkout"
+fi
+
+(cd "$REPO_ROOT/packages/db" && pnpm exec drizzle-kit --version >/dev/null 2>&1) ||
+  die "drizzle-kit is not installed (run 'pnpm install')"
+
+node - "$migrations_dir" "$work_dir" <<'JS'
+const { readFileSync, writeFileSync } = require("node:fs");
+const [migrationsDir, workDir] = process.argv.slice(2);
+
+writeFileSync(
+  `${workDir}/drizzle.config.js`,
+  `module.exports = {
+  dialect: "postgresql",
+  out: ${JSON.stringify(migrationsDir)},
+  dbCredentials: { url: process.env.DATABASE_URL },
+};
+`,
+);
+
+const { entries } = JSON.parse(
+  readFileSync(`${migrationsDir}/meta/_journal.json`, "utf8"),
+);
+const rows = entries.map(({ tag, when }) => `('${tag}', ${when})`).join(",\n");
+writeFileSync(
+  `${workDir}/missing-migrations.sql`,
+  `SELECT expected.tag FROM (VALUES
+${rows}
+) AS expected (tag, created_at)
+WHERE NOT EXISTS (
+  SELECT 1 FROM drizzle.__drizzle_migrations applied
+  WHERE applied.created_at = expected.created_at
+)
+ORDER BY expected.created_at;
+`,
+);
+JS
+
 echo "Copy:      Railway $from_env  $(mask "$SOURCE_URL")"
 echo "Over:      $target_label  $(mask "$TARGET_URL")"
 echo "Clerk ids: ${#clerk_pairs[@]} remapped"
@@ -164,6 +218,7 @@ if [ "$keep_contacts" -eq 1 ]; then
 else
   echo "Contacts:  scrubbed (except remapped Users)"
 fi
+echo "Migrate:   from $migrations_label"
 echo "Jobs:      the source's queued worker jobs are dropped"
 echo "Everything in the target database is replaced."
 
@@ -174,10 +229,6 @@ if [ "$assume_yes" -ne 1 ]; then
   read -r answer </dev/tty
   [ "$answer" = "$confirm_word" ] || die "cancelled"
 fi
-
-work_dir=$(mktemp -d "${TMPDIR:-/tmp}/temba-sync.XXXXXX")
-chmod 700 "$work_dir"
-trap 'rm -rf "$work_dir"' EXIT
 
 {
   cat <<'SQL'
@@ -231,7 +282,16 @@ docker_pg pg_restore --no-owner --no-acl --file=/work/restore.sql /work/db.dump
 docker_pg sh -c 'psql -X -q --single-transaction -v ON_ERROR_STOP=1 \
   -f /work/pre.sql -f /work/restore.sql -f /work/post.sql "$TARGET_URL" >/dev/null'
 
-echo "Applying migrations…"
-(cd "$REPO_ROOT" && DATABASE_URL="$TARGET_URL" pnpm --filter @repo/db db:migrate)
+echo "Applying migrations from ${migrations_label}…"
+(cd "$REPO_ROOT/packages/db" &&
+  DATABASE_URL="$TARGET_URL" pnpm exec drizzle-kit migrate --config "$work_dir/drizzle.config.js") ||
+  die "the data was copied, but migrations failed: the target's schema is behind its code"
 
-echo "Done."
+# drizzle-kit silently skips a migration older than the newest applied one.
+missing_migrations=$(docker_pg sh -c 'psql -X -At -v ON_ERROR_STOP=1 -f /work/missing-migrations.sql "$TARGET_URL"') ||
+  die "the data was copied, but the applied migrations could not be checked"
+[ -z "$missing_migrations" ] ||
+  die "the data was copied, but these migrations were not applied:
+$missing_migrations"
+
+printf "\nDone.\n"
