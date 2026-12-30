@@ -856,8 +856,16 @@ _Avoid_: language preference, user language, locale setting, Accept-Language
 A request that waits on the viewer as an Organizer or Group approver, or as a registered player with a vote on a Game join request (ADR-0127): a Game Level range request or a Game join request on an upcoming Game they organize, a Group join request with a live Seat hold on an upcoming Game, or any other pending Group join request in a Group they approve for. Listed most urgent first (seats before Group join requests, then whichever hold or Game start runs out first, then the oldest ask) on Home, in the Requests section of Notifications and on All requests, as one card. An answer is sent as it is given and has no Undo (ADR-0128).
 _Avoid_: inbox item, pending action, notification (a Notification only tells; a Waiting request needs an answer)
 
+**Score reminder**:
+A Match the viewer played whose Game's window has ended with no score and which nobody marked as Not played (ADR-0129). Every player on the Match has one, an Organizer who did not play has none. Home asks for the score for 24 hours after the window ends; the reminder is on the Notifications page the whole time, with no end date, until a score is entered, the Match is marked as Not played or the Game is cancelled. Read from the Game, never stored, so Mark all read does not touch it.
+_Avoid_: notification (a Notification only tells; a Score reminder needs an answer), Waiting request, overdue score
+
+**Not played**:
+A mark on a Match (`matches.not_finished_at`) that a player on it or an Organizer sets once the window has ended with no score, because the Match never happened. It clears the Score reminder for every player and tells the others. A score entered later removes it. The Game is not cancelled.
+_Avoid_: cancelled, no-show, walkover
+
 **Notifications page**:
-The Web App page at `/dashboard/notifications`, opened from the bell, listing the signed-in User's Waiting requests in their own section on top, then their Notifications newest first, with a link to pending invites when there are any.
+The Web App page at `/dashboard/notifications`, opened from the bell, listing the signed-in User's Score reminders on top (the newest two, with a link to the rest), then their Waiting requests, then their Notifications newest first under Today, Yesterday and Earlier, with a link to pending invites when there are any.
 _Avoid_: feed, inbox (when you mean this page), activity log, Home
 
 **Standing**:

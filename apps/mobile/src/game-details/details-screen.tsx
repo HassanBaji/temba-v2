@@ -101,6 +101,7 @@ import { useTournamentOrganizer } from "../tournament/use-tournament-organizer";
 import { useTournamentEdit } from "../tournament/use-tournament-edit";
 import { GameEditSheet } from "./game-edit-sheet";
 import { invalidateRatingReads } from "../trpc/invalidate-rating-reads";
+import { invalidateScoreReminders } from "../trpc/invalidate-score-reminders";
 import { api } from "../trpc/react";
 import { AddPlayerSheet } from "./add-player-sheet";
 import { RenamePlayerSheet } from "./rename-player-sheet";
@@ -262,7 +263,7 @@ export function GameDetailsScreen({
         utils.series.edition.invalidate({ gameId }),
         utils.games.listMyGames.invalidate(),
         utils.games.listMyMatchHistory.invalidate(),
-        utils.users.home.invalidate(),
+        invalidateScoreReminders(utils),
       ]),
     [utils, gameId],
   );

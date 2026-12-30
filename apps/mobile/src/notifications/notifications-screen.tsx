@@ -1,77 +1,72 @@
 import { radii, sizes, spacing } from "@repo/design-tokens";
 import { invitesWaitingLabel } from "@repo/domain/notification-copy";
-import type { Sport } from "@repo/domain/sport";
+import { notificationDaySections } from "@repo/domain/notification-days";
 import { useRouter } from "expo-router";
-import { ChevronRight, Flag, Gauge, History, Inbox } from "lucide-react-native";
+import {
+  ChevronRight,
+  Flag,
+  Gauge,
+  History,
+  Inbox,
+  PencilLine,
+  X,
+  type LucideIcon,
+} from "lucide-react-native";
 import { useCallback, useMemo, useState } from "react";
-import { FlatList, Pressable, RefreshControl, View } from "react-native";
+import { Pressable, RefreshControl, SectionList, View } from "react-native";
 
+import { useNow } from "../games/use-now";
 import { Notice } from "../groups/notice";
 import { SectionTitle } from "../home/section-title";
-import { REQUESTS_PATH } from "../home/home-target";
+import { REMINDERS_PATH, REQUESTS_PATH } from "../home/home-target";
 import { useLocale, useMessages } from "../i18n/locale-provider";
 import { mirrorInRtl } from "../i18n/rtl";
 import { apiOrigin } from "../lib/api-origin-runtime";
 import { mediaUrl } from "../lib/media-url";
-import { SportGlyph } from "../lib/sport-glyph";
 import { Avatar } from "../primitives/avatar";
-import { Button } from "../primitives/button";
-import { Hairline } from "../primitives/hairline";
 import { hairline } from "../primitives/hairline-width";
 import { Screen } from "../primitives/screen";
 import { ScreenHeader } from "../primitives/screen-header";
 import { Skeleton } from "../primitives/skeleton";
+import { Surface } from "../primitives/surface";
 import { Text } from "../primitives/text";
+import { NotificationsReminders } from "../reminders/notifications-reminders";
+import { useScoreReminders } from "../reminders/use-score-reminders";
 import { useRequestAnswers } from "../requests/request-answers-provider";
-import {
-  NotificationsRequests,
-  useNotificationsRequestsVisible,
-} from "../requests/notifications-requests";
+import { NotificationsRequests } from "../requests/notifications-requests";
 import { useColors } from "../theme/theme-provider";
 import { api } from "../trpc/react";
 import {
   notificationRows,
   type NotificationRowView,
 } from "./notifications-model";
+import {
+  NotificationAge,
+  NotificationIconTile,
+  NotificationSportMark,
+} from "./notification-tile";
 import { useInviteInboxCount } from "./use-invite-inbox-count";
 
 const PAGE_SIZE = 20;
-const LEADING = 40;
-const DOT = 8;
-const SPORT_MARK = 18;
-const SPORT_MARK_GLYPH = 11;
-const SPORT_MARK_OVERHANG = 4;
+const SECTION_GAP = 26;
+const HEADING_GAP = 10;
 const REFETCH_ON_FOREGROUND = { refetchOnWindowFocus: "always" as const };
 
-function IconTile({ icon: Icon }: { icon: typeof Flag }) {
-  const colors = useColors();
-  return (
-    <View
-      style={{
-        width: LEADING,
-        height: LEADING,
-        borderRadius: LEADING / 2,
-        borderWidth: hairline,
-        borderColor: colors.rule,
-        alignItems: "center",
-        justifyContent: "center",
-      }}
-    >
-      <Icon size={sizes.iconAction} color={colors.ink} />
-    </View>
-  );
-}
+const LEADING_ICONS = {
+  finished: Flag,
+  history: History,
+  level: Gauge,
+  score: PencilLine,
+  notPlayed: X,
+} satisfies Record<
+  Exclude<NotificationRowView["leading"]["kind"], "actor">,
+  LucideIcon
+>;
 
 function Leading({ leading }: { leading: NotificationRowView["leading"] }) {
   const m = useMessages();
-  if (leading.kind === "finished") {
-    return <IconTile icon={Flag} />;
-  }
-  if (leading.kind === "history") {
-    return <IconTile icon={History} />;
-  }
-  if (leading.kind === "level") {
-    return <IconTile icon={Gauge} />;
+  if (leading.kind !== "actor") {
+    return <NotificationIconTile icon={LEADING_ICONS[leading.kind]} />;
   }
   return (
     <Avatar
@@ -82,35 +77,16 @@ function Leading({ leading }: { leading: NotificationRowView["leading"] }) {
   );
 }
 
-/** The row's sport, on the bottom end corner of its leading tile (ADR-0124). */
-function SportMark({ sport }: { sport: Sport }) {
-  const colors = useColors();
-  return (
-    <View
-      style={{
-        position: "absolute",
-        bottom: -SPORT_MARK_OVERHANG,
-        end: -SPORT_MARK_OVERHANG,
-        width: SPORT_MARK,
-        height: SPORT_MARK,
-        borderRadius: radii.slot,
-        borderWidth: hairline,
-        borderColor: colors.rule,
-        backgroundColor: colors.paper,
-        alignItems: "center",
-        justifyContent: "center",
-      }}
-    >
-      <SportGlyph sport={sport} color={colors.ink} size={SPORT_MARK_GLYPH} />
-    </View>
-  );
-}
-
+/** One row of a day's card: the card's edges are drawn by its first and last rows. */
 function NotificationRow({
   row,
+  first,
+  last,
   onPress,
 }: {
   row: NotificationRowView;
+  first: boolean;
+  last: boolean;
   onPress: () => void;
 }) {
   const m = useMessages();
@@ -118,7 +94,8 @@ function NotificationRow({
   const label = [
     row.title.map((part) => part.text).join(""),
     row.subline,
-    row.meta,
+    row.group,
+    row.age,
     row.sport ? m.sportContext.notificationSport(m.common[row.sport]) : null,
     row.unread ? m.mobileHome.notifications.unread : null,
   ]
@@ -131,17 +108,26 @@ function NotificationRow({
       onPress={onPress}
       style={({ pressed }) => ({
         flexDirection: "row",
-        alignItems: "center",
-        gap: 12,
+        gap: 14,
+        paddingHorizontal: 16,
         paddingVertical: 14,
+        borderColor: colors.rule,
+        borderStartWidth: hairline,
+        borderEndWidth: hairline,
+        borderTopWidth: hairline,
+        borderBottomWidth: last ? hairline : 0,
+        borderTopStartRadius: first ? radii.card : 0,
+        borderTopEndRadius: first ? radii.card : 0,
+        borderBottomStartRadius: last ? radii.card : 0,
+        borderBottomEndRadius: last ? radii.card : 0,
         opacity: pressed ? 0.7 : 1,
       })}
     >
-      <View>
+      <View style={{ alignSelf: "flex-start" }}>
         <Leading leading={row.leading} />
-        {row.sport ? <SportMark sport={row.sport} /> : null}
+        {row.sport ? <NotificationSportMark sport={row.sport} /> : null}
       </View>
-      <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+      <View style={{ flex: 1, minWidth: 0, gap: 2, justifyContent: "center" }}>
         <Text numberOfLines={3}>
           {row.title.map((part, index) => (
             <Text
@@ -155,24 +141,17 @@ function NotificationRow({
           ))}
         </Text>
         {row.subline ? (
-          <Text size="meta" tone="muted" numberOfLines={2}>
+          <Text size="eyebrow" tone="muted" numberOfLines={3}>
             {row.subline}
           </Text>
         ) : null}
-        <Text size="meta" tone="muted" numberOfLines={1}>
-          {row.meta}
-        </Text>
+        {row.group ? (
+          <Text size="eyebrow" tone="muted" numberOfLines={1}>
+            {row.group}
+          </Text>
+        ) : null}
       </View>
-      {row.unread ? (
-        <View
-          style={{
-            width: DOT,
-            height: DOT,
-            borderRadius: DOT / 2,
-            backgroundColor: colors.ink,
-          }}
-        />
-      ) : null}
+      <NotificationAge age={row.age} dot={row.unread} />
     </Pressable>
   );
 }
@@ -188,27 +167,54 @@ function InvitesRow({
   const colors = useColors();
   const label = invitesWaitingLabel(count, locale);
   return (
+    <Surface padded={false} radius="card">
+      <Pressable
+        accessibilityRole="link"
+        accessibilityLabel={label}
+        onPress={onPress}
+        style={({ pressed }) => ({
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 14,
+          paddingHorizontal: 16,
+          paddingVertical: 14,
+          opacity: pressed ? 0.7 : 1,
+        })}
+      >
+        <NotificationIconTile icon={Inbox} />
+        <Text weight="medium" style={{ flex: 1 }} numberOfLines={2}>
+          {label}
+        </Text>
+        <ChevronRight
+          size={sizes.iconAction}
+          color={colors.muted}
+          style={mirrorInRtl}
+        />
+      </Pressable>
+    </Surface>
+  );
+}
+
+function MarkAllRead({
+  pending,
+  onPress,
+}: {
+  pending: boolean;
+  onPress: () => void;
+}) {
+  const m = useMessages();
+  return (
     <Pressable
-      accessibilityRole="link"
-      accessibilityLabel={label}
+      accessibilityRole="button"
+      accessibilityState={{ disabled: pending, busy: pending }}
+      disabled={pending}
+      hitSlop={12}
       onPress={onPress}
-      style={({ pressed }) => ({
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 12,
-        paddingVertical: 14,
-        opacity: pressed ? 0.7 : 1,
-      })}
+      style={({ pressed }) => ({ opacity: pending || pressed ? 0.5 : 1 })}
     >
-      <IconTile icon={Inbox} />
-      <Text weight="medium" style={{ flex: 1 }} numberOfLines={2}>
-        {label}
+      <Text size="meta" tone="muted" numberOfLines={1}>
+        {m.mobileHome.notifications.markAllRead}
       </Text>
-      <ChevronRight
-        size={sizes.iconAction}
-        color={colors.muted}
-        style={mirrorInRtl}
-      />
     </Pressable>
   );
 }
@@ -221,7 +227,8 @@ export function NotificationsScreen() {
   const colors = useColors();
   const utils = api.useUtils();
   const inviteCount = useInviteInboxCount();
-  const requestsVisible = useNotificationsRequestsVisible();
+  const now = useNow();
+  const { refetch: refetchReminders } = useScoreReminders();
   const { refetch: refetchRequests } = useRequestAnswers();
   const [refreshing, setRefreshing] = useState(false);
 
@@ -241,11 +248,6 @@ export function NotificationsScreen() {
       ]),
     [utils],
   );
-  const unread = api.notifications.unreadCount.useQuery(
-    undefined,
-    REFETCH_ON_FOREGROUND,
-  );
-  const unreadCount = unread.data?.count ?? 0;
   const markRead = api.notifications.markRead.useMutation({
     onSettled: refreshCounts,
   });
@@ -257,7 +259,13 @@ export function NotificationsScreen() {
     () => notifications.data?.pages.flatMap((page) => page.items) ?? [],
     [notifications.data],
   );
-  const rows = useMemo(() => notificationRows(items, locale), [items, locale]);
+  const rows = useMemo(
+    () => notificationRows(items, locale, now),
+    [items, locale, now],
+  );
+  const sections = notificationDaySections(rows, locale, now).map(
+    ({ items: data, ...day }) => ({ ...day, data }),
+  );
   const newestLoadedAt = items[0]?.createdAt;
   const hasUnread = rows.some((row) => row.unread);
 
@@ -268,11 +276,12 @@ export function NotificationsScreen() {
         notifications.refetch(),
         refreshCounts(),
         refetchRequests(),
+        refetchReminders(),
       ]);
     } finally {
       setRefreshing(false);
     }
-  }, [notifications, refreshCounts, refetchRequests]);
+  }, [notifications, refreshCounts, refetchRequests, refetchReminders]);
 
   function open(row: NotificationRowView) {
     if (row.unread) {
@@ -282,30 +291,22 @@ export function NotificationsScreen() {
   }
 
   const header = (
-    <View style={{ gap: spacing.compact, paddingBottom: spacing.compact }}>
+    <View style={{ gap: SECTION_GAP }}>
       <ScreenHeader
         nav="back"
         fallback="/"
         title={m.common.notifications}
-        actions={
+        titleEnd={
           hasUnread && newestLoadedAt ? (
-            <Button
-              label={m.mobileHome.notifications.markAllRead}
-              variant="outline"
-              size="sm"
+            <MarkAllRead
               pending={markAllRead.isPending}
               onPress={() => markAllRead.mutate({ upTo: newestLoadedAt })}
             />
           ) : null
         }
       />
+      <NotificationsReminders onAll={() => router.push(REMINDERS_PATH)} />
       <NotificationsRequests onMore={() => router.push(REQUESTS_PATH)} />
-      {requestsVisible ? (
-        <SectionTitle
-          title={m.common.notifications}
-          meta={unreadCount > 0 ? m.requests.newCount(unreadCount) : null}
-        />
-      ) : null}
       {inviteCount > 0 ? (
         <InvitesRow
           count={inviteCount}
@@ -335,13 +336,23 @@ export function NotificationsScreen() {
 
   return (
     <Screen scroll={false}>
-      <FlatList
-        data={rows}
+      <SectionList
+        sections={sections}
         keyExtractor={(row) => row.id}
-        renderItem={({ item }) => (
-          <NotificationRow row={item} onPress={() => open(item)} />
+        stickySectionHeadersEnabled={false}
+        renderSectionHeader={({ section }) => (
+          <View style={{ paddingTop: SECTION_GAP, paddingBottom: HEADING_GAP }}>
+            <SectionTitle title={section.title} />
+          </View>
         )}
-        ItemSeparatorComponent={Hairline}
+        renderItem={({ item, index, section }) => (
+          <NotificationRow
+            row={item}
+            first={index === 0}
+            last={index === section.data.length - 1}
+            onPress={() => open(item)}
+          />
+        )}
         ListHeaderComponent={header}
         ListFooterComponent={
           notifications.isFetchingNextPage ? (

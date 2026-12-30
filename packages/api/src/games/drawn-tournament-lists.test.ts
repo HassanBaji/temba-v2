@@ -6,6 +6,7 @@ import {
   GameRegistrationModeEnum,
   courts,
   gameTeams,
+  gamePlayers,
   games,
   groupMembers,
   groups,
@@ -466,6 +467,10 @@ describe("drawn tournament hub lists", () => {
         name: "Old hand-built",
       });
 
+      expect(await listHomeCarouselGames(db, owner.id, NOW)).toEqual([]);
+      await db
+        .insert(gamePlayers)
+        .values({ gameId: game.id, userId: owner.id });
       const carousel = await listHomeCarouselGames(db, owner.id, NOW);
       expect(carousel.filter((row) => row.id === game.id)).toHaveLength(1);
       expect(

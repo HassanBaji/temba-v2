@@ -15,6 +15,7 @@ import { user } from "./user";
 import { teams } from "./teams";
 import { groups } from "./groups";
 import { games } from "./games";
+import { matches } from "./matches";
 import { levelOverrides } from "./level-overrides";
 import { markKinds } from "./marks";
 import { challenges } from "./challenges";
@@ -89,6 +90,8 @@ export const NOTIFICATION_TYPE_VALUES = [
   "challenge_request_posted",
   "challenge_request_declined",
   "challenge_request_expired",
+  "score_added",
+  "match_not_played",
 ] as const;
 
 export type NotificationType = (typeof NOTIFICATION_TYPE_VALUES)[number];
@@ -130,6 +133,10 @@ export const notifications = pgTable(
       onDelete: "cascade",
     }),
     gameId: uuid("game_id").references(() => games.id, {
+      onDelete: "cascade",
+    }),
+    /** The Match a `score_added` or `match_not_played` Notification is about. */
+    matchId: uuid("match_id").references(() => matches.id, {
       onDelete: "cascade",
     }),
     levelOverrideId: uuid("level_override_id").references(
@@ -183,6 +190,7 @@ export const notifications = pgTable(
     ),
     groupIdx: index("notifications_group_id_idx").on(table.groupId),
     gameIdx: index("notifications_game_id_idx").on(table.gameId),
+    matchIdx: index("notifications_match_id_idx").on(table.matchId),
     challengeIdx: index("notifications_challenge_id_idx").on(table.challengeId),
     challengeRequestIdx: index("notifications_challenge_request_id_idx").on(
       table.challengeRequestId,
@@ -226,6 +234,10 @@ export const notificationRelations = relations(notifications, ({ one }) => ({
   game: one(games, {
     fields: [notifications.gameId],
     references: [games.id],
+  }),
+  match: one(matches, {
+    fields: [notifications.matchId],
+    references: [matches.id],
   }),
   levelOverride: one(levelOverrides, {
     fields: [notifications.levelOverrideId],

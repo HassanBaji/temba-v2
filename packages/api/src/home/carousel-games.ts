@@ -1,17 +1,20 @@
 import type { DbClient } from "@repo/db";
 /**
- * Home hero carousel list: Games the signed-in User has Game admit on or
- * organizes. Live Games stay for the whole window. After the window, at-cap
- * Games with a Match that can still be scored stay until every remaining
- * Match is completed (Americano is not retained). Dedicated to Home — not
- * the Games hub My Groups filter. Hub lists and `isGameLive` stay unchanged.
- * One row per Game: a drawn Friendly tournament is never split into the
- * viewer's Matches here, unlike the Games hub.
+ * Home hero carousel list: Games the signed-in User has Game admit on. A Game
+ * they organize without playing is not theirs to be ready for, so it stays in
+ * the Games hub and its Group (ADR-0129). Live Games stay for the whole
+ * window. After it, a Game stays for 24 hours while one of the viewer's own
+ * Matches waits on them for a score or an answer to one; then it waits in
+ * their Score reminders. Dedicated to Home — not the Games hub My Groups
+ * filter. Hub lists and `isGameLive` stay unchanged. One row per Game: a
+ * drawn Friendly tournament is never split into the viewer's Matches here,
+ * unlike the Games hub.
  */
 
-import { and, eq, inArray, isNull, or } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 
 import { gamePlayers, games, groups } from "@repo/db";
+import { homeScorePromptOpen } from "@repo/domain/score-reminders";
 import { DEFAULT_LOCALE, type Locale } from "@repo/i18n/locale";
 
 import {
@@ -25,6 +28,12 @@ import {
   viewerHubContext,
   type HubQueryRow,
 } from "#src/games/helpers/hub-list";
+import {
+  loadMatchSides,
+  matchScoreStep,
+  type MatchScoreStep,
+  type MatchSides,
+} from "#src/games/match-score-step";
 import type { HubListRow } from "#src/games/utils";
 import {
   gameListTime,
@@ -45,9 +54,16 @@ export type HomeCarouselCandidate = GameListCandidate & {
   registeredTeamCount: number;
 };
 
+/** A candidate with what its ended Matches still ask of the viewer. */
+export type HomeCarouselViewerCandidate = HomeCarouselCandidate & {
+  viewerScoreStep: MatchScoreStep | null;
+};
+
 export type HomeCarouselGame = HubListRow & {
   phase: HomeCarouselPhase;
   canAddResults: boolean;
+  /** What an ended Game asks the viewer for; null until it ends. */
+  viewerScoreStep: MatchScoreStep | null;
   viewerIsOrganizer: boolean;
 };
 
@@ -115,23 +131,31 @@ export function homeCarouselPhase(
   return "ongoing";
 }
 
-export function isHomeCarouselGame(
-  game: HomeCarouselCandidate,
+/** Where a Game stands on the viewer's Home; null when it is not on it. */
+export function homeCarouselViewerPhase(
+  game: HomeCarouselViewerCandidate,
   now: Date,
-): boolean {
-  if (!game.viewerHasGameAdmit && !game.viewerIsOrganizer) {
-    return false;
+): HomeCarouselPhase | null {
+  if (!game.viewerHasGameAdmit || game.cancelledAt !== null) {
+    return null;
   }
-  return homeCarouselPhase(game, now) != null;
+  if (isGameLive(game, now)) {
+    return homeCarouselPhase(game, now);
+  }
+  return game.viewerScoreStep != null &&
+    game.windowEnd != null &&
+    homeScorePromptOpen(game.windowEnd, now)
+    ? "needs_results"
+    : null;
 }
 
 function compareHomeCarouselCandidates(
-  a: HomeCarouselCandidate,
-  b: HomeCarouselCandidate,
+  a: HomeCarouselViewerCandidate,
+  b: HomeCarouselViewerCandidate,
   now: Date,
 ): number {
-  const phaseA = homeCarouselPhase(a, now);
-  const phaseB = homeCarouselPhase(b, now);
+  const phaseA = homeCarouselViewerPhase(a, now);
+  const phaseB = homeCarouselViewerPhase(b, now);
   const orderA = phaseA ? PHASE_ORDER[phaseA] : 99;
   const orderB = phaseB ? PHASE_ORDER[phaseB] : 99;
   if (orderA !== orderB) {
@@ -140,12 +164,11 @@ function compareHomeCarouselCandidates(
   return gameListTime(a).getTime() - gameListTime(b).getTime();
 }
 
-export function filterAndSortHomeCarouselGames<T extends HomeCarouselCandidate>(
-  games: readonly T[],
-  now: Date,
-): T[] {
+export function filterAndSortHomeCarouselGames<
+  T extends HomeCarouselViewerCandidate,
+>(games: readonly T[], now: Date): T[] {
   return games
-    .filter((game) => isHomeCarouselGame(game, now))
+    .filter((game) => homeCarouselViewerPhase(game, now) != null)
     .sort((a, b) => compareHomeCarouselCandidates(a, b, now));
 }
 
@@ -195,54 +218,23 @@ function occupancyFromRow(row: HubQueryRow) {
   };
 }
 
-function teamOccupantCount(row: HubQueryRow, teamId: string) {
-  const team = row.teams.find((item) => item.id === teamId);
-  if (!team) {
-    return 0;
-  }
-  return team.players.filter((link) => link.gamePlayer?.user).length;
-}
-
-function viewerCanScoreMatch(
+/** Entering a score comes before answering one, when a Social leaves both. */
+function rowScoreStep(
   row: HubQueryRow,
-  match: HubQueryRow["matches"][number],
+  sidesOf: (
+    row: HubQueryRow,
+    match: HubQueryRow["matches"][number],
+  ) => MatchSides,
   userId: string,
-  organizer: boolean,
-) {
-  if (row.format === "americano") {
-    return false;
-  }
-  if (!matchIsOpenForSets(match.status)) {
-    return false;
-  }
-  if (!match.slot1GameTeamId || !match.slot2GameTeamId) {
-    return false;
-  }
-  if (
-    teamOccupantCount(row, match.slot1GameTeamId) !== 2 ||
-    teamOccupantCount(row, match.slot2GameTeamId) !== 2
-  ) {
-    return false;
-  }
-  if (organizer) {
-    return true;
-  }
-  return row.teams.some(
-    (team) =>
-      (team.id === match.slot1GameTeamId ||
-        team.id === match.slot2GameTeamId) &&
-      team.players.some((link) => link.gamePlayer?.user?.id === userId),
+): MatchScoreStep | null {
+  const steps = row.matches.map((match) =>
+    matchScoreStep(row, match, sidesOf(row, match), userId),
   );
-}
-
-function viewerCanAddResults(
-  row: HubQueryRow,
-  userId: string,
-  organizer: boolean,
-) {
-  return row.matches.some((match) =>
-    viewerCanScoreMatch(row, match, userId, organizer),
-  );
+  return steps.includes("enter")
+    ? "enter"
+    : steps.includes("confirm")
+      ? "confirm"
+      : null;
 }
 
 export async function listHomeCarouselGames(
@@ -251,36 +243,40 @@ export async function listHomeCarouselGames(
   now: Date = new Date(),
   locale: Locale = DEFAULT_LOCALE,
 ): Promise<HomeCarouselGame[]> {
-  const organizerGroupIds = await organizerGroupIdsForViewer(database, userId);
   const admittedGameIds = await admittedGameIdsForViewer(database, userId);
-
-  const scope = [eq(games.createdBy, userId)];
-  if (admittedGameIds.size > 0) {
-    scope.push(inArray(games.id, [...admittedGameIds]));
+  if (admittedGameIds.size === 0) {
+    return [];
   }
-  if (organizerGroupIds.size > 0) {
-    scope.push(inArray(games.groupId, [...organizerGroupIds]));
-  }
-
-  const rows = await queryHubGames(
+  const organizerGroupIds = await organizerGroupIdsForViewer(database, userId);
+  const rows = (await queryHubGames(
     database,
-    and(isNull(games.cancelledAt), or(...scope)),
+    and(isNull(games.cancelledAt), inArray(games.id, [...admittedGameIds])),
+  )) as HubQueryRow[];
+  const endedOnHome = rows.filter(
+    (row) =>
+      !isGameLive(row, now) &&
+      row.windowEnd != null &&
+      homeScorePromptOpen(row.windowEnd, now),
   );
+  const sidesOf = await loadMatchSides(database, endedOnHome);
+  const endedOnHomeIds = new Set(endedOnHome.map((row) => row.id));
   const viewer = await viewerHubContext(database, userId, locale);
-  const candidates = (rows as HubQueryRow[]).map((row) => ({
+  const candidates = rows.map((row) => ({
     ...row,
     viewerHasGameAdmit: row.players.some((player) => player.userId === userId),
     viewerIsOrganizer: viewerIsOrganizerOnRow(row, userId, organizerGroupIds),
+    viewerScoreStep: endedOnHomeIds.has(row.id)
+      ? rowScoreStep(row, sidesOf, userId)
+      : null,
     ...occupancyFromRow(row),
   }));
   return filterAndSortHomeCarouselGames(candidates, now).map((row) => {
-    const phase = homeCarouselPhase(row, now) ?? "upcoming";
+    const phase = homeCarouselViewerPhase(row, now) ?? "upcoming";
     return {
       ...toHubListRow(row, viewer, now),
       phase,
-      canAddResults:
-        phase === "needs_results" &&
-        viewerCanAddResults(row, userId, row.viewerIsOrganizer),
+      canAddResults: phase === "needs_results",
+      viewerScoreStep: row.viewerScoreStep,
       viewerIsOrganizer: row.viewerIsOrganizer,
     };
   });

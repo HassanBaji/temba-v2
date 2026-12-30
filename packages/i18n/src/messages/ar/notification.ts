@@ -470,8 +470,32 @@ export const notification = {
     challengeRequestPosted: [plain("نُشر تحديك")],
     challengeRequestDeclined: [plain("لم يتمكن تمبا من حجز تحديك")],
     challengeRequestExpired: [plain("انتهت مهلة طلبك")],
+    scoreAdded: [strong("أُضيفت النتيجة")],
+    markedNotPlayed: [strong("سُجّلت أنها لم تُلعب")],
+    markedNotPlayedBy: (actor: string, game: string) => [
+      plain("سجّل "),
+      strong(actor),
+      plain(" أن "),
+      strong(game),
+      plain(" لم تُلعب"),
+    ],
   },
   subline: {
+    gameDay: (day: string) => `${day}.`,
+    gameDayAt: (day: string, venue: string) => `${day} في ${isolate(venue)}.`,
+    waitingForOne: (name: string) => `بانتظار تأكيد ${name}.`,
+    waitingForEither: (first: string, second: string) =>
+      `بانتظار تأكيد ${first} أو ${second}.`,
+    waitingForOtherSide: "بانتظار تأكيد الطرف الآخر.",
+    othersTold: (n: number) =>
+      plural("ar", n, {
+        one: "أُبلغ اللاعب الآخر.",
+        two: "أُبلغ اللاعبان الآخران.",
+        few: "أُبلغ اللاعبون الـ{n} الآخرون.",
+        many: "أُبلغ اللاعبون الـ{n} الآخرون.",
+        other: "أُبلغ اللاعبون الـ{n} الآخرون.",
+      }),
+    playedAfterAll: "إن كنتم قد لعبتم، فما زال بإمكانكم إضافة النتيجة.",
     everyMatchIn: "كل المباريات مسجّلة.",
     seeYourResults: "اطّلع على نتائجك.",
     marksOpen: (when: string) => `امنح أوسمتك قبل ${when}.`,
@@ -536,7 +560,7 @@ export const notification = {
       "أُغلق اعتراضك. إن كانت النتيجة الجديدة خاطئة أيضًا فيمكنك الاعتراض عليها.",
   },
   gameNameWithDay: (format: string, day: string) => `${format} · ${day}`,
-  metaWithGroup: (time: string, group: string) => `${time} · ${group}`,
+  earlier: "سابقًا",
   time: {
     justNow: "الآن",
     minutesAgo: (n: number) =>

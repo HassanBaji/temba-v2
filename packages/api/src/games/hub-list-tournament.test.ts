@@ -710,7 +710,7 @@ describe("Home carousel drawn tournament row", { timeout: 30_000 }, () => {
     }
   });
 
-  it("carries the last result and Add results once the window has passed", async () => {
+  it("carries the last result and Add results for a day once the window has passed", async () => {
     const { db, close } = await createPgliteDb();
     try {
       const seeded = await seedPostedTournament(db, "carousel-results");
@@ -729,7 +729,7 @@ describe("Home carousel drawn tournament row", { timeout: 30_000 }, () => {
             : { slot1GamesWon: 2, slot2GamesWon: 6 },
         ],
       });
-      const afterWindow = new Date(WINDOW_END.getTime() + 24 * 60 * 60 * 1000);
+      const afterWindow = new Date(WINDOW_END.getTime() + 60 * 60 * 1000);
 
       const rows = (
         await listHomeCarouselGames(db, seeded.viewer.id, afterWindow)
@@ -742,6 +742,11 @@ describe("Home carousel drawn tournament row", { timeout: 30_000 }, () => {
         tournament: { drawPosted: true },
         poolMatch: null,
       });
+
+      const aDayLater = new Date(WINDOW_END.getTime() + 24 * 60 * 60 * 1000);
+      expect(
+        await listHomeCarouselGames(db, seeded.viewer.id, aDayLater),
+      ).toEqual([]);
     } finally {
       await close();
     }

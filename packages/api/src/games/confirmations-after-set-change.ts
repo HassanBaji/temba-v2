@@ -1,6 +1,6 @@
-import { eq } from "drizzle-orm";
+import { and, eq, isNotNull } from "drizzle-orm";
 
-import { matchScoreChanges, matchSets } from "@repo/db";
+import { matches, matchScoreChanges, matchSets } from "@repo/db";
 
 import { isPublicGame } from "@repo/domain/game-rating-scope";
 import { matchOutcome } from "@repo/domain/match-outcome";
@@ -78,6 +78,39 @@ export async function notifyOtherSideOfScore(
     groupId: args.game.groupId,
     gameId: args.game.id,
   });
+}
+
+/**
+ * Keeps a line in the enterer's own Notifications of the score they added and
+ * who can confirm it (ADR-0129). In the App only: they were there.
+ */
+export async function noteScoreAdded(
+  tx: Tx,
+  args: { game: GameRow; match: MatchRow; userId: string },
+) {
+  const sides = await matchSideSeats(tx, args.match);
+  if (!sides.some((side) => side.userIds.includes(args.userId))) {
+    return;
+  }
+  await notify(tx, {
+    type: "score_added",
+    recipients: [{ userId: args.userId, audience: "player" }],
+    excludeUserIds: [],
+    actorUserId: args.userId,
+    groupId: args.game.groupId,
+    gameId: args.game.id,
+    matchId: args.match.id,
+    dedupeKey: `score_added:${args.match.id}`,
+    emailedAt: new Date(),
+  });
+}
+
+/** A score replaces the mark that the Match was not played or not finished. */
+export async function clearMatchNotFinished(tx: Tx, matchId: string) {
+  await tx
+    .update(matches)
+    .set({ notFinishedAt: null })
+    .where(and(eq(matches.id, matchId), isNotNull(matches.notFinishedAt)));
 }
 
 /**
@@ -194,6 +227,7 @@ export async function settleConfirmationsAfterSetChange(
     return;
   }
   if (args.scoreChanged) {
+    await clearMatchNotFinished(tx, args.match.id);
     await clearMatchResultConfirmationsExceptUser(
       tx,
       args.match.id,
@@ -218,6 +252,9 @@ export async function settleConfirmationsAfterSetChange(
   if (await matchResultFullyConfirmed(tx, args.match)) {
     await runMatchCompletionEffect(tx, args.game, args.match.id);
     return;
+  }
+  if (args.scoreChanged) {
+    await noteScoreAdded(tx, args);
   }
   if (isPublicGame(args.game) && args.scoreChanged) {
     await askOtherSideToConfirm(tx, args);

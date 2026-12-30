@@ -29,7 +29,8 @@ describe("notificationRows", () => {
       id: "n1",
       unread: true,
       path: "/groups/g1",
-      meta: "2 min ago",
+      age: "2m",
+      group: null,
       sport: "padel",
       leading: {
         kind: "actor",
@@ -165,5 +166,26 @@ describe("notificationRows", () => {
     const [arabic] = notificationRows([closed], "ar", NOW);
     expect(arabic?.subline).toContain("C+");
     expect(arabic?.subline).toContain("3.45");
+  });
+
+  it("marks a score added and a Match not played with their own icons", () => {
+    const game = {
+      id: "game-1",
+      name: null,
+      format: "friendly",
+      windowStart: NOW,
+    };
+    const rows = notificationRows(
+      [
+        item({ id: "n1", type: "score_added", audience: "player", game }),
+        item({ id: "n2", type: "match_not_played", audience: "player", game }),
+      ],
+      "en",
+      NOW,
+    );
+    expect(rows.map((row) => [row.leading.kind, row.path])).toEqual([
+      ["score", "/games/game-1"],
+      ["notPlayed", "/games/game-1"],
+    ]);
   });
 });

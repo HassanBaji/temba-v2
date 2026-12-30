@@ -425,8 +425,30 @@ export const notification = {
     challengeRequestPosted: [plain("Your challenge is posted")],
     challengeRequestDeclined: [plain("Temba could not book your challenge")],
     challengeRequestExpired: [plain("Your request ran out of time")],
+    scoreAdded: [strong("Score added")],
+    markedNotPlayed: [strong("Marked as not played")],
+    markedNotPlayedBy: (actor: string, game: string) => [
+      strong(actor),
+      plain(" marked "),
+      strong(game),
+      plain(" as not played"),
+    ],
   },
   subline: {
+    gameDay: (day: string) => `${day}.`,
+    gameDayAt: (day: string, venue: string) => `${day} at ${venue}.`,
+    waitingForOne: (name: string) => `Waiting for ${name} to confirm.`,
+    waitingForEither: (first: string, second: string) =>
+      `Waiting for ${first} or ${second} to confirm.`,
+    waitingForOtherSide: "Waiting for the other side to confirm.",
+    othersTold: (n: number) =>
+      n === 3
+        ? "The other three were told."
+        : plural("en", n, {
+            one: "The other player was told.",
+            other: "The other {n} were told.",
+          }),
+    playedAfterAll: "If you did play, you can still add the score.",
     everyMatchIn: "Every Match is in.",
     seeYourResults: "See your results.",
     marksOpen: (when: string) => `Give your marks before ${when}.`,
@@ -492,7 +514,7 @@ export const notification = {
       "Your dispute is closed. If the new result is wrong too, you can dispute it.",
   },
   gameNameWithDay: (format: string, day: string) => `${format} · ${day}`,
-  metaWithGroup: (time: string, group: string) => `${time} · ${group}`,
+  earlier: "Earlier",
   time: {
     justNow: "Just now",
     minutesAgo: (n: number) => `${n} min ago`,

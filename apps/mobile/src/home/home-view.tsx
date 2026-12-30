@@ -53,6 +53,7 @@ export function HomeView({
         canSwitch={model.canSwitch}
         pendingInviteCount={model.pendingInviteCount}
         unreadNotificationCount={model.unreadNotificationCount}
+        reminderCount={model.reminderCount}
         onSwitchSport={onSwitchSport}
         onNotifications={() => onNavigate({ kind: "notifications" })}
       />

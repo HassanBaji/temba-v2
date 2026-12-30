@@ -15,6 +15,7 @@ import { formatHomeCountdown, formatHomeKickoff } from "./home-countdown";
 import type { HomeNextGamePhase, HomeTarget } from "./home-next-game";
 import type { HubGameRow } from "./hub-game-row";
 import { formatLevelRangeLabel } from "./level-range";
+import { homeEndedLabel, homeScorePromptLine } from "./score-reminders";
 import { sportLabel, type Sport } from "./sport";
 
 /** How long before kick-off "Be there by" asks players to arrive. */
@@ -86,6 +87,8 @@ export type CardAction<T = CardTarget> = {
 export type HomeCardGame = HubGameRow & {
   phase: HomeNextGamePhase;
   viewerIsOrganizer: boolean;
+  /** Once ended: a score to enter, or one the other side entered to confirm. */
+  viewerScoreStep?: "enter" | "confirm" | null;
 };
 
 export type HomeCardItem = {
@@ -109,6 +112,8 @@ export type UpNextCardView<T = CardTarget> = {
   step: { icon: CardStepIcon; title: string; body: string };
   secondary: CardAction<T> | null;
   primary: CardAction<T>;
+  /** How long an ended Game stays on Home, under the actions. */
+  footnote: string | null;
   open: T;
   spoken: string;
 };
@@ -336,6 +341,7 @@ function gameCountdown(
   game: Game,
   live: boolean,
   startsAt: Date,
+  endsAt: Date | null,
   now: Date,
   locale: Locale,
 ): string | null {
@@ -344,7 +350,9 @@ function gameCountdown(
     return m.home.nextGame.playingNow;
   }
   if (game.phase === "needs_results") {
-    return m.home.upNextCard.ended;
+    return endsAt
+      ? homeEndedLabel(endsAt, now, locale)
+      : m.home.upNextCard.ended;
   }
   return formatHomeCountdown(startsAt, now, locale);
 }
@@ -373,6 +381,21 @@ function gamePlan(
     target: { kind: "directions" },
   };
 
+  if (game.phase === "needs_results" && game.viewerScoreStep === "confirm") {
+    return {
+      step: {
+        icon: "score",
+        title: m.reminders.home.confirmTitle,
+        body: m.reminders.home.confirmBody,
+      },
+      secondary: details,
+      primary: {
+        label: m.reminders.home.confirmAction,
+        icon: "score",
+        target: { ...open, intent: "results" },
+      },
+    };
+  }
   if (game.phase === "needs_results") {
     return {
       step: {
@@ -564,13 +587,19 @@ export function gameCardView(
     sport: item.sport,
     sportName,
     title,
-    countdown: gameCountdown(game, live, startsAt, now, locale),
+    countdown: gameCountdown(game, live, startsAt, endsAt, now, locale),
     dateLine: day,
     kickoff: { time: kickoff.time, meridiem: kickoff.meridiem },
     until: upNextCardUntil(endsAt, locale),
     place,
     who,
     ...plan,
+    footnote:
+      game.phase === "needs_results" &&
+      game.viewerScoreStep !== "confirm" &&
+      endsAt
+        ? homeScorePromptLine(endsAt, now, locale)
+        : null,
     open: { kind: "game", gameId: game.id },
     spoken: m.home.upNextCard.spoken(
       title ?? sportName,

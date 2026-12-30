@@ -51,7 +51,9 @@ import {
 import {
   askOtherSideBeforeScoreStands,
   askOtherSideToConfirm,
+  clearMatchNotFinished,
   keepPublicGameConfirmation,
+  noteScoreAdded,
 } from "#src/games/confirmations-after-set-change";
 import {
   clearMatchResultConfirmationsExceptUser,
@@ -273,6 +275,7 @@ async function checkAndWriteScore(
     }
     const changed = scoreChanged || scorersChanged || logChanged;
     if (changed) {
+      await clearMatchNotFinished(tx, match.id);
       await clearMatchResultConfirmationsExceptUser(tx, match.id, args.userId);
     }
     if (isPublicGame(game)) {
@@ -314,6 +317,9 @@ async function checkAndWriteScore(
           userId: args.userId,
         });
       }
+    }
+    if (changed && !(await matchResultFullyConfirmed(tx, match))) {
+      await noteScoreAdded(tx, { game, match, userId: args.userId });
     }
   });
   return match;

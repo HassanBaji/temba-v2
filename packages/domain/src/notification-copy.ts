@@ -1,6 +1,7 @@
 import type { Locale } from "@repo/i18n/locale";
 import { messagesFor } from "@repo/i18n/messages";
 
+import { shortName } from "./football-board";
 import { formatOvr, formatOvrDelta } from "./football-ovr";
 import { formatDayMonth, formatGameDay } from "./format-game-start";
 import { gameFormatLabel } from "./game-format-label";
@@ -12,6 +13,7 @@ import { formatTierPoints } from "./group-members-table";
 import { productDaysBetween, zonedParts } from "./product-timezone";
 import { isTierBand, tierBandLabel } from "./tier-bands";
 import { formatTierDelta } from "./tier-adjust";
+import { shortAge } from "./score-reminders";
 import { isSport, sportLabel } from "./sport";
 
 export type NotificationTitlePart = { text: string; strong: boolean };
@@ -43,6 +45,7 @@ export type NotificationCopyInput = {
   placeAward?: NotificationPlaceAward | null;
   dispute?: NotificationDispute | null;
   levelDispute?: NotificationDispute | null;
+  scoreNote?: NotificationScoreNote | null;
   markKind?: string | null;
   /** The recipient is the actor, as on the MVP's own `mvp_decided` row. */
   actorIsRecipient?: boolean;
@@ -102,6 +105,15 @@ type NotificationLevelCheckMove = {
 type NotificationDispute = {
   status: string;
   note: string;
+};
+
+/** The Match a `score_added` or `match_not_played` row is about (ADR-0129). */
+type NotificationScoreNote = {
+  venueName: string | null;
+  /** The players who can confirm the added score; empty once none has to. */
+  waitingOn: readonly string[];
+  /** How many other players were told the Match was marked as not played. */
+  othersTold: number;
 };
 
 type NotificationGame = {
@@ -198,6 +210,37 @@ function levelCheckSubline(move: NotificationLevelCheckMove, locale: Locale) {
 }
 
 /** Null for a `type` or `audience` this client does not know, so the row is skipped. */
+function sublineParts(...parts: (string | null)[]) {
+  return parts.filter((part) => part != null).join(" ") || null;
+}
+
+/** "Sat 26 Dec at World Padel Academy." */
+function gamePlaceLine(item: NotificationCopyInput, locale: Locale) {
+  const sub = messagesFor(locale).notification.subline;
+  if (!item.game?.windowStart) {
+    return null;
+  }
+  const day = formatGameDay(item.game.windowStart, locale, {
+    weekday: "short",
+  });
+  const venue = item.scoreNote?.venueName;
+  return venue ? sub.gameDayAt(day, venue) : sub.gameDay(day);
+}
+
+function waitingOnLine(names: readonly string[], locale: Locale) {
+  const sub = messagesFor(locale).notification.subline;
+  const [first, second] = names;
+  if (!first) {
+    return null;
+  }
+  if (!second) {
+    return sub.waitingForOne(shortName(first));
+  }
+  return names.length === 2
+    ? sub.waitingForEither(shortName(first), shortName(second))
+    : sub.waitingForOtherSide;
+}
+
 export function notificationCopy(
   item: NotificationCopyInput,
   locale: Locale,
@@ -244,6 +287,34 @@ export function notificationCopy(
         : m.gamePlayerLeft(actor, game),
       subline: null,
     };
+  }
+  if (item.type === "score_added" && item.game) {
+    return {
+      title: m.scoreAdded,
+      subline: sublineParts(
+        gamePlaceLine(item, locale),
+        waitingOnLine(item.scoreNote?.waitingOn ?? [], locale),
+      ),
+    };
+  }
+  if (item.type === "match_not_played" && item.game) {
+    const place = gamePlaceLine(item, locale);
+    const othersTold = item.scoreNote?.othersTold ?? 0;
+    return item.actorIsRecipient
+      ? {
+          title: m.markedNotPlayed,
+          subline: sublineParts(
+            place,
+            othersTold > 0 ? sub.othersTold(othersTold) : null,
+          ),
+        }
+      : {
+          title: m.markedNotPlayedBy(
+            actorName(item.actor, locale),
+            notificationGameName(item.game, locale),
+          ),
+          subline: sublineParts(place, sub.playedAfterAll),
+        };
   }
   if (item.type === "match_score_to_confirm" && item.game) {
     return {
@@ -979,23 +1050,25 @@ export function notificationCopy(
   return null;
 }
 
-/** Relative time, plus the Group name on a Notification about a Group Game. */
-export function notificationMeta(
-  item: {
-    createdAt: Date | string;
-    group: { name: string | null } | null;
-    game?: NotificationGame | null;
-  },
+/** The Group of a Notification about a Group Game, unless its copy says it all. */
+export function notificationGroupLabel(
+  item: Pick<NotificationCopyInput, "group" | "game" | "scoreNote">,
+  locale: Locale,
+) {
+  return item.game && item.group && !item.scoreNote
+    ? groupName(item.group, locale)
+    : null;
+}
+
+/** `2h` beside a Notification of the last week, then `3 Oct`. */
+export function notificationAge(
+  createdAt: Date | string,
   locale: Locale,
   now: Date = new Date(),
 ) {
-  const time = formatNotificationTime(item.createdAt, locale, now);
-  return item.game && item.group
-    ? messagesFor(locale).notification.metaWithGroup(
-        time,
-        groupName(item.group, locale),
-      )
-    : time;
+  return productDaysBetween(new Date(createdAt), now) < RELATIVE_DAYS
+    ? shortAge(createdAt, now, locale)
+    : formatNotificationTime(createdAt, locale, now);
 }
 
 /** `Just now`, `2 min ago`, `3 h ago`, `Yesterday`, `4 days ago`, then `3 Oct`. */

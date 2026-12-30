@@ -1,6 +1,7 @@
 import {
+  notificationAge,
   notificationCopy,
-  notificationMeta,
+  notificationGroupLabel,
   type NotificationCopyInput,
   type NotificationTitlePart,
 } from "@repo/domain/notification-copy";
@@ -26,7 +27,10 @@ export type NotificationRowView = {
   unread: boolean;
   title: NotificationTitlePart[];
   subline: string | null;
-  meta: string;
+  /** The Group of a Group Game. */
+  group: string | null;
+  age: string;
+  createdAt: Date | string;
   path: string;
   /** The sport the row is marked with; null on an account row. */
   sport: Sport | null;
@@ -34,6 +38,8 @@ export type NotificationRowView = {
     | { kind: "finished" }
     | { kind: "history" }
     | { kind: "level" }
+    | { kind: "score" }
+    | { kind: "notPlayed" }
     | { kind: "actor"; name: string | null; image: string | null };
 };
 
@@ -48,6 +54,12 @@ function leadingFor(
   }
   if (item.type === "level_set" || item.type === "level_dispute_decided") {
     return { kind: "level" };
+  }
+  if (item.type === "score_added") {
+    return { kind: "score" };
+  }
+  if (item.type === "match_not_played") {
+    return { kind: "notPlayed" };
   }
   return {
     kind: "actor",
@@ -74,7 +86,9 @@ export function notificationRows(
         unread: item.readAt === null,
         title: copy.title,
         subline: copy.subline,
-        meta: notificationMeta(item, locale, now),
+        group: notificationGroupLabel(item, locale),
+        age: notificationAge(item.createdAt, locale, now),
+        createdAt: item.createdAt,
         path,
         sport: notificationSport(item),
         leading: leadingFor(item),

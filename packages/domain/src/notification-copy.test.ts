@@ -8,7 +8,8 @@ import {
   invitesWaitingLabel,
   notificationCopy,
   type NotificationCopyInput,
-  notificationMeta,
+  notificationAge,
+  notificationGroupLabel,
 } from "./notification-copy";
 
 const NOW = bahrainDate(2026, 9, 10, 9, 0, 0);
@@ -1002,40 +1003,44 @@ describe("notificationCopy for a Level dispute", () => {
   });
 });
 
-describe("notificationMeta", () => {
-  const createdAt = bahrainDate(2026, 9, 10, 8, 58, 0);
+describe("notificationGroupLabel", () => {
+  const game = { name: null, format: "americano", windowStart: null };
+  const group = { name: "Night Crew" };
 
-  it("adds the Group name for a Group Game", () => {
-    assert.equal(
-      notificationMeta(
-        {
-          createdAt,
-          group: { name: "Night Crew" },
-          game: { name: null, format: "americano", windowStart: null },
-        },
-        "en",
-        NOW,
-      ),
-      "2 min ago · Night Crew",
-    );
+  it("names the Group of a Group Game", () => {
+    assert.equal(notificationGroupLabel({ group, game }, "en"), "Night Crew");
   });
 
-  it("is the time alone for a Group join or a groupless Game", () => {
+  it("is absent for a Group join, a groupless Game, or a score line that says where", () => {
+    assert.equal(notificationGroupLabel({ group }, "en"), null);
+    assert.equal(notificationGroupLabel({ group: null, game }, "en"), null);
     assert.equal(
-      notificationMeta({ createdAt, group: { name: "Night Crew" } }, "en", NOW),
-      "2 min ago",
-    );
-    assert.equal(
-      notificationMeta(
+      notificationGroupLabel(
         {
-          createdAt,
-          group: null,
-          game: { name: null, format: "americano", windowStart: null },
+          group,
+          game,
+          scoreNote: { venueName: null, waitingOn: [], othersTold: 0 },
         },
         "en",
-        NOW,
       ),
-      "2 min ago",
+      null,
+    );
+  });
+});
+
+describe("notificationAge", () => {
+  it("is short for a week, then the date", () => {
+    assert.equal(
+      notificationAge(bahrainDate(2026, 9, 10, 7, 0, 0), "en", NOW),
+      "2h",
+    );
+    assert.equal(
+      notificationAge(bahrainDate(2026, 9, 8, 7, 0, 0), "en", NOW),
+      "2d",
+    );
+    assert.equal(
+      notificationAge(bahrainDate(2026, 9, 3, 18, 0, 0), "en", NOW),
+      formatNotificationTime(bahrainDate(2026, 9, 3, 18, 0, 0), "en", NOW),
     );
   });
 });

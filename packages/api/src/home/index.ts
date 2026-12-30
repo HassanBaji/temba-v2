@@ -2,12 +2,13 @@ export {
   filterAndSortHomeCarouselGames,
   homeCarouselPhase,
   isHomeCarouselAtCap,
-  isHomeCarouselGame,
+  homeCarouselViewerPhase,
   isHomeCarouselNeedsResults,
   listHomeCarouselGames,
   type HomeCarouselCandidate,
   type HomeCarouselGame,
   type HomeCarouselPhase,
+  type HomeCarouselViewerCandidate,
 } from "#src/home/carousel-games";
 export {
   filterAndSortHomeUpcomingGames,

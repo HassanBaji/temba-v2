@@ -16,6 +16,7 @@ import { onboarding } from "./onboarding";
 import { booking } from "./booking";
 import { notification } from "./notification";
 import { requests } from "./requests";
+import { reminders } from "./reminders";
 import { email } from "./email";
 import { marks } from "./marks";
 import { auth } from "./auth";
@@ -91,6 +92,7 @@ export const ar: Messages = {
   booking,
   notification,
   requests,
+  reminders,
   email,
   marks,
   auth,
