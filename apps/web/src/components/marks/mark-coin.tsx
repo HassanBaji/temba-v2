@@ -31,7 +31,7 @@ export function CoinShape({
   element,
   colour,
 }: {
-  element: CoinElement;
+  element: Pick<CoinElement, "shape" | "attrs" | "paint">;
   colour: string;
 }) {
   const paint =

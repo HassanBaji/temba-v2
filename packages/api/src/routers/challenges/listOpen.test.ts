@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  addOpenChallenge,
+  addPostedChallenge,
   makeTeam,
   makeUsers,
   makeVenue,
@@ -351,6 +353,231 @@ describe("challenges.listOpen and byId on a Rematch", () => {
         id,
         nudgedTeam: null,
         viewerTeamIsNudged: false,
+      });
+    });
+  });
+});
+
+describe("challenges.listOpen with posted Challenges", () => {
+  it("lists the posted ones first by soonest start, then the rest newest first, and filters a posted one by its Venue and the day it starts", async () => {
+    await withDb(async (fixture) => {
+      const { database, db } = fixture;
+      const manama = await makeVenue(database, {
+        name: "Matchday Pitches",
+        city: "Manama",
+        sport: "football",
+      });
+      const muharraq = await makeVenue(database, {
+        name: "Arad Arena",
+        city: "Muharraq",
+        sport: "football",
+      });
+      const riffa = await makeVenue(database, {
+        name: "Padel Central",
+        city: "Riffa",
+        sport: "padel",
+      });
+      const after = (seconds: number) =>
+        new Date(now.getTime() + seconds * 1000);
+
+      const gooz = await footballTeam(fixture, "Gooz FC", 7, null);
+      const legacyFootball = await addOpenChallenge(database, {
+        teamId: gooz.team.id,
+        postedBy: gooz.captain,
+        sport: "football",
+        sideSize: 5,
+        postedAt: now,
+      });
+      const [ali, omar, hana, lulu, stranger] = await makeUsers(
+        database,
+        "Player",
+        5,
+      );
+      const seef = await makeTeam(database, {
+        name: "Seef Smashers",
+        sport: "padel",
+        userIds: [ali!, omar!],
+      });
+      const legacyPadel = await addOpenChallenge(database, {
+        teamId: seef.id,
+        postedBy: ali!,
+        sport: "padel",
+        postedAt: after(1),
+      });
+      const friday = await footballTeam(fixture, "Friday FC", 7, null);
+      const fridayStart = new Date("2026-11-13T15:00:00Z");
+      const onFriday = await addPostedChallenge(database, {
+        teamId: friday.team.id,
+        postedBy: friday.captain,
+        sport: "football",
+        sideSize: 6,
+        levelMinTenths: 28,
+        levelMaxTenths: 48,
+        venueId: manama.id,
+        startsAt: fridayStart,
+        postedAt: after(2),
+        pricePerPlayerFils: 2000,
+      });
+      const thursday = await footballTeam(fixture, "Thursday FC", 7, null);
+      const thursdayStart = new Date("2026-11-12T15:00:00Z");
+      const onThursday = await addPostedChallenge(database, {
+        teamId: thursday.team.id,
+        postedBy: thursday.captain,
+        sport: "football",
+        sideSize: 5,
+        venueId: muharraq.id,
+        startsAt: thursdayStart,
+        postedAt: after(3),
+      });
+      const juffair = await makeTeam(database, {
+        name: "Juffair Jets",
+        sport: "padel",
+        userIds: [hana!, lulu!],
+      });
+      // 01:30 on Saturday in Bahrain, still Friday in UTC.
+      const pastMidnight = await addPostedChallenge(database, {
+        teamId: juffair.id,
+        postedBy: hana!,
+        sport: "padel",
+        venueId: riffa.id,
+        startsAt: new Date("2026-11-13T22:30:00Z"),
+        postedAt: after(4),
+      });
+
+      const ids = async (
+        filters?: Parameters<typeof listOpen>[1]["filters"],
+        at = now,
+      ) =>
+        (
+          await listOpen(db, { userId: stranger!, filters, now: at })
+        ).challenges.map((card) => card.id);
+
+      const board = await listOpen(db, { userId: stranger!, now });
+      expect(board.challenges.map((card) => card.id)).toEqual([
+        onThursday.id,
+        onFriday.id,
+        pastMidnight.id,
+        legacyPadel.id,
+        legacyFootball.id,
+      ]);
+      expect(board.areas).toEqual(["Manama", "Muharraq", "Riffa"]);
+      expect(board.challenges[1]).toMatchObject({
+        state: "open",
+        sideSize: 6,
+        venues: [{ id: manama.id, name: "Matchday Pitches", city: "Manama" }],
+        posted: {
+          venue: { id: manama.id, name: "Matchday Pitches", city: "Manama" },
+          court: null,
+          startsAt: fridayStart,
+          pricePerPlayerFils: 2000,
+        },
+        team: { id: friday.team.id, displayName: "Friday FC" },
+      });
+      expect(board.challenges[3]?.posted).toBeNull();
+
+      expect(await ids({ sport: "football" })).toEqual([
+        onThursday.id,
+        onFriday.id,
+        legacyFootball.id,
+      ]);
+      expect(await ids({ weekday: "thu" })).toEqual([
+        onThursday.id,
+        legacyPadel.id,
+        legacyFootball.id,
+      ]);
+      expect(await ids({ weekday: "fri" })).toEqual([
+        onFriday.id,
+        legacyPadel.id,
+        legacyFootball.id,
+      ]);
+      expect(await ids({ weekday: "sat" })).toEqual([
+        pastMidnight.id,
+        legacyPadel.id,
+        legacyFootball.id,
+      ]);
+      expect(await ids({ sport: "football", weekday: "sat" })).toEqual([
+        legacyFootball.id,
+      ]);
+      expect(await ids({ area: "muharraq" })).toEqual([
+        onThursday.id,
+        legacyPadel.id,
+        legacyFootball.id,
+      ]);
+      expect(await ids({ area: "Riffa", sport: "padel" })).toEqual([
+        pastMidnight.id,
+        legacyPadel.id,
+      ]);
+      expect(await ids({ levelMinTenths: 49 })).toEqual([
+        onThursday.id,
+        pastMidnight.id,
+        legacyPadel.id,
+        legacyFootball.id,
+      ]);
+
+      const lastHour = new Date(thursdayStart.getTime() - 60 * 60 * 1000);
+      expect(await ids(undefined, new Date(lastHour.getTime() - 1000))).toEqual(
+        [
+          onThursday.id,
+          onFriday.id,
+          pastMidnight.id,
+          legacyPadel.id,
+          legacyFootball.id,
+        ],
+      );
+      expect(await ids(undefined, lastHour)).toEqual([
+        onFriday.id,
+        pastMidnight.id,
+        legacyPadel.id,
+        legacyFootball.id,
+      ]);
+    });
+  });
+
+  it("tells the viewer which of their Teams may accept a posted Challenge", async () => {
+    await withDb(async (fixture) => {
+      const { database, db } = fixture;
+      const venue = await makeVenue(database, {
+        name: "Matchday Pitches",
+        city: "Manama",
+        sport: "football",
+      });
+      const gooz = await footballTeam(fixture, "Gooz FC", 7, 1400);
+      const posted = await addPostedChallenge(database, {
+        teamId: gooz.team.id,
+        postedBy: gooz.captain,
+        sport: "football",
+        sideSize: 6,
+        levelMinTenths: 28,
+        levelMaxTenths: 48,
+        venueId: venue.id,
+        startsAt: new Date("2026-11-12T15:00:00Z"),
+        postedAt: now,
+      });
+      const ready = await footballTeam(fixture, "Ready FC", 6, 1400);
+      const short = await footballTeam(fixture, "Short FC", 5, 1400);
+      const weak = await footballTeam(fixture, "Weak FC", 7, 1000);
+
+      const viewerOf = async (userId: string) => {
+        const board = await listOpen(db, { userId, now });
+        expect(board.challenges.map((card) => card.id)).toEqual([posted.id]);
+        return board.challenges[0]!.viewer;
+      };
+
+      expect(await viewerOf(ready.captain)).toEqual({
+        eligibleTeams: [{ id: ready.team.id, displayName: "Ready FC" }],
+        ineligibleReason: null,
+        actsForPoster: false,
+      });
+      expect((await viewerOf(short.captain)).ineligibleReason).toBe(
+        "roster_short",
+      );
+      expect((await viewerOf(weak.captain)).ineligibleReason).toBe(
+        "level_outside",
+      );
+      expect(await viewerOf(gooz.captain)).toEqual({
+        eligibleTeams: [],
+        ineligibleReason: "own",
+        actsForPoster: true,
       });
     });
   });

@@ -5,11 +5,13 @@ import { cn } from "~/lib/utils";
 
 export function PageHeader({
   title,
+  eyebrow,
   description,
   action,
   className,
 }: {
   title: string;
+  eyebrow?: ReactNode;
   description?: string;
   action?: ReactNode;
   className?: string;
@@ -22,6 +24,7 @@ export function PageHeader({
       )}
     >
       <div className="min-w-0 space-y-1">
+        {eyebrow}
         <PageTitle>{title}</PageTitle>
         {description ? (
           <p className="text-body text-muted-foreground">{description}</p>

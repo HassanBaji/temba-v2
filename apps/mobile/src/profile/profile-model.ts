@@ -19,7 +19,8 @@ import {
   type MatchOutcome,
   type ResultMarkVariant,
 } from "@repo/domain/result-mark";
-import { SPORTS, type Sport } from "@repo/domain/sport";
+import type { Sport } from "@repo/domain/sport";
+import { SPORT_CONTEXT_ORDER } from "@repo/domain/sport-context";
 import { WIN_RATE_MIN_MATCHES } from "@repo/domain/win-rate";
 import type { Locale } from "@repo/i18n/locale";
 import { messagesFor } from "@repo/i18n/messages";
@@ -85,11 +86,28 @@ export function sportProfilePath(sport: Sport): string {
   return `/profile/${sport}`;
 }
 
-/** The sports set up first, then the ones the User can still add. */
-export function sportChips(sports: readonly Sport[]) {
+/**
+ * The Profile's sport control (ADR-0124): the sports set up, football first,
+ * and the ones the User can still add. Two sports make a segment. It shows the
+ * sport the App is in, and a pick switches the App (ADR-0127).
+ */
+export function profileSportControl(input: {
+  setUp: readonly Sport[];
+  active: Sport;
+}) {
+  const sports = SPORT_CONTEXT_ORDER.filter((sport) =>
+    input.setUp.includes(sport),
+  );
+  const sport = sports.includes(input.active)
+    ? input.active
+    : (sports[0] ?? null);
   return {
-    setUp: SPORTS.filter((sport) => sports.includes(sport)),
-    addable: SPORTS.filter((sport) => !sports.includes(sport)),
+    sports,
+    addable: SPORT_CONTEXT_ORDER.filter(
+      (candidate) => !input.setUp.includes(candidate),
+    ),
+    sport,
+    segmented: sports.length > 1,
   };
 }
 

@@ -9,12 +9,14 @@ import { group } from "./group";
 import { invite } from "./invite";
 import { team } from "./team";
 import { challenge } from "./challenge";
+import { challengeRequest } from "./challenge-request";
 import { home } from "./home";
 import { profile } from "./profile";
 import { onboarding } from "./onboarding";
 import { booking } from "./booking";
 import { notification } from "./notification";
 import { requests } from "./requests";
+import { reminders } from "./reminders";
 import { email } from "./email";
 import { marks } from "./marks";
 import { auth } from "./auth";
@@ -42,6 +44,10 @@ import { mobileTeam } from "./mobile-team";
 import { mobileMarks } from "./mobile-marks";
 import { mobileChallenge } from "./mobile-challenge";
 import { webChallenge } from "./web-challenge";
+import { mobileMaidan } from "./mobile-maidan";
+import { webMaidan } from "./web-maidan";
+import { mobileChallengeRequest } from "./mobile-challenge-request";
+import { webChallengeRequest } from "./web-challenge-request";
 import { webYou } from "./web-you";
 import { webMarks } from "./web-marks";
 import { consoleShell } from "./console-shell";
@@ -59,6 +65,9 @@ import { aloneTeams } from "./alone-teams";
 import { series } from "./series";
 import { publicGames } from "./public-games";
 import { socialCreate } from "./social-create";
+import { sportContext } from "./sport-context";
+import { maidan } from "./maidan";
+import { maidanTeam } from "./maidan-team";
 
 import type { en } from "../en/index";
 
@@ -76,12 +85,14 @@ export const ar: Messages = {
   invite,
   team,
   challenge,
+  challengeRequest,
   home,
   profile,
   onboarding,
   booking,
   notification,
   requests,
+  reminders,
   email,
   marks,
   auth,
@@ -91,6 +102,9 @@ export const ar: Messages = {
   tournamentKing,
   tournamentAmericano,
   socialCreate,
+  sportContext,
+  maidan,
+  maidanTeam,
   webDashboard,
   webGroup,
   webUi,
@@ -112,6 +126,10 @@ export const ar: Messages = {
   mobileMarks,
   mobileChallenge,
   webChallenge,
+  mobileMaidan,
+  webMaidan,
+  mobileChallengeRequest,
+  webChallengeRequest,
   consoleShell,
   consoleBookings,
   consoleSchedule,

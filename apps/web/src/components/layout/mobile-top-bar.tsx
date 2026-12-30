@@ -11,6 +11,8 @@ import { cn } from "~/lib/utils";
 
 export function MobileTopBar({
   title,
+  eyebrow,
+  barTitle,
   backHref,
   action,
   icon,
@@ -18,6 +20,10 @@ export function MobileTopBar({
   titleAs = "h1",
 }: {
   title?: string;
+  /** A short line above the title of a tab's own page. */
+  eyebrow?: ReactNode;
+  /** Drawn in place of the title text, such as a Game's sport coin and name. */
+  barTitle?: ReactNode;
   icon?: ReactNode;
   backHref?: string;
   action?: ReactNode;
@@ -34,7 +40,21 @@ export function MobileTopBar({
       )}
     >
       {backHref && <BackButton href={backHref} />}
-      {title ? (
+      {barTitle ? (
+        <div className="flex min-w-0 flex-1 justify-center">{barTitle}</div>
+      ) : title && eyebrow ? (
+        <div className="min-w-0 flex-1">
+          {eyebrow}
+          <PageTitle
+            as={titleAs}
+            variant={isSubPage ? "compact" : "standard"}
+            // The eyebrow's line and this one fill the bar's 44px exactly.
+            className="text-foreground truncate leading-7"
+          >
+            {title}
+          </PageTitle>
+        </div>
+      ) : title ? (
         <PageTitle
           as={titleAs}
           variant={isSubPage ? "compact" : "standard"}
@@ -52,12 +72,16 @@ export function MobileTopBar({
 
 export function MobileTopBarFromPath({
   title,
+  eyebrow,
+  barTitle,
   icon,
   action,
   isSubPage,
   titleAs,
 }: {
   title: string;
+  eyebrow?: ReactNode;
+  barTitle?: ReactNode;
   icon?: ReactNode;
   action?: ReactNode;
   isSubPage?: boolean;
@@ -68,6 +92,8 @@ export function MobileTopBarFromPath({
     <MobileTopBar
       isSubPage={isSubPage}
       title={title}
+      eyebrow={eyebrow}
+      barTitle={barTitle}
       backHref={detailBackHref(pathname)}
       action={action}
       icon={icon}

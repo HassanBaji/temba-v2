@@ -308,6 +308,58 @@ describe("a Game join request", () => {
     });
   });
 
+  it("answers with a vote for a registered player", () => {
+    const vote = {
+      approvedCount: 0,
+      voterCount: 2,
+      declined: false,
+      waitingFor: ["Lin"],
+      viewerVote: "waiting" as const,
+    };
+    const voting = { ...sara, vote };
+    expect(waitingRequestCard(voting, "en", NOW).context).toBe(
+      "Tuesday Night Padel member. 0 of 2 players approved. It takes every player, or an organizer.",
+    );
+    expect(waitingRequestDoneText(voting, "approve", "en")).toBe(
+      "has your approval, the other players still have to answer",
+    );
+    expect(waitingRequestDoneText(voting, "decline", "en")).toBe(
+      "has your no, an organizer decides",
+    );
+    expect(
+      waitingRequestDoneText(
+        { ...sara, vote: { ...vote, approvedCount: 1, waitingFor: [] } },
+        "approve",
+        "en",
+      ),
+    ).toBe("is in Tuesday’s game");
+  });
+
+  it("shows an Organizer the vote and lets them decide", () => {
+    const vote = {
+      approvedCount: 1,
+      voterCount: 4,
+      declined: false,
+      waitingFor: ["Lin", "Noor", "Omar"],
+      viewerVote: null,
+    };
+    expect(waitingRequestCard({ ...sara, vote }, "en", NOW).context).toBe(
+      "Tuesday Night Padel member. 1 of 4 players approved. Waiting for Lin, Noor and 1 more.",
+    );
+    expect(waitingRequestDoneText({ ...sara, vote }, "approve", "en")).toBe(
+      "is in Tuesday’s game",
+    );
+    expect(
+      waitingRequestCard(
+        { ...sara, vote: { ...vote, declined: true } },
+        "en",
+        NOW,
+      ).context,
+    ).toBe(
+      "Tuesday Night Padel member. A player said no, so an organizer decides.",
+    );
+  });
+
   it("names the partner and says a link holder joins the Group too", () => {
     expect(
       waitingRequestCard({ ...sara, partnerName: "Noor K" }, "en", NOW).context,

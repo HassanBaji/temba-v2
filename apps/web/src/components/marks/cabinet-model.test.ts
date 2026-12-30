@@ -15,6 +15,7 @@ import {
   cabinetTab,
   detailScore,
   markDetailModel,
+  playerCabinetRowModel,
   type KindDetail,
   type ShownCabinet,
 } from "./cabinet-model";
@@ -137,6 +138,58 @@ function hassan(options: Parameters<typeof cabinetOf>[1] = {}) {
     options,
   );
 }
+
+describe("playerCabinetRowModel", () => {
+  it("is absent while loading and when the cabinet is hidden", () => {
+    expect(playerCabinetRowModel(undefined, "en")).toBeNull();
+    expect(playerCabinetRowModel({ hidden: true }, "en")).toBeNull();
+  });
+
+  it("mixes both sports, counting a kind they share once", () => {
+    const cabinet = cabinetOf([
+      coin("mvp", WED_4_NOV, { sport: "padel" }),
+      coin("mvp", MON_2_NOV),
+      ...repeat(2, () => coin("clutch", WED_4_NOV, { from: "Ali" })),
+      coin("clutch", TUE_27_OCT, { from: "Bo F", sport: "padel" }),
+      coin("goal_machine", TUE_20_OCT, { from: "Bo F" }),
+    ]);
+    expect(cabinetRowModel(cabinet, "football", "en")?.meta).toBe("3 received");
+    const row = playerCabinetRowModel(cabinet, "en");
+    expect(row?.meta).toBe("4 received");
+    expect(row?.coins).toEqual([
+      {
+        kind: "mvp",
+        name: "MVP",
+        count: { shown: "×2", spoken: "2 received" },
+      },
+      {
+        kind: "clutch",
+        name: "Clutch",
+        count: { shown: "×3", spoken: "3 received" },
+      },
+      {
+        kind: "goal_machine",
+        name: "Goal Machine",
+        count: { shown: "×1", spoken: "1 received" },
+      },
+    ]);
+  });
+
+  it("reads one sport's cabinet as that sport's row", () => {
+    const cabinet = hassan({ sports: ["football"] });
+    expect(playerCabinetRowModel(cabinet, "en")).toEqual(
+      cabinetRowModel(cabinet, "football", "en"),
+    );
+  });
+
+  it("says so when nothing has been received", () => {
+    expect(playerCabinetRowModel(cabinetOf([]), "en")).toMatchObject({
+      meta: "0 received",
+      coins: [],
+      empty: "No marks yet",
+    });
+  });
+});
 
 describe("cabinetRowModel", () => {
   it("is absent while loading and when Match history visibility hides it", () => {

@@ -59,6 +59,7 @@ export const common = {
   home: "Home",
   games: "Games",
   challenges: "Challenges",
+  maidan: "Maidan",
   book: "Book",
   groups: "Groups",
   profile: "Profile",

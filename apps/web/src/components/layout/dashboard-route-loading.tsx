@@ -9,11 +9,21 @@ import {
 import { DashboardShell } from "~/components/dashboard-shell";
 import { useMessages } from "~/components/locale-provider";
 import { GameDetailsSkeleton } from "~/components/games/game-details-skeleton";
+import { SportPageEyebrow } from "~/components/sport-context/sport-page-eyebrow";
 import {
   pageHidesBottomNav,
   pageHidesMobileTopBar,
   titleFromPath,
 } from "~/lib/dashboard-paths";
+import { MAIDAN_HREF, MAIDAN_VERSUS_HREF } from "~/lib/maidan-paths";
+
+/** The pages whose header carries the Sport context's sport above the title. */
+const SPORT_HUB_PATHS = [
+  "/dashboard/games",
+  "/dashboard/groups",
+  MAIDAN_HREF,
+  MAIDAN_VERSUS_HREF,
+];
 
 function isGameDetailPath(pathname: string) {
   return /\/dashboard\/games\/(?!new$)[^/]+$/.test(pathname);
@@ -35,6 +45,9 @@ export function DashboardRouteLoading() {
   return (
     <DashboardShell
       title={title}
+      eyebrow={
+        SPORT_HUB_PATHS.includes(pathname) ? <SportPageEyebrow /> : undefined
+      }
       isSubPage={isSettings}
       hideMobileTopBar={hidesTopBar}
       hidePageHeader={hidesTopBar}

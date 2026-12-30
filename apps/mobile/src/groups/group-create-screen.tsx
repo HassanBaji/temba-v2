@@ -3,7 +3,7 @@ import {
   groupCreateRequiresApproval,
   type GroupCreateType,
 } from "@repo/domain/group-create";
-import { DEFAULT_SPORT, SPORTS, type Sport } from "@repo/domain/sport";
+import { SPORTS, type Sport } from "@repo/domain/sport";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 
@@ -11,6 +11,7 @@ import { useLocale, useMessages } from "../i18n/locale-provider";
 import { splitTrpcFormError } from "../lib/form-error";
 import { Screen } from "../primitives/screen";
 import { useToast } from "../primitives/toast";
+import { useSportContext } from "../sport-context/sport-context-provider";
 import { api } from "../trpc/react";
 import { GroupCreateFooter, GroupCreateView } from "./group-create-view";
 import { groupPath } from "./groups-model";
@@ -35,7 +36,8 @@ export function GroupCreateScreen() {
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  const sport = pickedSport ?? DEFAULT_SPORT;
+  const { sport: contextSport } = useSportContext();
+  const sport = pickedSport ?? contextSport;
 
   const createLoosePublic = api.groups.createLoosePublic.useMutation();
   const createLoosePrivate = api.groups.createLoosePrivate.useMutation();

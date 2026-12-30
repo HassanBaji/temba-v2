@@ -84,22 +84,13 @@ export type CabinetRowModel = {
   spoken: string;
 };
 
-/**
- * "Marks, 11 received" on a Player profile (3c, 3d): the MVP first, then the
- * most received. Absent while loading and when Match history visibility
- * hides the cabinet; the server has already left out hidden Roasts.
- */
-export function cabinetRowModel(
-  cabinet: ApiCabinet | undefined,
-  sport: Sport,
+function rowModel(
+  kinds: readonly { kind: CoinKind; count: number }[],
+  total: number,
   locale: Locale,
-): CabinetRowModel | null {
-  if (!cabinet || cabinet.hidden) {
-    return null;
-  }
+): CabinetRowModel {
   const m = messagesFor(locale);
-  const view = cabinet.perSport[sport];
-  const earned = view.kinds
+  const earned = kinds
     .filter((kind) => kind.count > 0)
     .sort(
       (left, right) =>
@@ -112,7 +103,7 @@ export function cabinetRowModel(
     name: markName(kind.kind, locale),
     count: m.marks.count(kind.count),
   }));
-  const meta = cabinetReceivedCopy(view.total, locale);
+  const meta = cabinetReceivedCopy(total, locale);
   const empty = coins.length === 0 ? m.mobileMarks.cabinet.empty : null;
   return {
     title: m.marks.cabinet.title,
@@ -132,6 +123,50 @@ export function cabinetRowModel(
           .join(m.common.listSeparator),
     ),
   };
+}
+
+/**
+ * "Marks, 11 received" on a Player profile (3c, 3d): the MVP first, then the
+ * most received. Absent while loading and when Match history visibility
+ * hides the cabinet; the server has already left out hidden Roasts.
+ */
+export function cabinetRowModel(
+  cabinet: ApiCabinet | undefined,
+  sport: Sport,
+  locale: Locale,
+): CabinetRowModel | null {
+  if (!cabinet || cabinet.hidden) {
+    return null;
+  }
+  const view = cabinet.perSport[sport];
+  return rowModel(view.kinds, view.total, locale);
+}
+
+/**
+ * The same row on the owner's own Profile, where marks are the player's and
+ * mix their sports (ADR-0124): a kind both sports give is counted once.
+ */
+export function playerCabinetRowModel(
+  cabinet: ApiCabinet | undefined,
+  locale: Locale,
+): CabinetRowModel | null {
+  if (!cabinet || cabinet.hidden) {
+    return null;
+  }
+  const counts = new Map<CoinKind, number>();
+  let total = 0;
+  for (const sport of cabinet.sports) {
+    const view = cabinet.perSport[sport];
+    total += view.total;
+    for (const kind of view.kinds) {
+      counts.set(kind.kind, (counts.get(kind.kind) ?? 0) + kind.count);
+    }
+  }
+  return rowModel(
+    Array.from(counts, ([kind, count]) => ({ kind, count })),
+    total,
+    locale,
+  );
 }
 
 export type CabinetKindRow = {

@@ -4,6 +4,7 @@ import {
   type PlayedResultLine,
   type PlayedYouLine,
 } from "@repo/domain/played-game";
+import { isSport } from "@repo/domain/sport";
 import { MoreVertical, Share } from "lucide-react-native";
 import { View } from "react-native";
 
@@ -21,6 +22,7 @@ import {
   SeriesHeroLine,
   type SeriesHeroLineSeries,
 } from "../series/series-hero-line";
+import { SportCoin } from "../sport-context/sport-coin";
 import { useColors } from "../theme/theme-provider";
 
 const HERO_PADDING_BOTTOM = 22;
@@ -67,6 +69,8 @@ export type PlayedHeroProps = {
   avatar: { name: string; image: string | null } | null;
   /** The Game's Series and Edition, under where it was played. */
   series?: SeriesHeroLineSeries | null;
+  /** The Game's sport: its coin and name are the bar title (ADR-0124). */
+  sport?: string | null;
   onShare: () => void;
   onMore?: () => void;
   /** Under everything else on black: the MVP row while there is one. */
@@ -88,6 +92,7 @@ export function PlayedHero({
   you,
   avatar,
   series,
+  sport,
   onShare,
   onMore,
   footer,
@@ -96,6 +101,7 @@ export function PlayedHero({
   const colors = useColors();
   const locale = useLocale();
   const m = useMessages();
+  const barSport = isSport(sport) ? sport : null;
   return (
     <Surface
       tone="ink"
@@ -112,6 +118,10 @@ export function PlayedHero({
           <ScreenHeader
             nav="back"
             fallback={GAMES_FALLBACK}
+            barLeading={
+              barSport ? <SportCoin sport={barSport} size="bar" /> : undefined
+            }
+            barTitle={barSport ? m.common[barSport] : undefined}
             actions={
               <>
                 <HeaderIconButton

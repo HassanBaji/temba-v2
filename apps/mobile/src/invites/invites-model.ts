@@ -100,6 +100,7 @@ export type GameShareContext = {
   levelMinTenths?: number | null;
   levelMaxTenths?: number | null;
   waitlist?: readonly { name: string }[];
+  waitingForApproval?: readonly string[];
 };
 
 export function gameShareMessage(
@@ -128,6 +129,7 @@ export function gameShareMessage(
       levelMinTenths: game.levelMinTenths,
       levelMaxTenths: game.levelMaxTenths,
       waitlist: game.waitlist,
+      waitingForApproval: game.waitingForApproval,
       locale,
     },
   });

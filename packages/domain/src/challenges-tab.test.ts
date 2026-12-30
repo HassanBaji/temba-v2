@@ -6,6 +6,9 @@ import {
   challengesTabQuery,
   challengeTeamInviteView,
   challengeTeamRowView,
+  versusSegments,
+  versusTabFromQuery,
+  versusTabQuery,
 } from "./challenges-tab";
 
 describe("challengesTabFromQuery", () => {
@@ -53,6 +56,44 @@ describe("challengesSegments", () => {
         (segment) => segment.accessibilityLabel,
       ),
     ).toEqual(["مفتوحة", "تحدياتي", "الفرق، 1"]);
+  });
+});
+
+describe("versusTabFromQuery", () => {
+  it("reads Mine and falls back to Open, Teams included", () => {
+    expect(versusTabFromQuery("mine")).toBe("mine");
+    expect(versusTabFromQuery("open")).toBe("open");
+    expect(versusTabFromQuery("teams")).toBe("open");
+    expect(versusTabFromQuery(null)).toBe("open");
+    expect(versusTabFromQuery(undefined)).toBe("open");
+  });
+});
+
+describe("versusTabQuery", () => {
+  it("leaves Open off the query", () => {
+    expect(versusTabQuery("open")).toBe("");
+    expect(versusTabQuery("mine")).toBe("?tab=mine");
+  });
+});
+
+describe("versusSegments", () => {
+  it("lists Open and Mine only, with each count once it is known", () => {
+    expect(versusSegments({ open: 5, mine: null }, "en")).toEqual([
+      { key: "open", label: "Open", count: 5, accessibilityLabel: "Open, 5" },
+      { key: "mine", label: "Mine", count: null, accessibilityLabel: "Mine" },
+    ]);
+    expect(versusSegments({ open: 0, mine: 2 }, "en")).toEqual([
+      { key: "open", label: "Open", count: 0, accessibilityLabel: "Open, 0" },
+      { key: "mine", label: "Mine", count: 2, accessibilityLabel: "Mine, 2" },
+    ]);
+  });
+
+  it("reads the labels from the Arabic catalog", () => {
+    expect(
+      versusSegments({ open: 1, mine: null }, "ar").map(
+        (segment) => segment.accessibilityLabel,
+      ),
+    ).toEqual(["مفتوحة، 1", "تحدياتي"]);
   });
 });
 

@@ -11,6 +11,7 @@ import {
 import {
   addOpenChallenge,
   addPendingProposal,
+  addPostedChallenge,
   makeTeam,
   makeUsers,
   makeVenue,
@@ -248,6 +249,64 @@ describe("challenges.listMine", () => {
         team: { id: mine.id },
         opponent: { id: wTeam.id },
       });
+    });
+  });
+
+  it("carries the set terms of a posted Challenge on its card, until its last hour", async () => {
+    await withDb(async ({ database, db }) => {
+      const [ali, omar] = await makeUsers(database, "Player", 2);
+      const seef = await makeTeam(database, {
+        name: "Seef Smashers",
+        sport: "padel",
+        userIds: [ali!, omar!],
+      });
+      const venue = await makeVenue(database, {
+        name: "Padel Central",
+        city: "Manama",
+        sport: "padel",
+      });
+      const kickOff = new Date(now.getTime() + 3 * DAY);
+      const posted = await addPostedChallenge(database, {
+        teamId: seef.id,
+        postedBy: ali!,
+        sport: "padel",
+        venueId: venue.id,
+        startsAt: kickOff,
+        postedAt: now,
+        pricePerPlayerFils: 1500,
+      });
+      const legacy = await addOpenChallenge(database, {
+        teamId: seef.id,
+        postedBy: ali!,
+        sport: "padel",
+        postedAt: new Date(now.getTime() - HOUR),
+      });
+
+      const mine = await listMine(db, { userId: omar!, now });
+      expect(mine.counts).toEqual({ open: 2, mine: 2 });
+      expect(mine.items.map((item) => item.key)).toEqual([
+        `posted:${posted.id}`,
+        `posted:${legacy.id}`,
+      ]);
+      expect(mine.posted.map((card) => [card.id, card.posted])).toEqual([
+        [
+          posted.id,
+          {
+            venue: { id: venue.id, name: "Padel Central", city: "Manama" },
+            court: null,
+            startsAt: kickOff,
+            pricePerPlayerFils: 1500,
+          },
+        ],
+        [legacy.id, null],
+      ]);
+
+      const lastHour = new Date(kickOff.getTime() - HOUR);
+      const later = await listMine(db, { userId: omar!, now: lastHour });
+      expect(later.counts).toEqual({ open: 1, mine: 1 });
+      expect(later.items.map((item) => item.key)).toEqual([
+        `posted:${legacy.id}`,
+      ]);
     });
   });
 });

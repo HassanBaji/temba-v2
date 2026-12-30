@@ -149,6 +149,7 @@ export function PlayedFriendlyGame({
             ? { name: viewerSeat.name, image: viewerSeat.image }
             : null,
           series,
+          sport: game.sport,
         }}
         board={
           <PlayedPadelBoard setLabels={model.setLabels} rows={model.board} />

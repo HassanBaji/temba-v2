@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import type { ReactNode } from "react";
 
 import { useMessages } from "~/components/locale-provider";
 import { NotificationBell } from "~/components/notifications/notification-bell";
@@ -65,7 +66,7 @@ export function AppRail() {
                         href={item.href}
                         aria-current={active ? "page" : undefined}
                       >
-                        {Icon}
+                        {item.marked ? <RailMark>{Icon}</RailMark> : Icon}
                         <span>{item.title}</span>
                       </Link>
                     </SidebarMenuButton>
@@ -77,5 +78,20 @@ export function AppRail() {
         </SidebarGroup>
       </SidebarContent>
     </Sidebar>
+  );
+}
+
+/**
+ * The marked item's block (ADR-0126). It is 7 px wider than the other icons;
+ * the negative margins take that back, so the labels stay in one column.
+ */
+function RailMark({ children }: { children: ReactNode }) {
+  return (
+    <span
+      data-slot="rail-mark"
+      className="bg-ink text-paper -me-[3px] -ms-1 flex size-7 shrink-0 items-center justify-center rounded-sm [&>svg]:size-4"
+    >
+      {children}
+    </span>
   );
 }

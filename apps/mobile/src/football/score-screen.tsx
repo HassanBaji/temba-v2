@@ -28,6 +28,7 @@ import { Text } from "../primitives/text";
 import { useToast } from "../primitives/toast";
 import { useColors } from "../theme/theme-provider";
 import { invalidateRatingReads } from "../trpc/invalidate-rating-reads";
+import { invalidateScoreReminders } from "../trpc/invalidate-score-reminders";
 import { api } from "../trpc/react";
 import { LogLineSheet } from "./log-line-sheet";
 import { WhatHappenedSurface } from "./log-player-chips";
@@ -89,6 +90,7 @@ export function FootballScoreScreen({ gameId }: { gameId: string }) {
         utils.series.edition.invalidate({ gameId }),
         utils.games.listMyGames.invalidate(),
         invalidateRatingReads(utils),
+        invalidateScoreReminders(utils),
       ]);
       router.back();
     },

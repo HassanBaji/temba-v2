@@ -15,7 +15,7 @@ function item(patch: Partial<NotificationRowInput>): NotificationRowInput {
     createdAt: new Date("2026-10-10T05:58:00.000Z"),
     readAt: null,
     actor: { name: "Sara", image: "https://img.example/sara.png" },
-    group: { id: "g1", name: "Night Crew" },
+    group: { id: "g1", name: "Night Crew", sport: "padel" },
     game: null,
     challenge: null,
     ...patch,
@@ -29,7 +29,9 @@ describe("notificationRows", () => {
       id: "n1",
       unread: true,
       path: "/groups/g1",
-      meta: "2 min ago",
+      age: "2m",
+      group: null,
+      sport: "padel",
       leading: {
         kind: "actor",
         name: "Sara",
@@ -78,6 +80,67 @@ describe("notificationRows", () => {
     expect(row?.path).toBe("/games?tab=history");
   });
 
+  it("marks a row with the Game's sport ahead of the Group's", () => {
+    const [row] = notificationRows(
+      [
+        item({
+          type: "game_player_joined",
+          game: {
+            id: "game1",
+            name: "Friday Football",
+            format: "friendly_game",
+            sport: "football",
+            windowStart: new Date("2026-10-09T16:00:00.000Z"),
+          },
+        }),
+      ],
+      "en",
+      NOW,
+    );
+    expect(row?.sport).toBe("football");
+  });
+
+  it("marks a Level row with the Level's sport and a Team row with the Team's", () => {
+    const [level, team] = notificationRows(
+      [
+        item({
+          type: "level_set",
+          audience: "player",
+          group: null,
+          levelSet: { level: "72", levelBand: "C2", sport: "football" },
+        }),
+        item({
+          id: "n2",
+          type: "team_invite_received",
+          audience: "player",
+          group: null,
+          team: { name: "Gooz FC", sport: "football" },
+        }),
+      ],
+      "en",
+      NOW,
+    );
+    expect(level?.sport).toBe("football");
+    expect(team?.sport).toBe("football");
+  });
+
+  it("leaves an account row unmarked", () => {
+    const [row] = notificationRows(
+      [
+        item({
+          type: "history_linked",
+          audience: "player",
+          actor: null,
+          group: null,
+          gameCount: 3,
+        }),
+      ],
+      "en",
+      NOW,
+    );
+    expect(row?.sport).toBeNull();
+  });
+
   it("reads a padel Level check verdict and its move, and opens the Game", () => {
     const closed = item({
       type: "performance_ratings_closed",
@@ -103,5 +166,26 @@ describe("notificationRows", () => {
     const [arabic] = notificationRows([closed], "ar", NOW);
     expect(arabic?.subline).toContain("C+");
     expect(arabic?.subline).toContain("3.45");
+  });
+
+  it("marks a score added and a Match not played with their own icons", () => {
+    const game = {
+      id: "game-1",
+      name: null,
+      format: "friendly",
+      windowStart: NOW,
+    };
+    const rows = notificationRows(
+      [
+        item({ id: "n1", type: "score_added", audience: "player", game }),
+        item({ id: "n2", type: "match_not_played", audience: "player", game }),
+      ],
+      "en",
+      NOW,
+    );
+    expect(rows.map((row) => [row.leading.kind, row.path])).toEqual([
+      ["score", "/games/game-1"],
+      ["notPlayed", "/games/game-1"],
+    ]);
   });
 });

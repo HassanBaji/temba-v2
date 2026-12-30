@@ -235,7 +235,7 @@ export const webDashboard = {
         "When someone joins a Group or Game you run, it shows up here.",
     },
     marking: "Marking…",
-    markAllRead: "Mark all as read",
+    markAllRead: "Mark all read",
   },
   operator: {
     groups: {

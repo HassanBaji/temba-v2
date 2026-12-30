@@ -5,6 +5,7 @@ import { notifications } from "@repo/db/schema";
 
 import {
   addOpenChallenge,
+  addPostedChallenge,
   courtOf,
   makeTeam,
   makeUsers,
@@ -287,6 +288,42 @@ describe("challenges.propose", () => {
         code: "BAD_REQUEST",
         message: "This challenge is no longer open",
       });
+    });
+  });
+
+  it("refuses a posted Challenge, which is accepted instead, and still takes one on a Challenge a Team posted", async () => {
+    await withDb(async ({ database, db }) => {
+      const match = await padelMatchup(database, now);
+      const posted = await addPostedChallenge(database, {
+        teamId: match.seef.id,
+        postedBy: match.poster.ali,
+        sport: "padel",
+        venueId: match.venue.id,
+        startsAt: inTwoDays,
+        postedAt: now,
+      });
+      const propose = (challengeId: string, at: Date) =>
+        proposeOnChallenge(db, {
+          challengeId,
+          teamId: match.riffa.id,
+          venueId: match.venue.id,
+          startsAt: new Date(at.getTime() + 48 * HOUR),
+          userId: match.proposer.rafi,
+          now: at,
+        });
+
+      expect(await refusal(propose(posted.id, now))).toEqual({
+        code: "BAD_REQUEST",
+        message: "This challenge has a set time. Accept it instead.",
+      });
+      expect(await refusal(propose(posted.id, inTwoDays))).toEqual({
+        code: "BAD_REQUEST",
+        message: "This challenge is no longer open",
+      });
+      expect(await database.query.challengeProposals.findMany()).toEqual([]);
+
+      const { id } = await propose(match.challenge.id, now);
+      expect((await proposalRow(database, id)).status).toBe("pending");
     });
   });
 });

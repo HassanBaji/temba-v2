@@ -5,6 +5,7 @@ import { db as defaultDb, type Db } from "@repo/db";
 import * as bookingConfirmed from "./handlers/booking.confirmed";
 import * as bookingExpireHold from "./handlers/booking.expire-hold";
 import * as bookingReconcile from "./handlers/booking.reconcile";
+import * as challengeRequestExpire from "./handlers/challenge-request.expire";
 import * as challengeExpire from "./handlers/challenge.expire";
 import * as challengeSquadDue from "./handlers/challenge.squad-due";
 import * as notificationEmail from "./handlers/notification.email";
@@ -24,6 +25,7 @@ const handlers: Record<string, JobHandler> = {
   [bookingReconcile.jobName]: bookingReconcile,
   [bookingConfirmed.jobName]: bookingConfirmed,
   [bookingExpireHold.jobName]: bookingExpireHold,
+  [challengeRequestExpire.jobName]: challengeRequestExpire,
   [challengeExpire.jobName]: challengeExpire,
   [challengeSquadDue.jobName]: challengeSquadDue,
   [notificationEmail.jobName]: notificationEmail,

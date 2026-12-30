@@ -6,11 +6,13 @@ import { challengeCostLine } from "./challenge-game-details";
 import {
   CHALLENGE_TIMINGS,
   CHALLENGE_WEEKDAYS,
+  challengeSlotLabel,
   isChallengeTiming,
   isChallengeWeekday,
   type ChallengeTiming,
   type ChallengeWeekday,
 } from "./challenge-form";
+import { postedChallengeClosesAt } from "./challenge-request";
 import { formatOvr } from "./football-ovr";
 import { formatGameDay, formatGameStart } from "./format-game-start";
 import { sideSizeLabel } from "./game-shape";
@@ -31,6 +33,7 @@ import { teamRosterRule } from "./team-roster";
 /** Why a viewer cannot propose on a Challenge; the card greys and says so. */
 export const CHALLENGE_INELIGIBLE_REASONS = [
   "no_team",
+  "not_acting",
   "own",
   "padel_incomplete",
   "roster_short",
@@ -53,6 +56,17 @@ const WEEKDAYS: readonly ChallengeWeekday[] = [
   "fri",
 ];
 const WEEKEND: readonly ChallengeWeekday[] = ["sat", "sun"];
+
+/**
+ * The set terms of a Challenge an Operator posted (ADR-0125). It takes no
+ * Proposals: the first Team to accept plays.
+ */
+export type ChallengePostedTerms = {
+  venue: { id: string; name: string; city: string | null };
+  court: { id: string; name: string } | null;
+  startsAt: Date | string;
+  pricePerPlayerFils: number | null;
+};
 
 export type ChallengeCardInput = {
   id: string;
@@ -77,6 +91,8 @@ export type ChallengeCardInput = {
   /** A Rematch: the Team it was sent straight to. */
   nudgedTeam?: { displayName: string } | null;
   viewerTeamIsNudged?: boolean;
+  /** Set on a Challenge an Operator posted; absent or null on one that takes Proposals. */
+  posted?: ChallengePostedTerms | null;
 };
 
 /**
@@ -269,13 +285,18 @@ export function challengeProposalsLine(
 
 export function challengeIneligibleLine(
   reason: ChallengeIneligibleReason,
-  challenge: Pick<ChallengeCardInput, "sport" | "sideSize">,
+  challenge: Pick<ChallengeCardInput, "sport" | "sideSize" | "posted">,
   locale: Locale,
 ) {
-  const m = messagesFor(locale).challenge.ineligible;
+  const copy = messagesFor(locale).challenge;
+  const m = copy.ineligible;
   switch (reason) {
     case "no_team":
-      return m.noTeam[challenge.sport];
+      return challenge.posted
+        ? copy.posted.noTeam[challenge.sport]
+        : m.noTeam[challenge.sport];
+    case "not_acting":
+      return challenge.posted ? copy.posted.notActing : m.notActing;
     case "own":
       return m.own;
     case "padel_incomplete":
@@ -294,6 +315,57 @@ export function challengeIneligibleLine(
     case "shares_member":
       return m.sharesMember;
   }
+}
+
+/** "1.500 BD each", "Free", or null when no price is set. */
+export function challengePriceLine(
+  pricePerPlayerFils: number | null,
+  locale: Locale,
+) {
+  if (pricePerPlayerFils == null) {
+    return null;
+  }
+  const amount = formatPricePerPlayerFils(pricePerPlayerFils, locale) ?? "";
+  return pricePerPlayerFils === 0
+    ? amount
+    : messagesFor(locale).challenge.proposal.price(amount);
+}
+
+/**
+ * What a posted Challenge reads in place of days, timings and preferred
+ * Venues: "Fri 11 Dec, 9:00 PM", "Arad Fort Pitch, Pitch 2", "7-a-side" and
+ * "1.500 BD each".
+ */
+export function challengePostedLines(
+  challenge: { sport: string; sideSize?: number | null },
+  posted: ChallengePostedTerms,
+  locale: Locale,
+) {
+  const m = messagesFor(locale);
+  return {
+    startLine: formatGameStart(posted.startsAt, locale),
+    placeLine: posted.court
+      ? m.challenge.proposal.at(posted.venue.name, posted.court.name)
+      : m.common.isolate(posted.venue.name),
+    formatLine:
+      challenge.sport === "football" && challenge.sideSize != null
+        ? sideSizeLabel(challenge.sideSize, locale)
+        : null,
+    priceLine: challengePriceLine(posted.pricePerPlayerFils, locale),
+  };
+}
+
+/** When a posted Challenge stops taking an accept, an hour before its start: "Fri 8:00 PM". */
+export function challengeClosesLabel(
+  posted: Pick<ChallengePostedTerms, "startsAt">,
+  now: Date,
+  locale: Locale,
+) {
+  return challengeSlotLabel(
+    postedChallengeClosesAt(posted.startsAt),
+    now,
+    locale,
+  );
 }
 
 /** The big Level beside the card: the Team's band on padel, its mean whole OVR on football. */
@@ -315,7 +387,11 @@ export type ChallengeCardOptions = {
   preview?: boolean;
 };
 
-/** One Challenge on the Open board, and the open state of its detail. */
+/**
+ * One Challenge on the Open board, and the open state of its detail. A posted
+ * Challenge reads its set start and place where the others read what the Team
+ * prefers, and its footer is the price and the hour it closes.
+ */
 export function challengeCardView(
   input: ChallengeCardInput,
   locale: Locale,
@@ -336,16 +412,28 @@ export function challengeCardView(
       ? (input.sideSize ?? teamRosterRule("football").completeAt)
       : teamRosterRule("padel").max;
   const sportLine = challengeSportLine(input, locale, preview);
-  const whenLine = challengeWhenLine(input.days, input.timings, locale);
-  const daysLine = challengeDaysLine(input.days, input.timings, locale);
-  const slotsLine = challengeSlotsLine(input.exactSlots, locale);
-  const venuesLine = challengeVenuesLine(input.venues, locale);
-  const proposalsLine = challengeProposalsLine(
-    input.proposalCount,
-    input.expiresAt,
-    now,
-    locale,
-  );
+  const posted = input.posted
+    ? {
+        ...challengePostedLines(input, input.posted, locale),
+        acceptByLine: m.challenge.posted.acceptBy(
+          challengeClosesLabel(input.posted, now, locale),
+        ),
+      }
+    : null;
+  const whenLine =
+    posted?.startLine ?? challengeWhenLine(input.days, input.timings, locale);
+  const daysLine =
+    posted?.startLine ?? challengeDaysLine(input.days, input.timings, locale);
+  const slotsLine = posted
+    ? null
+    : challengeSlotsLine(input.exactSlots, locale);
+  const venuesLine =
+    posted?.placeLine ?? challengeVenuesLine(input.venues, locale);
+  const proposalsLine = posted
+    ? [posted.priceLine, posted.acceptByLine]
+        .filter((part): part is string => part != null)
+        .join(m.challenge.teams.lineSeparator)
+    : challengeProposalsLine(input.proposalCount, input.expiresAt, now, locale);
   const greyedLine = reason
     ? challengeIneligibleLine(reason, input, locale)
     : null;
@@ -377,6 +465,12 @@ export function challengeCardView(
     greyed: reason != null && reason !== "own",
     greyedLine,
     nudgeLine,
+    posted: posted != null,
+    startLine: posted?.startLine ?? null,
+    placeLine: posted?.placeLine ?? null,
+    formatLine: posted?.formatLine ?? null,
+    priceLine: posted?.priceLine ?? null,
+    acceptByLine: posted?.acceptByLine ?? null,
     accessibilityLabel: [
       m.challenge.card.open(input.team.displayName),
       nudgeLine,
@@ -511,14 +605,7 @@ export function challengeProposalView(
   const whereLine = input.court
     ? m.challenge.proposal.at(input.venue.name, input.court.name)
     : input.venue.name;
-  const priceLine =
-    input.pricePerPlayerFils == null
-      ? null
-      : input.pricePerPlayerFils === 0
-        ? formatPricePerPlayerFils(0, locale)
-        : m.challenge.proposal.price(
-            formatPricePerPlayerFils(input.pricePerPlayerFils, locale) ?? "",
-          );
+  const priceLine = challengePriceLine(input.pricePerPlayerFils, locale);
   const expiresLine = proposalExpiresLine(input.expiresAt, now, locale);
   const sentLine = m.challenge.proposal.sent(
     formatGameDay(input.sentAt, locale, { weekday: "short" }),

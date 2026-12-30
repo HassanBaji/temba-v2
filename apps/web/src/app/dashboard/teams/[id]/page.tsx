@@ -18,18 +18,17 @@ import { DashboardShell } from "~/components/dashboard-shell";
 import { useLocale, useMessages } from "~/components/locale-provider";
 import { InviteDoorDialog } from "~/components/invites/invite-door-dialog";
 import { DetailPageSkeleton } from "~/components/common/page-skeleton";
+import { useEnterSport } from "~/components/sport-context/sport-context-provider";
 import { TeamFormLine } from "~/components/teams/team-form-line";
 import { TeamGamesList } from "~/components/teams/team-games-list";
 import { TeamRivalsList } from "~/components/teams/team-rivals-list";
 import { TeamAddPlayersDialog } from "~/components/teams/team-add-players-dialog";
-import {
-  TEAMS_HREF,
-  TeamDetailHero,
-} from "~/components/teams/team-detail-hero";
+import { TeamDetailHero } from "~/components/teams/team-detail-hero";
 import { TeamRosterList } from "~/components/teams/team-roster-list";
 import { Button } from "~/components/ui/button";
 import { YouSection } from "~/components/you/you-section";
 import { toastGlobalFormError } from "~/lib/form-mutation-error";
+import { MAIDAN_TEAM_HREF, newRequestHref } from "~/lib/maidan-paths";
 import { shareLinkWithFeedback } from "~/lib/share-link";
 import {
   ENTITY_IMAGE_ACCEPT,
@@ -54,10 +53,13 @@ const MENU_ON_INK =
 
 export default function TeamHomePage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ invite?: string | string[] }>;
 }) {
   const { id } = use(params);
+  const { invite } = use(searchParams);
   const m = useMessages();
   const locale = useLocale();
   const router = useRouter();
@@ -68,7 +70,8 @@ export default function TeamHomePage({
   const [dissolveOpen, setDissolveOpen] = useState(false);
   const [leaveOpen, setLeaveOpen] = useState(false);
   const [removeImageOpen, setRemoveImageOpen] = useState(false);
-  const [inviteOpen, setInviteOpen] = useState(false);
+  // Maidan's "Add a player" lands here with the invite dialog already open.
+  const [inviteOpen, setInviteOpen] = useState(invite === "1");
   const [addOpen, setAddOpen] = useState(false);
   const [removing, setRemoving] = useState<{
     userId: string;
@@ -79,6 +82,7 @@ export default function TeamHomePage({
   } | null>(null);
 
   const team = api.teams.byId.useQuery({ id });
+  useEnterSport(team.data ? sportOrDefault(team.data.sport) : undefined);
   const organized = api.games.listCreateGroups.useQuery(undefined, {
     enabled: addOpen,
   });
@@ -91,7 +95,7 @@ export default function TeamHomePage({
     onSuccess: async () => {
       toast.success(m.team.toast.dissolved);
       await utils.teams.mine.invalidate();
-      router.push(TEAMS_HREF);
+      router.push(MAIDAN_TEAM_HREF);
     },
   });
 
@@ -162,7 +166,7 @@ export default function TeamHomePage({
     onSuccess: async () => {
       toast.success(m.team.toast.left);
       await utils.teams.mine.invalidate();
-      router.push(TEAMS_HREF);
+      router.push(MAIDAN_TEAM_HREF);
     },
   });
 
@@ -187,7 +191,9 @@ export default function TeamHomePage({
           description={m.team.forbidden.description}
           action={
             <Button asChild>
-              <Link href={TEAMS_HREF}>{m.webDashboard.team.backToTeams}</Link>
+              <Link href={MAIDAN_TEAM_HREF}>
+                {m.webDashboard.team.backToTeams}
+              </Link>
             </Button>
           }
         />
@@ -222,7 +228,7 @@ export default function TeamHomePage({
       triggerClassName={MENU_ON_INK}
     >
       <ActionMenuItem asChild>
-        <Link href={TEAMS_HREF}>{m.webDashboard.team.allTeams}</Link>
+        <Link href={MAIDAN_TEAM_HREF}>{m.webDashboard.team.allTeams}</Link>
       </ActionMenuItem>
       {data.groupTag && detail.openGroupLabel ? (
         <ActionMenuItem asChild>
@@ -313,7 +319,7 @@ export default function TeamHomePage({
           <div className="flex min-w-0 flex-col gap-[26px]">
             <TeamDetailHero
               hero={detail.hero}
-              postHref={`/dashboard/challenges/new?${new URLSearchParams({ team: id }).toString()}`}
+              postHref={newRequestHref({ teamId: id })}
               onInvite={() => setInviteOpen(true)}
               onShare={() => {
                 const share = detail.hero.share;

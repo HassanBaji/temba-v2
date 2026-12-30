@@ -5,6 +5,8 @@ import { AppShell } from "~/components/layout/app-shell";
 export function DashboardShell({
   children,
   title,
+  eyebrow,
+  barTitle,
   icon,
   description,
   action,
@@ -17,6 +19,10 @@ export function DashboardShell({
 }: {
   children: React.ReactNode;
   title?: string;
+  /** A short line above the title, such as the Sport context's sport. */
+  eyebrow?: React.ReactNode;
+  /** Drawn in the small layout's top bar in place of the title text. */
+  barTitle?: React.ReactNode;
   icon?: React.ReactNode;
   description?: string;
   action?: React.ReactNode;
@@ -30,6 +36,8 @@ export function DashboardShell({
   return (
     <AppShell
       title={title}
+      eyebrow={eyebrow}
+      barTitle={barTitle}
       icon={icon}
       description={description}
       action={action}

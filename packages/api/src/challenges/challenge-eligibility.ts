@@ -1,5 +1,5 @@
 import type { DbClient, DbTx } from "@repo/db";
-import { inArray } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 
 import { teamMembers } from "@repo/db";
 import type { ChallengeIneligibleReason } from "@repo/domain/challenge-card";
@@ -74,6 +74,24 @@ export async function loadViewerTeams(
   });
 }
 
+/** The viewer and the sports they are on a Team of, whether or not they act for it. */
+export type ViewerMembership = {
+  userId: string;
+  sports: ReadonlySet<ViewerTeam["sport"]>;
+};
+
+export async function loadViewerMembership(
+  database: DbOrTx,
+  userId: string,
+): Promise<ViewerMembership> {
+  const rows = await database.query.teamMembers.findMany({
+    where: eq(teamMembers.userId, userId),
+    columns: { teamId: true },
+    with: { team: { columns: { sport: true } } },
+  });
+  return { userId, sports: new Set(rows.map((row) => row.team.sport)) };
+}
+
 /** Why one of the viewer's Teams of the Challenge's sport may not propose, or null when it may. */
 export function teamIneligibleReason(
   challenge: ChallengeForEligibility,
@@ -106,12 +124,15 @@ export function teamIneligibleReason(
  * Which of the viewer's Teams may propose on a Challenge: same sport, not the
  * poster and sharing no member with it, Roster at least the Format's side
  * (padel: both players), Team Level inside the Level wanted. With none, the
- * reason the card greys.
+ * reason the card greys. A football player who acts for no Team of theirs is
+ * told so, and reads their own Team's Challenge as theirs, rather than being
+ * sent to create a Team.
  */
 export function viewerEligibility(
   challenge: ChallengeForEligibility,
   posterMemberUserIds: readonly string[],
   viewerTeams: readonly ViewerTeam[],
+  membership: ViewerMembership,
 ) {
   const posterMembers = new Set(posterMemberUserIds);
   const ofSport = viewerTeams.filter((team) => team.sport === challenge.sport);
@@ -125,10 +146,18 @@ export function viewerEligibility(
       eligibleTeams.push({ id: team.id, displayName: team.displayName });
     }
   }
+  const withNoTeamToActFor: ChallengeIneligibleReason = posterMembers.has(
+    membership.userId,
+  )
+    ? "own"
+    : membership.sports.has(challenge.sport)
+      ? "not_acting"
+      : "no_team";
   const reason: ChallengeIneligibleReason | null =
     eligibleTeams.length > 0
       ? null
-      : (REASON_ORDER.find((candidate) => reasons.has(candidate)) ?? "no_team");
+      : (REASON_ORDER.find((candidate) => reasons.has(candidate)) ??
+        withNoTeamToActFor);
   return {
     eligibleTeams,
     ineligibleReason: reason,

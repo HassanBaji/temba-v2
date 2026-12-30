@@ -28,6 +28,7 @@ import {
 import { isPoolDrawPosted } from "#src/games/assert-pool-draw-not-posted";
 import { isAmericano } from "@repo/domain/tournament-americano";
 import { placeKnockoutQualifiers } from "#src/games/knockout-advance";
+import { recountJoinRequestVotes } from "#src/games/approve-game-join";
 import { leaveRegisteredSeat } from "#src/games/leave-registered-seat";
 import { notifyIfGameFinished } from "#src/notifications/notify-game-finished";
 
@@ -214,6 +215,7 @@ export async function kick(
       locale,
     );
     await forgetJoinApproval(tx, game, userId);
+    await recountJoinRequestVotes(tx, { game, locale, now: new Date() });
     if (removesDrawnTeam) {
       await placeKnockoutQualifiers(tx, game, { knockoutRound: null });
     }

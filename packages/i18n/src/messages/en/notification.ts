@@ -403,16 +403,62 @@ export const notification = {
     challengeRematchNudgeUnnamed: [
       plain("A Team you've played challenged you to a rematch"),
     ],
+    challengeRequestReceived: (team: string) => [
+      strong(team),
+      plain(" asked for a challenge"),
+    ],
+    challengeRequestReceivedUnnamed: [plain("A Team asked for a challenge")],
+    challengeRequestSuggestionAccepted: (team: string) => [
+      strong(team),
+      plain(" accepted the new time"),
+    ],
+    challengeRequestSuggestionAcceptedUnnamed: [
+      plain("A Team accepted the new time"),
+    ],
+    challengeRequestWithdrawn: (team: string) => [
+      strong(team),
+      plain(" withdrew their request"),
+    ],
+    challengeRequestWithdrawnUnnamed: [plain("A Team withdrew their request")],
+    challengeRequestAgreed: [plain("Temba is booking your challenge")],
+    challengeRequestSuggested: [plain("Temba suggested a new time")],
+    challengeRequestPosted: [plain("Your challenge is posted")],
+    challengeRequestDeclined: [plain("Temba could not book your challenge")],
+    challengeRequestExpired: [plain("Your request ran out of time")],
+    scoreAdded: [strong("Score added")],
+    markedNotPlayed: [strong("Marked as not played")],
+    markedNotPlayedBy: (actor: string, game: string) => [
+      strong(actor),
+      plain(" marked "),
+      strong(game),
+      plain(" as not played"),
+    ],
   },
   subline: {
+    gameDay: (day: string) => `${day}.`,
+    gameDayAt: (day: string, venue: string) => `${day} at ${venue}.`,
+    waitingForOne: (name: string) => `Waiting for ${name} to confirm.`,
+    waitingForEither: (first: string, second: string) =>
+      `Waiting for ${first} or ${second} to confirm.`,
+    waitingForOtherSide: "Waiting for the other side to confirm.",
+    othersTold: (n: number) =>
+      n === 3
+        ? "The other three were told."
+        : plural("en", n, {
+            one: "The other player was told.",
+            other: "The other {n} were told.",
+          }),
+    playedAfterAll: "If you did play, you can still add the score.",
     everyMatchIn: "Every Match is in.",
     seeYourResults: "See your results.",
     marksOpen: (when: string) => `Give your marks before ${when}.`,
     decideOnGame: "Approve or decline on the Game.",
+    voteOnGame: "Every player has to approve. Answer on the Game.",
     decideOnGroup: "Approve or decline on the Group.",
     takeYourSeat: "You can join the Game now.",
-    acceptInTeams: "Accept or decline it in Teams.",
-    postAgain: "No proposal came in. Post again from Challenges.",
+    acceptInTeams: "Accept or decline it in Maidan.",
+    postAgain: "No proposal came in. Ask Temba for another in Maidan.",
+    postedExpired: "No team accepted. Ask for another in Maidan.",
     confirmOrAnotherTime:
       "Confirm it, or ask for another time, within 48 hours.",
     proposeAgain: "Send a new proposal while the challenge is open.",
@@ -422,6 +468,14 @@ export const notification = {
     kickOffTomorrow: "Kick-off is in 24 hours.",
     seeWhoIsNamed: "See the Game and who else is named.",
     acceptRematch: "Accept it to propose a time and a venue.",
+    acceptRematchPosted: "Accept it and it's a game.",
+    requestReceived: "Agree, suggest another time, or decline.",
+    requestSuggestionAccepted: "Book the field, then post it.",
+    requestWithdrawn: "Release the field if you booked one.",
+    requestAgreed: "It goes on the board once the field is booked.",
+    requestSuggested: "Accept it or decline.",
+    requestPosted: "Teams can accept it now.",
+    askAnotherTime: "Ask for another time.",
     tierAdjusted: (reason: string, from: string, to: string) =>
       `${reason}. ${from} to ${to}.`,
     tierAdjustedWithNote: (
@@ -460,7 +514,7 @@ export const notification = {
       "Your dispute is closed. If the new result is wrong too, you can dispute it.",
   },
   gameNameWithDay: (format: string, day: string) => `${format} · ${day}`,
-  metaWithGroup: (time: string, group: string) => `${time} · ${group}`,
+  earlier: "Earlier",
   time: {
     justNow: "Just now",
     minutesAgo: (n: number) => `${n} min ago`,

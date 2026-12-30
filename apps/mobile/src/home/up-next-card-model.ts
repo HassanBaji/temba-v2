@@ -133,6 +133,7 @@ export function bookingCardView(
       scope: null,
     },
     ...bookingPlan(booking, locale),
+    footnote: null,
     open: { kind: "booking", bookingId: booking.id },
     spoken: m.mobileHome.upNext.bookingHeroSpoken(
       day,

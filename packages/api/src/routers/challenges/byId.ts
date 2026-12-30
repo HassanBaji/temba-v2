@@ -30,7 +30,9 @@ type DbClient = typeof db;
 
 /**
  * The confirmed state: the Challenge Game with each side's squad state, who
- * proposed and who confirmed, the Pitch or Court, and the price each.
+ * proposed and who confirmed, the Pitch or Court, and the price each. On a
+ * Challenge an Operator posted nobody proposed or confirmed: `posted` names
+ * who asked for it, and `proposedBy` is whoever accepted.
  */
 async function confirmedGame(
   database: DbClient,
@@ -65,7 +67,7 @@ async function confirmedGame(
   const people = await database.query.user.findMany({
     where: inArray(
       user.id,
-      [proposal?.proposedBy, proposal?.decidedBy].filter(
+      [proposal?.proposedBy, proposal?.decidedBy, row.postedBy].filter(
         (id): id is string => id != null,
       ),
     ),
@@ -94,6 +96,15 @@ async function confirmedGame(
     },
     confirmedBy: { name: nameOf(proposal?.decidedBy) },
     confirmedAt: proposal?.decidedAt ?? null,
+    posted:
+      row.startsAt != null
+        ? {
+            requestedBy: {
+              name: nameOf(row.postedBy),
+              isViewer: row.postedBy === userId,
+            },
+          }
+        : null,
     sides: sides.map((side) => ({
       teamId: side.teamId,
       displayName: side.teamId ? (names.get(side.teamId) ?? null) : null,
@@ -111,7 +122,9 @@ async function confirmedGame(
  * viewer's Teams' Proposals, to change or withdraw. Who acts for the poster
  * also gets the Proposal queue, oldest first, to decide on. Confirmed: the
  * Challenge Game. `teamFaces` draws every Team on the screen: the poster,
- * each proposing Team and both sides of the Game.
+ * each proposing Team and both sides of the Game. A posted Challenge carries
+ * its set terms in `posted`; the viewer's Teams may accept it and there is
+ * no Proposal to decide on.
  */
 export async function challengeById(
   database: DbClient,
@@ -176,7 +189,7 @@ export async function challengeById(
       viewerTeamIds.has(proposal.team.id),
     ),
     proposalQueue: card.viewer.actsForPoster ? proposals : [],
-    viewerCanDecide: open && card.viewer.actsForPoster,
+    viewerCanDecide: open && card.viewer.actsForPoster && !card.posted,
     game,
     teamFaces,
   };

@@ -8,6 +8,7 @@ import {
   matchResultConfirmations,
   matchScoreChanges,
   matchVerifierStamps,
+  type DbClient as RepoDbClient,
 } from "@repo/db";
 
 import { isPublicGame } from "@repo/domain/game-rating-scope";
@@ -20,7 +21,10 @@ import { type MatchRow } from "#src/games/utils";
 import { type TeamForActing, userActsForTeam } from "#src/teams/acts-for-team";
 import { isUnclaimed } from "#src/unclaimed-players/is-unclaimed";
 
-type DbClient = typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
+type DbClient =
+  | typeof db
+  | Parameters<Parameters<typeof db.transaction>[0]>[0]
+  | RepoDbClient;
 
 export type MatchSlot = 1 | 2;
 

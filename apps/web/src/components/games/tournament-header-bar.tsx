@@ -2,10 +2,18 @@
 
 import type { ReactNode } from "react";
 
+import {
+  GameBarSport,
+  gameBarLayout,
+  useGameBarSport,
+} from "~/components/games/game-bar-sport";
 import { BackButton } from "~/components/ui/nav-icon-button";
 import { cn } from "~/lib/utils";
 
-/** Back, then the role chip and the header's action boxes, on ink or paper. */
+/**
+ * Back, then the role chip and the header's action boxes, on ink or paper. On
+ * the Game page the sport sits between them.
+ */
 export function TournamentHeaderBar({
   surface,
   backHref,
@@ -18,10 +26,12 @@ export function TournamentHeaderBar({
   /** The action boxes after the chip: share, the ⋮ menu. */
   children?: ReactNode;
 }) {
+  const titled = useGameBarSport() != null;
   return (
-    <div className="flex items-center justify-between gap-3">
+    <div className={gameBarLayout(titled)}>
       <BackButton variant="boxed" surface={surface} href={backHref} />
-      <div className="flex items-center gap-2">
+      <GameBarSport tone={surface} />
+      <div className="flex items-center gap-2 justify-self-end">
         {chip ? (
           <span
             className={cn(

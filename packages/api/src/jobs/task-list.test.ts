@@ -85,6 +85,7 @@ describe("task list", () => {
       "booking.confirmed",
       "booking.expire-hold",
       "booking:reconcile",
+      "challenge-request.expire",
       "challenge.expire",
       "challenge.squad-due",
       "marks.settle-mvp",

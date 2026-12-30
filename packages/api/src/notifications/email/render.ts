@@ -1,4 +1,4 @@
-import { challengesTabQuery } from "@repo/domain/challenges-tab";
+import { versusTabQuery } from "@repo/domain/challenges-tab";
 import { gamesHubTabQuery } from "@repo/domain/games-hub-tab";
 import { isSport } from "@repo/domain/sport";
 import {
@@ -29,6 +29,7 @@ export type NotificationEmailInput = Pick<
   | "placeAward"
   | "dispute"
   | "levelDispute"
+  | "scoreNote"
 >;
 
 export type NotificationEmail = { subject: string; html: string; text: string };
@@ -40,17 +41,31 @@ type Destination = {
     | "history"
     | "teams"
     | "challenges"
+    | "requests"
+    | "requestQueue"
     | "disputes"
     | "ratings";
   path: string;
 };
 
 const SETTINGS_PATH = "/dashboard/you/settings";
+const MAIDAN_PATH = "/dashboard/maidan";
+const REQUESTS: Destination = {
+  kind: "requests",
+  path: `${MAIDAN_PATH}/requests`,
+};
 
 const INK = "#000000";
 const PAPER = "#ffffff";
 const FONT =
   "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
+
+function challengeDestination(challengeId: string): Destination {
+  return {
+    kind: "challenges",
+    path: `${MAIDAN_PATH}/challenges/${challengeId}`,
+  };
+}
 
 /**
  * The Web App page for a Notification, repeated here because `@repo/domain`
@@ -124,6 +139,8 @@ export function notificationEmailDestination(
       item.type === "king_final_order_posted" ||
       item.type === "king_place_awarded" ||
       item.type === "match_score_to_confirm" ||
+      item.type === "score_added" ||
+      item.type === "match_not_played" ||
       item.type === "game_finished" ||
       item.type === "mark_received" ||
       item.type === "mvp_decided" ||
@@ -152,10 +169,7 @@ export function notificationEmailDestination(
     return { kind: "game", path: `/dashboard/games/${item.game.id}` };
   }
   if (item.type === "team_invite_received") {
-    return {
-      kind: "teams",
-      path: `/dashboard/challenges${challengesTabQuery("teams")}`,
-    };
+    return { kind: "teams", path: `${MAIDAN_PATH}/team` };
   }
   if (
     (item.type === "challenge_proposal_received" ||
@@ -165,16 +179,31 @@ export function notificationEmailDestination(
       item.type === "challenge_rematch_nudge") &&
     item.challenge
   ) {
-    return {
-      kind: "challenges",
-      path: `/dashboard/challenges/${item.challenge.id}`,
-    };
+    return challengeDestination(item.challenge.id);
   }
   if (item.type === "challenge_expired") {
     return {
       kind: "challenges",
-      path: `/dashboard/challenges${challengesTabQuery("mine")}`,
+      path: `${MAIDAN_PATH}/play/versus${versusTabQuery("mine")}`,
     };
+  }
+  if (
+    item.type === "challenge_request_received" ||
+    item.type === "challenge_request_suggestion_accepted" ||
+    item.type === "challenge_request_withdrawn"
+  ) {
+    return { kind: "requestQueue", path: "/dashboard/operator/requests" };
+  }
+  if (
+    item.type === "challenge_request_agreed" ||
+    item.type === "challenge_request_suggested" ||
+    item.type === "challenge_request_declined" ||
+    item.type === "challenge_request_expired"
+  ) {
+    return REQUESTS;
+  }
+  if (item.type === "challenge_request_posted") {
+    return item.challenge ? challengeDestination(item.challenge.id) : REQUESTS;
   }
   if (item.type === "history_linked") {
     return {

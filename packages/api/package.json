@@ -49,6 +49,11 @@
       "types": "./dist/routers/bookings/index.d.ts",
       "default": "./src/routers/bookings/index.ts"
     },
+    "#src/routers/challengeRequests": {
+      "temba-source": "./src/routers/challengeRequests/index.ts",
+      "types": "./dist/routers/challengeRequests/index.d.ts",
+      "default": "./src/routers/challengeRequests/index.ts"
+    },
     "#src/routers/challenges": {
       "temba-source": "./src/routers/challenges/index.ts",
       "types": "./dist/routers/challenges/index.d.ts",
@@ -83,6 +88,11 @@
       "temba-source": "./src/routers/liveBoards/index.ts",
       "types": "./dist/routers/liveBoards/index.d.ts",
       "default": "./src/routers/liveBoards/index.ts"
+    },
+    "#src/routers/maidan": {
+      "temba-source": "./src/routers/maidan/index.ts",
+      "types": "./dist/routers/maidan/index.d.ts",
+      "default": "./src/routers/maidan/index.ts"
     },
     "#src/routers/marks": {
       "temba-source": "./src/routers/marks/index.ts",

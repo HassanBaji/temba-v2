@@ -11,6 +11,9 @@
   --shadow-sm: 0 1px 3px oklch(0 0 0 / 0.06), 0 1px 2px oklch(0 0 0 / 0.04);
   --shadow-md: 0 4px 12px oklch(0 0 0 / 0.08);
   --shadow-lg: 0 12px 32px oklch(0 0 0 / 0.12);
+  /* How far the marked Maidan block stands above the bottom nav (ADR-0126).
+     Whatever ends or is pinned right above the bar leaves this much room. */
+  --bottom-nav-mark-rise: 1.5rem;
 }
 
 @theme inline {
@@ -144,7 +147,8 @@
   @media (width < 64rem) {
     :root:has([data-slot="bottom-nav"]) {
       --toast-offset-bottom: calc(
-        var(--bottom-nav-height) + env(safe-area-inset-bottom, 0px) + 8px
+        var(--bottom-nav-height) + var(--bottom-nav-mark-rise) +
+          env(safe-area-inset-bottom, 0px) + 8px
       );
     }
   }

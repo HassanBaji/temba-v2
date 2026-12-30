@@ -19,9 +19,9 @@ import {
   type PendingInviteRow,
 } from "~/components/invites/pending-invites-section";
 import { PageCreateAction } from "~/components/layout/page-create-action";
-import { ChoiceChip } from "~/components/temba/choice-chip";
+import { useSportContext } from "~/components/sport-context/sport-context-provider";
+import { SportPageEyebrow } from "~/components/sport-context/sport-page-eyebrow";
 import { Button } from "~/components/ui/button";
-import { RovingRadioGroup } from "~/components/ui/roving-radio-group";
 import { Skeleton } from "~/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs";
 import {
@@ -38,14 +38,7 @@ import {
   publicGroupMetaLine,
 } from "@repo/domain/group-join";
 import { memberCountLabel } from "@repo/domain/member-count-label";
-import {
-  DEFAULT_PUBLIC_GROUP_SPORT_FILTER,
-  PUBLIC_GROUP_SPORT_FILTERS,
-  publicGroupSportFilterInput,
-  publicGroupSportFilterLabel,
-  sportLabel,
-  type PublicGroupSportFilter,
-} from "@repo/domain/sport";
+import { inSport } from "@repo/domain/sport-context";
 import type { Locale } from "@repo/i18n/locale";
 import { RequestJoinDialog } from "~/components/groups/request-join-dialog";
 import { cardFrame } from "~/lib/page-layout";
@@ -115,7 +108,6 @@ function GroupRows({ groups }: { groups: GroupRow[] }) {
             leading={
               <EntityMonogram name={name} image={group.imageUrl} size="lg" />
             }
-            eyebrow={sportLabel(group.sport, locale)}
             title={name}
             meta={groupRowMetaLine({
               memberCount: group.memberCount,
@@ -194,7 +186,6 @@ function PublicGroupRows({
             leading={
               <EntityMonogram name={name} image={group.imageUrl} size="lg" />
             }
-            eyebrow={sportLabel(group.sport, locale)}
             title={
               <Link
                 href={`/dashboard/groups/${group.id}`}
@@ -243,13 +234,11 @@ export default function GroupsIndexPage({
   const locale = useLocale();
   const router = useRouter();
   const pathname = usePathname() ?? "/dashboard/groups";
+  const { sport, ready } = useSportContext();
   const groups = api.groups.mine.useQuery();
-  const [sportFilter, setSportFilter] = useState<PublicGroupSportFilter>(
-    DEFAULT_PUBLIC_GROUP_SPORT_FILTER,
-  );
   const publicGroups = api.groups.listPublic.useQuery(
-    publicGroupSportFilterInput(sportFilter),
-    { enabled: tab === "public" },
+    { sport },
+    { enabled: tab === "public" && ready },
   );
   const invites = api.groups.pendingLookupInvites.useQuery();
   const utils = api.useUtils();
@@ -310,13 +299,16 @@ export default function GroupsIndexPage({
     (requestJoin.isPending ? requestJoin.variables?.groupId : null) ??
     null;
 
-  const groupRows = groups.data ?? [];
+  const groupsKnown = ready && groups.data != null;
+  const groupRows = groupsKnown ? inSport(groups.data, sport) : [];
   const showGroups = groupRows.length > 0;
-  const showNoGroups = groups.data != null && groupRows.length === 0;
+  const showNoGroups = groupsKnown && groupRows.length === 0;
+  const publicRows = ready ? publicGroups.data : undefined;
 
   return (
     <DashboardShell
       title={m.common.groups}
+      eyebrow={<SportPageEyebrow />}
       action={
         <PageCreateAction
           href="/dashboard/groups/new"
@@ -336,7 +328,7 @@ export default function GroupsIndexPage({
 
         <TabsContent value="mine">
           <div className="flex flex-col gap-[26px] py-2">
-            {groups.isLoading ? <GroupRowsSkeleton /> : null}
+            {groups.isLoading || !ready ? <GroupRowsSkeleton /> : null}
 
             {groups.error ? (
               <ErrorState
@@ -351,7 +343,10 @@ export default function GroupsIndexPage({
             {showGroups ? <GroupRows groups={groupRows} /> : null}
 
             {showNoGroups ? (
-              <MyGroupsEmpty onBrowsePublic={() => setTab("public")} />
+              <MyGroupsEmpty
+                sport={sport}
+                onBrowsePublic={() => setTab("public")}
+              />
             ) : null}
 
             <PendingInvitesSection
@@ -375,23 +370,7 @@ export default function GroupsIndexPage({
 
         <TabsContent value="public">
           <div className="flex flex-col gap-[26px] py-2">
-            <RovingRadioGroup
-              aria-label={m.webDashboard.groups.filterBySport}
-              className="flex flex-wrap gap-2"
-            >
-              {PUBLIC_GROUP_SPORT_FILTERS.map((filter) => (
-                <ChoiceChip
-                  key={filter}
-                  role="radio"
-                  selected={sportFilter === filter}
-                  onClick={() => setSportFilter(filter)}
-                >
-                  {publicGroupSportFilterLabel(filter, locale)}
-                </ChoiceChip>
-              ))}
-            </RovingRadioGroup>
-
-            {publicGroups.isLoading ? <GroupRowsSkeleton /> : null}
+            {publicGroups.isLoading || !ready ? <GroupRowsSkeleton /> : null}
 
             {publicGroups.error ? (
               <ErrorState
@@ -403,9 +382,9 @@ export default function GroupsIndexPage({
               />
             ) : null}
 
-            {publicGroups.data && publicGroups.data.length > 0 ? (
+            {publicRows && publicRows.length > 0 ? (
               <PublicGroupRows
-                groups={publicGroups.data}
+                groups={publicRows}
                 pendingGroupId={pendingPublicGroupId}
                 onJoin={(group) => joinPublic.mutate({ groupId: group.id })}
                 onRequest={setRequestingGroupId}
@@ -414,8 +393,8 @@ export default function GroupsIndexPage({
 
             {!publicGroups.isLoading &&
             !publicGroups.error &&
-            publicGroups.data?.length === 0 ? (
-              <PublicGroupsEmpty sportFilter={sportFilter} />
+            publicRows?.length === 0 ? (
+              <PublicGroupsEmpty sport={sport} />
             ) : null}
           </div>
         </TabsContent>

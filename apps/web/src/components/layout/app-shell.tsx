@@ -14,6 +14,8 @@ import { cn } from "~/lib/utils";
 export function AppShell({
   children,
   title,
+  eyebrow,
+  barTitle,
   icon,
   description,
   action,
@@ -25,6 +27,8 @@ export function AppShell({
 }: {
   children: ReactNode;
   title?: string;
+  eyebrow?: ReactNode;
+  barTitle?: ReactNode;
   icon?: ReactNode;
   description?: string;
   action?: ReactNode;
@@ -57,6 +61,8 @@ export function AppShell({
           {hideMobileTopBar ? null : (
             <MobileTopBarFromPath
               title={title ?? ""}
+              eyebrow={eyebrow}
+              barTitle={barTitle}
               icon={icon}
               action={action}
               isSubPage={isSubPage}
@@ -67,9 +73,12 @@ export function AppShell({
             id="main"
             tabIndex={-1}
             className={cn(
-              "mx-auto w-full min-w-0 flex-1 outline-none md:py-6",
+              "mx-auto w-full min-w-0 flex-1 outline-none md:pt-6",
               pageGutterX,
-              "pb-[calc(var(--bottom-nav-height)+env(safe-area-inset-bottom,0px)+1rem)] lg:pb-6",
+              hideNav
+                ? "pb-[calc(var(--bottom-nav-height)+env(safe-area-inset-bottom,0px)+1rem)]"
+                : "pb-[calc(var(--bottom-nav-height)+var(--bottom-nav-mark-rise)+env(safe-area-inset-bottom,0px)+0.5rem)]",
+              "lg:pb-6",
               width === "wide" ? "max-w-wide" : "max-w-content",
               isSubPage && !hideMobileTopBar && "max-md:pt-4",
             )}
@@ -77,6 +86,7 @@ export function AppShell({
             {hidePageHeader || !title ? null : (
               <PageHeader
                 title={title}
+                eyebrow={eyebrow}
                 description={description}
                 action={action}
                 className="mb-6 hidden lg:flex"

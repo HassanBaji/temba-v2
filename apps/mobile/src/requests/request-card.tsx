@@ -1,9 +1,7 @@
-import { radii, sizes } from "@repo/design-tokens";
+import { radii } from "@repo/design-tokens";
 import {
   waitingRequestCard,
-  waitingRequestDoneText,
   type RequestDecision,
-  type SeatOutcome,
   type WaitingRequest,
 } from "@repo/domain/waiting-requests";
 import { Check, Users, X } from "lucide-react-native";
@@ -22,13 +20,16 @@ import { useTonePalette } from "../primitives/surface-context";
 import { Text } from "../primitives/text";
 import { useRequestAnswers } from "./request-answers-provider";
 import { SeatGlyph } from "./seat-glyph";
-import { type RequestRow } from "@repo/domain/request-answers";
+import {
+  requestAnswerText,
+  type RequestAnswer,
+  type RequestRow,
+} from "@repo/domain/request-answers";
 
 const LEVEL_GLYPH = 13;
 const WANT_ICON = 15;
 const DONE_BOX = 26;
 const DONE_ICON = 14;
-const UNDO_HIT_SLOP = 10;
 
 export type RequestOpen = { onPress: () => void; hint?: string };
 
@@ -169,25 +170,18 @@ export function RequestCard({
   );
 }
 
-/** The line an answer leaves behind, with Undo until it is sent. */
+/** The line an answer leaves behind. */
 export function RequestDoneLine({
   request,
-  decision,
-  outcome,
-  canUndo,
-  onUndo,
+  answer,
 }: {
   request: WaitingRequest;
-  decision: RequestDecision;
-  outcome: SeatOutcome | undefined;
-  canUndo: boolean;
-  onUndo: () => void;
+  answer: RequestAnswer;
 }) {
-  const m = useMessages();
   const locale = useLocale();
   const palette = useTonePalette();
   const { name } = waitingRequestCard(request, locale);
-  const Icon = decision === "approve" ? Check : X;
+  const Icon = answer.decision === "approve" ? Check : X;
   return (
     <View
       style={{
@@ -217,46 +211,10 @@ export function RequestDoneLine({
           {name}
         </Text>{" "}
         <Text size="meta" tone="muted">
-          {waitingRequestDoneText(request, decision, locale, outcome)}
+          {requestAnswerText(request, answer, locale)}
         </Text>
       </Text>
-      {canUndo ? (
-        <TextAction
-          label={m.requests.undo}
-          accessibilityLabel={m.requests.undoName(name)}
-          onPress={onUndo}
-        />
-      ) : null}
     </View>
-  );
-}
-
-export function TextAction({
-  label,
-  accessibilityLabel,
-  onPress,
-}: {
-  label: string;
-  accessibilityLabel?: string;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel ?? label}
-      hitSlop={UNDO_HIT_SLOP}
-      onPress={onPress}
-      style={({ pressed }) => ({
-        minHeight: sizes.iconAction + 12,
-        justifyContent: "center",
-        paddingStart: 8,
-        opacity: pressed ? 0.6 : 1,
-      })}
-    >
-      <Text size="meta" weight="semibold">
-        {label}
-      </Text>
-    </Pressable>
   );
 }
 
@@ -274,15 +232,7 @@ export function RequestRowItem({
 }) {
   const answers = useRequestAnswers();
   if (row.answer) {
-    return (
-      <RequestDoneLine
-        request={row.request}
-        decision={row.answer.decision}
-        outcome={row.answer.outcome}
-        canUndo={answers.canUndo(row)}
-        onUndo={() => answers.undo(row.request.id)}
-      />
-    );
+    return <RequestDoneLine request={row.request} answer={row.answer} />;
   }
   return (
     <RequestCard

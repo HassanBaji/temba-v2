@@ -1,6 +1,10 @@
 import { radii, sizes } from "@repo/design-tokens";
+import type { Sport } from "@repo/domain/sport";
+import { ChevronRight } from "lucide-react-native";
 import { Pressable, View } from "react-native";
 
+import { mirrorInRtl } from "../i18n/rtl";
+import { SportGlyph } from "../lib/sport-glyph";
 import { Hatch } from "../primitives/hatch";
 import { hairline } from "../primitives/hairline-width";
 import { SurfaceToneContext } from "../primitives/surface-context";
@@ -97,6 +101,49 @@ export function Chip({
         ) : null}
       </Pressable>
     </SurfaceToneContext.Provider>
+  );
+}
+
+/** The way to set up the other sport, under the rating layers of the one set up. */
+export function AddSportRow({
+  sport,
+  label,
+  onPress,
+}: {
+  sport: Sport;
+  label: string;
+  onPress: () => void;
+}) {
+  const colors = useColors();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={({ pressed }) => ({
+        minHeight: sizes.touchTarget,
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 12,
+        paddingHorizontal: 16,
+        paddingVertical: 12,
+        borderRadius: radii.card,
+        borderWidth: hairline,
+        borderStyle: "dashed",
+        borderColor: colors.rule,
+        backgroundColor: pressed ? colors.wash : colors.paper,
+      })}
+    >
+      <SportGlyph sport={sport} color={colors.muted} size={sizes.iconAction} />
+      <Text tone="muted" style={{ flex: 1, minWidth: 0 }} numberOfLines={1}>
+        {label}
+      </Text>
+      <ChevronRight
+        size={sizes.iconRow}
+        color={colors.muted}
+        style={mirrorInRtl}
+      />
+    </Pressable>
   );
 }
 

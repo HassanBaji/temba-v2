@@ -1,9 +1,12 @@
 import {
+  notificationAge,
   notificationCopy,
-  notificationMeta,
+  notificationGroupLabel,
   type NotificationCopyInput,
   type NotificationTitlePart,
 } from "@repo/domain/notification-copy";
+import type { Sport } from "@repo/domain/sport";
+import { notificationSport } from "@repo/domain/sport-context";
 import type { Locale } from "@repo/i18n/locale";
 
 import { notificationPath } from "./notification-path";
@@ -13,7 +16,8 @@ export type NotificationRowInput = NotificationCopyInput & {
   createdAt: Date | string;
   readAt: Date | string | null;
   actor: { name: string; image: string | null } | null;
-  group: { id: string; name: string | null } | null;
+  group: { id: string; name: string | null; sport?: string | null } | null;
+  team?: { name: string | null; sport?: string | null } | null;
   game?: (NonNullable<NotificationCopyInput["game"]> & { id: string }) | null;
   challenge?: { id: string } | null;
 };
@@ -23,12 +27,19 @@ export type NotificationRowView = {
   unread: boolean;
   title: NotificationTitlePart[];
   subline: string | null;
-  meta: string;
+  /** The Group of a Group Game. */
+  group: string | null;
+  age: string;
+  createdAt: Date | string;
   path: string;
+  /** The sport the row is marked with; null on an account row. */
+  sport: Sport | null;
   leading:
     | { kind: "finished" }
     | { kind: "history" }
     | { kind: "level" }
+    | { kind: "score" }
+    | { kind: "notPlayed" }
     | { kind: "actor"; name: string | null; image: string | null };
 };
 
@@ -43,6 +54,12 @@ function leadingFor(
   }
   if (item.type === "level_set" || item.type === "level_dispute_decided") {
     return { kind: "level" };
+  }
+  if (item.type === "score_added") {
+    return { kind: "score" };
+  }
+  if (item.type === "match_not_played") {
+    return { kind: "notPlayed" };
   }
   return {
     kind: "actor",
@@ -69,8 +86,11 @@ export function notificationRows(
         unread: item.readAt === null,
         title: copy.title,
         subline: copy.subline,
-        meta: notificationMeta(item, locale, now),
+        group: notificationGroupLabel(item, locale),
+        age: notificationAge(item.createdAt, locale, now),
+        createdAt: item.createdAt,
         path,
+        sport: notificationSport(item),
         leading: leadingFor(item),
       },
     ];

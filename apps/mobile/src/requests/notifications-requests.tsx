@@ -13,10 +13,6 @@ import {
 } from "./request-sections";
 import { notificationsRequestsView } from "@repo/domain/request-answers";
 
-export function useNotificationsRequestsVisible() {
-  return notificationsRequestsView(useRequestAnswers().rows).visible;
-}
-
 /** Design 2a/2b: requests in their own section above the notifications, answered in place. */
 export function NotificationsRequests({ onMore }: { onMore: () => void }) {
   const m = useMessages();

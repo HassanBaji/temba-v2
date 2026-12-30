@@ -13,6 +13,7 @@ import {
   groupMembers,
   groups,
   GroupTypeEnum,
+  gameJoinRequestVotes,
   matches,
   notifications,
   user,
@@ -28,6 +29,7 @@ import { approveJoinRequest } from "#src/routers/games/approveJoinRequest";
 import { gameById } from "#src/routers/games/byId";
 import { createGame } from "#src/routers/games/create";
 import { createInviteLink } from "#src/routers/games/createInviteLink";
+import { leaveGame } from "#src/routers/games/leave";
 import { kick } from "#src/routers/games/kick";
 import { previewInviteLink } from "#src/routers/games/previewInviteLink";
 import { registerSeat } from "#src/routers/games/registerSeat";
@@ -932,6 +934,285 @@ describe("the two join settings at create and edit", () => {
         where: eq(games.id, game.id),
       });
       expect(row).toMatchObject({ requiresApproval: true, isHidden: true });
+    } finally {
+      await close();
+    }
+  });
+});
+
+/** An approval Game with its Organizer off the roster, `playing` on it, and `requester` waiting. */
+async function gameWithVoters(
+  database: TestDatabase,
+  args: {
+    organizerPlays?: boolean;
+    playing: string[];
+    playersAllowed?: number;
+  },
+) {
+  const organizer = await insertUser(database, "Owner");
+  const requester = await insertUser(database, "Requester");
+  const players: string[] = [];
+  for (const name of args.playing) {
+    players.push(await insertUser(database, name));
+  }
+  const groupId = await insertGroup(database, organizer, [
+    requester,
+    ...players,
+  ]);
+  const game = await insertGroupGame(database, {
+    createdBy: organizer,
+    groupId,
+    requiresApproval: true,
+    playersAllowed: args.playersAllowed,
+  });
+  const roster = args.organizerPlays ? [organizer, ...players] : players;
+  if (roster.length > 0) {
+    await database
+      .insert(gamePlayers)
+      .values(roster.map((userId) => ({ gameId: game.id, userId })));
+  }
+  await registerSeat(database, {
+    gameId: game.id,
+    userId: requester,
+    sideIndex: 1,
+    position: "left",
+  });
+  const request = await requestOf(database, game.id, requester);
+  return {
+    organizer,
+    requester,
+    players,
+    groupId,
+    game,
+    requestId: request?.id ?? "",
+  };
+}
+
+describe("the registered players' vote on a Game join request", () => {
+  it("seats the requester once every player approved, with no Organizer", async () => {
+    const { db, close } = await createPgliteDb();
+    try {
+      const { requester, players, game, requestId } = await gameWithVoters(db, {
+        organizerPlays: true,
+        playing: ["Ada", "Lin"],
+      });
+      const [ada = "", lin = ""] = players;
+      expect(await noticeTypesFor(db, ada)).toContain("game_join_requested");
+      expect(await listWaitingRequests(db, { userId: ada })).toMatchObject([
+        {
+          kind: "game_join",
+          id: requestId,
+          vote: {
+            approvedCount: 0,
+            voterCount: 2,
+            waitingFor: ["Lin"],
+            viewerVote: "waiting",
+          },
+        },
+      ]);
+
+      expect(await approveJoinRequest(db, { requestId, userId: ada })).toEqual({
+        ok: true,
+        seated: "voting",
+      });
+      expect(await isOnGame(db, game.id, requester)).toBe(false);
+      expect(await listWaitingRequests(db, { userId: ada })).toEqual([]);
+      const asAda = await gameById(db, { gameId: game.id, userId: ada });
+      expect(asAda.pendingJoinRequests).toMatchObject([
+        {
+          user: { name: "Requester" },
+          vote: {
+            approvedCount: 1,
+            waitingFor: ["Lin"],
+            viewerVote: "approved",
+          },
+        },
+      ]);
+
+      expect(await approveJoinRequest(db, { requestId, userId: lin })).toEqual({
+        ok: true,
+        seated: "registered",
+      });
+      expect(await isOnGame(db, game.id, requester)).toBe(true);
+      expect(await requestOf(db, game.id, requester)).toMatchObject({
+        status: "approved",
+        decidedBy: lin,
+      });
+      expect(await noticeTypesFor(db, requester)).toContain(
+        "game_join_approved",
+      );
+    } finally {
+      await close();
+    }
+  });
+
+  it("counts one approval per player", async () => {
+    const { db, close } = await createPgliteDb();
+    try {
+      const { requester, players, game, requestId } = await gameWithVoters(db, {
+        playing: ["Ada", "Lin"],
+      });
+      const ada = players[0] ?? "";
+      await approveJoinRequest(db, { requestId, userId: ada });
+      expect(
+        await approveJoinRequest(db, { requestId, userId: ada }),
+      ).toMatchObject({ seated: "voting" });
+      expect(await isOnGame(db, game.id, requester)).toBe(false);
+    } finally {
+      await close();
+    }
+  });
+
+  it("keeps the request waiting for an Organizer after a player says no", async () => {
+    const { db, close } = await createPgliteDb();
+    try {
+      const { organizer, requester, players, game, requestId } =
+        await gameWithVoters(db, { playing: ["Ada", "Lin"] });
+      const [ada = "", lin = ""] = players;
+      await rejectJoinRequest(db, { requestId, userId: ada });
+      expect(
+        await approveJoinRequest(db, { requestId, userId: lin }),
+      ).toMatchObject({ seated: "voting" });
+      expect(await requestOf(db, game.id, requester)).toMatchObject({
+        status: "pending",
+      });
+      expect(await noticeTypesFor(db, requester)).not.toContain(
+        "game_join_declined",
+      );
+      expect(
+        await listWaitingRequests(db, { userId: organizer }),
+      ).toMatchObject([
+        { kind: "game_join", vote: { declined: true, viewerVote: null } },
+      ]);
+      expect(
+        await approveJoinRequest(db, { requestId, userId: organizer }),
+      ).toEqual({ ok: true, seated: "registered" });
+    } finally {
+      await close();
+    }
+  });
+
+  it("counts the votes again when a player who had not answered leaves", async () => {
+    const { db, close } = await createPgliteDb();
+    try {
+      const { requester, players, game, requestId } = await gameWithVoters(db, {
+        playing: ["Ada", "Lin"],
+      });
+      const [ada = "", lin = ""] = players;
+      await approveJoinRequest(db, { requestId, userId: ada });
+      await leaveGame(db, { gameId: game.id, userId: lin });
+      expect(await isOnGame(db, game.id, requester)).toBe(true);
+      expect(await requestOf(db, game.id, requester)).toMatchObject({
+        status: "approved",
+        decidedBy: ada,
+      });
+    } finally {
+      await close();
+    }
+  });
+
+  it("never passes by itself when the last voter leaves", async () => {
+    const { db, close } = await createPgliteDb();
+    try {
+      const { requester, players, game } = await gameWithVoters(db, {
+        playing: ["Ada"],
+      });
+      await leaveGame(db, { gameId: game.id, userId: players[0] ?? "" });
+      expect(await requestOf(db, game.id, requester)).toMatchObject({
+        status: "pending",
+      });
+    } finally {
+      await close();
+    }
+  });
+
+  it("does not wait for a player without an account", async () => {
+    const { db, close } = await createPgliteDb();
+    try {
+      const { requester, players, game, requestId } = await gameWithVoters(db, {
+        playing: ["Ada", "Unclaimed"],
+      });
+      const [ada = "", unclaimed = ""] = players;
+      await db
+        .update(user)
+        .set({ addedAt: new Date(), phoneNumber: "+97333000000" })
+        .where(eq(user.id, unclaimed));
+      expect(
+        await approveJoinRequest(db, { requestId, userId: ada }),
+      ).toMatchObject({ seated: "registered" });
+      expect(await isOnGame(db, game.id, requester)).toBe(true);
+    } finally {
+      await close();
+    }
+  });
+
+  it("starts the vote over when a declined player asks again", async () => {
+    const { db, close } = await createPgliteDb();
+    try {
+      const { organizer, requester, players, game, requestId } =
+        await gameWithVoters(db, { playing: ["Ada", "Lin"] });
+      await approveJoinRequest(db, { requestId, userId: players[0] ?? "" });
+      await rejectJoinRequest(db, { requestId, userId: organizer });
+      await registerSeat(db, {
+        gameId: game.id,
+        userId: requester,
+        sideIndex: 1,
+        position: "left",
+      });
+      expect(await db.select().from(gameJoinRequestVotes)).toEqual([]);
+      expect(
+        await approveJoinRequest(db, { requestId, userId: players[1] ?? "" }),
+      ).toMatchObject({ seated: "voting" });
+    } finally {
+      await close();
+    }
+  });
+
+  it("leaves a new member of a Group that approves members to its Organizers", async () => {
+    const { db, close } = await createPgliteDb();
+    try {
+      const { organizer, players, groupId, game } = await gameWithVoters(db, {
+        playing: ["Ada"],
+      });
+      const ada = players[0] ?? "";
+      const stranger = await insertUser(db, "Stranger");
+      const token = await mintToken(db, game.id, ada);
+      const setGroup = (requiresApproval: boolean) =>
+        db
+          .update(groups)
+          .set({ type: GroupTypeEnum.PUBLIC, requiresApproval })
+          .where(eq(groups.id, groupId));
+      await setGroup(true);
+      await acceptInviteLink(db, { token, userId: stranger });
+      const requestId = (await requestOf(db, game.id, stranger))?.id ?? "";
+
+      const refused = await approveJoinRequest(db, {
+        requestId,
+        userId: ada,
+      }).catch((caught: unknown) => caught);
+      expectTrpc(refused, "FORBIDDEN", errors.organizerOnly);
+      const waitingIds = (await listWaitingRequests(db, { userId: ada })).map(
+        (request) => request.id,
+      );
+      expect(waitingIds).not.toContain(requestId);
+      expect(
+        (await listWaitingRequests(db, { userId: organizer })).find(
+          (request) => request.id === requestId,
+        ),
+      ).toMatchObject({ kind: "game_join", vote: null });
+
+      await setGroup(false);
+      expect(
+        await approveJoinRequest(db, { requestId, userId: ada }),
+      ).toMatchObject({ seated: "registered" });
+      expect(
+        await db.query.groupMembers.findFirst({
+          where: and(
+            eq(groupMembers.groupId, groupId),
+            eq(groupMembers.userId, stranger),
+          ),
+        }),
+      ).toBeDefined();
     } finally {
       await close();
     }

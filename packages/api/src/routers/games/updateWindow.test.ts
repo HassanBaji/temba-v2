@@ -67,6 +67,28 @@ describe("updateGameWindow", () => {
     }
   });
 
+  it("clears a Not played mark when the Game moves to a later time", async () => {
+    const { db, close } = await createPgliteDb();
+    try {
+      const { owner, game } = await friendlyGame(db);
+      await db
+        .update(matches)
+        .set({ notFinishedAt: new Date() })
+        .where(eq(matches.gameId, game.id));
+      await updateGameWindow(db, {
+        gameId: game.id,
+        userId: owner.id,
+        ...nextWeek(),
+      });
+      const match = await db.query.matches.findFirst({
+        where: eq(matches.gameId, game.id),
+      });
+      expect(match?.notFinishedAt).toBeNull();
+    } finally {
+      await close();
+    }
+  });
+
   it("refuses once the Match is completed or the window has ended", async () => {
     const { db, close } = await createPgliteDb();
     try {

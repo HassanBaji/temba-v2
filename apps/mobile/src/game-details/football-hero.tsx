@@ -1,4 +1,5 @@
 import { spacing } from "@repo/design-tokens";
+import { isSport } from "@repo/domain/sport";
 import type { SurfaceTone } from "@repo/domain/surface-tone";
 import { View } from "react-native";
 
@@ -18,6 +19,7 @@ import {
   SeriesHeadingLine,
   type SeriesHeroLineSeries,
 } from "../series/series-hero-line";
+import { SportCoin } from "../sport-context/sport-coin";
 import { ChallengeTag } from "./challenge-tag";
 import { HeroTopLine } from "./hero-top-line";
 
@@ -70,6 +72,7 @@ export function SeatBar({ seats, filled }: { seats: number; filled: number }) {
 export function FootballHero({
   tone,
   lines,
+  sport,
   tag,
   series,
   genderTag,
@@ -80,7 +83,12 @@ export function FootballHero({
   tone: SurfaceTone;
   lines: ReturnType<typeof footballHeroLines>;
   series?: SeriesHeroLineSeries | null;
-  /** "Challenge" on a Challenge Game: beside share, its format moved to the sub line. */
+  /** The Game's sport: its coin and name are the bar title (ADR-0124). */
+  sport?: string | null;
+  /**
+   * "Challenge" on a Challenge Game, its format moved to the sub line: beside
+   * share, or on the status line under a sport bar.
+   */
   tag?: string;
   genderTag?: string | null;
   joinSettings?: GameJoinSettings;
@@ -88,6 +96,9 @@ export function FootballHero({
   children?: React.ReactNode;
 }) {
   const m = useMessages();
+  const barSport = isSport(sport) ? sport : null;
+  // The centred sport leaves room for the buttons, not for a tag as well.
+  const barTag = barSport ? undefined : tag;
   return (
     <Surface
       tone={tone}
@@ -105,10 +116,14 @@ export function FootballHero({
           <ScreenHeader
             nav="back"
             fallback={GAMES_FALLBACK}
+            barLeading={
+              barSport ? <SportCoin sport={barSport} size="bar" /> : undefined
+            }
+            barTitle={barSport ? m.common[barSport] : undefined}
             actions={
-              tag ? (
+              barTag ? (
                 <>
-                  <ChallengeTag label={tag} />
+                  <ChallengeTag label={barTag} />
                   {actions}
                 </>
               ) : (
@@ -131,6 +146,7 @@ export function FootballHero({
                     rowGap: 6,
                   }}
                 >
+                  {barSport && tag ? <ChallengeTag label={tag} /> : null}
                   <GenderTag genderTag={genderTag} />
                   {joinSettings ? (
                     <JoinSettingsTags game={joinSettings} />

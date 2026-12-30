@@ -59,6 +59,8 @@ import { Screen } from "../primitives/screen";
 import { ScreenHeader } from "../primitives/screen-header";
 import { Skeleton } from "../primitives/skeleton";
 import { useToast } from "../primitives/toast";
+import { sportOrDefault } from "@repo/domain/sport";
+import { useEnterSport } from "../sport-context/sport-context-provider";
 import { api } from "../trpc/react";
 import { GroupAddPlayerSheet } from "./group-add-player-sheet";
 import { groupEditPath } from "./group-edit-model";
@@ -129,6 +131,7 @@ export function GroupHomeScreen({ groupId }: { groupId: string }) {
         previous?.id === groupId ? previous : undefined,
     },
   );
+  useEnterSport(group.data ? sportOrDefault(group.data.sport) : undefined);
   const lookupInvites = api.groups.listLookupInvites.useQuery(
     { groupId },
     { enabled: Boolean(group.data?.canManageLookupInvites) },

@@ -8,24 +8,39 @@ import { gameJoinRequests, GameJoinRequestStatusEnum } from "@repo/db";
 import { protectedProcedure } from "#src/trpc";
 import { resolveAppUser } from "#src/auth/resolve-app-user";
 import { type db } from "#src/db";
+import { castJoinRequestVote } from "#src/games/join-request-votes";
 import { requirePendingGameJoinRequest } from "#src/games/join-requests";
 import { notifyGameJoinDecided } from "#src/notifications/notify-requests";
 
 type DbClient = typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
 
+/**
+ * An Organizer's decline ends the request. A registered player's is a no
+ * vote: the players can no longer let the requester in, and the request keeps
+ * waiting for an Organizer (ADR-0127).
+ */
 export async function rejectJoinRequest(
   database: DbClient,
   args: { requestId: string; userId: string; locale?: Locale },
 ) {
   const locale = args.locale ?? DEFAULT_LOCALE;
-  const { request, game } = await requirePendingGameJoinRequest(
-    database,
-    args.requestId,
-    args.userId,
-    "reject",
-    locale,
-  );
   await database.transaction(async (tx) => {
+    const { request, game, decidesAs } = await requirePendingGameJoinRequest(
+      tx,
+      args.requestId,
+      args.userId,
+      "reject",
+      locale,
+    );
+    if (decidesAs === "player") {
+      await castJoinRequestVote(tx, {
+        requestId: request.id,
+        userId: args.userId,
+        approved: false,
+        now: new Date(),
+      });
+      return;
+    }
     const [updated] = await tx
       .update(gameJoinRequests)
       .set({

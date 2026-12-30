@@ -9,9 +9,12 @@ import { cn } from "~/lib/utils";
 export function SportSegments({
   value,
   onSelect,
+  sports = SPORTS,
 }: {
   value: Sport;
   onSelect: (sport: Sport) => void;
+  /** The parts in order; the Sport context lists football first (ADR-0124). */
+  sports?: readonly Sport[];
 }) {
   const locale = useLocale();
   const m = useMessages();
@@ -20,7 +23,7 @@ export function SportSegments({
       aria-label={m.webUi.sport}
       className="border-rule divide-rule flex divide-x overflow-hidden rounded-lg border"
     >
-      {SPORTS.map((sport) => {
+      {sports.map((sport) => {
         const selected = sport === value;
         return (
           <button

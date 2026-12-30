@@ -7,6 +7,7 @@ import {
   PATHNAME_HEADER,
 } from "~/lib/dashboard-onboarding-gate";
 import { RequestAnswersProvider } from "~/components/requests/request-answers-provider";
+import { SportContextProvider } from "~/components/sport-context/sport-context-provider";
 import { StoredLocaleSync } from "~/components/stored-locale-sync";
 import { loadCallerOnboardingState } from "~/lib/caller-onboarding-state";
 import { getRequestMessages } from "~/lib/request-locale";
@@ -45,7 +46,9 @@ export default async function DashboardLayout({
   return (
     <div className="bg-background text-foreground min-h-screen">
       <StoredLocaleSync />
-      <RequestAnswersProvider>{children}</RequestAnswersProvider>
+      <SportContextProvider>
+        <RequestAnswersProvider>{children}</RequestAnswersProvider>
+      </SportContextProvider>
     </div>
   );
 }

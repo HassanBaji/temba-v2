@@ -212,7 +212,7 @@ describe("teamDetailView hero", () => {
     });
     expect(view.hero.primary).toEqual({
       kind: "post",
-      label: "Post a challenge",
+      label: "Request a challenge",
     });
     expect(view.hero.share?.url).toBe(
       "https://temba.example/dashboard/teams/seef",

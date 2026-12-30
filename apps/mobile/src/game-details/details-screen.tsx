@@ -36,6 +36,7 @@ import {
   gameOrganizerRequests,
   gameRequestsVisible,
 } from "@repo/domain/game-requests";
+import { waitingForApprovalNames } from "@repo/domain/game-invite-share-message";
 import type { ScoreChangeReason } from "@repo/domain/score-review";
 import { isNotFoundError } from "@repo/domain/is-not-found-error";
 import { isDrawnTournamentDetails } from "@repo/domain/tournament-details";
@@ -81,6 +82,8 @@ import { Text } from "../primitives/text";
 import { useToast } from "../primitives/toast";
 import { SeriesGameCard } from "../series/series-game-card";
 import type { WithGameSeries } from "../series/series-hero-line";
+import { sportOrDefault } from "@repo/domain/sport";
+import { useEnterSport } from "../sport-context/sport-context-provider";
 import { AloneJoinSheet } from "../tournament/alone-join-sheet";
 import type { AloneSocialHandlers } from "../tournament/alone-social";
 import { TournamentBar } from "../tournament/tournament-bar";
@@ -98,6 +101,7 @@ import { useTournamentOrganizer } from "../tournament/use-tournament-organizer";
 import { useTournamentEdit } from "../tournament/use-tournament-edit";
 import { GameEditSheet } from "./game-edit-sheet";
 import { invalidateRatingReads } from "../trpc/invalidate-rating-reads";
+import { invalidateScoreReminders } from "../trpc/invalidate-score-reminders";
 import { api } from "../trpc/react";
 import { AddPlayerSheet } from "./add-player-sheet";
 import { RenamePlayerSheet } from "./rename-player-sheet";
@@ -224,6 +228,7 @@ export function GameDetailsScreen({
 
   const game = api.games.byId.useQuery({ id: gameId }, REFETCH_ON_FOREGROUND);
   const data = game.data;
+  useEnterSport(data ? sportOrDefault(data.sport) : undefined);
   const football = data != null && isFootballRosterGame(data);
   const friendly = data != null && !football && isFriendlyGameDetails(data);
   const tournament = data != null && isDrawnTournamentDetails(data);
@@ -258,7 +263,7 @@ export function GameDetailsScreen({
         utils.series.edition.invalidate({ gameId }),
         utils.games.listMyGames.invalidate(),
         utils.games.listMyMatchHistory.invalidate(),
-        utils.users.home.invalidate(),
+        invalidateScoreReminders(utils),
       ]),
     [utils, gameId],
   );
@@ -548,6 +553,7 @@ export function GameDetailsScreen({
         levelMinTenths: data.levelMinTenths,
         levelMaxTenths: data.levelMaxTenths,
         waitlist: data.waitlist,
+        waitingForApproval: waitingForApprovalNames(data.pendingJoinRequests),
       }
     : null;
   const shareLink = data
@@ -775,6 +781,7 @@ export function GameDetailsScreen({
             <RequestsSection
               gameId={gameId}
               groupName={details.groupName}
+              viewerDecides={details.isOrganizer}
               requests={gameOrganizerRequests(details, locale, now)}
               decisions={organizer.handlers}
               game={details}
@@ -1126,6 +1133,7 @@ export function GameDetailsScreen({
                   place={heroPlace}
                   figures={heroFigures}
                   series={data.series}
+                  sport={data.sport}
                   tag={data.challenge ? m.challenge.gameDetails.tag : undefined}
                   genderTag={data.genderTag}
                   joinSettings={data}
@@ -1157,6 +1165,16 @@ export function GameDetailsScreen({
             ) : null}
             <GameDetailsContent
               game={details}
+              playerRequests={
+                !organizer.plan &&
+                !details.cancelledAt &&
+                gameRequestsVisible(data)
+                  ? {
+                      requests: gameOrganizerRequests(data, locale, now),
+                      decisions: organizer.handlers,
+                    }
+                  : null
+              }
               series={data.series}
               handlers={handlers}
               review={scoreReview}

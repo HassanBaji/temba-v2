@@ -25,6 +25,8 @@ import {
   TournamentSummaryCard,
 } from "~/components/games/tournament-summary-card";
 import { PageCreateAction } from "~/components/layout/page-create-action";
+import { useSportContext } from "~/components/sport-context/sport-context-provider";
+import { SportPageEyebrow } from "~/components/sport-context/sport-page-eyebrow";
 import { Button } from "~/components/ui/button";
 import { Skeleton } from "~/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs";
@@ -32,12 +34,7 @@ import { toastGlobalFormError } from "~/lib/form-mutation-error";
 import { registerResultToast } from "~/lib/register-result-toast";
 import { publicListing } from "@repo/domain/game-audience";
 import { isPublicGame } from "@repo/domain/game-rating-scope";
-import {
-  filterBySport,
-  footballSections,
-  sportFilters,
-  type SportFilter,
-} from "@repo/domain/football-hub";
+import { footballSections } from "@repo/domain/football-hub";
 import { gameJoinResultToast } from "@repo/domain/game-copy";
 import {
   gamesHubTabFromQuery,
@@ -49,6 +46,8 @@ import {
   HISTORY_PAGE_SIZE,
   nextHistoryCursor,
 } from "@repo/domain/match-history-card";
+import type { Sport } from "@repo/domain/sport";
+import { inSport } from "@repo/domain/sport-context";
 import { isTournamentMatchRow } from "@repo/domain/tournament-card";
 import { AmericanoPlayedCard } from "~/components/games/tournament-americano-played-card";
 import { KingPlayedCard } from "~/components/games/tournament-king-played-card";
@@ -67,13 +66,13 @@ function GamesHubTabPanel({
   isLoading,
   errorMessage,
   onRetry,
-  games: allGames,
+  games,
   emptyState,
   onJoinSeat,
   onJoinWaitlist,
   onRegister,
   onConfirmScore,
-  sportFilter,
+  sport,
   pendingGameId,
   publicTab = false,
 }: {
@@ -83,7 +82,8 @@ function GamesHubTabPanel({
   games?: HubGame[];
   emptyState: React.ReactNode;
   onConfirmScore: (gameId: string, matchId: string) => void;
-  sportFilter: SportFilter;
+  /** The Sport context's sport: `games` holds only its rows. */
+  sport: Sport;
   onJoinSeat: (
     gameId: string,
     sideIndex: number,
@@ -161,33 +161,15 @@ function GamesHubTabPanel({
     );
   }
 
-  if (!allGames) {
+  if (!games) {
     return null;
   }
 
-  const games = filterBySport(allGames, sportFilter);
   if (games.length === 0) {
     return emptyState;
   }
 
-  function footballCard(game: HubGame) {
-    return (
-      <FootballGameCard
-        key={game.id}
-        game={game}
-        listing={publicTab ? publicListing(game, locale) : null}
-        pending={pendingGameId === game.id}
-        onJoinWaitlist={() => {
-          onJoinWaitlist(game);
-        }}
-        onConfirm={(matchId) => {
-          onConfirmScore(game.id, matchId);
-        }}
-      />
-    );
-  }
-
-  if (sportFilter === "football") {
+  if (sport === "football") {
     return (
       <div className="flex flex-col gap-6">
         {footballSections(games, new Date(), locale).map((section) => (
@@ -208,7 +190,20 @@ function GamesHubTabPanel({
               </span>
             </h2>
             <ul className="flex flex-col gap-3">
-              {section.rows.map(footballCard)}
+              {section.rows.map((game) => (
+                <FootballGameCard
+                  key={game.id}
+                  game={game}
+                  listing={publicTab ? publicListing(game, locale) : null}
+                  pending={pendingGameId === game.id}
+                  onJoinWaitlist={() => {
+                    onJoinWaitlist(game);
+                  }}
+                  onConfirm={(matchId) => {
+                    onConfirmScore(game.id, matchId);
+                  }}
+                />
+              ))}
             </ul>
           </section>
         ))}
@@ -219,9 +214,6 @@ function GamesHubTabPanel({
   return (
     <ul className="flex flex-col gap-3">
       {games.map((game, index) => {
-        if (game.football) {
-          return footballCard(game);
-        }
         if (isTournamentGamesCardRow(game)) {
           return (
             <TournamentGamesCard
@@ -459,38 +451,6 @@ function LoadMoreSentinel({
   );
 }
 
-function SportFilterButtons({
-  sportFilter,
-  onSportFilter,
-}: {
-  sportFilter: SportFilter;
-  onSportFilter: (filter: SportFilter) => void;
-}) {
-  const m = useMessages();
-  const locale = useLocale();
-  return (
-    <div
-      role="radiogroup"
-      aria-label={m.team.sportLabel}
-      className="flex flex-wrap gap-2"
-    >
-      {sportFilters(locale).map((entry) => (
-        <Button
-          key={entry.key}
-          type="button"
-          size="sm"
-          role="radio"
-          aria-checked={entry.key === sportFilter}
-          variant={entry.key === sportFilter ? "default" : "outline"}
-          onClick={() => onSportFilter(entry.key)}
-        >
-          {entry.label}
-        </Button>
-      ))}
-    </div>
-  );
-}
-
 function TabCount({ count }: { count: number | undefined }) {
   if (!count) {
     return null;
@@ -515,6 +475,7 @@ export default function GamesHubPage({
   const locale = useLocale();
   const router = useRouter();
   const pathname = usePathname() ?? "/dashboard/games";
+  const { sport, ready } = useSportContext();
 
   function setTab(next: string) {
     const resolved = gamesHubTabFromQuery(next);
@@ -530,12 +491,14 @@ export default function GamesHubPage({
   const history = api.games.listMyMatchHistory.useInfiniteQuery(
     {
       limit: HISTORY_PAGE_SIZE,
+      sport,
       groupTournaments: true,
       kingOfTheCourt: true,
       americano: true,
     },
     {
       getNextPageParam: nextHistoryCursor,
+      enabled: ready,
     },
   );
   const historyRows = React.useMemo(
@@ -583,8 +546,16 @@ export default function GamesHubPage({
     },
     onError: toastGlobalFormError,
   });
-  const [sportFilter, setSportFilter] = React.useState<SportFilter>("all");
   const publicGames = api.games.listPublicPickup.useQuery();
+  const myRows = React.useMemo(
+    () => (ready && myGames.data ? inSport(myGames.data, sport) : undefined),
+    [ready, myGames.data, sport],
+  );
+  const publicRows = React.useMemo(
+    () =>
+      ready && publicGames.data ? inSport(publicGames.data, sport) : undefined,
+    [ready, publicGames.data, sport],
+  );
 
   const pendingGameId =
     (registerSeat.isPending ? registerSeat.variables?.gameId : null) ??
@@ -618,6 +589,7 @@ export default function GamesHubPage({
   return (
     <DashboardShell
       title={m.common.games}
+      eyebrow={<SportPageEyebrow />}
       action={
         <PageCreateAction
           href="/dashboard/games/new"
@@ -629,11 +601,11 @@ export default function GamesHubPage({
         <TabsList variant="segmented">
           <TabsTrigger value="my-games" className="group/tab">
             {m.webDashboard.games.tabs.upcoming}
-            <TabCount count={myGames.data?.length} />
+            <TabCount count={myRows?.length} />
           </TabsTrigger>
           <TabsTrigger value="public" className="group/tab">
             {m.webDashboard.games.tabs.public}
-            <TabCount count={publicGames.data?.length} />
+            <TabCount count={publicRows?.length} />
           </TabsTrigger>
           <TabsTrigger value="history" className="group/tab">
             {m.webDashboard.games.tabs.played}
@@ -642,56 +614,48 @@ export default function GamesHubPage({
             />
           </TabsTrigger>
         </TabsList>
-        <TabsContent value="my-games" className="space-y-4">
-          <SportFilterButtons
-            sportFilter={sportFilter}
-            onSportFilter={setSportFilter}
-          />
+        <TabsContent value="my-games">
           <GamesHubTabPanel
-            isLoading={myGames.isLoading}
+            isLoading={myGames.isLoading || !ready}
             errorMessage={myGames.error?.message}
             onRetry={() => {
               void myGames.refetch();
             }}
-            games={myGames.data}
-            emptyState={<GamesHubUpcomingEmpty sportFilter={sportFilter} />}
+            games={myRows}
+            emptyState={<GamesHubUpcomingEmpty sport={sport} />}
             onJoinSeat={onJoinSeat}
             onJoinWaitlist={onJoinWaitlist}
             onRegister={onRegister}
             onConfirmScore={(gameId, matchId) =>
               confirmScore.mutate({ gameId, matchId })
             }
-            sportFilter={sportFilter}
+            sport={sport}
             pendingGameId={pendingGameId}
           />
         </TabsContent>
-        <TabsContent value="public" className="space-y-4">
-          <SportFilterButtons
-            sportFilter={sportFilter}
-            onSportFilter={setSportFilter}
-          />
+        <TabsContent value="public">
           <GamesHubTabPanel
-            isLoading={publicGames.isLoading}
+            isLoading={publicGames.isLoading || !ready}
             errorMessage={publicGames.error?.message}
             onRetry={() => {
               void publicGames.refetch();
             }}
-            games={publicGames.data}
-            emptyState={<GamesHubPublicEmpty sportFilter={sportFilter} />}
+            games={publicRows}
+            emptyState={<GamesHubPublicEmpty sport={sport} />}
             onJoinSeat={onJoinSeat}
             onJoinWaitlist={onJoinWaitlist}
             onRegister={onRegister}
             onConfirmScore={(gameId, matchId) =>
               confirmScore.mutate({ gameId, matchId })
             }
-            sportFilter={sportFilter}
+            sport={sport}
             pendingGameId={pendingGameId}
             publicTab
           />
         </TabsContent>
         <TabsContent value="history">
           <HistoryTabPanel
-            isLoading={history.isLoading}
+            isLoading={history.isLoading || !ready}
             errorMessage={history.error?.message}
             onRetry={() => {
               void history.refetch();
@@ -702,7 +666,7 @@ export default function GamesHubPage({
             onLoadMore={() => {
               void history.fetchNextPage();
             }}
-            emptyState={<GamesHubPlayedEmpty />}
+            emptyState={<GamesHubPlayedEmpty sport={sport} />}
           />
         </TabsContent>
       </Tabs>

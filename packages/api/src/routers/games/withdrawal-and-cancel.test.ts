@@ -626,7 +626,7 @@ describe("withdrawal and cancel after the Pool draw", () => {
       expect(hubBefore.some((row) => row.id === seeded.gameId)).toBe(true);
       const carouselBefore = await listHomeCarouselGames(
         db,
-        seeded.owner.id,
+        seeded.players[0]!.id,
         NOW,
       );
       expect(carouselBefore.some((row) => row.id === seeded.gameId)).toBe(true);
@@ -672,7 +672,9 @@ describe("withdrawal and cancel after the Pool draw", () => {
       ).toEqual(matchIdsBefore);
 
       expect(await listMyGamesHubRows(db, seeded.owner.id, NOW)).toEqual([]);
-      expect(await listHomeCarouselGames(db, seeded.owner.id, NOW)).toEqual([]);
+      expect(
+        await listHomeCarouselGames(db, seeded.players[0]!.id, NOW),
+      ).toEqual([]);
     } finally {
       await close();
     }

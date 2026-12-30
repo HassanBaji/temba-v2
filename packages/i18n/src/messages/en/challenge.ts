@@ -73,7 +73,7 @@ export const challenge = {
         "Teams are yours, not a group’s. A group can have a team, but the team keeps its own record and rivals.",
       emptyTitle: "You don’t have a team yet",
       emptyCopy:
-        "A team posts and accepts challenges, keeps a record, and collects rivals. Padel teams are two players; football teams are five to seven.",
+        "A team asks Temba for challenges and accepts them, keeps a record, and collects rivals. Padel teams are two players; football teams are five to seven.",
       untilThen: "Until then",
       browse:
         "You can browse open challenges. Accepting one asks you to make a team first.",
@@ -83,7 +83,7 @@ export const challenge = {
   open: {
     emptyTitle: "No open challenges yet",
     emptyCopy:
-      "Teams post a challenge here when they want an opponent: the level they want, where and when they like to play.",
+      "Temba posts a challenge here once a team asks for one: the day, the time, the venue and the level wanted.",
     untilThen: "Until then, get your Team ready.",
     filteredEmptyTitle: "No challenges match",
     filteredEmptyCopy: "Try another sport, level, area or day.",
@@ -117,7 +117,7 @@ export const challenge = {
     createTeam: "Create team",
     emptyTitle: "No team yet",
     emptyCopy:
-      "Teams are yours, not a group's. Make one to post challenges and keep a record.",
+      "Teams are yours, not a group's. Make one to request challenges and keep a record.",
     createFirst: "Create a team",
     createFromGroup: (group: string) => `Create from ${group}`,
     lineSeparator: ". ",
@@ -187,6 +187,7 @@ export const challenge = {
       padel: "You need a padel Team to propose",
       football: "You need a football Team to propose",
     },
+    notActing: "Your captain proposes for your Team",
     rosterShort: (side: string) => `Your Roster is short for ${side}`,
     padelIncomplete: "Your padel Team needs both players",
     levelOutside: "Your Team Level is outside the level wanted",
@@ -205,7 +206,7 @@ export const challenge = {
     chip: (name: string, value: string) => `${name}: ${value}`,
   },
   post: {
-    cta: "Post a challenge",
+    cta: "Request a challenge",
     title: "New challenge",
     noTeamsTitle: "None of your Teams can post right now",
     noTeamsCopy:
@@ -327,6 +328,9 @@ export const challenge = {
     nudgeSport: "Send it to a Team of the same sport",
     nudgeNotPlayed: "You can only send it straight to a Team you've played",
     notOpen: "This challenge is no longer open",
+    postedByTemba: "Temba posts challenges now. Request one in Maidan.",
+    postedHasSetTime: "This challenge has a set time. Accept it instead.",
+    notPosted: "This challenge takes proposals. Propose a time instead.",
     pickVenue: "Pick a venue",
     pickSlot: "Pick a time",
     slotTooSoon: "Pick a time at least an hour ahead",
@@ -338,6 +342,8 @@ export const challenge = {
     proposalNotPending: "This proposal is no longer pending",
     confirmOwnProposal:
       "You act for both Teams, so the other Team has to confirm this proposal",
+    acceptOwnChallenge:
+      "You act for both Teams, so someone else has to accept this challenge",
     changeLimit: (max: number) =>
       plural("en", max, {
         one: "A proposal can be changed once. Withdraw it and send a new one.",
@@ -426,7 +432,7 @@ export const challenge = {
     day: "Day",
     time: "Start",
     noSlots:
-      "No suggested time is left in the next two weeks. Ask the Team to post again.",
+      "No suggested time is left in the next two weeks. Ask the Team to request a new challenge.",
     price: "Price per player",
     priceHint: "Optional. Shown on the Game as the cost each.",
     pricePlaceholder: "1.500",
@@ -436,6 +442,41 @@ export const challenge = {
     footer: "They have 48 hours to confirm.",
     errorTitle: "Your options could not be loaded",
     noTeams: "None of your Teams can propose on this challenge",
+  },
+  /** A Challenge Temba posted (ADR-0125): a set Venue and start, taken by the first Team to accept. */
+  posted: {
+    acceptBy: (when: string) => `Accept by ${when}`,
+    status: (when: string) => `Open challenge, accept by ${when}`,
+    onBoard: {
+      football: "On the board. The first team to accept plays you.",
+      padel: "On the board. The first pair to accept plays you.",
+    },
+    firstToAccept: {
+      football: "The first team to accept plays",
+      padel: "The first pair to accept plays",
+    },
+    byTemba: (day: string) => `${day}, by Temba`,
+    rows: {
+      when: "When",
+      venue: "Venue",
+      format: "Format",
+      price: "Price",
+    },
+    noTeam: {
+      football: "You need a football team to accept",
+      padel: "You need a padel pair to accept",
+    },
+    notActing: "Your captain accepts for your team",
+    accept: {
+      title: (team: string) => `Play ${team}?`,
+      description: {
+        football:
+          "The game is created with both teams on it. It counts for Temba Level once someone from each team confirms the score.",
+        padel: "The game is created with both pairs on it.",
+      },
+      team: { football: "Your team", padel: "Your pair" },
+      confirm: "Accept, make it a game",
+    },
   },
   detail: {
     title: "Challenge",
@@ -455,7 +496,7 @@ export const challenge = {
     withdrawConfirm: {
       title: "Withdraw this challenge?",
       description:
-        "It leaves the open board. You can post a new one at any time.",
+        "It leaves the open board. You can ask Temba for another at any time.",
       confirm: "Withdraw",
     },
     withdrawn: "Challenge withdrawn",
@@ -468,6 +509,7 @@ export const challenge = {
       court: "Court",
       place: (venue: string, court: string) => `${venue}, ${court}`,
       bookYourselves: "Book it yourselves",
+      bookedByTemba: "Booked by Temba",
       cost: "Cost",
       costEach: (amount: string) => `${amount} each, pay at the venue`,
       costSplit: "Split four ways, pay at the venue",
@@ -560,6 +602,10 @@ export const challenge = {
     fromChallenge: "From challenge",
     postedBy: (team: string) => `Posted by ${team}`,
     postedByOn: (team: string, day: string) => `Posted by ${team}, ${day}`,
+    postedByTembaFor: (team: string) => `Posted by Temba for ${team}`,
+    postedByTembaForOn: (team: string, day: string) =>
+      `Posted by Temba for ${team}, ${day}`,
+    acceptedBy: "Accepted by",
     proposedBy: "Proposed by",
     proposedConfirmed: (team: string, confirmer: string) =>
       `${team}, confirmed by ${confirmer}`,
@@ -588,6 +634,7 @@ export const challenge = {
             }),
       proposalSent: (team: string) => `Proposal sent, waiting for ${team}`,
       confirmed: "Confirmed, now a game",
+      accepted: "Accepted, now a game",
     },
     versus: "vs",
     opponentName: "Your team?",
@@ -674,6 +721,8 @@ export const challenge = {
       viewGame: "View game",
       proposedBy: "Proposed by",
       confirmedBy: "Confirmed by",
+      requestedBy: "Requested by",
+      acceptedBy: "Accepted by",
       you: "You",
       byTeam: (name: string, team: string) => `${name}, ${team}`,
       byTeamAgo: (name: string, team: string, ago: string) =>

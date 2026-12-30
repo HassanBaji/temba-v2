@@ -1,4 +1,4 @@
-import { DEFAULT_SPORT, type Sport } from "@repo/domain/sport";
+import type { Sport } from "@repo/domain/sport";
 import {
   addDraftInvites,
   addDraftPhone,
@@ -26,6 +26,7 @@ import { useLeaveScreen } from "../primitives/screen-header";
 import { Screen } from "../primitives/screen";
 import { Text } from "../primitives/text";
 import { useToast } from "../primitives/toast";
+import { useSportContext } from "../sport-context/sport-context-provider";
 import { api } from "../trpc/react";
 import { CreateTeamFromGroup } from "./create-team-from-group";
 import { CreateTeamHeader } from "./create-team-parts";
@@ -53,7 +54,8 @@ export function CreateTeamScreen({ groupId }: { groupId: string | null }) {
   const [pickedGroupId, setGroupId] = useState<string | null>(groupId);
   const [tagged, setTagged] = useState(true);
   const [name, setName] = useState("");
-  const [pickedSport, setSport] = useState<Sport>(DEFAULT_SPORT);
+  const { sport: contextSport } = useSportContext();
+  const [pickedSport, setSport] = useState<Sport>(contextSport);
   const [draft, setDraft] = useState<TeamRosterDraft>(EMPTY_TEAM_ROSTER_DRAFT);
   const [adderOpen, setAdderOpen] = useState(true);
   const [source, setSource] = useState<CreateTeamSource>("phone");

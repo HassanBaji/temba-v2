@@ -1,4 +1,5 @@
 import { radii, spacing } from "@repo/design-tokens";
+import type { Sport } from "@repo/domain/sport";
 import { View } from "react-native";
 
 import { useMessages } from "../i18n/locale-provider";
@@ -9,16 +10,31 @@ import { Text } from "../primitives/text";
 
 const CREST = 40;
 
-/** Open and Mine before anything can be posted: a hatched card where Challenges will list. */
+/**
+ * Open and Mine with nothing in the active sport: a hatched card where its
+ * Challenges will list, and the way to My team. A player with both sports is
+ * told the other may have some.
+ */
 export function SegmentEmpty({
   segment,
-  onGoToTeams,
+  sport,
+  canSwitch,
+  onOpenTeam,
 }: {
   segment: "open" | "mine";
-  onGoToTeams: () => void;
+  sport: Sport;
+  canSwitch: boolean;
+  onOpenTeam: () => void;
 }) {
   const m = useMessages();
-  const copy = m.challenge[segment];
+  const title =
+    segment === "open"
+      ? m.maidan.versus.emptyTitle
+      : m.sportContext.hubs.noChallengesOfYours[sport];
+  const copy =
+    segment === "open"
+      ? m.maidan.versus.emptyCopy[sport]
+      : m.challenge.mine.emptyCopy;
   return (
     <View style={{ gap: spacing.compact }}>
       <Surface style={{ gap: spacing.compact }}>
@@ -41,17 +57,22 @@ export function SegmentEmpty({
         </View>
         <View style={{ gap: 8 }}>
           <Text size="title" weight="semibold" accessibilityRole="header">
-            {copy.emptyTitle}
+            {title}
           </Text>
-          <Text tone="muted">{copy.emptyCopy}</Text>
-          <Text tone="muted">{copy.untilThen}</Text>
+          <Text tone="muted">{copy}</Text>
+          <Text tone="muted">{m.challenge[segment].untilThen}</Text>
+          {canSwitch ? (
+            <Text size="meta" tone="muted">
+              {m.sportContext.otherSportMayHave[sport]}
+            </Text>
+          ) : null}
         </View>
       </Surface>
       <Button
-        label={m.challenge.goToTeams}
+        label={m.maidan.sections.team.title[sport]}
         size="lg"
         variant="outline"
-        onPress={onGoToTeams}
+        onPress={onOpenTeam}
       />
     </View>
   );

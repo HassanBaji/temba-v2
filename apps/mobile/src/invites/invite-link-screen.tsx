@@ -22,6 +22,7 @@ import { useLocale, useMessages } from "../i18n/locale-provider";
 import { Screen } from "../primitives/screen";
 import { ScreenHeader } from "../primitives/screen-header";
 import { useToast } from "../primitives/toast";
+import { useEnterSport } from "../sport-context/sport-context-provider";
 import { api } from "../trpc/react";
 import {
   gamePreview,
@@ -159,6 +160,7 @@ function InviteLink({ link }: { link: InviteLinkPath }) {
     normalised?.status === "ready" && normalised.kind === "game"
       ? normalised.game
       : null;
+  useEnterSport(readyGame?.hero?.sport ?? readyGame?.group?.sport);
   const groupGate = gameInviteGroupGate(readyGame?.group);
   const groupName = readyGame?.group
     ? groupDisplayName(readyGame.group.name, locale)

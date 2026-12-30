@@ -1,16 +1,13 @@
 import { radii, sizes, spacing } from "@repo/design-tokens";
-import type { SportFilter } from "@repo/domain/football-hub";
 import {
   GAMES_HISTORY_PREVIEW_MARKS,
   gamesHistoryEmptyCopy,
-  gamesHistoryEmptyTitle,
   gamesHistoryPreviewFigures,
   gamesHubEmptyLine,
   gamesHubEmptySeats,
-  gamesHubEmptyTitle,
   publicGamesEmptyLine,
-  publicGamesEmptyTitle,
 } from "@repo/domain/games-hub-empty-states";
+import type { Sport } from "@repo/domain/sport";
 import { Users } from "lucide-react-native";
 import { View } from "react-native";
 
@@ -40,13 +37,30 @@ function MetaRow({ start, end }: { start: string; end: string }) {
   );
 }
 
-function EmptyHeading({ title, line }: { title: string; line: string }) {
+type SportEmptyProps = {
+  sport: Sport;
+  /** A player with both sports is told the other one may have some. */
+  canSwitch: boolean;
+};
+
+function EmptyHeading({
+  title,
+  line,
+  sport,
+  canSwitch,
+}: SportEmptyProps & { title: string; line: string }) {
+  const m = useMessages().sportContext;
   return (
     <View style={{ gap: 8 }}>
       <Text size="h1" width="expanded" weight="bold" accessibilityRole="header">
         {title}
       </Text>
       <Text tone="muted">{line}</Text>
+      {canSwitch ? (
+        <Text size="meta" tone="muted">
+          {m.otherSportMayHave[sport]}
+        </Text>
+      ) : null}
     </View>
   );
 }
@@ -56,16 +70,17 @@ function EmptyHeading({ title, line }: { title: string; line: string }) {
  * next Game drawn as a placeholder card with every seat hatched.
  */
 export function UpcomingEmpty({
-  sportFilter,
+  sport,
+  canSwitch,
   onCreate,
   onFindGroup,
-}: {
-  sportFilter: SportFilter;
+}: SportEmptyProps & {
   onCreate: () => void;
   onFindGroup: () => void;
 }) {
   const locale = useLocale();
-  const m = useMessages().mobileTournament.games;
+  const all = useMessages();
+  const m = all.mobileTournament.games;
   const colors = useColors();
   return (
     <View style={{ gap: spacing.compact }}>
@@ -77,21 +92,17 @@ export function UpcomingEmpty({
             importantForAccessibility="no-hide-descendants"
             style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}
           >
-            {Array.from(
-              { length: gamesHubEmptySeats(sportFilter) },
-              (_, index) => (
-                <View
-                  key={index}
-                  style={{ width: SEAT_SIZE, height: SEAT_SIZE }}
-                >
-                  <Hatch radius={radii.sm} />
-                </View>
-              ),
-            )}
+            {Array.from({ length: gamesHubEmptySeats(sport) }, (_, index) => (
+              <View key={index} style={{ width: SEAT_SIZE, height: SEAT_SIZE }}>
+                <Hatch radius={radii.sm} />
+              </View>
+            ))}
           </View>
           <EmptyHeading
-            title={gamesHubEmptyTitle(locale)}
-            line={gamesHubEmptyLine(sportFilter, locale)}
+            title={all.sportContext.noGamesComingUp[sport]}
+            line={gamesHubEmptyLine(sport, locale)}
+            sport={sport}
+            canSwitch={canSwitch}
           />
         </View>
         <Hairline />
@@ -119,14 +130,13 @@ export function UpcomingEmpty({
  * seat hatched, and the way to make one.
  */
 export function PublicEmpty({
-  sportFilter,
+  sport,
+  canSwitch,
   onCreate,
-}: {
-  sportFilter: SportFilter;
-  onCreate: () => void;
-}) {
+}: SportEmptyProps & { onCreate: () => void }) {
   const locale = useLocale();
-  const m = useMessages().mobileTournament.games;
+  const all = useMessages();
+  const m = all.mobileTournament.games;
   return (
     <View style={{ gap: spacing.compact }}>
       <Surface padded={false} style={{ overflow: "hidden" }}>
@@ -136,21 +146,17 @@ export function PublicEmpty({
             importantForAccessibility="no-hide-descendants"
             style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}
           >
-            {Array.from(
-              { length: gamesHubEmptySeats(sportFilter) },
-              (_, index) => (
-                <View
-                  key={index}
-                  style={{ width: SEAT_SIZE, height: SEAT_SIZE }}
-                >
-                  <Hatch radius={radii.sm} />
-                </View>
-              ),
-            )}
+            {Array.from({ length: gamesHubEmptySeats(sport) }, (_, index) => (
+              <View key={index} style={{ width: SEAT_SIZE, height: SEAT_SIZE }}>
+                <Hatch radius={radii.sm} />
+              </View>
+            ))}
           </View>
           <EmptyHeading
-            title={publicGamesEmptyTitle(locale)}
-            line={publicGamesEmptyLine(sportFilter, locale)}
+            title={all.sportContext.hubs.noPublicGames[sport]}
+            line={publicGamesEmptyLine(sport, locale)}
+            sport={sport}
+            canSwitch={canSwitch}
           />
         </View>
       </Surface>
@@ -163,9 +169,10 @@ export function PublicEmpty({
  * The Played tab before the first result: the recent form drawn with
  * not-played marks and its figures at zero.
  */
-export function PlayedEmpty() {
+export function PlayedEmpty({ sport, canSwitch }: SportEmptyProps) {
   const locale = useLocale();
-  const m = useMessages().mobileTournament.games;
+  const all = useMessages();
+  const m = all.mobileTournament.games;
   const colors = useColors();
   return (
     <Surface padded={false} style={{ overflow: "hidden" }}>
@@ -186,8 +193,10 @@ export function PlayedEmpty() {
           ))}
         </View>
         <EmptyHeading
-          title={gamesHistoryEmptyTitle(locale)}
+          title={all.sportContext.noGamesPlayed[sport]}
           line={gamesHistoryEmptyCopy(locale)}
+          sport={sport}
+          canSwitch={canSwitch}
         />
       </View>
       <Hairline />

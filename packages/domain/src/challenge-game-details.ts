@@ -149,13 +149,18 @@ export function challengeCountsForLine(
   return rated ? m.footballLevel : m.football;
 }
 
-/** "Pitch 1, 6-a-side, 90 min. Confirmed by both teams" under a Challenge Game's day line. */
+/**
+ * "Pitch 1, 6-a-side, 90 min. Confirmed by both teams" under a Challenge
+ * Game's day line. A Challenge Temba posted was confirmed by nobody, so its
+ * line ends "Booked by Temba".
+ */
 export function challengeHeroSubLine(
   input: {
     pitchName: string | null;
     sideSize: number | null;
     windowStart: Date | string | null;
     windowEnd: Date | string | null;
+    posted?: boolean;
   },
   locale: Locale,
 ) {
@@ -176,19 +181,25 @@ export function challengeHeroSubLine(
     .filter(Boolean)
     .join(m.common.listSeparator);
   const copy = m.challenge.gameDetails;
+  if (input.posted) {
+    const booked = m.challenge.detail.game.bookedByTemba;
+    return line ? copy.placeBook(line, booked) : booked;
+  }
   return line ? copy.subLineConfirmed(line) : copy.confirmedByBoth;
 }
 
 export type ChallengeDetailsRow = {
-  key: "from" | "proposed" | "place" | "cost" | "counts";
+  key: "from" | "proposed" | "accepted" | "place" | "cost" | "counts";
   label: string;
   value: string;
 };
 
 /**
- * The details rows of a Challenge Game, in the design's order. Temba records
- * no booking, so the place row says "Book it yourselves" rather than who
- * booked it.
+ * The details rows of a Challenge Game, in the design's order. Between two
+ * Teams Temba records no booking, so the place row says "Book it yourselves".
+ * A Challenge Temba posted (`posted`) was asked for by `postedByTeamName`,
+ * booked by Temba, and accepted by the proposing Team: its confirmer is the
+ * player who accepted.
  */
 export function challengeGameDetailsRows(
   input: {
@@ -202,6 +213,7 @@ export function challengeGameDetailsRows(
     venueName: string | null;
     courtName: string | null;
     costLine: string;
+    posted?: boolean;
   },
   locale: Locale,
 ): ChallengeDetailsRow[] {
@@ -214,30 +226,56 @@ export function challengeGameDetailsRows(
     input.venueName && input.courtName
       ? game.place(input.venueName, input.courtName)
       : (input.venueName ?? input.courtName ?? null);
+  const postedDay = input.postedAt
+    ? formatDayMonth(input.postedAt, locale)
+    : null;
+  const proposedBy = opponentName(input.proposedByTeamName, locale);
+  const booking = input.posted ? game.bookedByTemba : game.bookYourselves;
+  const origin: ChallengeDetailsRow[] = input.posted
+    ? [
+        {
+          key: "from",
+          label: copy.fromChallenge,
+          value: postedDay
+            ? copy.postedByTembaForOn(postedBy, postedDay)
+            : copy.postedByTembaFor(postedBy),
+        },
+        {
+          key: "accepted",
+          label: copy.acceptedBy,
+          value: m.challenge.detailScreen.confirmed.byTeam(
+            input.confirmedByViewer
+              ? m.challenge.detailScreen.confirmed.you
+              : (input.confirmedByName ?? fallback),
+            proposedBy,
+          ),
+        },
+      ]
+    : [
+        {
+          key: "from",
+          label: copy.fromChallenge,
+          value: postedDay
+            ? copy.postedByOn(postedBy, postedDay)
+            : copy.postedBy(postedBy),
+        },
+        {
+          key: "proposed",
+          label: copy.proposedBy,
+          value: copy.proposedConfirmed(
+            proposedBy,
+            input.confirmedByViewer
+              ? copy.you
+              : (input.confirmedByName ?? fallback),
+          ),
+        },
+      ];
   return [
-    {
-      key: "from",
-      label: copy.fromChallenge,
-      value: input.postedAt
-        ? copy.postedByOn(postedBy, formatDayMonth(input.postedAt, locale))
-        : copy.postedBy(postedBy),
-    },
-    {
-      key: "proposed",
-      label: copy.proposedBy,
-      value: copy.proposedConfirmed(
-        opponentName(input.proposedByTeamName, locale),
-        input.confirmedByViewer
-          ? copy.you
-          : (input.confirmedByName ?? fallback),
-      ),
-    },
+    ...origin,
     {
       key: "place",
       label: isFootball(input.sport) ? game.pitch : game.court,
-      value: place
-        ? copy.placeBook(place, game.bookYourselves)
-        : game.bookYourselves,
+      value: place ? copy.placeBook(place, booking) : booking,
     },
     { key: "cost", label: game.cost, value: input.costLine },
     {

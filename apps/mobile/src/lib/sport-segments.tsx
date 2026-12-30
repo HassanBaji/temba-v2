@@ -11,9 +11,12 @@ import { SportGlyph } from "./sport-glyph";
 export function SportSegments({
   value,
   onSelect,
+  order = SPORTS,
 }: {
   value: Sport;
   onSelect: (sport: Sport) => void;
+  /** The parts, first to last; football leads on the Profile (ADR-0124). */
+  order?: readonly Sport[];
 }) {
   const m = useMessages();
   const colors = useColors();
@@ -29,7 +32,7 @@ export function SportSegments({
         overflow: "hidden",
       }}
     >
-      {SPORTS.map((sport, index) => {
+      {order.map((sport, index) => {
         const selected = sport === value;
         const color = selected ? colors.onControl : colors.muted;
         return (

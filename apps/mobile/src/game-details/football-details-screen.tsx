@@ -9,6 +9,7 @@ import {
   gameOrganizerRequests,
   gameRequestsVisible,
 } from "@repo/domain/game-requests";
+import { waitingForApprovalNames } from "@repo/domain/game-invite-share-message";
 import {
   footballGameDetailsModel,
   type FootballGameDetailsInput,
@@ -257,6 +258,7 @@ export function FootballGameDetails({
             sideSize: game.sideSize,
             windowStart: game.windowStart,
             windowEnd: game.windowEnd,
+            posted: challenge.posted,
           },
           locale,
         ),
@@ -779,6 +781,7 @@ export function FootballGameDetails({
         you: playedModel.you,
         avatar: viewer ? { name: viewer.name, image: viewer.image } : null,
         series: game.series,
+        sport: game.sport,
       }}
       board={
         <PlayedFootballBoard
@@ -846,6 +849,7 @@ export function FootballGameDetails({
         <FootballHero
           tone={model.hero.tone}
           lines={lines}
+          sport={game.sport}
           series={game.series}
           genderTag={game.genderTag}
           joinSettings={game}
@@ -916,6 +920,7 @@ export function FootballGameDetails({
           <RequestsSection
             gameId={gameId}
             groupName={game.groupName}
+            viewerDecides={game.isOrganizer}
             requests={requests}
             decisions={decisions}
             game={game}
@@ -1218,6 +1223,9 @@ export function FootballGameDetails({
               levelMinTenths: game.levelMinTenths,
               levelMaxTenths: game.levelMaxTenths,
               waitlist: game.waitlist,
+              waitingForApproval: waitingForApprovalNames(
+                game.pendingJoinRequests,
+              ),
               football: {
                 sideSize: game.sideSize,
                 playersAllowed: game.playersAllowed,
