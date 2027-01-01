@@ -244,7 +244,7 @@ export const webGame = {
     saveScore: "Save score",
   },
   summary: {
-    joinPosition: (position: string) => `Join ${position}`,
+    openSeat: "Open seat",
     untitledGame: "Untitled Game",
     linkLabel: (title: string, day: string, time: string, meridiem: string) =>
       `${title}, ${day} ${time} ${meridiem}`,

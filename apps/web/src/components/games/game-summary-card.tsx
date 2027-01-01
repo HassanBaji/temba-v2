@@ -4,6 +4,10 @@ import * as React from "react";
 
 import { FriendlyGameJoinSheet } from "~/components/games/friendly-game-join-sheet";
 import {
+  FriendlyRoster,
+  type HubListSide,
+} from "~/components/games/friendly-roster";
+import {
   SUMMARY_CARD_ACTION_CLASS,
   SummaryCardBody,
   SummaryCardFooter,
@@ -18,23 +22,20 @@ import {
 } from "~/components/games/public-listing";
 import { GenderTagBadge } from "~/components/games/gender-tag";
 import { GameStatusBadge } from "~/components/temba/game-status-badge";
-import { HatchFlag, OpenSeat } from "~/components/temba/seat";
+import { HatchFlag } from "~/components/temba/seat";
 import { Badge } from "~/components/ui/badge";
 import { Button, buttonVariants } from "~/components/ui/button";
 import {
   formatGameCardDay,
   formatWindowDuration,
 } from "@repo/domain/format-game-start";
-import { nextJoinPosition } from "@repo/domain/game-card-side-join";
 import { spotsOpenLabel } from "@repo/domain/game-occupancy";
 import {
-  firstName,
   gameCardFormatCell,
   gameCardOpenSpots,
   gameCardRosterOccupancy,
   gameCardSportTag,
   gameCardSubtitle,
-  sideJoinAccessibleName,
 } from "@repo/domain/game-card";
 import type { PublicListing } from "@repo/domain/game-audience";
 import { gameCustomName } from "@repo/domain/game-custom-name";
@@ -49,7 +50,6 @@ import type { GameRatingScope } from "@repo/domain/game-rating-scope";
 import {
   gameCardActionLabel,
   gameCardActionSolid,
-  showsGameCardFooterAction,
   type GameSummaryCta,
   type GameViewerStatus,
 } from "@repo/domain/game-summary-cta";
@@ -60,208 +60,6 @@ import {
 import { formatLevelRangeLabel } from "@repo/domain/level-range";
 import { formatPricePerPlayerFils } from "@repo/domain/price-per-player";
 import { cn } from "~/lib/utils";
-import { type RouterOutputs } from "~/trpc/react";
-import { UserAvatar } from "../common/user-avatar";
-
-type HubListSide =
-  RouterOutputs["games"]["listMyGames"][number]["sides"][number];
-type HubListSideOccupant = NonNullable<HubListSide["left"]>;
-
-function SeatChip({ occupant }: { occupant: HubListSideOccupant | null }) {
-  const m = useMessages();
-  if (occupant) {
-    return (
-      <div
-        className={cn(
-          "flex min-w-0 flex-1 flex-col items-center gap-[5px]",
-          occupant.isViewer ? "text-ink" : null,
-        )}
-      >
-        <div className="bg-wash flex h-[46px] w-full flex-col items-center justify-center gap-1 rounded-lg">
-          <UserAvatar
-            name={occupant.name}
-            image={occupant.image}
-            className="size-8"
-          />
-        </div>
-        <p
-          className={cn(
-            "text-muted-foreground text-eyebrow max-w-full truncate font-light leading-none",
-          )}
-        >
-          {occupant.isViewer ? m.common.you : firstName(occupant.name)}
-        </p>
-      </div>
-    );
-  }
-
-  return (
-    <div className="flex min-w-0 flex-1 flex-col items-center gap-[5px]">
-      <OpenSeat size="chip" />
-      <small className="text-muted-foreground text-eyebrow max-w-full truncate leading-none">
-        {m.webGame.seatBlocks.open}
-      </small>
-    </div>
-  );
-}
-
-function SideJoinButton({
-  sideIndex,
-  position,
-  partnerName,
-  pending,
-  onJoin,
-}: {
-  sideIndex: number;
-  position: "left" | "right";
-  partnerName: string | null;
-  pending: boolean;
-  onJoin: (sideIndex: number, position: "left" | "right") => void;
-}) {
-  const locale = useLocale();
-  const m = useMessages();
-  return (
-    <div
-      className="pointer-events-auto relative z-10 flex min-h-9 min-w-0 flex-1 items-center"
-      onClick={(event) => {
-        event.preventDefault();
-        event.stopPropagation();
-      }}
-    >
-      <Button
-        type="button"
-        size="sm"
-        variant="ghost"
-        className="text-body h-auto min-h-9 w-full rounded-lg px-2 py-1.5 font-semibold"
-        disabled={pending}
-        aria-label={sideJoinAccessibleName(
-          sideIndex,
-          position,
-          partnerName,
-          locale,
-        )}
-        onClick={(event) => {
-          event.preventDefault();
-          event.stopPropagation();
-          onJoin(sideIndex, position);
-        }}
-      >
-        <span className="flex min-w-0 flex-1 flex-col items-center gap-[5px]">
-          <OpenSeat size="chip" />
-          <small className="text-muted-foreground text-eyebrow max-w-full truncate leading-none">
-            {m.webGame.summary.joinPosition(m.game.players[position])}
-          </small>
-        </span>
-      </Button>
-    </div>
-  );
-}
-
-function SideRoster({
-  side,
-  joinPosition,
-  actionPending,
-  onJoinSeat,
-}: {
-  side: HubListSide;
-  joinPosition: "left" | "right" | null;
-  actionPending: boolean;
-  onJoinSeat?: (
-    sideIndex: number,
-    position: "left" | "right" | "either",
-  ) => void;
-}) {
-  if (joinPosition == null || onJoinSeat == null) {
-    return (
-      <div className="flex min-w-0 flex-1 gap-1.5">
-        <SeatChip occupant={side.left} />
-        <SeatChip occupant={side.right} />
-      </div>
-    );
-  }
-
-  const partner = joinPosition === "left" ? side.right : side.left;
-  const joinButton = (
-    <SideJoinButton
-      sideIndex={side.sideIndex}
-      position={joinPosition}
-      partnerName={partner?.name ?? null}
-      pending={actionPending}
-      onJoin={onJoinSeat}
-    />
-  );
-
-  if (side.left == null && side.right == null) {
-    return (
-      <div className="flex min-w-0 flex-1 items-center gap-1.5">
-        <SideJoinButton
-          sideIndex={side.sideIndex}
-          position="left"
-          partnerName={partner?.name ?? null}
-          pending={actionPending}
-          onJoin={onJoinSeat}
-        />
-
-        <SideJoinButton
-          sideIndex={side.sideIndex}
-          position="right"
-          partnerName={partner?.name ?? null}
-          pending={actionPending}
-          onJoin={onJoinSeat}
-        />
-      </div>
-    );
-  }
-
-  return (
-    <div className="flex min-w-0 flex-1 items-center gap-1.5">
-      {side.left ? <SeatChip occupant={side.left} /> : joinButton}
-      {side.right ? <SeatChip occupant={side.right} /> : joinButton}
-    </div>
-  );
-}
-
-function FriendlyRoster({
-  sides,
-  joinable,
-  actionPending,
-  onJoinSeat,
-}: {
-  sides: HubListSide[];
-  joinable: boolean;
-  actionPending: boolean;
-  onJoinSeat?: (
-    sideIndex: number,
-    position: "left" | "right" | "either",
-  ) => void;
-}) {
-  const m = useMessages();
-  return (
-    <div
-      className="border-rule mt-[18px] flex items-center gap-2.5 border-t pt-[18px]"
-      data-slot="friendly-roster"
-    >
-      {sides.map((side, index) => (
-        <React.Fragment key={side.sideIndex}>
-          {index > 0 ? (
-            <span
-              aria-hidden="true"
-              className="text-muted-foreground text-eyebrow shrink-0 font-semibold"
-            >
-              {m.webGame.joinSheet.versus}
-            </span>
-          ) : null}
-          <SideRoster
-            side={side}
-            joinPosition={joinable ? nextJoinPosition(side) : null}
-            actionPending={actionPending}
-            onJoinSeat={onJoinSeat}
-          />
-        </React.Fragment>
-      ))}
-    </div>
-  );
-}
 
 function MetaCell({
   value,
@@ -324,7 +122,6 @@ export function GameSummaryCard({
   primaryAction,
   viewerStatus,
   actionPending = false,
-  showPartnerJoin = false,
   gameId,
   registrationMode,
   canRegister,
@@ -364,7 +161,6 @@ export function GameSummaryCard({
   primaryAction?: GameSummaryCta;
   viewerStatus?: GameViewerStatus;
   actionPending?: boolean;
-  showPartnerJoin?: boolean;
   gameId?: string;
   registrationMode?: string | null;
   canRegister?: boolean;
@@ -392,7 +188,6 @@ export function GameSummaryCard({
   const locale = useLocale();
   const m = useMessages();
   const [pickerOpen, setPickerOpen] = React.useState(false);
-  const [startAtPartner, setStartAtPartner] = React.useState(false);
   const [now, setNow] = React.useState(() => new Date());
   const startDate = startTime instanceof Date ? startTime : new Date(startTime);
   const ratingTag = listing
@@ -446,9 +241,6 @@ export function GameSummaryCard({
   const dayLabel = formatGameCardDay(startTime, locale);
   const kickoff = formatHomeKickoff(startDate, locale);
   const countdown = formatHomeCountdown(startDate, now, locale);
-  const showFooterAction =
-    primaryAction != null &&
-    showsGameCardFooterAction(primaryAction, showRoster);
   const requested = joinSettings != null && joinRequestIsPending(joinSettings);
   const interactiveCta =
     !requested &&
@@ -456,7 +248,7 @@ export function GameSummaryCard({
       primaryAction === "join_waitlist" ||
       primaryAction === "register");
   const cardActionLabel =
-    showFooterAction && primaryAction
+    primaryAction != null
       ? gameCardActionLabel(primaryAction, locale, {
           viewerIn: viewerStatus === "in",
           openSpots,
@@ -474,7 +266,6 @@ export function GameSummaryCard({
 
   function handleCta() {
     if (primaryAction === "join") {
-      setStartAtPartner(false);
       setPickerOpen(true);
       return;
     }
@@ -534,7 +325,6 @@ export function GameSummaryCard({
       isOrganizer={isOrganizer}
       levelMinTenths={levelMinTenths}
       levelMaxTenths={levelMaxTenths}
-      startAtPartner={startAtPartner}
       viewerNeedsApproval={joinSettings?.viewerNeedsApproval ?? false}
       onPickSeat={(sideIndex, position) => onJoinSeat?.(sideIndex, position)}
     />
@@ -660,8 +450,8 @@ export function GameSummaryCard({
             <FriendlyRoster
               sides={sides}
               joinable={primaryAction === "join"}
-              actionPending={actionPending}
-              onJoinSeat={onJoinSeat}
+              pending={actionPending}
+              onJoin={onJoinSeat}
             />
           ) : null}
         </SummaryCardBody>
@@ -683,49 +473,19 @@ export function GameSummaryCard({
               ) : null}
             </div>
           )}
-          {showPartnerJoin || actionControl ? (
-            <div className="flex shrink-0 items-center gap-2">
-              {showPartnerJoin ? (
-                <div
-                  className="pointer-events-auto relative z-10 shrink-0"
-                  onClick={(event) => {
-                    event.stopPropagation();
-                  }}
-                >
-                  <Button
-                    type="button"
-                    variant="outline"
-                    data-slot="game-card-partner-join"
-                    className={SUMMARY_CARD_ACTION_CLASS}
-                    disabled={actionPending}
-                    onClick={(event) => {
-                      event.preventDefault();
-                      event.stopPropagation();
-                      setStartAtPartner(true);
-                      setPickerOpen(true);
-                    }}
-                  >
-                    {m.game.joinSheet.joinWithPartner.title}
-                  </Button>
-                </div>
-              ) : null}
-              {actionControl ? (
-                <div
-                  className={cn(
-                    "relative z-10 shrink-0",
-                    interactiveCta ? "pointer-events-auto" : null,
-                  )}
-                >
-                  {actionControl}
-                </div>
-              ) : null}
+          {actionControl ? (
+            <div
+              className={cn(
+                "relative z-10 shrink-0",
+                interactiveCta ? "pointer-events-auto" : null,
+              )}
+            >
+              {actionControl}
             </div>
           ) : null}
         </SummaryCardFooter>
       </SummaryCardShell>
-      {showPartnerJoin || (primaryAction === "join" && !showRoster)
-        ? picker
-        : null}
+      {primaryAction === "join" ? picker : null}
     </li>
   );
 }

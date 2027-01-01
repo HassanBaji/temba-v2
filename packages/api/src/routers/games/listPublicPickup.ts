@@ -15,6 +15,7 @@ import {
   type HubQueryRow,
 } from "#src/games/helpers/hub-list";
 import { hubGameMayBeLive } from "#src/games/helpers/hub-may-be-live";
+import { withSeatLevels } from "#src/games/helpers/hub-seat-levels";
 import type { HubListRow } from "#src/games/utils";
 import { filterAndSortPublicHubGames } from "#src/home/upcoming-games";
 
@@ -44,12 +45,13 @@ export async function listPublicHubRows(
     viewer.userId,
     now,
   );
-  return applyViewerLevelRangeToHubRows(
+  const hubRows = await applyViewerLevelRangeToHubRows(
     database,
     filtered.map((row) => toHubListRow(row, viewer, now)),
     filtered,
     userId,
   );
+  return withSeatLevels(database, hubRows);
 }
 
 /**

@@ -1,6 +1,7 @@
 import type { KingPlayedSummary } from "./tournament-king-view";
 import type { GameAlbumSummary } from "./game-album";
 import type { GameRatingScope } from "./game-rating-scope";
+import type { LevelBand } from "./level-bands";
 import type { MarkKind } from "./marks";
 import type { SeriesColour, SeriesEmblem } from "./series";
 
@@ -19,6 +20,8 @@ export type HubGameOccupant = {
   isViewer: boolean;
   /** Joined without picking a Position. */
   eitherSide?: boolean;
+  /** Set on the sides of a padel Game's card; null without a Rating. */
+  levelBand?: LevelBand | null;
 };
 
 export type HubGameSide = {

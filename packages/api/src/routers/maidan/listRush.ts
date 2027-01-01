@@ -16,6 +16,7 @@ import {
   type HubQueryRow,
 } from "#src/games/helpers/hub-list";
 import { hubGameMayBeLive } from "#src/games/helpers/hub-may-be-live";
+import { withSeatLevels } from "#src/games/helpers/hub-seat-levels";
 import type { HubListRow } from "#src/games/utils";
 import { gameListTime, isGameLive } from "#src/home/upcoming-games";
 import { protectedProcedure } from "#src/trpc";
@@ -50,12 +51,13 @@ export async function listRush(
   const live = (rows as HubQueryRow[])
     .filter((row) => isGameLive(row, now))
     .sort((a, b) => gameListTime(a).getTime() - gameListTime(b).getTime());
-  return applyViewerLevelRangeToHubRows(
+  const hubRows = await applyViewerLevelRangeToHubRows(
     database,
     live.map((row) => toHubListRow(row, viewer, now)),
     live,
     args.userId,
   );
+  return withSeatLevels(database, hubRows);
 }
 
 export const listRushProcedure = protectedProcedure

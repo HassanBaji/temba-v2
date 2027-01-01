@@ -128,6 +128,7 @@ function RushGames({
   const actions: GameCardActions = {
     onOpen: props.onOpen,
     onJoinSeat: props.onJoinSeat,
+    onPickSeat: props.onOpenPicker,
     onJoinWaitlist: props.onJoinWaitlist,
     onRegister: props.onRegister,
   };

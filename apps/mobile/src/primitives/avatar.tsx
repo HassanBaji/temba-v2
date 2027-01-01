@@ -7,7 +7,14 @@ import { initialsFor } from "./initials";
 import { useTonePalette } from "./surface-context";
 import { Text } from "./text";
 
-const SIZES = { sm: 24, default: 32, lg: 40, court: 52, xl: 72 } as const;
+const SIZES = {
+  sm: 24,
+  mark: 28,
+  default: 32,
+  lg: 40,
+  court: 52,
+  xl: 72,
+} as const;
 
 export type AvatarProps = {
   name: string;
@@ -17,6 +24,8 @@ export type AvatarProps = {
   radius?: number;
   /** A Guest player: a dashed outline, since no account stands behind it. */
   guest?: boolean;
+  /** Initials on solid ink. */
+  solid?: boolean;
 };
 
 export function Avatar({
@@ -25,6 +34,7 @@ export function Avatar({
   size = "default",
   radius,
   guest = false,
+  solid = false,
 }: AvatarProps) {
   const palette = useTonePalette();
   const [failed, setFailed] = useState(false);
@@ -42,8 +52,12 @@ export function Avatar({
         overflow: "hidden",
         alignItems: "center",
         justifyContent: "center",
-        backgroundColor: guest ? palette.background : palette.wash,
-        borderWidth: hairline,
+        backgroundColor: solid
+          ? palette.foreground
+          : guest
+            ? palette.background
+            : palette.wash,
+        borderWidth: solid ? 0 : hairline,
         borderStyle: guest ? "dashed" : "solid",
         borderColor: guest ? palette.foreground : palette.rule,
       }}
@@ -60,6 +74,7 @@ export function Avatar({
           weight="semibold"
           accessibilityElementsHidden
           importantForAccessibility="no"
+          style={solid ? { color: palette.background } : undefined}
         >
           {initialsFor(name)}
         </Text>

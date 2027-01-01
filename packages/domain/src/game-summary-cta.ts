@@ -1,11 +1,6 @@
 import type { Locale } from "@repo/i18n/locale";
 import { messagesFor } from "@repo/i18n/messages";
 
-import {
-  hasFullyVacantSide,
-  type FriendlyGamePartnerSides,
-} from "./friendly-game-partner";
-import { joinGameAction } from "./game-copy";
 import { isRosterRegistrationGame } from "./game-shape";
 import { isDrawnTournament } from "./tournament-rounds";
 
@@ -101,7 +96,7 @@ export function gameCardActionLabel(
   const m = messagesFor(locale).game;
   switch (action) {
     case "join":
-      return joinGameAction(locale);
+      return m.cta.join;
     case "join_waitlist":
       return m.cta.joinWaitlist;
     case "register":
@@ -141,28 +136,4 @@ export function gameViewerStatus(
 
 export function showsFriendlyRoster(format: string, registrationMode: string) {
   return format === "friendly_game" && registrationMode === "individual";
-}
-
-/** Footer Join game is omitted when the Friendly roster itself is the join control. */
-export function showsGameCardFooterAction(
-  action: GameSummaryCta,
-  rosterShown: boolean,
-) {
-  return !(action === "join" && rosterShown);
-}
-
-/**
- * Footer Join with a partner is only for joinable roster cards that still
- * have a fully vacant side. Waitlist, view, register, half-full sides, and
- * cards without a roster stay without it. The card opens Pick a partner in
- * the join dialog when this is true.
- */
-export function showsGameCardPartnerFooter(
-  action: GameSummaryCta,
-  sides: FriendlyGamePartnerSides | undefined,
-): boolean {
-  if (action !== "join" || sides == null || sides.length === 0) {
-    return false;
-  }
-  return hasFullyVacantSide(sides);
 }

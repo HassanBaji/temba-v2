@@ -8,8 +8,6 @@ import {
   gameSummaryPrimaryAction,
   gameViewerStatus,
   showsFriendlyRoster,
-  showsGameCardFooterAction,
-  showsGameCardPartnerFooter,
   type GameSummaryCtaInput,
 } from "./game-summary-cta";
 
@@ -213,8 +211,8 @@ describe("showsFriendlyRoster", () => {
 });
 
 describe("gameCardActionLabel", () => {
-  it("uses Join Game for an open Friendly join", () => {
-    assert.equal(gameCardActionLabel("join", "en"), "Join Game");
+  it("uses Join for an open Friendly join", () => {
+    assert.equal(gameCardActionLabel("join", "en"), "Join");
   });
 
   it("offers Invite a player when the viewer is in and a seat is open", () => {
@@ -233,7 +231,7 @@ describe("gameCardActionLabel", () => {
   });
 
   it("labels the card action in Arabic", () => {
-    assert.equal(gameCardActionLabel("join", "ar"), "انضم إلى المباراة");
+    assert.equal(gameCardActionLabel("join", "ar"), "انضم");
     assert.equal(gameCardActionLabel("view", "ar"), "التفاصيل");
     assert.equal(
       gameSummaryCtaLabel("join_waitlist", "ar"),
@@ -245,7 +243,7 @@ describe("gameCardActionLabel", () => {
 describe("gameCardActionSolid", () => {
   it("keeps Invite a player and join actions solid", () => {
     assert.equal(gameCardActionSolid("Invite a player", "view", "en"), true);
-    assert.equal(gameCardActionSolid("Join Game", "join", "en"), true);
+    assert.equal(gameCardActionSolid("Join", "join", "en"), true);
     assert.equal(gameCardActionSolid("Details", "view", "en"), false);
     assert.equal(
       gameCardActionSolid(
@@ -255,60 +253,5 @@ describe("gameCardActionSolid", () => {
       ),
       true,
     );
-  });
-});
-
-describe("showsGameCardFooterAction", () => {
-  it("omits Join Game when the Friendly roster is shown", () => {
-    assert.equal(showsGameCardFooterAction("join", true), false);
-  });
-
-  it("keeps Join Game when there is no roster to join from", () => {
-    assert.equal(showsGameCardFooterAction("join", false), true);
-  });
-
-  it("keeps Join waitlist, Register, and Details with a roster", () => {
-    assert.equal(showsGameCardFooterAction("join_waitlist", true), true);
-    assert.equal(showsGameCardFooterAction("register", true), true);
-    assert.equal(showsGameCardFooterAction("view", true), true);
-  });
-});
-
-const occupant = { name: "Ada" };
-
-describe("showsGameCardPartnerFooter", () => {
-  it("shows Join with a partner when primary action is join and a side is fully vacant", () => {
-    assert.equal(
-      showsGameCardPartnerFooter("join", [
-        { left: occupant, right: occupant },
-        { left: null, right: null },
-      ]),
-      true,
-    );
-  });
-
-  it("hides when sides are only half-full", () => {
-    assert.equal(
-      showsGameCardPartnerFooter("join", [
-        { left: occupant, right: null },
-        { left: null, right: occupant },
-      ]),
-      false,
-    );
-  });
-
-  it("hides when there is no roster", () => {
-    assert.equal(showsGameCardPartnerFooter("join", undefined), false);
-    assert.equal(showsGameCardPartnerFooter("join", []), false);
-  });
-
-  it("hides for waitlist, view, and register even with a vacant side", () => {
-    const vacant = [
-      { left: occupant, right: occupant },
-      { left: null, right: null },
-    ];
-    assert.equal(showsGameCardPartnerFooter("join_waitlist", vacant), false);
-    assert.equal(showsGameCardPartnerFooter("view", vacant), false);
-    assert.equal(showsGameCardPartnerFooter("register", vacant), false);
   });
 });

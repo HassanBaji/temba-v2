@@ -31,7 +31,7 @@ export function SeatPickerSheet({
   const locale = useLocale();
   const m = useMessages().mobileTournament.card;
   const sides =
-    game?.tournament?.joinSides.filter(
+    (game?.tournament?.joinSides ?? game?.sides)?.filter(
       (side) => side.left == null || side.right == null,
     ) ?? [];
 
@@ -47,7 +47,7 @@ export function SeatPickerSheet({
               <View key={side.sideIndex} style={{ gap: 6 }}>
                 <Text size="meta" tone="muted">
                   {formatGameSideLabel(
-                    "friendly_tournament",
+                    game?.format ?? "",
                     side.sideIndex,
                     locale,
                   )}

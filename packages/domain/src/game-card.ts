@@ -3,12 +3,10 @@ import { messagesFor } from "@repo/i18n/messages";
 
 import { formatGameClock } from "./format-game-start";
 import { friendlyGameVacantSeatLabel } from "./friendly-game-players";
-import { offersPartnerJoin } from "./friendly-game-partner";
 import { formatGameSideLabel } from "./game-side-label";
 import {
   gameSummaryPrimaryAction,
   showsFriendlyRoster,
-  showsGameCardPartnerFooter,
   type GameSummaryCta,
   type GameSummaryCtaInput,
 } from "./game-summary-cta";
@@ -152,16 +150,15 @@ type HubCardGame = GameSummaryCtaInput & {
 };
 
 /**
- * What a My Games card offers: the primary action, the roster it shows,
- * whether it offers Join with a partner, and whether it carries the CHALLENGE
- * marker. A Challenge Game only opens: nobody joins it from a card.
+ * What a My Games card offers: the primary action, the roster it shows, and
+ * whether it carries the CHALLENGE marker. A Challenge Game only opens: nobody
+ * joins it from a card.
  */
 export function hubGameCardPlan<T extends HubCardGame>(
   game: T,
 ): {
   primaryAction: GameSummaryCta;
   rosterSides: T["sides"] | undefined;
-  showPartnerJoin: boolean;
   challenge: boolean;
 } {
   const challenge = game.challenge === true;
@@ -171,16 +168,7 @@ export function hubGameCardPlan<T extends HubCardGame>(
     (showsFriendlyRoster(game.format, game.registrationMode) || game.matchId)
       ? game.sides
       : undefined;
-  const showPartnerJoin =
-    !challenge &&
-    showsGameCardPartnerFooter(primaryAction, rosterSides) &&
-    offersPartnerJoin({
-      canRegister: game.canRegister,
-      format: game.format,
-      registrationMode: game.registrationMode,
-      sides: game.sides,
-    });
-  return { primaryAction, rosterSides, showPartnerJoin, challenge };
+  return { primaryAction, rosterSides, challenge };
 }
 
 export type HubWaitlistJoinCall = "register" | "registerSeat";

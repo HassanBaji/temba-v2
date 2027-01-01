@@ -27,12 +27,10 @@ import {
   groupGamePlayersNeeded,
   groupGamesEmptyLine,
 } from "@repo/domain/group-empty-states";
-import { offersPartnerJoin } from "@repo/domain/friendly-game-partner";
 import {
   gameSummaryPrimaryAction,
   gameViewerStatus,
   showsFriendlyRoster,
-  showsGameCardPartnerFooter,
 } from "@repo/domain/game-summary-cta";
 import { cardFrame } from "~/lib/page-layout";
 import { cn } from "~/lib/utils";
@@ -312,14 +310,6 @@ export function GroupGamesTab({
               )
                 ? game.sides
                 : undefined;
-              const showPartnerJoin =
-                showsGameCardPartnerFooter(primaryAction, rosterSides) &&
-                offersPartnerJoin({
-                  canRegister: game.canRegister,
-                  format: game.format,
-                  registrationMode: game.registrationMode,
-                  sides: game.sides,
-                });
 
               return (
                 <GameSummaryCard
@@ -346,7 +336,6 @@ export function GroupGamesTab({
                   viewerStatus={gameViewerStatus(game)}
                   actionPending={pendingGameId === game.id}
                   href={`/dashboard/games/${game.id}`}
-                  showPartnerJoin={showPartnerJoin}
                   rated={game.rated}
                   ratingScope={game.ratingScope}
                   genderTag={game.genderTag}

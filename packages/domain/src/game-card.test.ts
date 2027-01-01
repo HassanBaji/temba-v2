@@ -241,7 +241,6 @@ describe("hubGameCardPlan", () => {
     const plan = hubGameCardPlan({ ...row, sport: "football" });
     assert.equal(plan.primaryAction, "register");
     assert.equal(plan.rosterSides, undefined);
-    assert.equal(plan.showPartnerJoin, false);
   });
 
   it("keeps the seat roster on a padel Game", () => {
@@ -255,6 +254,5 @@ describe("hubGameCardPlan", () => {
     const plan = hubGameCardPlan({ ...row, sport: "padel", challenge: true });
     assert.equal(plan.challenge, true);
     assert.equal(plan.primaryAction, "view");
-    assert.equal(plan.showPartnerJoin, false);
   });
 });

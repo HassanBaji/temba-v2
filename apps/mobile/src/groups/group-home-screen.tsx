@@ -499,6 +499,7 @@ export function GroupHomeScreen({ groupId }: { groupId: string }) {
           onOpen: (gameId) => router.push(gamePath(gameId)),
           onJoinSeat: (gameId, sideIndex, position) =>
             joinGame(seatJoinRequest(gameId, sideIndex, position)),
+          onPickSeat: setPickerGame,
           onJoinWaitlist: (game) => joinGame(waitlistJoinRequest(game)),
           onRegister: (gameId) => joinGame(registerRequest(gameId)),
         }}

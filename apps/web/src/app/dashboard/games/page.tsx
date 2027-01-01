@@ -251,8 +251,7 @@ function GamesHubTabPanel({
             />
           );
         }
-        const { primaryAction, rosterSides, showPartnerJoin, challenge } =
-          hubGameCardPlan(game);
+        const { primaryAction, rosterSides, challenge } = hubGameCardPlan(game);
         return (
           <GameSummaryCard
             key={game.matchId ?? game.id}
@@ -279,7 +278,6 @@ function GamesHubTabPanel({
             viewerStatus={gameViewerStatus(game)}
             actionPending={pendingGameId === game.id}
             href={`/dashboard/games/${game.id}`}
-            showPartnerJoin={showPartnerJoin}
             roundLabel={poolRoundLabel(
               game.roundNumber,
               game.roundCount,

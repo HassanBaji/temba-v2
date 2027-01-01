@@ -17,8 +17,8 @@ import { cn } from "~/lib/utils";
 const OPEN_SEAT_SIZE = {
   md: "size-10 rounded-full",
   lg: "size-[42px] rounded-full",
-  /** The hub card roster chip: full column width, 46px tall. */
-  chip: "h-[46px] w-full rounded-lg",
+  /** The Game card's seat list. */
+  mark: "size-7 rounded-sm",
 } as const;
 
 export type OpenSeatSize = keyof typeof OPEN_SEAT_SIZE;

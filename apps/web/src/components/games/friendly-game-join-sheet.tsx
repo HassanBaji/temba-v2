@@ -770,7 +770,6 @@ export function FriendlyGameJoinSheet({
   isOrganizer,
   levelMinTenths,
   levelMaxTenths,
-  startAtPartner = false,
   initialSeat = null,
   poolCount,
   tournamentShape,
@@ -803,7 +802,6 @@ export function FriendlyGameJoinSheet({
   isOrganizer?: boolean;
   levelMinTenths?: number | null;
   levelMaxTenths?: number | null;
-  startAtPartner?: boolean;
   initialSeat?: FriendlyGameJoinSeat | null;
   poolCount?: number | null;
   tournamentShape?: string | null;
@@ -930,8 +928,7 @@ export function FriendlyGameJoinSheet({
             partnerRequired,
           })
         : null;
-      const openPartner =
-        tournamentOpening === "partner" || (startAtPartner && offer);
+      const openPartner = tournamentOpening === "partner";
       setOpenedAtPartner(openPartner);
       setStep(
         openPartner

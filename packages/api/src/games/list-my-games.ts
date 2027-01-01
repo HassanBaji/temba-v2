@@ -22,6 +22,7 @@ import {
 } from "#src/games/helpers/hub-list";
 import { americanoDayFinished } from "#src/games/americano-matches";
 import { hubGameMayBeLive } from "#src/games/helpers/hub-may-be-live";
+import { withSeatLevels } from "#src/games/helpers/hub-seat-levels";
 import type { HubListRow } from "#src/games/utils";
 import { filterAndSortMyGamesHubGames } from "#src/home/upcoming-games";
 
@@ -147,7 +148,7 @@ export async function listMyGamesHubRows(
     userId,
   );
   const byId = new Map(filtered.map((row) => [row.id, row]));
-  return sortExpandedHubListRows(
+  const listedRows = sortExpandedHubListRows(
     hubRows.flatMap((row) => {
       const source = byId.get(row.id);
       if (!source || (options.groupTournaments && row.myTournament)) {
@@ -156,4 +157,5 @@ export async function listMyGamesHubRows(
       return expandDrawnTournamentHubRows(source, row, viewer);
     }),
   );
+  return withSeatLevels(database, listedRows);
 }

@@ -142,8 +142,7 @@ export function RushGameList({
             />
           );
         }
-        const { primaryAction, rosterSides, showPartnerJoin, challenge } =
-          hubGameCardPlan(game);
+        const { primaryAction, rosterSides, challenge } = hubGameCardPlan(game);
         return (
           <GameSummaryCard
             key={game.matchId ?? game.id}
@@ -170,7 +169,6 @@ export function RushGameList({
             viewerStatus={gameViewerStatus(game)}
             actionPending={pendingGameId === game.id}
             href={gameHomeHref(game.id)}
-            showPartnerJoin={showPartnerJoin}
             roundLabel={poolRoundLabel(
               game.roundNumber,
               game.roundCount,

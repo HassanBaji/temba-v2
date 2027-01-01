@@ -28,8 +28,6 @@ export const mobileTournament = {
     accessibleName: (title: string, day: string, time: string) =>
       `${title}، ${day} ${time}`,
     playersSr: (occupancy: string) => `${occupancy} من اللاعبين`,
-    joinLeft: "انضم يسارًا",
-    joinRight: "انضم يمينًا",
     openSeat: "مكان شاغر",
     openTeam: "فريق شاغر",
     vs: "ضد",

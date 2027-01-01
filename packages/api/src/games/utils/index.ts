@@ -13,6 +13,7 @@ import type {
   HubGameSeries,
   MyTournament,
 } from "@repo/domain/hub-game-row";
+import type { LevelBand } from "@repo/domain/level-bands";
 import type { Sport } from "@repo/domain/sport";
 import type { GameRatingScope } from "@repo/domain/game-rating-scope";
 import type { GameGenderTag } from "@repo/domain/game-gender-tag";
@@ -28,6 +29,7 @@ export type HubListSideOccupant = {
   image: string | null;
   isViewer: boolean;
   eitherSide?: boolean;
+  levelBand?: LevelBand | null;
 };
 
 export type HubListSide = {

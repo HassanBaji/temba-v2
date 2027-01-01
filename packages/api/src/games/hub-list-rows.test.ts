@@ -10,6 +10,7 @@ import {
   groupMembers,
   groups,
   matches,
+  ratings,
   user,
   venues,
 } from "@repo/db/schema";
@@ -21,6 +22,7 @@ import { createPgliteDb, type TestDatabase } from "@repo/db/testing";
 const NOW = new Date("2026-08-31T16:00:00.000Z");
 const WINDOW_START = new Date("2026-09-01T18:00:00.000Z");
 const WINDOW_END = new Date("2026-09-01T20:00:00.000Z");
+const RATING = { mu: 1500, phi: 100, sigma: 0.06 };
 
 async function insertUser(
   database: TestDatabase,
@@ -280,6 +282,44 @@ describe("My Games hub rows", () => {
         isViewer: false,
       });
       expect(row?.sides[0]?.left && row.sides[0].right).toBeTruthy();
+    } finally {
+      await close();
+    }
+  });
+
+  it("carries each seated player's padel Level band, null without a Rating", async () => {
+    const { db, close } = await createPgliteDb();
+    try {
+      const viewer = await insertUser(db, "seat-level@example.com");
+      const partner = await insertUser(db, "seat-unrated@example.com");
+      const venue = await insertVenue(db);
+      const created = await insertGame(db, {
+        createdBy: viewer.id,
+        venueId: venue.id,
+        windowStart: new Date(Date.now() + 60 * 60 * 1000),
+        windowEnd: new Date(Date.now() + 24 * 60 * 60 * 1000),
+      });
+      await db.insert(ratings).values([
+        { ...RATING, userId: viewer.id, sport: "padel", levelBand: "C1" },
+        { ...RATING, userId: viewer.id, sport: "football", levelBand: "A" },
+        { ...RATING, userId: partner.id, sport: "football", levelBand: "A" },
+      ]);
+      for (const [userId, position] of [
+        [viewer.id, "left"],
+        [partner.id, "right"],
+      ] as const) {
+        const seated = await admit(db, {
+          game: created,
+          door: "register",
+          party: { kind: "user", userId, seat: { sideIndex: 1, position } },
+        });
+        expect(seated).toMatchObject({ ok: true });
+      }
+
+      const rows = await listMyGamesHubRows(db, viewer.id, NOW);
+      const side = rows.find((item) => item.id === created.id)?.sides[0];
+      expect(side?.left?.levelBand).toBe("C1");
+      expect(side?.right?.levelBand).toBeNull();
     } finally {
       await close();
     }

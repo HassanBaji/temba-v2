@@ -74,6 +74,7 @@ import {
   viewerHubContext,
   type HubQueryRow,
 } from "#src/games/helpers/hub-list";
+import { withSeatLevels } from "#src/games/helpers/hub-seat-levels";
 import {
   americanoTable,
   americanoWinners,
@@ -1172,11 +1173,14 @@ export async function groupById(
       now,
     ),
   );
-  const upcomingGames = await applyViewerLevelRangeToHubRows(
+  const upcomingGames = await withSeatLevels(
     database,
-    upcomingRows.map((row) => toHubListRow(row, viewer, now)),
-    upcomingRows,
-    args.userId,
+    await applyViewerLevelRangeToHubRows(
+      database,
+      upcomingRows.map((row) => toHubListRow(row, viewer, now)),
+      upcomingRows,
+      args.userId,
+    ),
   );
 
   const pastGames = groupGameRows

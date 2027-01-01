@@ -26,8 +26,6 @@ export const mobileTournament = {
     accessibleName: (title: string, day: string, time: string) =>
       `${title}, ${day} ${time}`,
     playersSr: (occupancy: string) => `${occupancy} players`,
-    joinLeft: "Join Left",
-    joinRight: "Join Right",
     openSeat: "Open seat",
     openTeam: "Open team",
     vs: "vs",

@@ -268,7 +268,7 @@ export const webGame = {
     saveScore: "احفظ النتيجة",
   },
   summary: {
-    joinPosition: (position: string) => `انضم (${position})`,
+    openSeat: "مكان شاغر",
     untitledGame: "مباراة بلا اسم",
     linkLabel: (title: string, day: string, time: string, meridiem: string) =>
       `${title}، ${day} ${time} ${meridiem}`,
