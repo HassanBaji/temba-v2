@@ -6,6 +6,7 @@ import {
   dashboardOnboardingRedirect,
   PATHNAME_HEADER,
 } from "~/lib/dashboard-onboarding-gate";
+import { SuspendedScreen } from "~/components/auth/suspended-screen";
 import { RequestAnswersProvider } from "~/components/requests/request-answers-provider";
 import { SportContextProvider } from "~/components/sport-context/sport-context-provider";
 import { StoredLocaleSync } from "~/components/stored-locale-sync";
@@ -33,9 +34,14 @@ export default async function DashboardLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   const requestHeaders = await headers();
+  const state = await loadCallerOnboardingState();
+  if (state.suspended) {
+    return <SuspendedScreen />;
+  }
+
   const target = dashboardOnboardingRedirect({
     pathname: requestHeaders.get(PATHNAME_HEADER),
-    state: await loadCallerOnboardingState(),
+    state,
     designPreviewExempt: process.env.NODE_ENV === "development",
   });
 

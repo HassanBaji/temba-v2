@@ -21,6 +21,7 @@ import { handle as expireChallenge } from "#src/jobs/handlers/challenge.expire";
 import { recordJobs } from "#src/jobs/job-sink.test-support";
 import { challengeExpireJobKey } from "#src/jobs/specs";
 import { createCaller } from "#src/root";
+import { NO_ACCOUNT_DB } from "#src/test/account-stub.test-support";
 import { createTRPCContext } from "#src/trpc";
 
 import { postChallenge } from "./post";
@@ -597,7 +598,7 @@ function callerFor(
 ) {
   return createCaller(() =>
     createTRPCContext({
-      db: {} as Parameters<typeof createTRPCContext>[0]["db"],
+      db: NO_ACCOUNT_DB,
       userId: "user_clerk",
       getPublicMetadata: async () => metadata,
       headers: new Headers(),

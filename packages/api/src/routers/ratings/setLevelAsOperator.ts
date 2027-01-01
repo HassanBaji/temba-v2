@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import { user } from "@repo/db";
 
+import { recordAdminAction } from "#src/admin/audit";
 import { resolveAppUser } from "#src/auth/resolve-app-user";
 import { type db } from "#src/db";
 import { notify } from "#src/notifications/notify";
@@ -44,6 +45,8 @@ export async function setLevelAsOperator(
     ovr?: number | null;
     reason?: LevelOverrideReason | null;
     note?: string | null;
+    /** An Admin's call: why, for the Admin audit log alone. The player sees `reason`. */
+    adminReason?: string;
     locale?: Locale;
   },
 ) {
@@ -81,6 +84,21 @@ export async function setLevelAsOperator(
       excludeUserIds: [args.operatorUserId],
       actorUserId: args.operatorUserId,
       levelOverrideId: result.overrideId,
+    });
+    await recordAdminAction(tx, {
+      actor: {
+        userId: args.operatorUserId,
+        role: args.adminReason ? "system" : "operator",
+      },
+      action: "rating_set",
+      target: { type: "player", id: target.id },
+      before: { sport: args.sport, rating: result.before },
+      after: {
+        sport: args.sport,
+        rating: result.level.ovr ?? result.level.level,
+        shownReason: reason,
+      },
+      reason: args.adminReason,
     });
     return result;
   });

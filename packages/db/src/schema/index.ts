@@ -76,3 +76,7 @@ export * from "./group-join-requests";
 export * from "./group-link-requests";
 export * from "./coaching-session-players";
 export * from "./notifications";
+export * from "./activity-events";
+export * from "./admin-audit-log";
+export * from "./match-score-entries";
+export * from "./user-active-days";

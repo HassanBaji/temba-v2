@@ -7,6 +7,7 @@ import {
   boolean,
   uuid,
   varchar,
+  index,
   integer,
   uniqueIndex,
   check,
@@ -151,6 +152,8 @@ export const user = pgTable(
      */
     deletedAt: timestamp("deleted_at"),
     deletedClerkId: text("deleted_clerk_id"),
+    /** A Suspended player: an Admin shut the account out of every signed-in door (ADR-0130). */
+    suspendedAt: timestamp("suspended_at"),
     createdAt: timestamp("created_at")
       .$defaultFn(() => /* @__PURE__ */ new Date())
       .notNull(),
@@ -159,6 +162,7 @@ export const user = pgTable(
       .notNull(),
   },
   (table) => ({
+    createdAtIdx: index("user_created_at_idx").on(table.createdAt),
     clerkIdIdx: uniqueIndex("user_clerk_id_idx").on(table.clerkId),
     deletedClerkIdIdx: uniqueIndex("user_deleted_clerk_id_idx").on(
       table.deletedClerkId,

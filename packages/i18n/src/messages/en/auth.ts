@@ -18,6 +18,10 @@ export const auth = {
   },
   /** Stored as the name of a User whose Clerk account was deleted. */
   deletedAccountName: "Deleted player",
+  suspended: {
+    title: "Your account is suspended",
+    body: "You keep your Games, Groups and history. Contact Temba to have your account restored.",
+  },
   country: {
     bh: "Bahrain",
     kw: "Kuwait",
@@ -34,6 +38,8 @@ export const auth = {
       other: "Resend code, available in {n} seconds",
     }),
   errors: {
+    accountSuspended:
+      "Your account is suspended. Contact Temba to have it restored.",
     levelSetterOnly: "Only Level setters can set a Level",
     operatorOnly: "Only Operators can do this",
   },

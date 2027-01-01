@@ -12,6 +12,7 @@ type Equal<A, B> =
 type AssertTrue<T extends true> = T;
 
 type ExpectedTopLevel =
+  | "admin"
   | "bookings"
   | "challengeRequests"
   | "challenges"
@@ -27,6 +28,34 @@ type ExpectedTopLevel =
   | "series"
   | "teams"
   | "users"
+  | "venues";
+
+type ExpectedAdmin =
+  | "activity"
+  | "auditLog"
+  | "correctScore"
+  | "exportCsv"
+  | "game"
+  | "games"
+  | "group"
+  | "groups"
+  | "inactivePlayers"
+  | "me"
+  | "overview"
+  | "player"
+  | "playerRatingHistory"
+  | "players"
+  | "retention"
+  | "revealPhone"
+  | "search"
+  | "setClosedWithoutScore"
+  | "setGroupVerified"
+  | "setRating"
+  | "setSuspended"
+  | "socials"
+  | "team"
+  | "teams"
+  | "venue"
   | "venues";
 
 type ExpectedBookings =
@@ -421,6 +450,7 @@ type ExpectedLiveBoards =
   | "update";
 
 type _TopLevel = AssertTrue<Equal<keyof RouterInputs, ExpectedTopLevel>>;
+type _Admin = AssertTrue<Equal<keyof RouterInputs["admin"], ExpectedAdmin>>;
 type _Bookings = AssertTrue<
   Equal<keyof RouterInputs["bookings"], ExpectedBookings>
 >;
@@ -455,6 +485,7 @@ type _Users = AssertTrue<Equal<keyof RouterInputs["users"], ExpectedUsers>>;
 type _Venues = AssertTrue<Equal<keyof RouterInputs["venues"], ExpectedVenues>>;
 
 export type AppRouterShapeChecks = [
+  _Admin,
   _Bookings,
   _TopLevel,
   _Challenges,

@@ -62,6 +62,7 @@ import {
   matchResultFullyConfirmed,
   recordMatchResultConfirmation,
 } from "#src/games/match-result-confirmations";
+import { recordScoreEntry } from "#src/games/record-score-entry";
 import {
   runMatchCompletionEffect,
   standUnconfirmedIfConfirmWindowClosed,
@@ -245,6 +246,7 @@ async function checkAndWriteScore(
         slot2GamesWon: args.slot2Goals,
       });
     }
+    await recordScoreEntry(tx, { matchId: match.id, userId: args.userId });
     await tx.delete(matchGoals).where(eq(matchGoals.matchId, match.id));
     const scored = args.scorers.filter((scorer) => scorer.goals > 0);
     if (scored.length > 0) {

@@ -8,7 +8,7 @@ import {
   unique,
   varchar,
 } from "drizzle-orm/pg-core";
-import { relations } from "drizzle-orm";
+import { relations, sql } from "drizzle-orm";
 import { user } from "./user";
 import { games } from "./games";
 import { groups } from "./groups";
@@ -92,6 +92,9 @@ export const groupJoinRequests = pgTable(
       table.userId,
     ),
     userIdx: index("group_join_requests_user_id_idx").on(table.userId),
+    pendingIdx: index("group_join_requests_pending_created_at_idx")
+      .on(table.createdAt)
+      .where(sql`${table.status} = 'pending'`),
   }),
 );
 

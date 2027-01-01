@@ -311,6 +311,11 @@ export async function applyLevelOverride(
 
     return {
       overrideId: override.id,
+      before: existing
+        ? sport === GroupSportEnum.FOOTBALL
+          ? formatOvr(ovrFromMu(existing.mu))
+          : formatLevel(levelFromMu(existing.mu))
+        : null,
       level: {
         level: formatLevel(levelFromMu(after.mu)),
         ovr:

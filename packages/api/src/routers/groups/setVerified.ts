@@ -6,6 +6,7 @@ import { groups, type DbClient } from "@repo/db";
 import { messagesFor } from "@repo/i18n/messages";
 import { DEFAULT_LOCALE, type Locale } from "@repo/i18n/locale";
 
+import { recordAdminAction } from "#src/admin/audit";
 import { resolveAppUser } from "#src/auth/resolve-app-user";
 import { operatorProcedure } from "#src/trpc";
 
@@ -35,13 +36,22 @@ export async function setVerified(
   }
 
   const verifiedAt = args.verified ? new Date() : null;
-  await database
-    .update(groups)
-    .set({
-      verifiedAt,
-      verifiedBy: args.verified ? args.operatorUserId : null,
-    })
-    .where(eq(groups.id, group.id));
+  await database.transaction(async (tx) => {
+    await tx
+      .update(groups)
+      .set({
+        verifiedAt,
+        verifiedBy: args.verified ? args.operatorUserId : null,
+      })
+      .where(eq(groups.id, group.id));
+    await recordAdminAction(tx, {
+      actor: { userId: args.operatorUserId, role: "operator" },
+      action: args.verified ? "group_verified" : "group_unverified",
+      target: { type: "group", id: group.id },
+      before: { verified: !args.verified },
+      after: { verified: args.verified },
+    });
+  });
 
   return { id: group.id, verifiedAt };
 }

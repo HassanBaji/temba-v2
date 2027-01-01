@@ -13,6 +13,9 @@ import { initTRPC, TRPCError } from "@trpc/server";
 import superjson from "superjson";
 import { ZodError } from "zod";
 
+import { noteAppOpened } from "#src/activity/note-app-opened";
+import { loadAccount, SuspendedAccountError } from "#src/auth/account";
+import { requireAdmin } from "#src/auth/require-admin";
 import { requireLevelSetter } from "#src/auth/require-level-setter";
 import { requireOperator } from "#src/auth/require-operator";
 import { type db } from "#src/db";
@@ -41,7 +44,14 @@ export type TRPCContextHost = {
   locale: Locale;
 };
 
-export const createTRPCContext = (host: TRPCContextHost) => ({ ...host });
+export const createTRPCContext = (host: TRPCContextHost) => {
+  let account: ReturnType<typeof loadAccount> | undefined;
+  return {
+    ...host,
+    /** The caller's `user` row id and suspension, read once per request. */
+    getAccount: () => (account ??= loadAccount(host.db, host.userId)),
+  };
+};
 
 export function requestLocale(headers: Headers): Locale {
   return pickLocale(headers.get("accept-language"));
@@ -77,6 +87,7 @@ const t = initTRPC.context<typeof createTRPCContext>().create({
         ...data,
         zodError:
           error.cause instanceof ZodError ? error.cause.flatten() : null,
+        suspended: error.cause instanceof SuspendedAccountError,
       },
     };
   },
@@ -153,20 +164,35 @@ export const publicProcedure = baseProcedure;
  * Protected (authenticated) procedure
  *
  * If you want a query or mutation to ONLY be accessible to logged in users, use this. It verifies
- * the session is valid and guarantees `ctx.userId` is not null.
+ * the session is valid and guarantees `ctx.userId` is not null. A Suspended player is refused here,
+ * so every signed-in door refuses them (ADR-0130), and the first call of the day records that the
+ * player opened Temba (ADR-0131).
  *
  * @see https://trpc.io/docs/procedures
  */
-export const protectedProcedure = baseProcedure.use(({ ctx, next }) => {
-  if (!ctx.userId) {
-    throw new TRPCError({ code: "UNAUTHORIZED" });
-  }
-  return next({
-    ctx: {
-      userId: ctx.userId,
-    },
-  });
-});
+export const protectedProcedure = baseProcedure.use(
+  async ({ ctx, next, path }) => {
+    if (!ctx.userId) {
+      throw new TRPCError({ code: "UNAUTHORIZED" });
+    }
+    const account = await ctx.getAccount();
+    if (account?.suspendedAt) {
+      throw new TRPCError({
+        code: "FORBIDDEN",
+        message: messagesFor(ctx.locale).auth.errors.accountSuspended,
+        cause: new SuspendedAccountError(),
+      });
+    }
+    if (account && !path.startsWith("admin.")) {
+      await noteAppOpened(ctx.db, account.id);
+    }
+    return next({
+      ctx: {
+        userId: ctx.userId,
+      },
+    });
+  },
+);
 
 /**
  * Operator procedure
@@ -189,5 +215,21 @@ export const levelSetterProcedure = protectedProcedure.use(
   async ({ ctx, next }) => {
     await requireLevelSetter(ctx, ctx.locale);
     return next();
+  },
+);
+
+/**
+ * Admin procedure: every read of the admin dashboard.
+ *
+ * Clerk `publicMetadata.admin` is `"system"` or `"support"` (ADR-0130). An Operator is not an Admin.
+ */
+export const adminProcedure = protectedProcedure.use(async ({ ctx, next }) => {
+  return next({ ctx: { admin: await requireAdmin(ctx) } });
+});
+
+/** System admin procedure: every admin action, and the phone number reveal. */
+export const systemAdminProcedure = protectedProcedure.use(
+  async ({ ctx, next }) => {
+    return next({ ctx: { admin: await requireAdmin(ctx, "system") } });
   },
 );

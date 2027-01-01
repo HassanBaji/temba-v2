@@ -4,6 +4,8 @@ import type { PgColumn } from "drizzle-orm/pg-core";
 
 import {
   account,
+  activityEvents,
+  adminAuditLog,
   bookingPayments,
   bookings,
   challengeProposals,
@@ -54,6 +56,7 @@ import {
   matchDisputes,
   matchResultConfirmations,
   matchScoreChanges,
+  matchScoreEntries,
   matchVerifierStamps,
   notifications,
   performanceRatingResults,
@@ -67,6 +70,7 @@ import {
   teamMembers,
   teams,
   user,
+  userActiveDays,
   userMerges,
   venueClosures,
   venueManagers,
@@ -96,6 +100,7 @@ type UniqueUserReference = {
 };
 
 const uniqueUserReferences: UniqueUserReference[] = [
+  { column: userActiveDays.userId, sameKeys: [userActiveDays.day] },
   { column: gamePlayers.userId, sameKeys: [gamePlayers.gameId] },
   { column: gameWaitlist.userId, sameKeys: [gameWaitlist.gameId] },
   { column: groupMembers.userId, sameKeys: [groupMembers.groupId] },
@@ -196,6 +201,8 @@ const groupTierUserReferences: PgColumn[] = [
 ];
 
 const plainUserReferences: PgColumn[] = [
+  activityEvents.userId,
+  adminAuditLog.actorUserId,
   account.userId,
   session.userId,
   user.addedByUserId,
@@ -251,6 +258,7 @@ const plainUserReferences: PgColumn[] = [
   matchDisputes.raisedByUserId,
   matchDisputes.decidedByUserId,
   matchScoreChanges.changedByUserId,
+  matchScoreEntries.enteredByUserId,
   levelDisputes.raisedByUserId,
   levelDisputes.decidedByUserId,
   venueClosures.createdByUserId,
@@ -718,6 +726,16 @@ async function seatAndMembershipCounts(tx: DbTx, ids: MergeIds) {
   };
 }
 
+/**
+ * Keeps the activity log quiet while rows move between two records of one
+ * person, so a dropped duplicate seat does not read as leaving a Game.
+ */
+async function skipActivity(tx: DbTx, skip: boolean) {
+  await tx.execute(
+    sql`select set_config('temba.skip_activity', ${skip ? "on" : "off"}, true)`,
+  );
+}
+
 async function dropWaitlistForSeatedGames(tx: DbTx, userId: string) {
   await tx
     .delete(gameWaitlist)
@@ -774,6 +792,7 @@ export async function mergeIntoAccount(
       return null;
     }
 
+    await skipActivity(tx, true);
     const counts = await seatAndMembershipCounts(tx, ids);
     const ratingKeptBySport = await resolveRatings(tx, ids);
     await resolveGroupRatings(tx, ids);
@@ -816,6 +835,8 @@ export async function mergeIntoAccount(
         summary,
       })
       .returning();
+
+    await skipActivity(tx, false);
 
     await notifyHistoryLinked(tx, {
       userId: ids.survivorUserId,

@@ -25,6 +25,7 @@ export async function listScoreReminders(
     database,
     and(
       isNull(games.cancelledAt),
+      isNull(games.playedWithoutScoreAt),
       ne(games.format, "americano"),
       lte(games.windowEnd, now),
       inArray(

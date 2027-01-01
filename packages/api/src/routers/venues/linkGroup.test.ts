@@ -12,6 +12,7 @@ import { createPgliteDb, type TestDatabase } from "@repo/db/testing";
 
 import { groupIsVerified } from "#src/groups/group-is-verified";
 import { createCaller } from "#src/root";
+import { NO_ACCOUNT_DB } from "#src/test/account-stub.test-support";
 import { createTRPCContext } from "#src/trpc";
 import { linkGroup } from "#src/routers/venues/linkGroup";
 import { searchGroupsToLink } from "#src/routers/venues/searchGroupsToLink";
@@ -88,7 +89,7 @@ async function readGroup(database: TestDatabase, groupId: string) {
 function callerFor(metadata: Record<string, unknown> | undefined) {
   return createCaller(() =>
     createTRPCContext({
-      db: {} as Parameters<typeof createTRPCContext>[0]["db"],
+      db: NO_ACCOUNT_DB,
       userId: "user_clerk",
       getPublicMetadata: async () => metadata,
       headers: new Headers(),

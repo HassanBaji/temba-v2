@@ -20,6 +20,8 @@ export type DashboardOnboardingState = {
    * not landed. The only thing that still keeps a User off `/dashboard`.
    */
   provisioning: boolean;
+  /** An Admin suspended the account: nothing behind the sign-in answers (ADR-0130). */
+  suspended?: boolean;
 };
 
 /**

@@ -1,10 +1,20 @@
 import "server-only";
 
 import { auth } from "@clerk/nextjs/server";
+import { TRPCClientError } from "@trpc/client";
 import { cache } from "react";
+
+import { type AppRouter } from "@repo/api/types";
 
 import { type DashboardOnboardingState } from "~/lib/dashboard-onboarding-gate";
 import { createApiClient } from "~/trpc/api-client";
+
+function isSuspendedError(error: unknown) {
+  return (
+    error instanceof TRPCClientError &&
+    (error as TRPCClientError<AppRouter>).data?.suspended === true
+  );
+}
 
 /**
  * Whether the caller's `user` row exists yet, for the dashboard gate.
@@ -26,8 +36,14 @@ export const loadCallerOnboardingState = cache(
     }
 
     const api = await createApiClient({ signedIn: true });
-    const state = await api.users.onboardingState.query();
-
-    return { provisioning: state.provisioning };
+    try {
+      const state = await api.users.onboardingState.query();
+      return { provisioning: state.provisioning };
+    } catch (error) {
+      if (isSuspendedError(error)) {
+        return { provisioning: false, suspended: true };
+      }
+      throw error;
+    }
   },
 );

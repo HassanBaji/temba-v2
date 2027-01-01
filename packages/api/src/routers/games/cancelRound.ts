@@ -37,6 +37,7 @@ import { wrongScoreReversalEligibility } from "#src/games/wrong-score-reversal";
 import { removeJob } from "#src/jobs/enqueue";
 import { scoreStandsJobKey } from "#src/jobs/specs";
 import { notifyIfGameFinished } from "#src/notifications/notify-game-finished";
+import { recordScoreEntry } from "#src/games/record-score-entry";
 import { reportWrongScore } from "#src/routers/games/reportWrongScore";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -161,6 +162,10 @@ async function voidRound(
       });
     }
     await tx.delete(matchSets).where(eq(matchSets.matchId, row.id));
+    await recordScoreEntry(tx, {
+      matchId: row.id,
+      userId: args.organizerUserId,
+    });
     await clearMatchResultConfirmations(tx, row.id);
     await removeJob(tx, scoreStandsJobKey(row.id));
     await tx

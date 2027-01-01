@@ -17,6 +17,7 @@ import { notificationCopy } from "@repo/domain/notification-copy";
 import { messagesFor } from "@repo/i18n/messages";
 
 import { createCaller } from "#src/root";
+import { NO_ACCOUNT_DB } from "#src/test/account-stub.test-support";
 import { createTRPCContext } from "#src/trpc";
 import { listNotifications } from "#src/routers/notifications/list";
 
@@ -115,7 +116,7 @@ async function ovrOf(db: TestDatabase, userId: string) {
 function callerFor(metadata: Record<string, unknown> | undefined) {
   return createCaller(() =>
     createTRPCContext({
-      db: {} as Parameters<typeof createTRPCContext>[0]["db"],
+      db: NO_ACCOUNT_DB,
       userId: "user_clerk",
       getPublicMetadata: async () => metadata,
       headers: new Headers(),

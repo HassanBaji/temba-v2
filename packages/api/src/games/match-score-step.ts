@@ -89,8 +89,8 @@ function sidesCanScore(row: HubQueryRow, sides: MatchSides) {
 /**
  * What a Match still asks of a User who played it: `enter` while it has no
  * score, `confirm` while the entered score waits on their side. Null for a
- * Match that is settled, was marked as not played, cannot be scored yet, or
- * that they did not play.
+ * Match that is settled, was marked as not played, cannot be scored yet, that
+ * they did not play, or whose Game an Admin closed as Played without a score.
  */
 export function matchScoreStep(
   row: HubQueryRow,
@@ -115,7 +115,7 @@ export function matchScoreStep(
     return null;
   }
   if (matchOutcome(match.sets).result === "none") {
-    return "enter";
+    return row.playedWithoutScoreAt ? null : "enter";
   }
   const confirmed = new Set(
     (match.confirmations ?? []).map((confirmation) => confirmation.userId),

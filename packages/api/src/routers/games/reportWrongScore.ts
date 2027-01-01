@@ -38,6 +38,7 @@ import {
 } from "#src/games/knockout-advance";
 import { clearMatchScoreChange } from "#src/games/confirmations-after-set-change";
 import { clearMatchVerifierStamp } from "#src/games/match-result-confirmations";
+import { recordScoreEntry } from "#src/games/record-score-entry";
 import { requireMatchOnGame } from "#src/games/require-match-on-game";
 import { suspendMvp } from "#src/marks/settle-mvp";
 import { notify } from "#src/notifications/notify";
@@ -277,6 +278,8 @@ export async function reportWrongScore(
     locale?: Locale;
     /** An Operator upholding a Match dispute, checked by that door. */
     asOperator?: boolean;
+    /** An Admin correcting the score, checked by that door. An open dispute is still superseded. */
+    asAdmin?: boolean;
   },
 ) {
   const locale = args.locale ?? DEFAULT_LOCALE;
@@ -287,7 +290,7 @@ export async function reportWrongScore(
     args.matchId,
     locale,
   );
-  if (!args.asOperator) {
+  if (!args.asOperator && !args.asAdmin) {
     await assertGameOrganizer(database, game, args.userId, locale);
   }
   // On a football Challenge Game the report also clears the Score, which
@@ -472,6 +475,7 @@ export async function reportWrongScore(
         .update(matchSets)
         .set({ slot1GamesWon: null, slot2GamesWon: null, updatedAt: now })
         .where(eq(matchSets.matchId, locked.id));
+      await recordScoreEntry(tx, { matchId: locked.id, userId: args.userId });
       await tx.delete(matchGoals).where(eq(matchGoals.matchId, locked.id));
       await tx
         .delete(matchLogLines)

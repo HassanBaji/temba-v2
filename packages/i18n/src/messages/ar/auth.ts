@@ -16,6 +16,10 @@ export const auth = {
     passwordPwned: "ظهرت كلمة المرور هذه في تسريب بيانات. اختر كلمة مرور أخرى.",
   },
   deletedAccountName: "لاعب محذوف",
+  suspended: {
+    title: "حسابك موقوف",
+    body: "تبقى مبارياتك ومجموعاتك وسجلّك كما هي. تواصل مع Temba لإعادة حسابك.",
+  },
   country: {
     bh: "البحرين",
     kw: "الكويت",
@@ -35,6 +39,8 @@ export const auth = {
       other: "إعادة إرسال الرمز، متاحة بعد {n} ثانية",
     }),
   errors: {
+    accountSuspended:
+      "حسابك موقوف. تواصل مع Temba لإعادته.",
     levelSetterOnly: "لا يحدد المستوى إلا المخوّلون بتحديده",
     operatorOnly: "هذا للمشغّلين فقط",
   },

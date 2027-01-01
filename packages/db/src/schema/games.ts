@@ -125,6 +125,8 @@ export const games = pgTable(
       .notNull()
       .references(() => user.id, { onDelete: "restrict" }),
     cancelledAt: timestamp("cancelled_at"),
+    /** Played without a score: an Admin closed an ended Game nobody has the score of (ADR-0130). A score entered later wins. */
+    playedWithoutScoreAt: timestamp("played_without_score_at"),
     registrationClosedAt: timestamp("registration_closed_at"),
     /** Set on a Challenge Game: the confirmed Challenge it came from. */
     challengeId: uuid("challenge_id").references(
@@ -145,6 +147,11 @@ export const games = pgTable(
       table.windowStart,
     ),
     createdByIdx: index("games_created_by_idx").on(table.createdBy),
+    windowStartIdx: index("games_window_start_idx").on(table.windowStart),
+    createdAtIdx: index("games_created_at_idx").on(table.createdAt),
+    cancelledAtIdx: index("games_cancelled_at_idx")
+      .on(table.cancelledAt)
+      .where(sql`${table.cancelledAt} is not null`),
     venueIdx: index("games_venue_id_idx").on(table.venueId),
     challengeIdx: index("games_challenge_id_idx").on(table.challengeId),
     sideSizeCheck: check(

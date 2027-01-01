@@ -6,6 +6,7 @@ import {
   GamePositionEnum,
   GameRegistrationModeEnum,
   MatchStatusEnum,
+  activityEvents,
   gamePlayers,
   gameTeamPlayers,
   gameTeams,
@@ -1331,6 +1332,37 @@ describe("mergeIntoAccount", () => {
         .sort();
 
       expect(handled).toEqual(inSchema);
+    } finally {
+      await close();
+    }
+  });
+
+  it("moves the activity log without writing a false leave", async () => {
+    const { db, close } = await createPgliteDb();
+    try {
+      const people = await seedPeople(db);
+      const gameId = await insertGame(db, people);
+      await db.insert(gamePlayers).values([
+        { gameId, userId: people.survivor.id },
+        { gameId, userId: people.unclaimed.id },
+      ]);
+      await mergeIntoAccount(db, {
+        survivorUserId: people.survivor.id,
+        mergedUserId: people.unclaimed.id,
+        phoneNumber: PHONE,
+      });
+      const events = await db
+        .select({ type: activityEvents.type, userId: activityEvents.userId })
+        .from(activityEvents)
+        .where(eq(activityEvents.gameId, gameId));
+      expect(events.map((event) => event.type).sort()).toEqual([
+        "game_created",
+        "game_joined",
+        "game_joined",
+      ]);
+      expect(
+        events.filter((event) => event.userId === people.survivor.id),
+      ).toHaveLength(2);
     } finally {
       await close();
     }

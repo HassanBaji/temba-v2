@@ -13,6 +13,7 @@ import { isGameOrganizer, requireGame } from "#src/games/access";
 import { assertMayWriteSets } from "#src/games/assert-may-write-sets";
 import { settleConfirmationsAfterSetChange } from "#src/games/confirmations-after-set-change";
 import { lockMatch } from "#src/games/lock-rows";
+import { recordScoreEntry } from "#src/games/record-score-entry";
 import { requireMatchOnGame } from "#src/games/require-match-on-game";
 
 type DbClient = typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -55,6 +56,7 @@ export async function removeSet(
         message: messagesFor(locale).game.errors.setNotFound,
       });
     }
+    await recordScoreEntry(tx, { matchId: locked.id, userId: args.userId });
     if (removed.slot1GamesWon != null || removed.slot2GamesWon != null) {
       await settleConfirmationsAfterSetChange(tx, {
         game,

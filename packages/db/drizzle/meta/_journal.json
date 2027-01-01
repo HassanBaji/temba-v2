@@ -1072,6 +1072,20 @@
       "when": 1798473483062,
       "tag": "0152_talented_firelord",
       "breakpoints": true
+    },
+    {
+      "idx": 153,
+      "version": "7",
+      "when": 1798814897585,
+      "tag": "0153_smiling_vargas",
+      "breakpoints": true
+    },
+    {
+      "idx": 154,
+      "version": "7",
+      "when": 1798814899399,
+      "tag": "0154_activity_log_triggers",
+      "breakpoints": true
     }
   ]
 }

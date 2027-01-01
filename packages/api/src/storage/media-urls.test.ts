@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 
+import { NO_ACCOUNT_DB } from "#src/test/account-stub.test-support";
 import {
   MEDIA_URL_EXPIRES_SECONDS,
   MEDIA_URL_WINDOW_MS,
@@ -139,7 +140,7 @@ describe("procedure outputs", () => {
     });
     const caller = createCallerFactory(router)(() =>
       createTRPCContext({
-        db: {} as Parameters<typeof createTRPCContext>[0]["db"],
+        db: NO_ACCOUNT_DB,
         userId: null,
         getPublicMetadata: async () => undefined,
         headers: new Headers(),

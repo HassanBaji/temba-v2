@@ -84,6 +84,7 @@ export const hubListColumns = {
   levelMinTenths: true,
   levelMaxTenths: true,
   cancelledAt: true,
+  playedWithoutScoreAt: true,
   registrationClosedAt: true,
   createdAt: true,
   createdBy: true,
@@ -268,6 +269,7 @@ export type HubQueryRow = {
   levelMinTenths: number | null;
   levelMaxTenths: number | null;
   cancelledAt: Date | null;
+  playedWithoutScoreAt?: Date | null;
   registrationClosedAt: Date | null;
   createdAt: Date;
   createdBy: string;

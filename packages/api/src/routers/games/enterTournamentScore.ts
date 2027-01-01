@@ -22,6 +22,7 @@ import {
   matchSideSeats,
   recordMatchResultConfirmation,
 } from "#src/games/match-result-confirmations";
+import { recordScoreEntry } from "#src/games/record-score-entry";
 import { requireMatchOnGame } from "#src/games/require-match-on-game";
 import { runMatchCompletionEffect } from "#src/games/run-match-completion-effect";
 import { askOtherTeamToConfirm, seatedSlot } from "#src/games/tournament-score";
@@ -162,6 +163,7 @@ export async function enterTournamentScore(
           updatedAt: now,
         },
       });
+    await recordScoreEntry(tx, { matchId: match.id, userId: args.userId });
     await tx
       .update(matches)
       .set({ notFinishedAt: null, updatedAt: now })

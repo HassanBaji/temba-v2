@@ -11,6 +11,7 @@ import {
 import { createPgliteDb, type TestDatabase } from "@repo/db/testing";
 
 import { createCaller } from "#src/root";
+import { NO_ACCOUNT_DB } from "#src/test/account-stub.test-support";
 import { createTRPCContext } from "#src/trpc";
 import { listForOperator } from "#src/routers/ratings/listForOperator";
 import { listNotifications } from "#src/routers/notifications/list";
@@ -52,7 +53,7 @@ async function ratingFor(
 function callerFor(metadata: Record<string, unknown> | undefined) {
   return createCaller(() =>
     createTRPCContext({
-      db: {} as Parameters<typeof createTRPCContext>[0]["db"],
+      db: NO_ACCOUNT_DB,
       userId: "user_clerk",
       getPublicMetadata: async () => metadata,
       headers: new Headers(),

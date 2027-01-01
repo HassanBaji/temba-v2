@@ -1,3 +1,4 @@
+import { adminRouter } from "#src/routers/admin";
 import { bookingsRouter } from "#src/routers/bookings";
 import { challengeRequestsRouter } from "#src/routers/challengeRequests";
 import { challengesRouter } from "#src/routers/challenges";
@@ -22,6 +23,7 @@ import { createCallerFactory, createTRPCRouter } from "#src/trpc";
  * All routers added in /routers should be manually added here.
  */
 export const appRouter = createTRPCRouter({
+  admin: adminRouter,
   bookings: bookingsRouter,
   challengeRequests: challengeRequestsRouter,
   challenges: challengesRouter,

@@ -19,6 +19,7 @@ const COACHING = "Coaching tables have no reader yet.";
  * Adding a foreign key means adding an index, or a line here saying why not.
  */
 const ALLOWED_UNINDEXED: Record<string, string> = {
+  "match_score_entries.entered_by_user_id": USER_ACTOR,
   "account.user_id": USER_OWN,
   "session.user_id": USER_OWN,
   "user.added_by_user_id": USER_ACTOR,

@@ -18,6 +18,7 @@ import { assertMayWriteSets } from "#src/games/assert-may-write-sets";
 import { bothSlottedTeamsComplete } from "#src/games/both-slotted-teams-complete";
 import { settleConfirmationsAfterSetChange } from "#src/games/confirmations-after-set-change";
 import { lockMatch } from "#src/games/lock-rows";
+import { recordScoreEntry } from "#src/games/record-score-entry";
 import { requireMatchOnGame } from "#src/games/require-match-on-game";
 
 type DbClient = typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -90,6 +91,7 @@ export async function scoreSet(
         message: "Failed to save Set",
       });
     }
+    await recordScoreEntry(tx, { matchId: locked.id, userId: args.userId });
     await settleConfirmationsAfterSetChange(tx, {
       game,
       match: locked,

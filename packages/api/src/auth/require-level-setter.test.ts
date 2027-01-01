@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 
 import { createCaller } from "#src/root";
+import { NO_ACCOUNT_DB } from "#src/test/account-stub.test-support";
 import { createTRPCContext } from "#src/trpc";
 import { requireLevelSetter } from "#src/auth/require-level-setter";
 
 function contextFor(metadata: Record<string, unknown> | undefined) {
   return createTRPCContext({
-    db: {} as Parameters<typeof createTRPCContext>[0]["db"],
+    db: NO_ACCOUNT_DB,
     userId: "user_clerk",
     getPublicMetadata: async () => metadata,
     headers: new Headers(),

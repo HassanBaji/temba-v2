@@ -14,6 +14,7 @@ import { type db } from "#src/db";
 import { isGameOrganizer, requireGame } from "#src/games/access";
 import { clearMatchResultConfirmations } from "#src/games/match-result-confirmations";
 import { lockMatch } from "#src/games/lock-rows";
+import { recordScoreEntry } from "#src/games/record-score-entry";
 import { requireMatchOnGame } from "#src/games/require-match-on-game";
 import { userIsOnMatchSlots } from "#src/games/user-is-on-match-slots";
 import { removeJob } from "#src/jobs/enqueue";
@@ -63,6 +64,7 @@ export async function markMatchNotFinished(
       });
     }
     await tx.delete(matchSets).where(eq(matchSets.matchId, match.id));
+    await recordScoreEntry(tx, { matchId: match.id, userId: args.userId });
     await clearMatchResultConfirmations(tx, match.id);
     await tx
       .update(matches)
