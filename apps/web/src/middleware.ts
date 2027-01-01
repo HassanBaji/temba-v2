@@ -7,6 +7,8 @@ import { safeInternalRedirect } from "@repo/domain/safe-internal-redirect";
 const isProtectedRoute = createRouteMatcher([
   "/dashboard(.*)",
   "/onboarding(.*)",
+  "/admin",
+  "/admin/(.*)",
 ]);
 const isDesignPreview = createRouteMatcher(["/dashboard/design(.*)"]);
 const isAuthRoute = createRouteMatcher(["/login(.*)", "/signup(.*)"]);
