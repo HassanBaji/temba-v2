@@ -50,14 +50,16 @@ export async function listAdminVenues(
         sql<Date | null>`max(${games.windowStart}) filter (where ${played})`
           .mapWith(games.windowStart)
           .as("last_game_at"),
-      busiestDay:
-        sql<number | null>`(mode() within group (order by extract(dow from ${bahrainTime(games.windowStart)})) filter (where ${played}))::int`.as(
-          "busiest_day",
-        ),
-      busiestHour:
-        sql<number | null>`(mode() within group (order by extract(hour from ${bahrainTime(games.windowStart)})) filter (where ${played}))::int`.as(
-          "busiest_hour",
-        ),
+      busiestDay: sql<
+        number | null
+      >`(mode() within group (order by extract(dow from ${bahrainTime(games.windowStart)})) filter (where ${played}))::int`.as(
+        "busiest_day",
+      ),
+      busiestHour: sql<
+        number | null
+      >`(mode() within group (order by extract(hour from ${bahrainTime(games.windowStart)})) filter (where ${played}))::int`.as(
+        "busiest_hour",
+      ),
     })
     .from(games)
     .where(args.sport ? eq(games.sport, args.sport) : undefined)

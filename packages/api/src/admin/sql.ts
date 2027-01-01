@@ -41,7 +41,10 @@ export function playsSport(sport: Sport): SQL {
 
 export const groupSport = sql<Sport>`coalesce(${groups.sport}, 'padel')`;
 
-export function playedGameCount(userId: SQLWrapper, sport?: Sport): SQL<number> {
+export function playedGameCount(
+  userId: SQLWrapper,
+  sport?: Sport,
+): SQL<number> {
   return sql<number>`(${sql`select count(*) from game_players gp join ${games} on ${games.id} = gp.game_id
     where gp.user_id = ${userId} and ${gameWasPlayed(new Date())}
     ${sport ? sql`and ${games.sport} = ${sport}` : sql``}`})`.mapWith(Number);
@@ -51,6 +54,7 @@ export const ADMIN_GAME_STATUSES = [
   "upcoming",
   "live",
   "needs_score",
+  "unconfirmed",
   "final",
   "played_without_score",
   "not_played",
@@ -64,6 +68,11 @@ const hasCompletedMatch = sql`exists (select 1 from matches m where m.game_id = 
 const hasOpenMatch = sql`exists (select 1 from matches m where m.game_id = ${games.id}
   and m.status not in ('completed', 'cancelled') and m.not_finished_at is null)`;
 
+/** An open Match nobody has entered a score for. */
+const hasUnscoredMatch = sql`exists (select 1 from matches m where m.game_id = ${games.id}
+  and m.status not in ('completed', 'cancelled') and m.not_finished_at is null
+  and not exists (select 1 from match_sets s where s.match_id = m.id and s.slot_1_games_won is not null))`;
+
 const hasMatch = sql`exists (select 1 from matches m where m.game_id = ${games.id})`;
 
 export const registeredCount = sql<number>`(${sql`select count(*) from game_players gp where gp.game_id = ${games.id} and gp.user_id is not null`})`;
@@ -74,7 +83,8 @@ const fewestToScore = sql`case when ${games.sport} = 'football' then 2 else 4 en
 /**
  * Where a Game stands (spec section 2), worked out at read time in one fixed
  * order. An ended Game with too few players for a score, or whose every Match
- * was marked as not played, was not played.
+ * was marked as not played, was not played. One whose every open Match holds a
+ * score is waiting for it to be confirmed, not for a score.
  */
 export function gameStatus(now: Date): SQL<AdminGameStatus> {
   const at = instant(now);
@@ -89,6 +99,7 @@ export function gameStatus(now: Date): SQL<AdminGameStatus> {
     when ${games.windowEnd} is null or ${games.windowEnd} > ${at} then 'live'
     when not ${hasCompletedMatch} and (${registeredCount} < ${fewestToScore}
       or (${hasMatch} and not ${hasOpenMatch})) then 'not_played'
+    when ${hasMatch} and not ${hasUnscoredMatch} then 'unconfirmed'
     else 'needs_score' end`})`;
 }
 

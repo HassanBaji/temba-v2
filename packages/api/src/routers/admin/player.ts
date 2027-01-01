@@ -54,13 +54,15 @@ export async function loadAdminPlayer(
       suspendedAt: user.suspendedAt,
       joinedAt: sql<Date>`${signedUpAt}`.mapWith(user.createdAt),
       lastActiveAt: lastActiveAt(now),
-      lastOpenedAt: sql<Date | null>`(${sql`select max(d.last_seen_at) from user_active_days d where d.user_id = ${user.id}`})`.mapWith(
-        userActiveDays.lastSeenAt,
-      ),
-      lastPlayedAt: sql<Date | null>`(${sql`select max(games.window_start) from game_players gp join games on games.id = gp.game_id
+      lastOpenedAt:
+        sql<Date | null>`(${sql`select max(d.last_seen_at) from user_active_days d where d.user_id = ${user.id}`})`.mapWith(
+          userActiveDays.lastSeenAt,
+        ),
+      lastPlayedAt:
+        sql<Date | null>`(${sql`select max(games.window_start) from game_players gp join games on games.id = gp.game_id
         where gp.user_id = ${user.id} and ${gameWasPlayed(now)}`})`.mapWith(
-        games.windowStart,
-      ),
+          games.windowStart,
+        ),
       footballGames: playedGameCount(user.id, "football"),
       padelGames: playedGameCount(user.id, "padel"),
       homeArea: user.homeArea,

@@ -96,7 +96,7 @@ export async function setLevelAsOperator(
       after: {
         sport: args.sport,
         rating: result.level.ovr ?? result.level.level,
-        shownReason: reason,
+        overrideReason: reason,
       },
       reason: args.adminReason,
     });

@@ -139,7 +139,10 @@ async function wipe() {
   const rows = await db.execute<{ tablename: string }>(
     sql`select tablename from pg_tables where schemaname = 'public'`,
   );
-  const tables = [...rows].map((r) => `"public"."${r.tablename}"`);
+  // When each kind of tracking began is a fact of the database, written by its migration.
+  const tables = [...rows]
+    .filter((r) => r.tablename !== "tracking_starts")
+    .map((r) => `"public"."${r.tablename}"`);
   if (tables.length > 0) {
     await db.execute(
       sql.raw(`truncate table ${tables.join(", ")} restart identity cascade`),

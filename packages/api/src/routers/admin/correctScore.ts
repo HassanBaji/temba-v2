@@ -120,10 +120,11 @@ export async function correctMatchScore(
       where: eq(matchSets.matchId, match.id),
       orderBy: asc(matchSets.setNumber),
     });
-    const before = stored.flatMap((set): Score =>
-      set.slot1GamesWon === null || set.slot2GamesWon === null
-        ? []
-        : [[set.slot1GamesWon, set.slot2GamesWon]],
+    const before = stored.flatMap(
+      (set): Score =>
+        set.slot1GamesWon === null || set.slot2GamesWon === null
+          ? []
+          : [[set.slot1GamesWon, set.slot2GamesWon]],
     );
     if (before.length === 0 || match.status === MatchStatusEnum.CANCELLED) {
       throw new TRPCError({
@@ -131,10 +132,7 @@ export async function correctMatchScore(
         message: "This Match has no score to correct",
       });
     }
-    if (
-      wasCompleted &&
-      JSON.stringify(before) === JSON.stringify(args.sets)
-    ) {
+    if (wasCompleted && JSON.stringify(before) === JSON.stringify(args.sets)) {
       throw new TRPCError({
         code: "BAD_REQUEST",
         message: "That is the score it already has",
@@ -219,7 +217,10 @@ export const correctScore = systemAdminProcedure
     z.object({
       gameId: z.string().uuid(),
       matchId: z.string().uuid(),
-      sets: z.array(z.tuple([setValue, setValue])).min(1).max(5),
+      sets: z
+        .array(z.tuple([setValue, setValue]))
+        .min(1)
+        .max(5),
       reason: adminReason,
     }),
   )

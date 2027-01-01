@@ -1,7 +1,13 @@
 import { and, eq, ilike, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 
-import { games as gamesTable, groups, user, venues, type DbClient } from "@repo/db";
+import {
+  games as gamesTable,
+  groups,
+  user,
+  venues,
+  type DbClient,
+} from "@repo/db";
 
 import { betweenDays } from "#src/admin/day";
 import { matchScores } from "#src/admin/match-scores";
@@ -76,6 +82,7 @@ export async function listAdminGames(
         name: gamesTable.name,
         sport: gamesTable.sport,
         format: gamesTable.format,
+        shape: gamesTable.tournamentShape,
         windowStart: gamesTable.windowStart,
         windowEnd: gamesTable.windowEnd,
         createdAt: gamesTable.createdAt,

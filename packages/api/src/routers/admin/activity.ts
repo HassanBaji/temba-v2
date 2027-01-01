@@ -83,7 +83,9 @@ export async function listActivity(
               ),
             )
           : undefined,
-        args.types?.length ? inArray(activityEvents.type, args.types) : undefined,
+        args.types?.length
+          ? inArray(activityEvents.type, args.types)
+          : undefined,
         args.userId ? eq(activityEvents.userId, args.userId) : undefined,
         args.groupId ? eq(activityEvents.groupId, args.groupId) : undefined,
         betweenDays(activityEvents.createdAt, args.from, args.to),

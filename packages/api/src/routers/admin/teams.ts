@@ -1,11 +1,7 @@
 import { and, eq, ilike, or, sql } from "drizzle-orm";
 import { z } from "zod";
 
-import {
-  groups,
-  teams as teamsTable,
-  user,
-} from "@repo/db";
+import { groups, teams as teamsTable, user } from "@repo/db";
 
 import {
   adminPageInput,

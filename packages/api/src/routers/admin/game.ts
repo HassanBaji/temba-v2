@@ -14,6 +14,7 @@ import {
   user,
   venues,
 } from "@repo/db";
+import { footballBibName } from "@repo/domain/football-lineup";
 import { americanoTable, isAmericano } from "@repo/domain/tournament-americano";
 import {
   isKingOfTheCourt,
@@ -137,9 +138,10 @@ export async function loadAdminGame(
       venueName: venues.name,
       groupName: groups.name,
       organizerName: user.name,
-      waiting: sql<number>`(${sql`select count(*) from ${gameWaitlist} where ${gameWaitlist.gameId} = ${games.id}`})`.mapWith(
-        Number,
-      ),
+      waiting:
+        sql<number>`(${sql`select count(*) from ${gameWaitlist} where ${gameWaitlist.gameId} = ${games.id}`})`.mapWith(
+          Number,
+        ),
     })
     .from(games)
     .innerJoin(venues, eq(venues.id, games.venueId))
@@ -234,7 +236,8 @@ export async function loadAdminGame(
       .filter((seat) => seat.gameTeamId === team.id)
       .map((seat) => seat.name);
     return game.sport === "football"
-      ? (team.name ?? team.bib ?? `Side ${(team.sideIndex ?? 0) + 1}`)
+      ? (team.name ??
+          footballBibName(team.bib, team.sideIndex === 2 ? 2 : 1, "en"))
       : names.join(" / ") || team.name;
   };
   const sideName = (match: (typeof matchRows)[number], slot: 1 | 2) =>

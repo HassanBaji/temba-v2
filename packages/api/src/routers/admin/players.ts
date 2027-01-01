@@ -71,7 +71,10 @@ export function lastActiveAt(now: Date): SQL<Date | null> {
 function matches(query: string): SQL | undefined {
   const lookup = classifyLookupQuery(query);
   if (lookup.phoneLike) {
-    return inArray(normalizedPhoneSql(user.phoneNumber), lookup.phoneCandidates);
+    return inArray(
+      normalizedPhoneSql(user.phoneNumber),
+      lookup.phoneCandidates,
+    );
   }
   return ilike(user.name, containsPattern(lookup.query));
 }
@@ -84,16 +87,18 @@ function rating(sport: Sport) {
 
 export async function listPlayers(
   database: DbClient,
-  args: Omit<z.infer<typeof playersInput>, "page"> & AdminSlice & { now?: Date },
+  args: Omit<z.infer<typeof playersInput>, "page"> &
+    AdminSlice & { now?: Date },
 ) {
   const now = args.now ?? new Date();
   const lastActive = lastActiveAt(now);
   const gamesPlayed = playedGameCount(user.id, args.sport);
-  const groupCount = sql<number>`(${sql`select count(*) from group_members gm join groups gr on gr.id = gm.group_id
+  const groupCount =
+    sql<number>`(${sql`select count(*) from group_members gm join groups gr on gr.id = gm.group_id
     where gm.user_id = ${user.id} and gr.deleted_at is null
     ${args.sport ? sql`and coalesce(gr.sport, 'padel') = ${args.sport}` : sql``}`})`.mapWith(
-    Number,
-  );
+      Number,
+    );
   const football = rating("football");
   const padel = rating("padel");
   const column = {

@@ -2,13 +2,7 @@ import { TRPCError } from "@trpc/server";
 import { and, asc, eq } from "drizzle-orm";
 import { z } from "zod";
 
-import {
-  groups,
-  ratings,
-  teamMembers,
-  teams,
-  user,
-} from "@repo/db";
+import { groups, ratings, teamMembers, teams, user } from "@repo/db";
 
 import { ratingText } from "#src/admin/rating-view";
 import { loadTeamMatches, teamRecordFromMatches } from "#src/teams/team-record";

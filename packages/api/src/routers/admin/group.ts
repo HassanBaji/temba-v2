@@ -39,10 +39,11 @@ export async function loadAdminGroup(
       ownerId: groups.createdBy,
       venueId: venues.id,
       venueName: venues.name,
-      pendingRequests: sql<number>`(${sql`select count(*) from ${groupJoinRequests}
+      pendingRequests:
+        sql<number>`(${sql`select count(*) from ${groupJoinRequests}
         where ${groupJoinRequests.groupId} = ${groups.id} and ${groupJoinRequests.status} = 'pending'`})`.mapWith(
-        Number,
-      ),
+          Number,
+        ),
       ...groupNumbers(args.now ?? new Date()),
     })
     .from(groups)

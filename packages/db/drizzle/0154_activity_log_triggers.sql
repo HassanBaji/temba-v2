@@ -259,5 +259,10 @@ CREATE TRIGGER activity_on_level_check AFTER INSERT OR DELETE ON level_check_res
 CREATE TRIGGER activity_on_group AFTER INSERT OR UPDATE OF deleted_at ON groups FOR EACH ROW EXECUTE FUNCTION activity_on_group();--> statement-breakpoint
 CREATE TRIGGER activity_on_group_member AFTER INSERT OR DELETE ON group_members FOR EACH ROW EXECUTE FUNCTION activity_on_group_member();--> statement-breakpoint
 CREATE TRIGGER activity_on_team AFTER INSERT OR DELETE ON teams FOR EACH ROW EXECUTE FUNCTION activity_on_team();--> statement-breakpoint
+CREATE FUNCTION refuse_admin_audit_change() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+	RAISE EXCEPTION 'The admin audit log is append-only';
+END $$;--> statement-breakpoint
+CREATE TRIGGER admin_audit_log_append_only BEFORE UPDATE OR DELETE ON admin_audit_log FOR EACH ROW EXECUTE FUNCTION refuse_admin_audit_change();--> statement-breakpoint
 INSERT INTO tracking_starts (key, started_at)
 SELECT key, now() AT TIME ZONE 'utc' FROM (VALUES ('app_opens'), ('activity_log'), ('score_history')) AS starts (key);

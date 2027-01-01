@@ -49,23 +49,24 @@ export function groupNumbers(now: Date) {
   const weeks = sql`least(${GAMES_PER_WEEK_OVER}::numeric, greatest(1,
     extract(epoch from ${instant(now)} - ${groupsTable.createdAt}) / ${WEEK_MS / 1000}))`;
   return {
-    members: sql<number>`(${sql`select count(*) from group_members gm where gm.group_id = ${groupsTable.id}`})`.mapWith(
-      Number,
-    ),
+    members:
+      sql<number>`(${sql`select count(*) from group_members gm where gm.group_id = ${groupsTable.id}`})`.mapWith(
+        Number,
+      ),
     gamesPerWeek: sql<number>`round((${played}) / ${weeks}, 1)`.mapWith(Number),
-    lastActivityAt: sql<Date | null>`(${sql`select max(e.created_at) from activity_events e where e.group_id = ${groupsTable.id}`})`.mapWith(
-      activityEvents.createdAt,
-    ),
+    lastActivityAt:
+      sql<Date | null>`(${sql`select max(e.created_at) from activity_events e where e.group_id = ${groupsTable.id}`})`.mapWith(
+        activityEvents.createdAt,
+      ),
     lastGameAt: lastGroupGameAt,
   };
 }
 
 /** The latest Game that was not called off, one still to come included. */
-const lastGroupGameAt: SQL<Date | null> = sql<
-  Date | null
->`(${sql`select max(g.window_start) from games g where g.group_id = ${groupsTable.id} and g.cancelled_at is null`})`.mapWith(
-  games.windowStart,
-);
+const lastGroupGameAt: SQL<Date | null> =
+  sql<Date | null>`(${sql`select max(g.window_start) from games g where g.group_id = ${groupsTable.id} and g.cancelled_at is null`})`.mapWith(
+    games.windowStart,
+  );
 
 export async function listAdminGroups(
   database: DbClient,

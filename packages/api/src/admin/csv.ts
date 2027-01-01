@@ -15,9 +15,7 @@ function cell(value: CsvValue) {
 }
 
 export function csvText(columns: string[], rows: CsvValue[][]) {
-  return [columns, ...rows]
-    .map((row) => row.map(cell).join(","))
-    .join("\r\n");
+  return [columns, ...rows].map((row) => row.map(cell).join(",")).join("\r\n");
 }
 
 /** `2026-03-01 18:30`, as the clock in Bahrain reads it. */

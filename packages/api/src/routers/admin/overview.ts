@@ -166,9 +166,7 @@ async function loadMetrics(
       database
         .select(periodCounts(windows, games.windowStart, games.windowStart))
         .from(games)
-        .where(
-          and(gte(games.windowStart, since), gameWasPlayed(now), ofSport),
-        ),
+        .where(and(gte(games.windowStart, since), gameWasPlayed(now), ofSport)),
     ),
     one(
       database
@@ -215,9 +213,8 @@ async function loadTrend(
   const since = addProductDays(now, 1 - TREND_DAYS);
   const spans = activeSpans(database, { since, now, sport });
   const ofSport = sport ? eq(games.sport, sport) : undefined;
-  const perDay = async (
-    query: PromiseLike<{ day: string; count: number }[]>,
-  ) => new Map((await query).map((row) => [row.day, row.count]));
+  const perDay = async (query: PromiseLike<{ day: string; count: number }[]>) =>
+    new Map((await query).map((row) => [row.day, row.count]));
   const every = sql<number>`count(*)`.mapWith(Number);
 
   const [active, signups, created, played] = await Promise.all([
@@ -296,8 +293,8 @@ async function loadAttention(
       games.windowStart,
     );
 
-  const [unscored, startingSoon, joinRequests, quietGroups] =
-    await Promise.all([
+  const [unscored, startingSoon, joinRequests, quietGroups] = await Promise.all(
+    [
       database
         .select(gameRow)
         .from(games)
@@ -369,7 +366,8 @@ async function loadAttention(
         )
         .orderBy(desc(lastGameAt), groups.id)
         .limit(ATTENTION_ROWS),
-    ]);
+    ],
+  );
 
   const section = <Row extends { total: number }>(rows: Row[]) => ({
     total: rows[0]?.total ?? 0,

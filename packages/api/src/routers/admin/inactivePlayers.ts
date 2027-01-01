@@ -33,13 +33,16 @@ export async function listInactivePlayers(
     AdminSlice & { now?: Date },
 ) {
   const now = args.now ?? new Date();
-  const ago = (days: number) => instant(new Date(now.getTime() - days * DAY_MS));
+  const ago = (days: number) =>
+    instant(new Date(now.getTime() - days * DAY_MS));
   const gamesPlayed = playedGameCount(user.id, args.sport);
   const rows = database
     .select({
       id: user.id,
       name: user.name,
-      joinedAt: sql<Date>`${signedUpAt}`.mapWith(user.createdAt).as("joined_at"),
+      joinedAt: sql<Date>`${signedUpAt}`
+        .mapWith(user.createdAt)
+        .as("joined_at"),
       gamesPlayed: gamesPlayed.as("games_played"),
       lastActiveAt: lastActiveAt(now).as("last_active_at"),
     })
