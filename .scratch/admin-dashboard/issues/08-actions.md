@@ -6,6 +6,6 @@
 page.
 
 **Accept.**
-- [ ] Each action writes one audit row with before, after and reason, or nothing at all when it fails.
-- [ ] A corrected score moves the ratings as if it had been entered right the first time.
-- [ ] A closed Game leaves the players' Score reminders; a score entered later replaces the close.
+- [x] Each action writes one audit row with before, after and reason, or nothing at all when it fails.
+- [x] A corrected score moves the ratings as if it had been entered right the first time.
+- [x] A closed Game leaves the players' Score reminders; a score entered later replaces the close.

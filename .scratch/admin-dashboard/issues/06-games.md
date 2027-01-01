@@ -5,4 +5,4 @@
 **Build.** Table with the status filter; the Game page: players, Venue, Organizer, score history.
 
 **Accept.**
-- [ ] Each status returns exactly the Games spec section 2 puts there.
+- [x] Each status returns exactly the Games spec section 2 puts there.

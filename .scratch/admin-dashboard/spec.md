@@ -27,7 +27,7 @@ the components, an exception to ADR-0052. Support never sees a phone number.
 - **Time.** Every day, week and hour is Asia/Bahrain.
 - **Account.** A player with an account: not a Guest player and not an unclaimed one. A claimed player
   signed up when they claimed.
-- **Played Game.** Not cancelled, ended, and has a result: a completed Match, a posted Final order, or
+- **Played Game.** Not cancelled, started, and has a result: a completed Match, a posted Final order, or
   closed as Played without a score. Ended Games with nothing entered are counted apart, as unscored.
 - **Active.** An account that opened Temba or was registered on a played Game in the period. Opens are
   tracked from the migration on, so every affected number shows that date.
@@ -37,7 +37,14 @@ the components, an exception to ADR-0052. Support never sees a phone number.
   it, so Football plus Padel can exceed All. App opens have no sport, so under a sport an open counts
   for a player of that sport. The two sports' ratings are always separate columns.
 - **Game status**, derived at read time, in this order: cancelled, final, played without a score, not
-  played, upcoming, live, needs score.
+  played, upcoming, live, score to confirm, needs score. Not played: every Match is marked so, or too
+  few players for a score (2 in football, 4 in padel). Score to confirm: every open Match has a score
+  that nobody has confirmed yet.
+- **Quiet Group.** Its latest Game that was not cancelled was 14 or more days ago. One that never had a
+  Game is not quiet.
+- **Went inactive.** Played at least once, and last active 30 to 90 days ago.
+- **Cohort week.** Starts on Sunday.
+- **Rating changes** in the feed include Level checks and changes by hand.
 
 ## 3. New data
 
@@ -56,7 +63,8 @@ Leaves, dissolved Teams and score changes from before the migration are not reco
 ## 4. Pages
 
 Overview, Activity, Players (and one player), Games (and one Game), Groups (and one Group), Socials
-(and one Social), Teams (and one Team), Venues (and one Venue), Retention, Audit log. Tables sort, filter and
+(each opens its Game page), Teams (and one Team), Venues (and one Venue), Retention, Audit log (both
+sports, whatever the filter says). Tables sort, filter and
 page on the server, 50 rows at a time, and export CSV without phone numbers, 5,000 rows at most.
 
 ## 5. Actions
@@ -67,7 +75,7 @@ page on the server, 50 rows at a time, and export CSV without phone numbers, 5,0
 | Verify, unverify a Group                       | A Group linked to a Venue is verified through it, so unverify is refused.                                                                                                                            |
 | Correct a score                                | The Match is reopened the way an upheld dispute reopens it, then completed with the new score. Refused in padel when a seated player has a later Rated Match, and when the next Knockout Match has begun. |
 | Close as Played without a score, and undo that | An ended Game with no result. A score entered later replaces it.                                                                                                                                     |
-| Set a public rating                            | The Temba Level of one sport, through the Operator's Level override. The player is told, without a name.                                                                                             |
+| Set a public rating                            | The Temba Level of one sport, through the Operator's Level override. The player is told, never who or why.                                                                                           |
 
 Each needs a confirmation and a written reason of at least 5 characters, and writes its audit row in
 the same transaction. Official Rank has no data and no door. Group Tiers are shown read-only.

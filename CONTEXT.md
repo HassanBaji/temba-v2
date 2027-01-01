@@ -311,6 +311,34 @@ _Avoid_: flexible seat, any seat, Preferred Position (that is the profile defaul
 A Temba staff User. Operators curate Venues and Courts, mark Partner Venues, grant Venue managers and Verifiers, verify Groups, link Loose Groups to Venues directly, may set any User's Level in either sport, their own included (ADR-0046, ADR-0077), may place a padel player above B- (a Placement, ADR-0118), decide Match disputes and Level disputes, create Public Games (ADR-0122), and answer Challenge requests and post Challenges (ADR-0125). An Operator's Performance rating on a Match that counts for Temba Level weighs three times (ADR-0095). Being an Operator is Clerk's `publicMetadata.operator` flag, read from the session for every Operator door. The Clerk webhook copies it onto `user.is_operator`, the directory a Notification to every Operator (such as a raised Match dispute or a new Challenge request) reads (ADR-0081); the copy is never the check.
 _Avoid_: Admin, Owner (retired Community roles, ADR-0055), system admin, platform admin, superadmin
 
+**Admin**:
+A Temba staff User with full access to the Admin dashboard: reads everything, acts, and may reveal a phone number, each reveal logged. Clerk's `publicMetadata.admin` is `"system"`, read from the session (ADR-0130). Separate from an Operator: neither role gives the other's doors.
+_Avoid_: superadmin, Operator, Group admin
+
+**Support**:
+A Temba staff User who reads the Admin dashboard and can change nothing. Phone numbers stay masked. Clerk's `publicMetadata.admin` is `"support"` (ADR-0130).
+_Avoid_: read-only admin, agent, moderator
+
+**Admin dashboard**:
+The pages under `/admin` in the Web App, for Admins and Support. English only, desktop only, in Bahrain time (ADR-0130).
+_Avoid_: dashboard (bare; `/dashboard` is the players' side), back office, Venue console
+
+**Admin audit log**:
+The append-only record of every Admin action: who, in which role, what, on what, before, after, the reason and the time. Written in the same transaction as the action, and never changed or removed.
+_Avoid_: history, Activity log (that one is what players did)
+
+**Activity log**:
+The append-only feed of what happened on Temba: signups, Games created, joined and left, scores added and edited, rating changes, Groups, Teams and Socials. Written by database triggers, so no door can forget it (ADR-0131).
+_Avoid_: audit log, analytics, Notification
+
+**Suspended player**:
+A User an Admin stopped from using Temba. Every signed-in procedure refuses them and both Apps show a screen that says so. Their seats, Groups and history stay, and an Admin can restore them.
+_Avoid_: banned, deleted, blocked (a Group block is one Group's)
+
+**Played without a score**:
+An ended Game an Admin closed because it was played and nobody has the score. It counts as played, moves no Rating and leaves the players' Score reminders. A score entered later replaces it.
+_Avoid_: Not played (that says it did not happen), cancelled, final
+
 **Venue manager**:
 A User granted management of one Venue by an Operator: Venue details, Courts, Opening hours, Closures, Pricing rules, Cancellation policy, Bookings, Payments, Customers, reports and Group link requests for that Venue, from the Venue console. A User may manage many Venues. Not an Operator; an Operator may do everything a Venue manager may. Managing a Venue gives no door on its Club Groups.
 _Avoid_: facility owner, venue admin, Owner, Admin, Operator, staff

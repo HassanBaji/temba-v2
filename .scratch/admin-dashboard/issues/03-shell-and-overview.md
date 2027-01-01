@@ -6,6 +6,6 @@
 against the previous period, 30-day trend, Needs attention.
 
 **Accept.**
-- [ ] Every `/admin` page answers not found to a non-admin on the server.
-- [ ] Every number equals a direct database query.
-- [ ] Loading, empty and error states; light and dark; no horizontal scroll at 1280px.
+- [x] Every `/admin` page answers not found to a non-admin on the server.
+- [x] Every number equals a direct database query.
+- [x] Loading, empty and error states; light and dark; no horizontal scroll at 1280px.
